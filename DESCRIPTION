@@ -36,6 +36,8 @@ Suggests:
     codetools
 Roxygen: list(markdown = TRUE)
 AggregateMethods:
+    exactGCPublicShiftStartDS,
+    exactGCPublicShiftCommitDS,
     dsvertGLMMOffsetDS,
     dsvertOutcomeLevelsDS,
     localCorDS,

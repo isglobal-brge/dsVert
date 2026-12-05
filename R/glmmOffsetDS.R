@@ -15,6 +15,7 @@ dsvertGLMMOffsetDS <- function(action, denominators = NULL, group = NULL,
   if (meta$ring != 127L || meta$q != 1L || meta$n != ss$k2_x_n)
     stop("Shared GLMM offsets require a Ring127 random-intercept design", call. = FALSE)
   ng <- length(meta$sizes)
+  encode <- function(value) gsub("[\r\n]", "", jsonlite::base64_enc(value))
   read_share <- function(key, count) {
     value <- ss[[key]]
     if (!is.character(value) || length(value) != 1L ||
@@ -29,7 +30,7 @@ dsvertGLMMOffsetDS <- function(action, denominators = NULL, group = NULL,
     values <- if (isTRUE(is_party0)) 1 / denominators else numeric(ng)
     ss$glmm_precision_inverse <- .callMpcTool("k2-float-to-fp", list(
       values = I(values), ring = "ring127", frac_bits = 50L))$fp_data
-    ss$glmm_offset_accumulator <- jsonlite::base64_enc(raw(meta$n * 16L))
+    ss$glmm_offset_accumulator <- encode(raw(meta$n * 16L))
     ss$.glmm_offset_next <- 1L
   } else if (identical(action, "expand")) {
     if (!is.numeric(group) || length(group) != 1L || is.na(group) ||
@@ -38,7 +39,7 @@ dsvertGLMMOffsetDS <- function(action, denominators = NULL, group = NULL,
       stop("Out-of-order GLMM group expansion", call. = FALSE)
     effects <- jsonlite::base64_dec(read_share("glmm_effect_share", ng))
     index <- seq.int((group - 1L) * 16L + 1L, group * 16L)
-    ss$glmm_effect_rows <- jsonlite::base64_enc(rep(effects[index], meta$n))
+    ss$glmm_effect_rows <- encode(rep(effects[index], meta$n))
     ss$.glmm_offset_expanded <- as.integer(group)
   } else if (identical(action, "accumulate")) {
     if (is.null(ss$.glmm_offset_expanded) ||

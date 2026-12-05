@@ -175,3 +175,6 @@ export(dsvertOutcomeLevelsDS)
 export(dsvertLiteralAssignDS)
 
 export(dsvertGLMMOffsetDS)
+
+export(exactGCPublicShiftStartDS)
+export(exactGCPublicShiftCommitDS)

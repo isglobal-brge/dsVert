@@ -48,36 +48,30 @@ test_that("dsvertLMMPerClusterSumDS rejects K=3 session", {
     "K mismatch.*expected K=2.*got K=3")
 })
 
-test_that("LMM cluster broadcast fails closed below privacyLevel", {
-  old_opt <- getOption("datashield.privacyLevel", 5L)
-  options(datashield.privacyLevel = 5L)
-  on.exit(options(datashield.privacyLevel = old_opt), add = TRUE)
+test_that("LMM cluster broadcast fails closed below nfilter.subset", {
+  withr::local_options(nfilter.subset = 3L)
   s <- .mk_session(2L)
   D <- data.frame(cluster = c(1L, 1L, rep(2L, 5L)))
   expect_error(
     dsVert:::dsvertLMMBroadcastClusterIDsDS(
       data_name = "D", cluster_col = "cluster",
       peer_pk = "not-needed", session_id = s$sid),
-    "cluster size below datashield\\.privacyLevel")
+    "nfilter\\.subset")
 })
 
-test_that("LMM per-cluster sums fail closed below privacyLevel", {
-  old_opt <- getOption("datashield.privacyLevel", 5L)
-  options(datashield.privacyLevel = 5L)
-  on.exit(options(datashield.privacyLevel = old_opt), add = TRUE)
+test_that("LMM per-cluster sums fail closed below nfilter.subset", {
+  withr::local_options(nfilter.subset = 3L)
   s <- .mk_session(2L)
   s$ss$k2_lmm_cluster_ids <- c(1L, 1L, rep(2L, 5L))
   s$ss$dummy_share <- "unused-because-privacy-guard-runs-first"
   expect_error(
     dsVert:::dsvertLMMPerClusterSumDS(
       share_key = "dummy_share", session_id = s$sid),
-    "cluster size below datashield\\.privacyLevel")
+    "nfilter\\.subset")
 })
 
 test_that("stored LMM X covariance avoids client-supplied cluster vector", {
-  old_opt <- getOption("datashield.privacyLevel", 5L)
-  options(datashield.privacyLevel = 5L)
-  on.exit(options(datashield.privacyLevel = old_opt), add = TRUE)
+  withr::local_options(nfilter.subset = 3L)
   s <- .mk_session(2L)
   D <- data.frame(
     x = c(1, 2, 3, 4, 5, 6, 7, 8, 9, 10),

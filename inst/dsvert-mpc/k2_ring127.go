@@ -19,6 +19,7 @@ package main
 import (
 	"crypto/rand"
 	"encoding/binary"
+	"math"
 	"math/big"
 	"math/bits"
 )
@@ -190,29 +191,53 @@ func (r Ring127) ToDouble(a Uint128) float64 {
 	if isNeg {
 		mag = r.Neg(a)
 	}
-	// Use big.Float for precision regardless of magnitude.
-	bf := new(big.Float).SetPrec(256).SetInt(mag.ToBig())
-	divisor := new(big.Float).SetPrec(256).SetInt(new(big.Int).Lsh(big.NewInt(1), uint(r.FracBits)))
-	bf.Quo(bf, divisor)
-	f, _ := bf.Float64()
+	// Round the integer once, to nearest-even binary64, then scale by an
+	// exact power of two. Converting the two limbs separately double-rounds
+	// at carry/tie boundaries. The full remainder below avoids that error.
+	width := bits.Len64(mag.Lo)
+	if mag.Hi != 0 {
+		width = 64 + bits.Len64(mag.Hi)
+	}
+	shift := width - 53
+	var f float64
+	if shift <= 0 {
+		f = math.Ldexp(float64(mag.Lo), -r.FracBits)
+	} else {
+		significand := mag.Shr(uint(shift)).Lo
+		remainder := mag.Sub(Uint128{Lo: significand}.Shl(uint(shift)))
+		half := Uint128{Lo: 1}.Shl(uint(shift - 1))
+		comparison := remainder.Cmp(half)
+		if comparison > 0 || (comparison == 0 && significand&1 != 0) {
+			significand++
+		}
+		f = math.Ldexp(float64(significand), shift-r.FracBits)
+	}
 	if isNeg {
 		return -f
 	}
 	return f
 }
 
-// TruncMul: (a*b) >> fracBits mod 2^127. Uses big.Int for the 256-bit
-// intermediate product; Uint128 × Uint128 → up to 256 bits, need exact
-// high/low so we can shift precisely. big.Int is simplest + correct here.
-// For hot-path optimization later we can inline the 2x2 schoolbook 64-bit
-// multiplication with proper carry chains.
+// TruncMul computes (a*b)>>fracBits mod 2^127 with four full product limbs.
+// This is integer arithmetic with exactly the same truncation as big.Int;
+// it does not change the secret-sharing or interactive truncation protocol.
 func (r Ring127) TruncMul(a, b Uint128) Uint128 {
-	prod := new(big.Int).Mul(a.ToBig(), b.ToBig())
-	prod.Rsh(prod, uint(r.FracBits))
-	// mod 2^127
-	mask := new(big.Int).Sub(new(big.Int).Lsh(big.NewInt(1), 127), big.NewInt(1))
-	prod.And(prod, mask)
-	return U128FromBig(prod)
+	h00, l00 := bits.Mul64(a.Lo, b.Lo)
+	h01, l01 := bits.Mul64(a.Lo, b.Hi)
+	h10, l10 := bits.Mul64(a.Hi, b.Lo)
+	h11, l11 := bits.Mul64(a.Hi, b.Hi)
+	w1, c1 := bits.Add64(h00, l01, 0)
+	w1, c2 := bits.Add64(w1, l10, 0)
+	w2, c3 := bits.Add64(h01, h10, c1)
+	w2, c4 := bits.Add64(w2, l11, c2)
+	words := [4]uint64{l00, w1, w2, h11 + c3 + c4}
+	i, shift := r.FracBits/64, uint(r.FracBits%64)
+	lo, hi := words[i], words[i+1]
+	if shift != 0 {
+		lo = lo>>shift | hi<<(64-shift)
+		hi = hi>>shift | words[i+2]<<(64-shift)
+	}
+	return Uint128{Hi: hi & ((uint64(1) << 63) - 1), Lo: lo}
 }
 
 // TruncMulSigned: sign-aware truncated multiply.

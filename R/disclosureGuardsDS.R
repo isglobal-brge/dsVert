@@ -1,98 +1,85 @@
-.dsvert_guard_matrix_release <- function(n_obs, p,
-                                          what = "aggregate matrix") {
-  n_obs <- as.integer(n_obs)
-  p <- as.integer(p)
-  if (!is.finite(n_obs) || n_obs < 1L || !is.finite(p) || p < 1L) {
-    stop("invalid dimensions for ", what, " disclosure guard",
+# Read dsBase's options at each admission, including changes in live workers.
+.dsvert_disclosure_settings <- function() {
+  defaults <- c(nfilter.glm = 0.33, nfilter.tab = 3, nfilter.subset = 3)
+  value <- lapply(names(defaults), function(name) {
+    x <- getOption(name, getOption(paste0("default.", name), defaults[[name]]))
+    # DataSHIELD profiles can supply numeric settings as strings, as in
+    # dsBase's listDisclosureSettingsDS/as.numeric callers.
+    if ((!is.numeric(x) && !is.character(x)) || length(x) != 1L) {
+      stop("Invalid disclosure setting: ", name, call. = FALSE)
+    }
+    x <- suppressWarnings(as.numeric(x))
+    if (!is.finite(x) ||
+        (name == "nfilter.glm" && (x <= 0 || x >= 1)) ||
+        (name == "nfilter.tab" && (x < 0 || x != floor(x))) ||
+        (name == "nfilter.subset" && (x < 1 || x != floor(x)))) {
+      stop("Invalid server disclosure setting: ", name, call. = FALSE)
+    }
+    as.numeric(x)
+  })
+  stats::setNames(value, names(defaults))
+}
+
+.dsvert_guard_subset <- function(n, settings = .dsvert_disclosure_settings()) {
+  if (!is.numeric(n) || length(n) != 1L || !is.finite(n) ||
+      n < 0 || n != floor(n)) stop("Invalid model sample size", call. = FALSE)
+  if (n < settings$nfilter.subset) {
+    stop("FAILED: disclosure risk, as the length of the subset to be created is less than nfilter.subset",
          call. = FALSE)
   }
-  min_n <- as.integer(getOption(
-    "dsvert.min_aggregate_n",
-    getOption("datashield.privacyLevel", 5L)))
-  min_n_per_variable <- as.numeric(getOption(
-    "dsvert.min_n_per_released_variable", 5))
-  max_p_over_n <- as.numeric(getOption("dsvert.max_p_over_n", 0.2))
-  allow_high_dim <- isTRUE(getOption("dsvert.allow_high_dim_aggregates",
-                                     FALSE))
-
-  required_n <- max(min_n, ceiling(min_n_per_variable * p))
-  p_over_n <- p / n_obs
-  if (!allow_high_dim &&
-      (n_obs < required_n || p_over_n > max_p_over_n)) {
-    stop(sprintf(
-      paste0(
-        "%s release blocked by disclosure guard: n=%d, p=%d, p/n=%.3f. ",
-        "Require n >= max(%d, %.1f*p) and p/n <= %.3f. ",
-        "Set options(dsvert.allow_high_dim_aggregates=TRUE) only for ",
-        "controlled diagnostics."
-      ),
-      what, n_obs, p, p_over_n, min_n, min_n_per_variable, max_p_over_n),
-      call. = FALSE)
-  }
-  list(
-    n_obs = n_obs,
-    p = p,
-    p_over_n = p_over_n,
-    min_n = min_n,
-    min_n_per_variable = min_n_per_variable,
-    max_p_over_n = max_p_over_n,
-    allow_high_dim = allow_high_dim)
+  invisible(TRUE)
 }
 
-.dsvert_cluster_min_size <- function() {
-  as_single_int <- function(value, default) {
-    out <- suppressWarnings(as.integer(value[[1L]]))
-    if (length(out) != 1L || is.na(out)) default else out
+.dsvert_guard_matrix_release <- function(n_obs, p, what = "model") {
+  settings <- .dsvert_disclosure_settings()
+  .dsvert_guard_subset(n_obs, settings)
+  if (!is.numeric(p) || length(p) != 1L || !is.finite(p) ||
+      p < 1 || p != floor(p)) stop("Invalid model parameter count", call. = FALSE)
+  if (p > settings$nfilter.glm * n_obs) {
+    stop("ERROR: Model has too many parameters, there is a possible risk of disclosure - please simplify model",
+         call. = FALSE)
   }
-  privacy_min <- as_single_int(
-    getOption("datashield.privacyLevel", 5L), 5L)
-  cluster_min <- as_single_int(
-    getOption("dsvert.min_cluster_size", privacy_min), privacy_min)
-  # Hard floor of 3: per-cluster aggregates (sum, sum-of-squares, ...) on a
-  # size-2 cluster form a determined system that inverts to both members'
-  # values. Requiring >= 3 keeps the released aggregates underdetermined
-  # regardless of a lowered datashield.privacyLevel.
-  max(3L, privacy_min, cluster_min)
+  invisible(settings)
 }
 
-.dsvert_guard_cluster_sizes <- function(sizes,
-                                        what = "per-cluster aggregate") {
-  sizes <- as.integer(sizes)
-  if (length(sizes) == 0L || anyNA(sizes) || any(sizes < 0L)) {
-    stop("invalid cluster sizes for ", what, call. = FALSE)
+# Called locally after applying the common inclusion mask, before sharing.
+# n_parameters must be derived from the complete peer-authenticated expanded
+# design. It must not be an analyst assertion or this owner's column count.
+.dsvert_guard_model <- function(data, n_parameters, response = NULL,
+                                keep = rep(TRUE, nrow(data))) {
+  if (!is.data.frame(data) || !is.logical(keep) || length(keep) != nrow(data) ||
+      anyNA(keep) || (!is.null(response) &&
+        (!is.character(response) || anyNA(response) ||
+         !all(response %in% names(data))))) {
+    stop("Invalid local model admission", call. = FALSE)
   }
-  min_size <- .dsvert_cluster_min_size()
-  if (min_size > 1L && any(sizes > 0L & sizes < min_size)) {
-    stop(
-      "cluster size below datashield.privacyLevel/dsvert.min_cluster_size ",
-      "for ", what, " (min ", min_size, ")",
-      call. = FALSE)
+  settings <- .dsvert_guard_matrix_release(sum(keep), n_parameters)
+  for (name in names(data)) {
+    x <- data[[name]][keep]
+    if (anyNA(x)) stop("Incomplete model data; align complete cases before fitting", call. = FALSE)
+    categorical <- is.factor(x) || is.character(x) || is.logical(x)
+    if (is.numeric(x) && any(!is.finite(x))) stop("Non-finite model data", call. = FALSE)
+    if (categorical || length(unique(x)) == 2L) {
+      counts <- table(x)
+      if (any(counts > 0 & counts < settings$nfilter.tab)) {
+        label <- if (name %in% response) "y vector" else "at least one column in X matrix"
+        stop("ERROR: ", label,
+             " has a category less than filter threshold for table cell size",
+             call. = FALSE)
+      }
+    }
   }
-  invisible(min_size)
+  invisible(TRUE)
 }
 
-# Minimum number of per-observation contributions a released share-sum is
-# permitted to fold together. Additive share-sums are revealed by combining
-# both parties' outputs; a sum over a single observation IS that observation's
-# plaintext value, so any slice/reshape that drives the aggregation size to
-# one lets a caller isolate an individual record. The slicing primitives
-# (single-column extraction, strided per-index sum) determine this granularity:
-# extraction retains `n` rows and a strided sum folds `n_obs` rows per output
-# index. Requiring both to meet the per-cluster underdetermination floor keeps
-# every released aggregate spanning enough records that no single contribution
-# is recoverable. Legitimate gradient/moment/bin sums always slice the full
-# aligned sample, so they clear the floor; a degenerate one-observation slice
-# does not.
+.dsvert_cluster_min_size <- function() .dsvert_disclosure_settings()$nfilter.subset
+.dsvert_guard_cluster_sizes <- function(sizes, what = "per-cluster aggregate") {
+  if (!is.numeric(sizes) || !length(sizes) || any(!is.finite(sizes)) ||
+      any(sizes < 0 | sizes != floor(sizes))) stop("Invalid cluster sizes", call. = FALSE)
+  for (n in sizes[sizes > 0]) .dsvert_guard_subset(n)
+  invisible(.dsvert_cluster_min_size())
+}
 .dsvert_guard_min_agg_count <- function(count, what = "share-sum aggregate") {
-  count <- suppressWarnings(as.integer(count))
-  if (length(count) != 1L || is.na(count) || count < 0L) {
-    stop("invalid aggregation size for ", what, call. = FALSE)
-  }
-  min_n <- .dsvert_cluster_min_size()
-  if (count < min_n) {
-    stop("aggregation size ", count, " below the minimum releasable ",
-         "aggregation floor for ", what, " (min ", min_n,
-         "; single-observation isolation guard)", call. = FALSE)
-  }
-  invisible(min_n)
+  .dsvert_guard_subset(count)
+  invisible(.dsvert_cluster_min_size())
 }

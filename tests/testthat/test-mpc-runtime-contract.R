@@ -189,8 +189,8 @@ test_that("the current compiled runtime satisfies a deterministic contract", {
   expect_error(
     .dsvert_mpc_validate_runtime_manifest(old_manifest),
     "unsupported manifest schema or API version")
-  expect_identical(manifest$runtime_version, "1.4.0")
-  expect_identical(manifest$api_version, "1.2.0")
+  expect_identical(manifest$runtime_version, "1.4.2.9001")
+  expect_identical(manifest$api_version, "1.3.0")
   expect_true(manifest$capabilities$dp_noise_int64$available)
   expect_true(manifest$capabilities$exact_gc$available)
   frequency <- manifest$capabilities$joint_dp_frequency_backend_selection
@@ -208,7 +208,7 @@ test_that("the current compiled runtime satisfies a deterministic contract", {
     as.character(frequency$operations),
     c("public-data-free-certified-frequency-backend-selection-v1",
       "public-data-free-certified-frequency-backend-selection-v2"))
-  expect_identical(mpcVersion(), "1.4.0")
+  expect_identical(mpcVersion(), "1.4.2.9001")
   expect_true(mpcAvailable())
 })
 
@@ -220,9 +220,9 @@ test_that("release Makefile pins reproducible pure-Go flags", {
   expect_identical(package_description, .DSVERT_MPC_RUNTIME_VERSION)
   makefile <- paste(readLines(file.path(source_dir, "Makefile"), warn = FALSE),
                     collapse = "\n")
-  expect_match(makefile, "VERSION \\?= 1\\.4\\.0")
+  expect_match(makefile, "VERSION \\?= 1\\.4\\.2\\.9001")
   expect_match(
-    makefile, "override GO_VERSION_REQUIRED := go1\\.25\\.7")
+    makefile, "override GO_VERSION_REQUIRED := go1\\.26\\.4")
   expect_match(makefile, "deps: check-go-version", fixed = TRUE)
   expect_match(makefile, "go env GOVERSION", fixed = TRUE)
   expect_match(makefile, "CGO_ENABLED=0", fixed = TRUE)

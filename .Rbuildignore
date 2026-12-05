@@ -21,3 +21,5 @@
 ^\.claude/
 ^inst/cross-grid-v2/(?!admission_certificate\.json$)
 ^((STATUS|CHECKS|DECISIONS|BLOCKED|BENCH|DP_SELECTION|LAYER[123]|MATHEMATICS|NUMERIC_CERTIFICATE|SECURE_INTEGER)_V[12]\.(md|json))$
+
+^bench$

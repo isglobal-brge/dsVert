@@ -1,5 +1,5 @@
-.DSVERT_MPC_RUNTIME_VERSION <- "1.4.0"
-.DSVERT_MPC_API_VERSION <- "1.2.0"
+.DSVERT_MPC_RUNTIME_VERSION <- "1.4.2.9001"
+.DSVERT_MPC_API_VERSION <- "1.3.0"
 .DSVERT_MPC_RUNTIME_PROTOCOL <- "dsvert-mpc-runtime-v1"
 .DSVERT_MPC_RUNTIME_SCHEMA <- 1L
 .DSVERT_MPC_PACKAGED_PATHS <- c(
@@ -281,32 +281,6 @@
 #' Pipe-based I/O can cause R's C stack to overflow with large outputs.
 #' }
 #'
-#' Read dsVert disclosure control settings
-#'
-#' Reads nfilter options using the dsBase two-tier fallback pattern:
-#' first checks \code{getOption("nfilter.X")}, then falls back to
-#' \code{getOption("default.nfilter.X")}. This allows Opal administrators
-#' to override settings per DataSHIELD profile.
-#'
-#' @return Named list with nfilter.tab, nfilter.glm, nfilter.subset,
-#'   and datashield.privacyLevel.
-#' @keywords internal
-.dsvert_disclosure_settings <- function() {
-  .read_nfilter <- function(name, fallback_default) {
-    val <- getOption(name)
-    if (is.null(val)) val <- getOption(paste0("default.", name))
-    if (is.null(val)) val <- fallback_default
-    as.numeric(val)
-  }
-
-  list(
-    nfilter.tab     = .read_nfilter("nfilter.tab", 3),
-    nfilter.glm     = .read_nfilter("nfilter.glm", 0.33),
-    nfilter.subset  = .read_nfilter("nfilter.subset", 3),
-    privacyLevel    = as.numeric(getOption("datashield.privacyLevel", 5))
-  )
-}
-
 #' Check GLM disclosure controls (saturated model + binary variables)
 #'
 #' Checks two disclosure risks following dsBase glmDS1/glmDS2 pattern:
@@ -326,63 +300,16 @@
 #' @return TRUE if all checks pass, otherwise stops with error.
 #' @keywords internal
 .check_glm_disclosure <- function(X, y = NULL, p_total = NULL) {
-  settings <- .dsvert_disclosure_settings()
-  n <- nrow(X)
-  p <- if (!is.null(p_total)) p_total else ncol(X)
-
-  # Check 1: Model saturation (dsBase: p > nfilter.glm * N)
-  if (p > settings$nfilter.glm * n) {
-    stop(
-      "Disclosure control: model is oversaturated (too many parameters ",
-      "relative to sample size). With ", p, " total parameters and ",
-      "nfilter.glm = ", round(settings$nfilter.glm, 4), ", you need at least ",
-      ceiling(p / settings$nfilter.glm), " observations (have ", n, ").",
-      call. = FALSE
-    )
-  }
-
-  # Check 2: Binary variable small cells (dsBase: nfilter.tab)
-  .check_binary_cells <- function(vec, label) {
-    vals <- unique(vec[!is.na(vec)])
-    if (length(vals) == 2) {
-      tab <- table(vec[!is.na(vec)])
-      min_cell <- min(tab)
-      if (min_cell < settings$nfilter.tab) {
-        stop(
-          "Disclosure control: ", label, " is binary with one category ",
-          "having only ", min_cell, " observations (minimum: nfilter.tab = ",
-          settings$nfilter.tab, ").",
-          call. = FALSE
-        )
-      }
-    }
-  }
-
-  # Check y if provided
+  if (!is.matrix(X) || !is.numeric(X)) stop("Invalid local design matrix", call. = FALSE)
+  if (!is.null(y) && length(y) != nrow(X)) stop("Invalid local response", call. = FALSE)
+  frame <- as.data.frame(X)
+  response <- NULL
   if (!is.null(y)) {
-    .check_binary_cells(y, "response variable")
+    response <- make.unique(c(names(frame), ".dsvert_response"))[[ncol(frame) + 1L]]
+    frame[[response]] <- y
   }
-
-  # Check each X column. Internal columns owned by ds.vertLMM's
-  # cluster-mean GLS transform ("dsvertlmmint") encode only the
-  # vector (1 - lambda_i[cluster]) -- a deterministic function of
-  # the cluster-size vector n_i that is ALREADY disclosed to the
-  # DCF peer via the documented cluster-ID broadcast (see
-  # dsvertLMMBroadcastClusterIDsDS disclosure tier). Flagging it as
-  # a patient-level binary variable is a false positive; the
-  # apparent "two categories" just reflect which cluster size an
-  # observation falls in. We skip the binary check on these columns
-  # only. Suppression can be opted-out via
-  # `options(dsvert.skip_internal_binary_check = FALSE)`.
-  allow_internal <- isTRUE(getOption(
-    "dsvert.skip_internal_binary_check", TRUE))
-  internal_cols <- c("dsvertlmmint", "__dsvert_lmm_int")
-  cn <- colnames(X)
-  for (j in seq_len(ncol(X))) {
-    if (allow_internal && !is.null(cn) && cn[j] %in% internal_cols) next
-    .check_binary_cells(X[, j], paste0("predictor '", cn[j], "'"))
-  }
-
+  .dsvert_guard_model(frame, if (is.null(p_total)) ncol(X) else p_total,
+                      response = response)
   TRUE
 }
 

@@ -12,7 +12,9 @@ import (
 	"crypto/elliptic"
 	crand "crypto/rand"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/binary"
+	"encoding/json"
 	"fmt"
 
 	"github.com/markkurossi/mpc/ot"
@@ -656,18 +658,53 @@ func iknpSenderLabels(baseLabels []ot.Label, delta ot.Label, uMatrix []byte, n i
 }
 
 func iknpEncodeCiphertexts(c0, c1 []ot.Label) string {
-	wire := iknpCiphertextsWire{
-		Zero:  iknpEncodeLabels(c0),
-		One:   iknpEncodeLabels(c1),
-		Count: len(c0),
+	if len(c0) != len(c1) || len(c0) > (int(^uint(0)>>1)-16)/32 {
+		panic("invalid IKNP ciphertext shape")
 	}
-	return encodeJSONB64(wire)
+	// One Base64 layer at the text boundary. The previous nested JSON/Base64
+	// envelope expanded the same encrypted labels by a further factor 4/3.
+	raw := make([]byte, 16+32*len(c0))
+	copy(raw, "DSVOTC2\x00")
+	binary.LittleEndian.PutUint64(raw[8:16], uint64(len(c0)))
+	var label ot.LabelData
+	for i := range c0 {
+		c0[i].GetData(&label)
+		copy(raw[16+i*32:32+i*32], label[:])
+		c1[i].GetData(&label)
+		copy(raw[32+i*32:48+i*32], label[:])
+	}
+	return base64.StdEncoding.EncodeToString(raw)
 }
 
 func iknpDecodeCiphertexts(s string, expected int) ([]ot.Label, []ot.Label, error) {
+	raw, err := base64.StdEncoding.Strict().DecodeString(s)
+	if err != nil {
+		return nil, nil, fmt.Errorf("invalid IKNP ciphertext encoding")
+	}
+	if len(raw) >= 8 && string(raw[:8]) == "DSVOTC2\x00" {
+		if len(raw) < 16 || (len(raw)-16)%32 != 0 {
+			return nil, nil, fmt.Errorf("invalid IKNP ciphertext frame length")
+		}
+		count := (len(raw) - 16) / 32
+		if binary.LittleEndian.Uint64(raw[8:16]) != uint64(count) ||
+			(expected >= 0 && count != expected) {
+			return nil, nil, fmt.Errorf("IKNP ciphertext count mismatch")
+		}
+		c0, c1 := make([]ot.Label, count), make([]ot.Label, count)
+		for i := range c0 {
+			c0[i].SetBytes(raw[16+i*32 : 32+i*32])
+			c1[i].SetBytes(raw[32+i*32 : 48+i*32])
+		}
+		return c0, c1, nil
+	}
+	// Reading an existing in-flight frame does not change OT/KOS semantics.
+	// New frames are always v2, and all installed runtimes must be upgraded.
 	var wire iknpCiphertextsWire
-	if err := decodeJSONB64(s, &wire); err != nil {
+	if err := json.Unmarshal(raw, &wire); err != nil {
 		return nil, nil, err
+	}
+	if wire.Count < 0 {
+		return nil, nil, fmt.Errorf("negative IKNP ciphertext count")
 	}
 	if expected >= 0 && wire.Count != expected {
 		return nil, nil, fmt.Errorf("ciphertext count mismatch: got %d want %d", wire.Count, expected)
@@ -684,15 +721,14 @@ func iknpDecodeCiphertexts(s string, expected int) ([]ot.Label, []ot.Label, erro
 }
 
 func iknpPad(label ot.Label, index int, branch byte) ot.Label {
+	const prefix = "dsvert-iknp-v1"
 	var data ot.LabelData
-	h := sha256.New()
-	h.Write([]byte("dsvert-iknp-v1"))
-	h.Write(label.Bytes(&data))
-	var idx [8]byte
-	binary.LittleEndian.PutUint64(idx[:], uint64(index))
-	h.Write(idx[:])
-	h.Write([]byte{branch})
-	sum := h.Sum(nil)
+	var input [len(prefix) + 16 + 8 + 1]byte
+	copy(input[:len(prefix)], prefix)
+	copy(input[len(prefix):len(prefix)+16], label.Bytes(&data))
+	binary.LittleEndian.PutUint64(input[len(prefix)+16:len(prefix)+24], uint64(index))
+	input[len(input)-1] = branch
+	sum := sha256.Sum256(input[:])
 	var out ot.Label
 	out.SetBytes(sum[:16])
 	return out

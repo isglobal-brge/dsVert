@@ -11,8 +11,8 @@ func TestRuntimeCapabilitiesContract(t *testing.T) {
 	manifest := runtimeCapabilities()
 	if manifest.SchemaVersion != 1 ||
 		manifest.ProtocolVersion != "dsvert-mpc-runtime-v1" ||
-		manifest.APIVersion != "1.2.0" ||
-		manifest.RuntimeVersion != "1.4.0" ||
+		manifest.APIVersion != "1.3.0" ||
+		manifest.RuntimeVersion != "1.4.2.9001" ||
 		manifest.RuntimeVersion != runtimeVersion {
 		t.Fatalf("unexpected runtime manifest header: %+v", manifest)
 	}

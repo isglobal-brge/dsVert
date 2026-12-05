@@ -67,16 +67,6 @@
   configured
 }
 
-.dsvert_identity_seed_matches_configuration <- function(seed) {
-  configured <- .dsvert_configured_identity_seed()
-  if (!is.null(configured) && !identical(seed, configured)) {
-    stop(
-      "The configured identity seed conflicts with the persistent identity",
-      call. = FALSE)
-  }
-  invisible(TRUE)
-}
-
 .dsvert_secure_random_bytes <- function(n) {
   if (!is.numeric(n) || length(n) != 1L || is.na(n) || !is.finite(n) ||
       n < 1 || n != as.integer(n)) {

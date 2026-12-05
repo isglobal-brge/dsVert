@@ -2,7 +2,7 @@
 % Please edit documentation in R/beaverShareUtilsDS.R
 \name{k2GetStoredShareDS}
 \alias{k2GetStoredShareDS}
-\title{Return a stored FP share after a disclosure precheck has passed}
+\title{Return an aggregate share after its private count check}
 \usage{
 k2GetStoredShareDS(source_key, session_id = NULL)
 }
@@ -15,10 +15,8 @@ k2GetStoredShareDS(source_key, session_id = NULL)
 list(share_fp).
 }
 \description{
-Releases a raw additive share only from an allowlisted aggregate
-slot whose current content still carries the provenance stamp written by the
-aggregating producer (\code{k2StoreSumShareDS}). A per-observation share
-written under the allowlisted name by any other primitive does not match the
-stamp and is refused, so no per-observation value can be laundered out.
+Releases the complete contingency-count vector only after its
+private small-cell check authorizes the current content digest. An
+overwritten or unchecked vector is refused.
 }
 \keyword{internal}

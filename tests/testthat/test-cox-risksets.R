@@ -22,3 +22,14 @@ test_that("rare event categories are refused before risk-mask construction", {
   expect_null(.S(sid)$mask)
   expect_null(.S(sid)$response)
 })
+
+test_that("person-period expansion does not inflate rare-category counts", {
+  D <- data.frame(x = c(1, rep(0, 11)))
+  sid <- paste0("cox-expansion-", sample.int(1e8,1L))
+  ss <- .S(sid); ss$.hidden <- "private"
+  on.exit(.cleanup_session(sid),add=TRUE)
+  expect_error(dsvertCoxDiscreteExpandXDS("D","expanded",x_vars="x",J=20L,
+    session_id=sid),"filter threshold")
+  expect_false(exists("expanded",inherits=FALSE))
+  expect_null(.S(sid)$.hidden)
+})

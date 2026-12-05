@@ -170,9 +170,8 @@ dsvertCoxDiscreteShareMaskDS <- function(data_name, time_var, status_var,
 #'   shares between the outcome server and the DCF peer. The returned metadata
 #'   contains only guarded scalar dimensions; actual event times, event
 #'   indicators, patient order, and risk-set membership are kept local or
-#'   share-domain. Sparse tail event times whose at-risk count falls below the
-#'   disclosure floor are grouped into the last bin that meets it, so no released
-#'   time bin has a single-subject risk set and no event is dropped.
+#'   share-domain. The complete result is refused if any event-time risk set
+#'   contains fewer rows than the custodian disclosure threshold.
 #' @param data_name Character. Local data frame name on outcome server.
 #' @param time_var,status_var Character survival time and event columns.
 #' @param mask_output_key,y_output_key Session slots for this server's shares.
@@ -354,6 +353,9 @@ dsvertCoxDiscreteExpandXDS <- function(data_name, new_data_name,
     stop("x_vars not found: ", paste(missing_cols, collapse=","),
          call. = FALSE)
   n <- nrow(data)
+  # Admission uses distinct people; repeating a rare category across time
+  # intervals cannot turn it into a releasable covariate.
+  .dsvert_guard_model(data[x_vars], length(x_vars) + 1L)
 
   # Uniform expansion: each row repeats J times, in row-major order
   # (patient 1 bins 1..J, patient 2 bins 1..J, ...).

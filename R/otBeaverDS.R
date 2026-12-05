@@ -390,12 +390,20 @@ k2IknpReceiverExtendDS <- function(y_key, iknp_key, n, ring = 63L,
   y <- ss[[y_key]]
   if (is.null(y)) stop("Missing IKNP receiver operand key ", y_key,
                        call. = FALSE)
+  if (identical(y_key, ".__group_choices"))
+    .dsvert_group_sum_operand(ss,TRUE,iknp_key,y_key,n,ring)
+  if (identical(y_key, ".__ar1_choices"))
+    .dsvert_ar1_operand(ss,TRUE,iknp_key,y_key,n,ring)
   ring_tag <- if (ring == 127L) "ring127" else "ring63"
   res <- .callMpcTool("k2-iknp-receiver-extend", list(
     receiver_state = state, y = y, n = as.integer(n), ring = ring_tag,
     domain = iknp_key))
   ss[[.otb_key(iknp_key, "receiver_extend_state")]] <-
     res$receiver_extend_state
+  if (identical(y_key, ".__group_choices"))
+    ss$.group_sum_work$extension_digest <- .exact_gc_vecmul_value_digest(res$receiver_extend_state)
+  if (identical(y_key, ".__ar1_choices"))
+    ss$.__ar1_work$extension_digest <- .exact_gc_vecmul_value_digest(res$receiver_extend_state)
   u <- .otb_b64u(res$u_matrix)
   # KOS15/SoftSpoken consistency-check opener (see k2_iknp_kos.go); relayed to
   # the sender alongside the U matrix so no extra round is needed.
@@ -470,6 +478,14 @@ k2IknpSenderEncryptDS <- function(u_matrix = NULL, u_matrix_blob_key = NULL,
       ss, "k2IknpSenderEncryptDS", request)
     if (isTRUE(replay$hit)) return(replay$result)
   }
+  if (identical(output_key, ".__group_cross")) {
+    .dsvert_group_sum_operand(ss,FALSE,iknp_key,x_key,n,ring)
+    if (!is.null(u_matrix)) stop("Group sums require an authenticated OT transfer",call.=FALSE)
+  }
+  if (identical(output_key, ".__ar1_cross")) {
+    .dsvert_ar1_operand(ss,FALSE,iknp_key,x_key,n,ring)
+    if (!is.null(u_matrix)) stop("AR1 requires an authenticated OT transfer",call.=FALSE)
+  }
   if (is.null(u_matrix)) {
     u_matrix <- .dsvert_typed_blob_consume(
       ss, "blob.iknp.u-matrix.v1",
@@ -499,6 +515,10 @@ k2IknpSenderEncryptDS <- function(u_matrix = NULL, u_matrix_blob_key = NULL,
     x = x, n = as.integer(n), ring = ring_tag, domain = iknp_key,
     kos_check = kos_arg))
   ss[[output_key]] <- res$sender_share
+  if (identical(output_key, ".__group_cross"))
+    .dsvert_group_sum_product(ss,res$sender_share)
+  if (identical(output_key, ".__ar1_cross"))
+    .dsvert_ar1_product(ss,res$sender_share)
   cts <- .otb_b64u(res$ciphertexts)
   if (!is.null(ciphertexts_blob_key) && nzchar(ciphertexts_blob_key)) {
     .blob_put(ciphertexts_blob_key, cts, ss)
@@ -539,6 +559,18 @@ k2IknpReceiverDecryptDS <- function(ciphertexts = NULL,
   if (!is.null(ciphertexts_blob_key)) {
     stop("Legacy IKNP ciphertext blob keys are retired", call. = FALSE)
   }
+  if (identical(output_key, ".__group_cross")) {
+    .dsvert_group_sum_operand(ss,TRUE,iknp_key,".__group_choices",n,ring)
+    if (!is.null(ciphertexts) || !identical(ss$.group_sum_work$extension_digest,
+        .exact_gc_vecmul_value_digest(ss[[.otb_key(iknp_key,"receiver_extend_state")]])))
+      stop("Group sums require the prepared authenticated OT transfer",call.=FALSE)
+  }
+  if (identical(output_key, ".__ar1_cross")) {
+    .dsvert_ar1_operand(ss,TRUE,iknp_key,".__ar1_choices",n,ring)
+    if (!is.null(ciphertexts) || !identical(ss$.__ar1_work$extension_digest,
+        .exact_gc_vecmul_value_digest(ss[[.otb_key(iknp_key,"receiver_extend_state")]])))
+      stop("AR1 requires the prepared authenticated OT transfer",call.=FALSE)
+  }
   if (is.null(ciphertexts)) {
     ciphertexts <- .dsvert_typed_blob_consume(
       ss, "blob.iknp.ciphertexts.v1",
@@ -557,6 +589,10 @@ k2IknpReceiverDecryptDS <- function(ciphertexts = NULL,
     ciphertexts = .otb_b64(ciphertexts),
     n = as.integer(n), ring = ring_tag))
   ss[[output_key]] <- res$receiver_share
+  if (identical(output_key, ".__group_cross"))
+    .dsvert_group_sum_product(ss,res$receiver_share)
+  if (identical(output_key, ".__ar1_cross"))
+    .dsvert_ar1_product(ss,res$receiver_share)
   list(stored = TRUE, output_key = output_key)
 }
 

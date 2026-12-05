@@ -225,11 +225,9 @@ dsvertLMMVarianceComponentsDS <- function(data_name, y_var, cluster_col) {
 }
 
 #' @title Within-cluster X covariance from stored cluster IDs
-#' @description The cluster assignment vector is read from the active MPC
-#'   session after an encrypted
-#'   \code{dsvertClusterIDsBroadcastDS}/\code{dsvertClusterIDsReceiveDS}
-#'   exchange, so the analyst client does not receive row-level cluster
-#'   membership.
+#' @description The group custodian reads its local cluster assignment from
+#'   the active session. This method is available only on that custodian;
+#'   the computation peer holds shared indicators, not membership labels.
 #' @param data_name Aligned data frame name.
 #' @param x_vars Character vector of X column names on this server.
 #' @param session_id Active MPC session identifier.
@@ -243,8 +241,7 @@ dsvertLMMXCovarianceWithinStoredDS <- function(data_name, x_vars,
   ss <- .S(session_id)
   cid <- ss$dsvert_cluster_ids
   if (is.null(cid)) {
-    stop("cluster IDs missing; broadcast first via ",
-         "dsvertClusterIDsBroadcastDS / dsvertClusterIDsReceiveDS",
+    stop("Local cluster membership is unavailable on this custodian",
          call. = FALSE)
   }
   .validate_data_name(data_name)

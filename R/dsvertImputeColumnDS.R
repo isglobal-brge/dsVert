@@ -9,8 +9,8 @@
 #'   Fits a Bayesian ridge regression with an unpenalized intercept and
 #'   default hyperparameters \eqn{\alpha_0 = 1, \beta_0 = 1}, draws a
 #'   posterior sample \eqn{(\beta^*, \sigma^{2*})}, and imputes each
-#'   missing cell as \eqn{x_\ast^T \beta^* + \sigma^* \residual_draw},
-#'   \eqn{\residual_draw \sim N(0, 1)}.
+#'   missing cell as \eqn{x_\ast^T \beta^* + \sigma^* e},
+#'   \eqn{e \sim N(0, 1)}.
 #'   If the server that owns \code{impute_column} has no other complete
 #'   numeric predictors, the server uses a deterministic aggregate-only
 #'   fallback: the observed mean for numeric columns and the observed

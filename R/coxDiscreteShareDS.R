@@ -42,15 +42,12 @@
 #'   \code{m[1,1], m[1,2], ..., m[1,J], m[2,1], ...}).
 #' @param target_pk Character. NL's transport public key (base64url).
 #' @param session_id Character.
-#' @param debug Logical. If TRUE, include diagnostic plaintext fields in the
-#'   returned object; intended only for controlled local validation.
 #' @return List(sealed_m_blob = b64url, sealed_y_blob = b64url,
 #'   n_obs = integer, J = integer, n_pp = integer=J*n).
 dsvertCoxDiscreteShareMaskDS <- function(data_name, time_var, status_var,
                                           J, bin_breaks,
                                           mask_output_key, y_output_key,
-                                          target_pk, session_id,
-                                          debug = FALSE) {
+                                          target_pk, session_id) {
   if (is.null(session_id) || !nzchar(session_id))
     stop("session_id required", call. = FALSE)
   .validate_data_name(data_name)
@@ -82,9 +79,10 @@ dsvertCoxDiscreteShareMaskDS <- function(data_name, time_var, status_var,
   t_vec <- as.numeric(data[[time_var]])
   d_vec <- as.integer(data[[status_var]])
   n <- length(t_vec)
+  .dsvert_guard_model(data[c(time_var, status_var)], 2L, response = status_var)
   privacy_min <- .dsvert_disclosure_settings()$nfilter.tab
   if (is.numeric(privacy_min) && n < privacy_min)
-    stop("Insufficient observations (n=", n, ")", call. = FALSE)
+    stop("Insufficient observations for a protected aggregate", call. = FALSE)
 
   # Per-patient ending bin (1-indexed), capped to J.
   J_i <- as.integer(cut(t_vec, breaks = bin_breaks,
@@ -101,11 +99,8 @@ dsvertCoxDiscreteShareMaskDS <- function(data_name, time_var, status_var,
     risk_sets <- vapply(seq_len(J), function(j) sum(J_i >= j), integer(1L))
     small <- risk_sets > 0L & risk_sets < risk_min
     if (any(small)) {
-      stop("Cox discrete-time risk set below the disclosure floor in ",
-           sum(small), " bin(s) (min at-risk = ", min(risk_sets[risk_sets > 0L]),
-           " < ", risk_min, "); coarsen the tail bins so each at-risk count is ",
-           ">= the floor (a size-1 risk set reveals that subject's covariate ",
-           "through the Hessian).", call. = FALSE)
+      stop("Cox discrete-time risk sets do not satisfy the custodian disclosure threshold; coarsen the public bins.",
+           call. = FALSE)
     }
   }
 
@@ -152,15 +147,8 @@ dsvertCoxDiscreteShareMaskDS <- function(data_name, time_var, status_var,
     sealed_y_blob = base64_to_base64url(sealed_y$sealed),
     n_obs         = as.integer(n),
     J             = J,
-    n_pp          = as.integer(n) * J,
-    debug         = if (isTRUE(debug) && isTRUE(getOption("dsvert.allow_cox_debug", FALSE))) {
-      list(bin_breaks = bin_breaks,
-           J_i_counts = as.integer(tabulate(J_i, nbins = J)),
-           y_counts = as.integer(vapply(seq_len(J), function(j) {
-             sum(J_i == j & d_vec == 1L)
-           }, integer(1L))),
-           time_range = range(t_vec, na.rm = TRUE))
-    } else NULL
+    n_pp          = as.integer(n) * J
+
   )
 }
 
@@ -191,13 +179,11 @@ dsvertCoxDiscreteShareMaskDS <- function(data_name, time_var, status_var,
 #' @param target_pk DCF peer transport public key (base64url).
 #' @param session_id Active MPC session.
 #' @param max_event_times Optional public runtime guard.
-#' @param debug Logical. If TRUE, include local aggregate diagnostics.
 #' @return List with sealed mask/y blobs and scalar dimensions.
 dsvertCoxEventTimeShareMaskDS <- function(data_name, time_var, status_var,
                                            mask_output_key, y_output_key,
                                            target_pk, session_id,
-                                           max_event_times = NULL,
-                                           debug = FALSE) {
+                                           max_event_times = NULL) {
   if (is.null(session_id) || !nzchar(session_id))
     stop("session_id required", call. = FALSE)
   .validate_data_name(data_name)
@@ -213,9 +199,10 @@ dsvertCoxEventTimeShareMaskDS <- function(data_name, time_var, status_var,
   t_vec <- as.numeric(data[[time_var]])
   d_vec <- as.integer(data[[status_var]])
   n <- length(t_vec)
+  .dsvert_guard_model(data[c(time_var, status_var)], 2L, response = status_var)
   privacy_min <- .dsvert_disclosure_settings()$nfilter.tab
   if (is.numeric(privacy_min) && n < privacy_min)
-    stop("Insufficient observations (n=", n, ")", call. = FALSE)
+    stop("Insufficient observations for a protected aggregate", call. = FALSE)
   if (anyNA(t_vec) || anyNA(d_vec))
     stop("time/status contain missing values", call. = FALSE)
   if (any(!is.finite(t_vec)))
@@ -239,35 +226,15 @@ dsvertCoxEventTimeShareMaskDS <- function(data_name, time_var, status_var,
          call. = FALSE)
   }
 
-  # Server-authoritative risk-set disclosure guard. The per-iteration Hessian
-  # exposes at-risk covariate means per event-time bin, so a bin whose risk set
-  # is a single subject would reveal that subject's covariate. Risk sets shrink
-  # monotonically over event time, so group the sparse tail event times into the
-  # last bin that still meets the disclosure floor; every retained bin then has
-  # an at-risk count >= the floor, and no event is dropped (tail events fall into
-  # the final retained bin).
-  risk_min <- .dsvert_cluster_min_size()
-  if (risk_min > 1L) {
-    risk_sets <- vapply(event_times, function(tt) sum(t_vec >= tt), integer(1L))
-    keep <- which(risk_sets >= risk_min)
-    if (length(keep) < 1L)
-      stop("Cox event-time risk sets are all below the disclosure floor ",
-           "(max at-risk < ", risk_min, "); too few subjects to release.",
-           call. = FALSE)
-    last_bin <- max(keep)
-    if (last_bin < J) {
-      event_times <- event_times[seq_len(last_bin)]
-      J <- length(event_times)
-    }
-  }
+  # Exact event-time fitting must retain the original risk sets. Coarsening
+  # the tail would silently change the likelihood, so refuse the whole pass.
+  risk_sets <- vapply(event_times, function(tt) sum(t_vec >= tt), integer(1L))
+  .dsvert_guard_cluster_sizes(risk_sets)
 
   n_pp <- as.integer(n) * as.integer(J)
   m <- numeric(n_pp)
   y <- numeric(n_pp)
   event_index <- match(t_vec, event_times)
-  # An event occurring after the last retained bin is grouped into that bin.
-  tail_event <- d_vec == 1L & is.na(event_index)
-  if (any(tail_event)) event_index[tail_event] <- J
   for (i in seq_len(n)) {
     base <- (i - 1L) * J
     at_risk <- which(t_vec[i] >= event_times)
@@ -309,16 +276,8 @@ dsvertCoxEventTimeShareMaskDS <- function(data_name, time_var, status_var,
     J = as.integer(J),
     n_pp = n_pp,
     n_events = as.integer(sum(d_vec == 1L)),
-    n_event_times = as.integer(J),
-    debug = if (isTRUE(debug) && isTRUE(getOption("dsvert.allow_cox_debug", FALSE))) {
-      list(
-        event_counts = as.integer(tabulate(event_index[d_vec == 1L],
-                                           nbins = J)),
-        riskset_sizes = as.integer(vapply(event_times, function(tt) {
-          sum(t_vec >= tt)
-        }, integer(1L))),
-        time_range = range(t_vec, na.rm = TRUE))
-    } else NULL
+    n_event_times = as.integer(J)
+
   )
 }
 

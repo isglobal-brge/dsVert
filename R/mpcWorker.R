@@ -74,7 +74,15 @@
   if (length(response) != count) stop("Runtime response was truncated", call. = FALSE)
   value <- jsonlite::fromJSON(rawToChar(response), simplifyVector = simplify_output)
   request[] <- as.raw(0L); response[] <- as.raw(0L)
-  if (!is.list(value) || !is.null(value$error)) stop("Runtime command failed", call. = FALSE)
+  if (!is.list(value) || !is.null(value$error)) {
+    # This planner error depends only on the supplied public numeric bounds.
+    # Keep its classification identical across persistent and one-shot calls.
+    if (is.list(value) && identical(command, "exact-gc-plan-mul") &&
+        identical(value$error, "exact-gc multiplication planning failed")) {
+      stop("exact-gc multiplication planning failed", call. = FALSE)
+    }
+    stop("Runtime command failed", call. = FALSE)
+  }
   success <- TRUE
   value
 }

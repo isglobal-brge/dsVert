@@ -12,8 +12,7 @@ dsvertCoxEventTimeShareMaskDS(
   y_output_key,
   target_pk,
   session_id,
-  max_event_times = NULL,
-  debug = FALSE
+  max_event_times = NULL
 )
 }
 \arguments{
@@ -28,8 +27,6 @@ dsvertCoxEventTimeShareMaskDS(
 \item{session_id}{Active MPC session.}
 
 \item{max_event_times}{Optional public runtime guard.}
-
-\item{debug}{Logical. If TRUE, include local aggregate diagnostics.}
 }
 \value{
 List with sealed mask/y blobs and scalar dimensions.

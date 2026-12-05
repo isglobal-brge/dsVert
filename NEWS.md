@@ -1,3 +1,26 @@
+# dsVert 1.4.2.9001 (development; migration incomplete)
+
+- Replace allocating Ring127 multiplication/conversion with bit-identical
+  fixed-width arithmetic. Add independent big-integer and rounding-boundary tests.
+- Use versioned binary IKNP ciphertext framing. Runtime API is now 1.3.0;
+  upgrade all peer runtimes together. The decoder accepts existing ciphertext
+  frames; the new encoder requires the new runtime on the receiving peer.
+- Accelerate the unchanged KOS field check with feature-detected PCLMULQDQ and
+  a portable fallback; remove per-hash allocations without changing transcripts.
+- Central model guards now use dsBase's `nfilter.glm=0.33`, `nfilter.tab=3`,
+  and `nfilter.subset=3` defaults and their `default.nfilter.*` fallbacks.
+  Remove diagnostic/high-dimensional and reserved-binary-column bypasses from
+  these guards. Joint authenticated model-plan integration remains pending.
+- Add an internal final-result schema, primitive benchmark/profile runners and
+  reference tests. These do not implement a public final-only model fit.
+- Pin release builds to Go 1.26.4 and update package/runtime version agreement.
+
+Migration status: the intended major release will delete DP policies, ledgers,
+capsules, grids, bounds, samplers and epsilon/delta APIs. Those removals and the
+replacement exact fitting protocol are **not implemented in this development
+version**. Existing route quarantine remains necessary. See the benchmark README
+for measured scope; no full-family MPC speed or parity claim is made.
+
 # dsVert 1.4.2
 
 * Coordinate the client cross-owner correlation/PCA release using the existing

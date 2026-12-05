@@ -1,5 +1,14 @@
 # dsVert - DataSHIELD Server Package for Vertically Partitioned Data
 
+> **Development branch 1.4.2.9001:** this branch contains exact-arithmetic,
+> transport and disclosure-control groundwork. The planned migration removes
+> DP and admits only final model results at dsBase's disclosure level. That
+> migration is **not complete**: the DP APIs are still present and general
+> exact vertical fits are not available. Do not treat this branch as a 2.0 release.
+> Reproducible measurements and their limitations are in
+> [bench/exact-fast](bench/exact-fast/README.md).
+
+
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Version](https://img.shields.io/badge/version-1.4.1-blue.svg)](NEWS.md)
 

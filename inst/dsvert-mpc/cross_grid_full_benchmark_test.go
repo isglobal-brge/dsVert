@@ -188,7 +188,8 @@ func crossGridFullMeasurement(t *testing.T, family string, n, predictors, m, wor
 				left, right, bytes := crossGridKernelProtocolTest(t, job.kernel, x, label)
 				size := len(job.kernel.plan.Beta)
 				if left[size].Bit(0) == right[size].Bit(0) {
-					t.Fatal("whole-workload alignment rejected")
+					t.Error("whole-workload alignment rejected")
+					return
 				}
 				expected := crossGridKernelOracle(t, job.kernel.plan, x)
 				mu.Lock()

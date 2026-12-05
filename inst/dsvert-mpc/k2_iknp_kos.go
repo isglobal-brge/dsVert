@@ -46,26 +46,20 @@ const gfReducePoly = 0x87 // x^7 + x^2 + x + 1
 
 func gfAdd(a, b gfElem) gfElem { return gfElem{a.lo ^ b.lo, a.hi ^ b.hi} }
 
-// gfMul multiplies two GF(2^128) elements (shift-and-add, MSB reduction).
-func gfMul(a, b gfElem) gfElem {
+// gfMulPortable is the fixed-work fallback for GF(2^128) multiplication.
+// Unlike the old shift-and-add loop, no branch depends on either operand.
+func gfMulPortable(a, b gfElem) gfElem {
 	var z gfElem
 	v := a
-	for i := 0; i < 128; i++ {
-		var bit uint64
-		if i < 64 {
-			bit = (b.lo >> uint(i)) & 1
-		} else {
-			bit = (b.hi >> uint(i-64)) & 1
-		}
-		if bit == 1 {
-			z.lo ^= v.lo
-			z.hi ^= v.hi
-		}
-		carry := v.hi >> 63
-		v.hi = (v.hi << 1) | (v.lo >> 63)
-		v.lo = v.lo << 1
-		if carry == 1 {
-			v.lo ^= gfReducePoly
+	for _, word := range [2]uint64{b.lo, b.hi} {
+		for i := 0; i < 64; i++ {
+			mask := uint64(0) - (word & 1)
+			z.lo ^= v.lo & mask
+			z.hi ^= v.hi & mask
+			carry := uint64(0) - (v.hi >> 63)
+			v.hi = (v.hi << 1) | (v.lo >> 63)
+			v.lo = (v.lo << 1) ^ (gfReducePoly & carry)
+			word >>= 1
 		}
 	}
 	return z
@@ -127,12 +121,10 @@ func iknpKOSSeed(uMatrix []byte, n int, ring, domain string) [32]byte {
 
 // iknpKOSChi expands the seed into per-row challenge weights chi_i in GF(2^128).
 func iknpKOSChi(seed [32]byte, i int) gfElem {
-	h := sha256.New()
-	h.Write(seed[:])
-	var ib [8]byte
-	binary.LittleEndian.PutUint64(ib[:], uint64(i))
-	h.Write(ib[:])
-	sum := h.Sum(nil)
+	var input [40]byte
+	copy(input[:32], seed[:])
+	binary.LittleEndian.PutUint64(input[32:], uint64(i))
+	sum := sha256.Sum256(input[:])
 	return gfElem{
 		lo: binary.LittleEndian.Uint64(sum[0:8]),
 		hi: binary.LittleEndian.Uint64(sum[8:16]),

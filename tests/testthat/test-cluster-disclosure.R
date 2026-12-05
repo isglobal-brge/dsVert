@@ -1,8 +1,7 @@
 library(testthat)
 
 with_cluster_privacy <- function(code) {
-  old <- options(datashield.privacyLevel = 5L,
-                 dsvert.min_cluster_size = 2L)
+  old <- options(nfilter.subset = 3L)
   on.exit(options(old), add = TRUE)
   force(code)
 }
@@ -20,7 +19,7 @@ test_that("cluster-size aggregates fail closed for small clusters", {
     D <- data.frame(cluster = c(1L, 1L, rep(2L, 5L)))
     expect_error(
       dsVert:::dsvertClusterSizesDS("D", "cluster"),
-      "cluster size below datashield\\.privacyLevel")
+      "nfilter\\.subset")
   })
 })
 
@@ -34,7 +33,7 @@ test_that("per-cluster residual aggregates fail closed for small clusters", {
       dsVert:::dsvertClusterResidualsDS(
         "D", y_var = "y", x_names = "x", betahat = 0.1,
         intercept = 0, cluster_col = "cluster"),
-      "cluster size below datashield\\.privacyLevel")
+      "nfilter\\.subset")
   })
 })
 
@@ -46,7 +45,7 @@ test_that("per-cluster random-effects designs fail closed for small clusters", {
     expect_error(
       dsVert:::dsvertClusterZtZDS(
         "D", cluster_col = "cluster", slope_columns = "x"),
-      "cluster size below datashield\\.privacyLevel")
+      "nfilter\\.subset")
   })
 })
 
@@ -58,7 +57,7 @@ test_that("LMM variance-component aggregates fail closed for small clusters", {
     expect_error(
       dsVert:::dsvertLMMVarianceComponentsDS(
         "D", y_var = "y", cluster_col = "cluster"),
-      "cluster size below datashield\\.privacyLevel")
+      "nfilter\\.subset")
   })
 })
 
@@ -70,7 +69,7 @@ test_that("per-cluster share sums fail before MPC work for small clusters", {
     expect_error(
       dsVert:::dsvertPerClusterSumShareDS(
         share_key = "dummy_share", session_id = s$sid),
-      "cluster size below datashield\\.privacyLevel")
+      "nfilter\\.subset")
   })
 })
 
@@ -82,20 +81,20 @@ test_that("active LMM per-cluster shares fail closed for small clusters", {
     expect_error(
       dsVert:::dsvertLMMPerClusterSumDS(
         share_key = "dummy_r2", session_id = s$sid),
-      "cluster size below datashield\\.privacyLevel")
+      "nfilter\\.subset")
   })
 })
 
 test_that("cluster aggregates still pass when all clusters meet threshold", {
   with_cluster_privacy({
     D <- data.frame(
-      y = seq_len(10),
-      x = seq_len(10) / 10,
-      cluster = rep(1:2, each = 5L))
+      y = seq_len(6),
+      x = seq_len(6) / 10,
+      cluster = rep(1:2, each = 3L))
     sizes <- dsVert:::dsvertClusterSizesDS("D", "cluster")
-    expect_equal(sizes$sizes, c(5L, 5L))
+    expect_equal(sizes$sizes, c(3L, 3L))
     vc <- dsVert:::dsvertLMMVarianceComponentsDS(
       "D", y_var = "y", cluster_col = "cluster")
-    expect_equal(vc$n_per_cluster, c(5L, 5L))
+    expect_equal(vc$n_per_cluster, c(3L, 3L))
   })
 })

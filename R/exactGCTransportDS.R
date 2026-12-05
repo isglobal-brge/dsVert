@@ -2231,21 +2231,6 @@
     })
 }
 
-.exact_gc_status_impl <- function(ss, session_id, operation_id) {
-    session_id <- .dsvert_relay_validate_session_id(session_id)
-    state <- .exact_gc_operation_state(ss, operation_id)
-    if (!identical(state$session_id, session_id)) {
-        stop("Exact-gc session mismatch.", call. = FALSE)
-    }
-    if (identical(state$status, "running")) {
-        .exact_gc_with_lock(state, {
-            .exact_gc_refresh(ss, state)
-            .exact_gc_expire_if_idle(ss, state)
-        })
-    }
-    .exact_gc_public_liveness(state)
-}
-
 
 
 

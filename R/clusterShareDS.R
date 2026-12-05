@@ -109,7 +109,8 @@ dsvertGEEAR1OrderReceiveDS <- function(n, n_clusters, n_pairs, max_lag,
 # supplies one-hot selectors as private integer operands; the peer supplies
 # its share vector. IKNP returns fresh additive product shares to both peers.
 dsvertGEEAR1TransformShareDS <- function(source_key, output_key, transform,
-    start = 1L, count = 1L, session_id = NULL, frac_bits = 20L, ring = 63L) {
+    start = 1L, count = 1L, session_id = NULL, frac_bits = 20L, ring = 63L,
+    operation_id) {
   ss <- .S(session_id); n <- ss$dsvert_gee_ar1_n
   transform <- match.arg(transform, c("lead", "lag", "nonlast", "nonfirst", "interior"))
   ring <- as.integer(ring)
@@ -118,14 +119,27 @@ dsvertGEEAR1TransformShareDS <- function(source_key, output_key, transform,
       !is.character(output_key) || length(output_key) != 1L ||
       !nzchar(source_key) || !nzchar(output_key)) stop("Invalid AR1 transformation", call. = FALSE)
   if (identical(source_key, output_key)) stop("AR1 destination must differ from its source", call. = FALSE)
+  source_key <- .exact_gc_vecmul_validate_slot(source_key, "AR1 source")
+  output_key <- .exact_gc_vecmul_validate_slot(output_key, "AR1 destination")
+  operation_id <- .dsvert_typed_blob_storage_name(operation_id, "AR1 operation")
   shape <- c(start,count)
+  block <- max(1L, min(16L, floor(65536 / n)))
   if (length(shape) != 2L || anyNA(shape) || any(!is.finite(shape)) ||
       any(shape != floor(shape)) || start < 1 || count < 1 ||
-      start + count - 1 > n || count > 16L || count*n > 65536L)
+      start + count - 1 > n || count*n > 65536L ||
+      (start - 1L) %% block || count != min(block, n - start + 1L))
     stop("Invalid AR1 block dimensions", call. = FALSE)
   bytes <- if (ring == 127L) 16L else 8L
-  source <- .dsvert_ar1_decode_share(ss[[source_key]])
-  if (length(source) != n*bytes) stop("Invalid AR1 source share", call. = FALSE)
+  source <- .exact_gc_validate_residue_records(ss[[source_key]], ring, n, "AR1 source")
+  binding <- list(source_key = source_key, output_key = output_key,
+    transform = transform, n = n, ring = ring,
+    source_digest = .exact_gc_vecmul_value_digest(ss[[source_key]]),
+    destination_digest = .exact_gc_vecmul_value_digest(ss[[output_key]]))
+  batch <- ss$.ar1_transform_batch
+  if (is.null(batch) && start == 1L) batch <- list(binding = binding, bytes = raw())
+  if (is.null(batch) || !identical(binding, batch$binding) ||
+      length(batch$bytes) != (start - 1L) * bytes)
+    stop("The AR1 snapshot or order changed", call. = FALSE)
   local <- raw(count*bytes)
   if (isTRUE(ss$dsvert_gee_ar1_owner)) {
     next_index <- ss$dsvert_gee_ar1_next_index
@@ -148,19 +162,34 @@ dsvertGEEAR1TransformShareDS <- function(source_key, output_key, transform,
   } else {
     ss$.__ar1_inputs <- jsonlite::base64_enc(rep(source,count))
   }
+  owner <- isTRUE(ss$dsvert_gee_ar1_owner)
+  ss$.ar1_transform_batch <- batch
   ss$.__ar1_work <- list(n=n,start=start,count=count,ring=ring,
+    binding=binding,operation=operation_id,owner=owner,
+    operand_digest=.exact_gc_vecmul_value_digest(ss[[
+      if (owner) ".__ar1_choices" else ".__ar1_inputs"]]),
     output_key=output_key,local=jsonlite::base64_enc(local))
-  if (start == 1L) ss[[output_key]] <- jsonlite::base64_enc(raw(n*bytes))
   list(stored=TRUE,n=n,count=count)
 }
 
 # Commit only secret shares. No transformed row or selector is released.
 dsvertGEEAR1TransformCommitDS <- function(session_id = NULL) {
   ss <- .S(session_id); w <- ss$.__ar1_work
-  if (!is.list(w)) stop("AR1 block was not prepared", call. = FALSE)
+  batch <- ss$.ar1_transform_batch
+  if (!is.list(w) || !is.list(batch) || !identical(batch$binding,w$binding))
+    stop("AR1 block was not prepared", call. = FALSE)
+  if (!isTRUE(w$complete) || !identical(w$output_digest,
+      .exact_gc_vecmul_value_digest(ss$.__ar1_cross)))
+    stop("The AR1 product is not authenticated", call. = FALSE)
   bytes <- if (w$ring == 127L) 16L else 8L
-  cross <- .dsvert_ar1_decode_share(ss$.__ar1_cross)
-  if (length(cross) != w$n*w$count*bytes) stop("Invalid AR1 product shares", call. = FALSE)
+  if (length(batch$bytes) != (w$start-1L)*bytes ||
+      !identical(w$binding$source_digest,
+        .exact_gc_vecmul_value_digest(ss[[w$binding$source_key]])) ||
+      !identical(w$binding$destination_digest,
+        .exact_gc_vecmul_value_digest(ss[[w$output_key]])))
+    stop("The AR1 snapshot changed before commit", call. = FALSE)
+  cross <- .exact_gc_validate_residue_records(ss$.__ar1_cross,w$ring,
+    w$n*w$count,"AR1 products")
   sums <- lapply(seq_len(w$count), function(j) {
     chunk <- cross[((j-1L)*w$n*bytes+1L):(j*w$n*bytes)]
     value <- .callMpcTool("k2-fp-sum",list(fp_data=jsonlite::base64_enc(chunk),ring=paste0("ring",w$ring)))$sum_fp
@@ -168,12 +197,33 @@ dsvertGEEAR1TransformCommitDS <- function(session_id = NULL) {
   })
   block <- .callMpcTool("k2-fp-add",list(a=jsonlite::base64_enc(do.call(c,sums)),
     b=w$local,ring=paste0("ring",w$ring)))$result
-  result <- .dsvert_ar1_decode_share(ss[[w$output_key]])
-  if (length(result) != w$n*bytes) stop("Invalid AR1 destination share", call. = FALSE)
-  result[((w$start-1L)*bytes+1L):((w$start+w$count-1L)*bytes)] <- .dsvert_ar1_decode_share(block)
-  ss[[w$output_key]] <- jsonlite::base64_enc(result)
+  batch$bytes <- c(batch$bytes,.dsvert_ar1_decode_share(block))
+  complete <- w$start+w$count-1L == w$n
+  if (complete) {
+    ss[[w$output_key]] <- gsub("[\r\n]", "", jsonlite::base64_enc(batch$bytes))
+    ss$.ar1_transform_batch <- NULL
+  } else ss$.ar1_transform_batch <- batch
   ss$.__ar1_work <- ss$.__ar1_inputs <- ss$.__ar1_choices <- ss$.__ar1_cross <- NULL
-  list(stored=TRUE)
+  list(stored=TRUE,complete=complete)
+}
+
+.dsvert_ar1_operand <- function(ss, owner, operation, key, n, ring) {
+  work <- ss$.__ar1_work
+  expected <- if (owner) ".__ar1_choices" else ".__ar1_inputs"
+  if (!is.list(work) || !identical(work$owner,owner) ||
+      !identical(work$operation,operation) || !identical(key,expected) ||
+      n != work$n*work$count || ring != work$ring ||
+      !identical(work$operand_digest,.exact_gc_vecmul_value_digest(ss[[key]])))
+    stop("The AR1 OT operand changed",call.=FALSE)
+  invisible(TRUE)
+}
+
+.dsvert_ar1_product <- function(ss, value) {
+  work <- ss$.__ar1_work
+  work$output_digest <- .exact_gc_vecmul_value_digest(value)
+  work$complete <- TRUE
+  ss$.__ar1_work <- work
+  invisible(NULL)
 }
 
 #' @title Per-cluster FP sum of a shared vector

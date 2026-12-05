@@ -13,6 +13,10 @@ runtime_name=dsvert-mpc
 if test "$runtime_os" = windows; then runtime_name=dsvert-mpc.exe; fi
 runtime_relative="$runtime_os-$runtime_arch/$runtime_name"
 runtime_output="$runtime_root/inst/bin/$runtime_relative"
+# A direct installation from a working tree must not retain older platform
+# executables. Only the runtime compiled from this source may be installed.
+rm -rf "$runtime_root/inst/bin"
+rm -f "$runtime_root/inst/dsvert-mpc/dsvert-mpc" "$runtime_root/inst/dsvert-mpc/dsvert-mpc.exe"
 mkdir -p "$(dirname -- "$runtime_output")"
 cd "$runtime_root/inst/dsvert-mpc"
 CGO_ENABLED=0 "$runtime_go" build -trimpath -ldflags='-s -w' -o "$runtime_output" .

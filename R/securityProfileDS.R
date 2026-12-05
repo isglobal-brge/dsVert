@@ -1,11 +1,6 @@
 
-.DSVERT_RELEASE_MODE <- "disclosure_safe"
 .DSVERT_REMOTE_SURFACE_ID <- "dsvert"
 .DSVERT_REMOTE_SURFACE_CONTRACT <- "dsvert-disclosure-safe-v1"
-.DSVERT_REMOTE_SURFACE_ATTESTATION_OPTION <-
-  "dsvert.remote_surface_attestation"
-.DSVERT_REMOTE_SURFACE_ATTESTATION_ENV <-
-  "DSVERT_REMOTE_SURFACE_ATTESTATION"
 .dsvert_service_bootstrap_state <- new.env(parent = emptyenv())
 
 .dsvert_ensure_service_state <- function() {
@@ -29,10 +24,6 @@
   invisible(NULL)
 }
 
-.dsvert_release_mode <- function() {
-  .DSVERT_RELEASE_MODE
-}
-
 .dsvert_security_gate_state <- new.env(parent = emptyenv())
 
 .dsvert_remote_function_registry <- function(refresh = FALSE) {
@@ -53,18 +44,6 @@
   names(functions) <- candidates[keep]
   .dsvert_security_gate_state$remote_functions <- functions
   functions
-}
-
-.dsvert_active_remote_methods <- function() {
-  registry <- .dsvert_remote_function_registry()
-  if (!length(registry)) return(character())
-  active <- rev(lapply(seq_len(sys.nframe()), sys.function))
-  for (fun in active) {
-    matched <- names(registry)[vapply(
-      registry, identical, logical(1L), fun)]
-    if (length(matched)) return(matched)
-  }
-  character()
 }
 
 .dsvert_disclosure_safe_remote_methods <- character()
@@ -164,50 +143,6 @@
     "dsvert-custodian-surface-attestation-v1:",
     .DSVERT_REMOTE_SURFACE_CONTRACT, ":",
     digest::digest(canonical, algo = "sha256", serialize = FALSE))
-}
-
-.dsvert_remote_surface_attestation_status <- function() {
-  expected <- tryCatch(
-    .dsvert_remote_surface_attestation_expected(),
-    error = function(error) error)
-  option_value <- getOption(
-    .DSVERT_REMOTE_SURFACE_ATTESTATION_OPTION, default = NULL)
-  environment_value <- Sys.getenv(
-    .DSVERT_REMOTE_SURFACE_ATTESTATION_ENV, unset = NA_character_)
-  option_present <- !is.null(option_value)
-  environment_present <- !is.na(environment_value) &&
-    nzchar(environment_value)
-  scalar <- function(value) {
-    is.character(value) && length(value) == 1L && !is.na(value) &&
-      grepl(
-        paste0(
-          "^dsvert-custodian-surface-attestation-v1:",
-          .DSVERT_REMOTE_SURFACE_CONTRACT, ":[0-9a-f]{64}$"),
-        value)
-  }
-  configured_valid <- (!option_present || scalar(option_value)) &&
-    (!environment_present || scalar(environment_value))
-  configured <- c(
-    if (option_present) option_value else character(),
-    if (environment_present) environment_value else character())
-  conflicting <- configured_valid && length(unique(configured)) > 1L
-  attested <- !inherits(expected, "error") && configured_valid &&
-    length(configured) > 0L && !conflicting &&
-    identical(configured[[1L]], expected)
-  state <- if (inherits(expected, "error")) {
-    "server_contract_unavailable"
-  } else if (!configured_valid) {
-    "invalid_custodian_attestation"
-  } else if (!length(configured)) {
-    "missing_custodian_attestation"
-  } else if (conflicting) {
-    "conflicting_custodian_attestation"
-  } else if (!attested) {
-    "mismatched_custodian_attestation"
-  } else {
-    "verified_custodian_attestation"
-  }
-  list(attested = attested, state = state)
 }
 
 .dsvert_guard_remote_entrypoints <- function(namespace, description_path) {

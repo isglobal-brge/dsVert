@@ -55,6 +55,7 @@ dsvertGroupDesignShareDS <- function(data_name, cluster_col, z_columns = NULL,
   metadata <- list(sizes = unname(sizes), n = nrow(data), q = q, ring = ring,
     keys = keys)
   ss$group_design <- metadata
+  ss$.group_design_rows <- unname(groups)
   payload <- jsonlite::base64_enc(charToRaw(jsonlite::toJSON(
     list(metadata = metadata, shares = peer_shares), auto_unbox = TRUE, digits = NA)))
   sealed <- .callMpcTool("transport-encrypt", list(data = payload,
@@ -96,6 +97,7 @@ dsvertGroupDesignReceiveDS <- function(session_id) {
     ss[[key]] <- value
   }
   ss$group_design <- list(sizes = sizes, n = n, q = q, ring = ring)
+  ss$.group_design_rows <- NULL
   list(stored = TRUE, n_clusters = length(sizes))
 }
 

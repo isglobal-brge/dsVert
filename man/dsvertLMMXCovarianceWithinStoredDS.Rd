@@ -18,9 +18,7 @@ list(SX2_within = matrix p x p, df_within = integer scalar,
 p = ncol, x_vars = character).
 }
 \description{
-The cluster assignment vector is read from the active MPC
-session after an encrypted
-\code{dsvertClusterIDsBroadcastDS}/\code{dsvertClusterIDsReceiveDS}
-exchange, so the analyst client does not receive row-level cluster
-membership.
+The group custodian reads its local cluster assignment from
+the active session. This method is available only on that custodian;
+the computation peer holds shared indicators, not membership labels.
 }

@@ -164,18 +164,6 @@
   manifest
 }
 
-.dsvert_mpc_exact_gc_supports_core_operation <- function(operation) {
-  operation <- as.character(operation)
-  if (length(operation) != 1L || is.na(operation) ||
-      !nzchar(operation)) {
-    return(FALSE)
-  }
-  manifest <- .dsvert_mpc_runtime_manifest()
-  identical(manifest$capabilities$exact_gc$available, TRUE) &&
-    operation %in% as.character(
-      manifest$capabilities$exact_gc$core_operations)
-}
-
 .dsvert_mpc_require_compatible_binary <- function(bin_path) {
   identity <- .dsvert_mpc_binary_identity(bin_path)
   cached <- .dsvert_mpc_cached_manifest(identity)

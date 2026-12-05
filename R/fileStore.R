@@ -406,36 +406,6 @@
   result
 }
 
-#' Delete all blobs (memory + disk)
-#' @param ss Session environment
-#' @keywords internal
-.blob_nuke <- function(ss) {
-  ss$blobs <- NULL
-  ss$blob_chunks <- NULL
-  ss$blob_chunk_receipts <- NULL
-  ss$.typed_blob_destinations <- NULL
-  ss$.typed_blob_transfers <- NULL
-  ss$.typed_blob_receipts <- NULL
-  ss$.typed_blob_receipt_latest <- NULL
-  ss$.typed_blob_ticket_index <- NULL
-  ss$.typed_blob_outbound <- NULL
-  ss$.typed_blob_outbound_ticket_index <- NULL
-  ss$.typed_blob_outbound_receipts <- NULL
-  ss$.typed_blob_outbound_receipt_latest <- NULL
-  ss$.typed_blob_pending_operations <- NULL
-  ss$.typed_blob_retained_head <- NULL
-  ss$.typed_blob_receive_sweep_cursor <- NULL
-  ss$.typed_blob_source_sweep_cursor <- NULL
-  d <- ss$.session_dir
-  if (!is.null(d)) {
-    blob_dir <- file.path(d, "blobs")
-    if (dir.exists(blob_dir)) {
-      files <- list.files(blob_dir, full.names = TRUE)
-      if (length(files) > 0L) unlink(files)
-    }
-  }
-}
-
 # --- Persistent Key Operations ---
 
 #' Write a persistent key to session memory

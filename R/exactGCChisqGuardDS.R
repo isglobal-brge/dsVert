@@ -238,22 +238,6 @@ exactGCChisqProductPrepareDS <- function(
     frac_bits = 20L)
 }
 
-.exact_gc_chisq_decode_standard <- function(value, what) {
-  value <- .exact_gc_scalar(value, what)
-  if (!grepl(
-      "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$",
-      value)) {
-    stop("Invalid ", what, ".", call. = FALSE)
-  }
-  decoded <- tryCatch(jsonlite::base64_dec(value), error = function(e) NULL)
-  canonical <- if (is.null(decoded)) NULL else
-    gsub("[\r\n]", "", jsonlite::base64_enc(decoded))
-  if (is.null(decoded) || !identical(canonical, value)) {
-    stop("Invalid or non-canonical ", what, ".", call. = FALSE)
-  }
-  decoded
-}
-
 .exact_gc_chisq_accumulate_count_impl <- function(
     cell_index, total_cells, session_id) {
   session_id <- .dsvert_relay_validate_session_id(session_id)

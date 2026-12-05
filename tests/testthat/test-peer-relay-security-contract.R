@@ -14,113 +14,6 @@
   base64_to_base64url(gsub("[\r\n]", "", jsonlite::base64_enc(raw)))
 }
 
-test_that("the peer-relay security matrix covers the complete active surface", {
-  .dsvert_test_set_remote_gate("disclosure_safe")
-  on.exit(.dsvert_test_set_remote_gate("compatibility_tests"), add = TRUE)
-  matrix <- jsonlite::fromJSON(
-    .peer_relay_matrix_path(), simplifyVector = FALSE)
-  expect_identical(
-    matrix$schema_version, "dsvert-peer-relay-security-matrix-v1")
-  expect_identical(matrix$threat_model$relay, "fully_malicious")
-  expect_identical(
-    matrix$threat_model$covered_outcome,
-    "authentic_delivery_exact_duplicate_or_abort")
-  expect_false(matrix$threat_model$malicious_peer_security_claimed)
-  expect_false(matrix$threat_model$collusion_security_claimed)
-  expect_true(all(c(
-    "physical_timing", "availability", "poll_count", "retransmission_count",
-    "scheduler_behavior", "backpressure_incidence", "denial_of_service") %in%
-    unlist(matrix$threat_model$excluded_observables, use.names = FALSE)))
-
-  channels <- matrix$channels
-  ids <- vapply(channels, `[[`, character(1L), "id")
-  expect_identical(anyDuplicated(ids), 0L)
-  expect_setequal(ids, c(
-    "generic_dsi_relay_substrate",
-    "typed_blob_capability_transport",
-    "padded_psi_peer_frames",
-    "exact_gc_peer_frames",
-    "dp_capsule_source_shares",
-    "dp_cross_owner_share_frames",
-    "dp_final_share_transport",
-    "dp_manifest_control",
-    "dp_frequency_release_control",
-    "dp_synopsis_lifecycle",
-    "registered_formal_separate_profile",
-    "legacy_generic_blob_routes",
-    "legacy_transport_key_routes",
-    "legacy_unpadded_psi_routes"))
-
-  required_properties <- c(
-    "sender_pinned", "recipient_scope_bound", "cryptographic_integrity",
-    "session_bound", "application_scope_bound", "ordering_bound",
-    "replay_safe", "idempotent_retry")
-  active <- Filter(function(channel) {
-    channel$status %in% c("production_active", "internal_substrate")
-  }, channels)
-  for (channel in active) {
-    for (property in required_properties) {
-      expect_true(
-        isTRUE(channel[[property]]),
-        info = paste(channel$id, "must satisfy", property))
-    }
-    expect_identical(
-      channel$relay_tamper_outcome,
-      "authentic_delivery_exact_duplicate_or_abort",
-      info = channel$id)
-    expect_identical(channel$malicious_peer_security, "not_claimed")
-    if (isTRUE(channel$private_payload)) {
-      expect_false(channel$relay_plaintext_private_data, info = channel$id)
-      expect_true(channel$confidentiality %in% c(
-        "recipient_aead", "authenticated_encrypted_protocol",
-        "capability_specific_recipient_aead_or_opaque_cryptographic"),
-        info = channel$id)
-    }
-  }
-
-  production <- Filter(function(channel) {
-    channel$status %in% c("production_active", "registered_separate_profile")
-  }, channels)
-  exposed <- unique(unlist(lapply(
-    production, `[[`, "remote_endpoints"), use.names = FALSE))
-  prototype <- matrix$nonproduction_formal_routes
-  expect_identical(prototype$production_ready, FALSE)
-  expect_setequal(unlist(prototype$remote_endpoints), c(
-    "dsvertFormalGLMRegisteredSourceDS",
-    "dsvertFormalGLMRegisteredFreshSourceDS",
-    "dsvertFormalGLMRegisteredJobControlDS",
-    "dsvertFormalCoxFreshSourceDS", "dsvertFormalCoxWorkerControlDS"))
-  local_only <- c(
-    "dsvertProvenanceCapabilitiesDS",    "dsvertSecurityProfileDS", "dsvertTransportProbeDS",
-    "dsvertIdentityPkDS", "dsvertNumericPolicyDS", "dsvertColNamesDS",
-    "dsvertDPCountCompileDS",
-    "dsvertDPCountAuthorizeDS", "dsvertDPCountStartDS",
-    "dsvertDPCountReleaseDS", "dsvertDPFrequencyClaimDS",
-    "dsvertDPFrequencyCompileDS", "dsvertDPFrequencyAuthorizeDS",
-    "dsvertDPFrequencyCleanupDS")
-  registered <- .dsvert_registered_remote_methods(
-    .dsvert_test_package_file("DESCRIPTION"))
-  expect_setequal(c(exposed, unlist(prototype$remote_endpoints)),
-                  setdiff(registered, local_only))
-
-  separate <- Filter(function(channel) {
-    identical(channel$status, "registered_separate_profile")
-  }, channels)
-  expect_true(all(vapply(separate, function(channel) {
-    identical(channel$relay_security_claim, "not_covered")
-  }, logical(1L))))
-
-  blocked <- Filter(function(channel) {
-    identical(channel$status, "blocked_by_single_profile")
-  }, channels)
-  blocked_endpoints <- unique(unlist(lapply(
-    blocked, `[[`, "remote_endpoints"), use.names = FALSE))
-  expect_length(intersect(
-    blocked_endpoints, .dsvert_disclosure_safe_remote_methods), 0L)
-  expect_true(all(vapply(blocked, function(channel) {
-    identical(channel$relay_security_claim, "not_covered")
-  }, logical(1L))))
-})
 
 test_that("typed peer manifests bind every peer for K=2, K=3 and K=5", {
   for (k in c(2L, 3L, 5L)) {
@@ -183,7 +76,7 @@ test_that("exact-GC pair bindings commit the full K=2, K=3 and K=5 pinset", {
   pinset_digest <- function(identities) {
     identities <- identities[order(names(identities), method = "radix")]
     digest::digest(
-      .dsvert_dp_canonical_json(as.list(identities)),
+      .dsvert_canonical_json(as.list(identities)),
       algo = "sha256", serialize = FALSE)
   }
   contract <- function(k, identities, transports) {

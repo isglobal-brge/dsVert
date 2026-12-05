@@ -3,7 +3,7 @@
 // Validates that the degree-30 Chebyshev polynomial on [-5, 5], evaluated
 // in Ring127 FP (fracBits=50) via Clenshaw recurrence, hits rel error
 // < 1e-12 across the NCCTG eta range. This target is ~1e8 tighter than
-// the current wide-spline path (~1e-4 per element noise floor), and is
+// the current wide-spline path (~1e-4 per element rounding error floor), and is
 // the structural fix required for Cox STRICT closure at large |β|.
 //
 // The achievable accuracy is bounded by Ring127 fracBits=50 ULP drift
@@ -11,7 +11,7 @@
 // absolute. For |exp(x)| near 1 this is rel ~3e-14; for small exp(x)
 // (e.g. exp(-5) ≈ 0.007) the rel is ~1.3e-12. The Chebyshev truncation
 // error at degree 30 is negligible (~2e-17), so ULP drift dominates.
-// This is already ~10^8 better than the spline noise floor (~1e-4) and
+// This is already ~10^8 better than the spline rounding error floor (~1e-4) and
 // far below STRICT closure thresholds (1e-3 per-coef).
 
 package main
@@ -145,10 +145,10 @@ func TestRing127Exp_BoundaryPoints(t *testing.T) {
 	}
 }
 
-// TestRing127Exp_vsSplineNoiseFloor: documents the improvement over
+// TestRing127Exp_vsSplineRoundingErrorFloor: documents the improvement over
 // the spline path. Wide-spline Ring127 has ~1e-4 per-element rel error
 // at non-node-aligned eta. This primitive should be ~10^10 better.
-func TestRing127Exp_vsSplineNoiseFloor(t *testing.T) {
+func TestRing127Exp_vsSplineRoundingErrorFloor(t *testing.T) {
 	r := NewRing127(50)
 	// Sample a non-aligned eta (guaranteed to not coincide with a
 	// Chebyshev node).
@@ -158,10 +158,10 @@ func TestRing127Exp_vsSplineNoiseFloor(t *testing.T) {
 	got := r.ToDouble(expRing)
 	want := math.Exp(x)
 	rel := math.Abs(got-want) / want
-	splineNoiseFloor := 1e-4
-	improvement := splineNoiseFloor / rel
+	splineRoundingErrorFloor := 1e-4
+	improvement := splineRoundingErrorFloor / rel
 	t.Logf("Ring127 Chebyshev exp(%g): rel=%.3e vs spline floor %.0e → %.1ex improvement",
-		x, rel, splineNoiseFloor, improvement)
+		x, rel, splineRoundingErrorFloor, improvement)
 	if rel >= 1e-12 {
 		t.Errorf("expected rel < 1e-12 at non-aligned eta, got %e", rel)
 	}

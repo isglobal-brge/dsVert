@@ -65,13 +65,13 @@ func runIKNPCrossTermForTest(t *testing.T, xB64, yB64 string, n int, ring string
 	if err != nil {
 		t.Fatal(err)
 	}
-	delta, err := ot.NewLabel(crand.Reader)
+	increment, err := ot.NewLabel(crand.Reader)
 	if err != nil {
 		t.Fatal(err)
 	}
 	flags := make([]bool, iknpK)
 	for i := range flags {
-		flags[i] = delta.Bit(i) == 1
+		flags[i] = increment.Bit(i) == 1
 	}
 	bundle, points, err := ot.BuildCOChoices(crand.Reader, curve, setup.Ax, setup.Ay, flags)
 	if err != nil {
@@ -99,7 +99,7 @@ func runIKNPCrossTermForTest(t *testing.T, xB64, yB64 string, n int, ring string
 	if err != nil {
 		t.Fatal(err)
 	}
-	senderLabels, err := iknpSenderLabels(baseLabels, delta, uMatrix, len(wires), domain)
+	senderLabels, err := iknpSenderLabels(baseLabels, increment, uMatrix, len(wires), domain)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,7 +108,7 @@ func runIKNPCrossTermForTest(t *testing.T, xB64, yB64 string, n int, ring string
 	for i := range wires {
 		q0 := senderLabels[i]
 		q1 := q0
-		q1.Xor(delta)
+		q1.Xor(increment)
 		c0[i] = wires[i].L0
 		c0[i].Xor(iknpPad(q0, i, 0))
 		c1[i] = wires[i].L1

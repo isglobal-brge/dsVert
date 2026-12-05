@@ -36,7 +36,7 @@ dsvertOrdinalShareClassMasksDS <- function(data_name,
   if (!is.data.frame(data))
     stop("Object '", data_name, "' is not a data frame", call. = FALSE)
   n_int <- nrow(data)
-  privacy_min <- as.integer(getOption("datashield.privacyLevel", 5L)[[1L]])
+  privacy_min <- as.integer(.dsvert_disclosure_settings()$nfilter.tab[[1L]])
   if (n_int < privacy_min)
     stop("Insufficient observations", call. = FALSE)
 
@@ -60,7 +60,7 @@ dsvertOrdinalShareClassMasksDS <- function(data_name,
   class_counts <- as.integer(tabulate(class_index, nbins = K))
   if (any(class_counts > 0L & class_counts < privacy_min)) {
     stop("Disclosure control: ordinal class count below ",
-         "datashield.privacyLevel", call. = FALSE)
+         "nfilter.tab", call. = FALSE)
   }
 
   ss <- .S(session_id)

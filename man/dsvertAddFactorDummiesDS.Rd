@@ -27,7 +27,7 @@ sorted observed levels.}
 collinearity with the intercept.}
 
 \item{suppress_small_cells}{Logical. If \code{TRUE}, fail closed when an
-observed level count is below \code{datashield.privacyLevel}.}
+observed level count is below \code{nfilter.tab}.}
 }
 \value{
 list(levels, dummy_columns, counts)

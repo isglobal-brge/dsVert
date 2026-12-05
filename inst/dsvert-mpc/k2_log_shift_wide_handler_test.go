@@ -145,7 +145,7 @@ func TestLogShiftWide_NRConvergenceAudit(t *testing.T) {
 		want := math.Log(x)
 		relErr := math.Abs(got-want) / math.Max(math.Abs(want), 1e-3)
 		// After 5 NR iters, rel should be ≪ 1e-10 (well below ULP).
-		// Loose check: 1e-8 to absorb FP-roundtrip / ToDouble noise.
+		// Loose check: 1e-8 to absorb FP-roundtrip / ToDouble rounding error.
 		if relErr > 1e-8 {
 			t.Errorf("NR-LOG plaintext audit log(%g): got %g want %g rel=%e (5 iters)",
 				x, got, want, relErr)

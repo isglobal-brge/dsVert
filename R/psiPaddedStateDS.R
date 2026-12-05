@@ -34,7 +34,7 @@
   candidate <- file.path(
     .dsvert_state_root(), "psi-padded-v6", peer_id,
     paste0(session_id, ".state"))
-  .dsvert_dp_noise_private_directory(
+  .dsvert_private_directory(
     candidate, .allow_test_path = allow_test_path)
 }
 
@@ -124,13 +124,13 @@
 }
 
 .psi_padded_journal_file_size <- function(path, absent_ok = TRUE) {
-  if (!file.exists(path) && !.dsvert_dp_path_is_link(path)) {
+  if (!file.exists(path) && !.dsvert_path_is_link(path)) {
     if (isTRUE(absent_ok)) return(0)
     stop("Padded PSI private journal is unavailable.", call. = FALSE)
   }
-  if (.dsvert_dp_path_is_link(path) || !file_test("-f", path) ||
-      !.dsvert_dp_private_mode(path, directory = FALSE) ||
-      !identical(.dsvert_dp_noise_link_count(path), 1)) {
+  if (.dsvert_path_is_link(path) || !file_test("-f", path) ||
+      !.dsvert_private_mode(path, directory = FALSE) ||
+      !identical(.dsvert_link_count(path), 1)) {
     stop("Padded PSI journal is not an owner-only regular file.",
          call. = FALSE)
   }
@@ -188,7 +188,7 @@
 
 .psi_padded_journal_with_lock <- function(path, code) {
   lock_path <- paste0(path, ".lock")
-  if (.dsvert_dp_path_is_link(lock_path)) {
+  if (.dsvert_path_is_link(lock_path)) {
     stop("Padded PSI journal lock must not be a symbolic link.",
          call. = FALSE)
   }
@@ -197,9 +197,9 @@
                           call. = FALSE)
   on.exit(try(filelock::unlock(lock), silent = TRUE), add = TRUE)
   Sys.chmod(lock_path, mode = "0600")
-  if (.dsvert_dp_path_is_link(lock_path) ||
-      !.dsvert_dp_private_mode(lock_path, directory = FALSE) ||
-      !identical(.dsvert_dp_noise_link_count(lock_path), 1)) {
+  if (.dsvert_path_is_link(lock_path) ||
+      !.dsvert_private_mode(lock_path, directory = FALSE) ||
+      !identical(.dsvert_link_count(lock_path), 1)) {
     stop("Padded PSI journal lock is not an owner-only regular file.",
          call. = FALSE)
   }
@@ -268,9 +268,9 @@
 
 .psi_padded_journal_read_locked <- function(path, session_id, peer_id,
                                             keys = NULL) {
-  if (.dsvert_dp_path_is_link(path) || !file_test("-f", path) ||
-      !.dsvert_dp_private_mode(path, directory = FALSE) ||
-      !identical(.dsvert_dp_noise_link_count(path), 1)) {
+  if (.dsvert_path_is_link(path) || !file_test("-f", path) ||
+      !.dsvert_private_mode(path, directory = FALSE) ||
+      !identical(.dsvert_link_count(path), 1)) {
     stop("Padded PSI journal is not an owner-only regular file.",
          call. = FALSE)
   }
@@ -328,9 +328,9 @@
   peer_id <- .dsvert_relay_validate_peer_id(peer_id)
   path <- .psi_padded_journal_path(
     session_id, peer_id, allow_test_path = allow_test_path)
-  if (!file.exists(path) && !.dsvert_dp_path_is_link(path)) return(NULL)
+  if (!file.exists(path) && !.dsvert_path_is_link(path)) return(NULL)
   .psi_padded_journal_with_lock(path, {
-    if (!file.exists(path) && !.dsvert_dp_path_is_link(path)) {
+    if (!file.exists(path) && !.dsvert_path_is_link(path)) {
       NULL
     } else {
       .psi_padded_journal_read_locked(path, session_id, peer_id)
@@ -339,13 +339,13 @@
 }
 
 .psi_padded_journal_unlink_locked <- function(path, owner) {
-  if (.dsvert_dp_path_is_link(path) || !file_test("-f", path) ||
-      !.dsvert_dp_private_mode(path, directory = FALSE) ||
-      !identical(.dsvert_dp_noise_link_count(path), 1)) {
+  if (.dsvert_path_is_link(path) || !file_test("-f", path) ||
+      !.dsvert_private_mode(path, directory = FALSE) ||
+      !identical(.dsvert_link_count(path), 1)) {
     stop("Refusing to remove an invalid padded PSI journal.", call. = FALSE)
   }
   if (!identical(unlink(path, force = TRUE), 0L) || file.exists(path) ||
-      .dsvert_dp_path_is_link(path)) {
+      .dsvert_path_is_link(path)) {
     stop("Could not remove the padded PSI private journal.",
          call. = FALSE)
   }
@@ -375,8 +375,8 @@
   }
   ttl <- .psi_padded_journal_ttl_seconds()
   journal_base <- dirname(root)
-  if (.dsvert_dp_path_is_link(journal_base) ||
-      !.dsvert_dp_private_mode(journal_base, directory = TRUE)) {
+  if (.dsvert_path_is_link(journal_base) ||
+      !.dsvert_private_mode(journal_base, directory = TRUE)) {
     stop("Padded PSI journal root is not an owner-only directory.",
          call. = FALSE)
   }
@@ -391,10 +391,10 @@
       journal_base, all.files = TRUE, no.. = TRUE, full.names = TRUE,
       recursive = FALSE)
     journal_roots <- candidates[vapply(candidates, function(candidate) {
-      !.dsvert_dp_path_is_link(candidate) && dir.exists(candidate) &&
+      !.dsvert_path_is_link(candidate) && dir.exists(candidate) &&
         grepl(.DSVERT_RELAY_PEER_RE, basename(candidate)) &&
         isTRUE(tryCatch(
-          .dsvert_dp_private_mode(candidate, directory = TRUE),
+          .dsvert_private_mode(candidate, directory = TRUE),
           error = function(e) FALSE))
     }, logical(1L))]
     if (!root %in% journal_roots) journal_roots <- c(root, journal_roots)
@@ -408,7 +408,7 @@
     for (path in paths) {
       session_id <- sub("\\.state$", "", basename(path))
       if (!grepl(.DSVERT_RELAY_SESSION_RE, session_id) ||
-          .dsvert_dp_path_is_link(path)) {
+          .dsvert_path_is_link(path)) {
         invalid <- invalid + 1L
         next
       }
@@ -504,7 +504,7 @@
     error = function(e) NULL)
   if (is.null(path)) return(invisible(FALSE))
   owner <- .psi_padded_journal_resource_owner(path)
-  if (!file.exists(path) && !.dsvert_dp_path_is_link(path)) {
+  if (!file.exists(path) && !.dsvert_path_is_link(path)) {
     .dsvert_resource_external_unregister(owner)
     return(invisible(FALSE))
   }

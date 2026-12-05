@@ -928,7 +928,7 @@ func BenchmarkExactGCSegmentPublishReclaim480KiB(b *testing.B) {
 }
 
 func exactGCTestRunWorkers(t *testing.T, spec exactGCCircuitSpec,
-	a, b []*big.Int) (exactGCWorkerResult, exactGCWorkerResult) {
+	a, b []*big.Int, persistent ...bool) (exactGCWorkerResult, exactGCWorkerResult) {
 	t.Helper()
 	gDir := exactGCTestSpool(t, "garbler")
 	eDir := exactGCTestSpool(t, "evaluator")
@@ -963,8 +963,24 @@ func exactGCTestRunWorkers(t *testing.T, spec exactGCCircuitSpec,
 	ePath := exactGCTestWriteConfig(t, eDir, eCfg)
 
 	errs := make(chan error, 2)
-	go func() { errs <- handleExactGCWorker(gPath) }()
-	go func() { errs <- handleExactGCWorker(ePath) }()
+	if len(persistent) > 0 && persistent[0] {
+		for _, path := range []string{gPath, ePath} {
+			request, _ := json.Marshal(map[string]interface{}{
+				"command": "session-exact-gc-start", "data": map[string]string{"config_path": path}})
+			response, failed := executeSessionRequest(request)
+			var started struct {
+				Started bool
+				Pid     int
+			}
+			if failed || json.Unmarshal(response, &started) != nil || !started.Started || started.Pid != os.Getpid() {
+				t.Fatal("interactive computation did not use the session process")
+			}
+			errs <- nil
+		}
+	} else {
+		go func() { errs <- handleExactGCWorker(gPath) }()
+		go func() { errs <- handleExactGCWorker(ePath) }()
+	}
 	gOffset, eOffset := int64(0), int64(0)
 	deadline := time.Now().Add(20 * time.Second)
 	for !exactGCTestBothDone(gDir, eDir) && time.Now().Before(deadline) {

@@ -438,9 +438,9 @@ func TestAsymmetricLocalTruncationErrorBoundOutsideWrapFailure(t *testing.T) {
 				t0, t1 := AsymmetricLocalTruncatePair(share0, share1, d, r.Modulus)
 				got := r.Add(t0, t1)
 				want := value / d
-				delta := r.Sub(got, want)
-				if delta != 0 && delta != 1 && delta != r.Modulus-1 {
-					t.Fatalf("sample %d: truncation error = %d ring units, want <= 1", i, delta)
+				increment := r.Sub(got, want)
+				if increment != 0 && increment != 1 && increment != r.Modulus-1 {
+					t.Fatalf("sample %d: truncation error = %d ring units, want <= 1", i, increment)
 				}
 			}
 		})
@@ -473,10 +473,10 @@ func TestAsymmetricLocalTruncationRing127ErrorBoundOutsideWrapFailure(t *testing
 		t1 := TruncateSharePartyOne127([]Uint128{share1}, r.FracBits, r)[0]
 		got := r.Add(t0, t1)
 		want := value.Shr(uint(r.FracBits))
-		delta := r.Sub(got, want)
-		if delta.Cmp(U128Zero()) != 0 && delta.Cmp(U128FromUint64(1)) != 0 &&
-			delta.Cmp(r.Neg(U128FromUint64(1))) != 0 {
-			t.Fatalf("sample %d: Ring127 truncation error exceeds one unit: %v", i, delta)
+		increment := r.Sub(got, want)
+		if increment.Cmp(U128Zero()) != 0 && increment.Cmp(U128FromUint64(1)) != 0 &&
+			increment.Cmp(r.Neg(U128FromUint64(1))) != 0 {
+			t.Fatalf("sample %d: Ring127 truncation error exceeds one unit: %v", i, increment)
 		}
 	}
 }
@@ -495,7 +495,7 @@ func TestAsymmetricLocalTruncationRing127DocumentsRareWrapFailure(t *testing.T) 
 	}
 }
 
-func TestQuarterRingDCFMaskHasDifferentialWrapCounterexample(t *testing.T) {
+func TestQuarterRingDCFMaskHasUnequalWraparoundCounterexample(t *testing.T) {
 	t.Run("Ring63", func(t *testing.T) {
 		ring := NewRing63(K2DefaultFracBits)
 		threshold := uint64(0)
@@ -517,7 +517,7 @@ func TestQuarterRingDCFMaskHasDifferentialWrapCounterexample(t *testing.T) {
 			t.Fatalf("masked DCF predicate = %d want 1", got)
 		}
 		// The intended predicate is x < 0, which is false. The DCF faithfully
-		// evaluates the wrong masked ordering after differential wrap.
+		// evaluates the wrong masked ordering after unequal wraparound.
 	})
 
 	t.Run("Ring127", func(t *testing.T) {
@@ -618,7 +618,7 @@ func TestLocalTruncationHeadroomFailsClosed(t *testing.T) {
 			},
 		},
 		{
-			name: "Ring127 aggregate budget insufficient",
+			name: "Ring127 aggregate limit insufficient",
 			proof: LocalTruncationHeadroom{
 				RingBits: 127, FracBits: 38, MaxAbsTruncatedValue: 1024,
 				MaxTruncations: 3, MinFailureBits: 40, BoundIsServerProven: true,

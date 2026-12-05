@@ -72,14 +72,27 @@
   invisible(TRUE)
 }
 
-.dsvert_cluster_min_size <- function() .dsvert_disclosure_settings()$nfilter.subset
+.dsvert_cluster_min_size <- function() {
+  settings <- .dsvert_disclosure_settings()
+  max(settings$nfilter.subset, settings$nfilter.tab)
+}
 .dsvert_guard_cluster_sizes <- function(sizes, what = "per-cluster aggregate") {
   if (!is.numeric(sizes) || !length(sizes) || any(!is.finite(sizes)) ||
       any(sizes < 0 | sizes != floor(sizes))) stop("Invalid cluster sizes", call. = FALSE)
-  for (n in sizes[sizes > 0]) .dsvert_guard_subset(n)
+  for (n in sizes[sizes > 0]) .dsvert_guard_min_agg_count(n, what)
   invisible(.dsvert_cluster_min_size())
 }
 .dsvert_guard_min_agg_count <- function(count, what = "share-sum aggregate") {
   .dsvert_guard_subset(count)
+  if (count < .dsvert_cluster_min_size())
+    stop("Aggregate contains fewer than nfilter.tab observations", call. = FALSE)
   invisible(.dsvert_cluster_min_size())
+}
+
+.dsvert_guard_share_aggregate <- function(value, ring = "ring63") {
+  raw <- tryCatch(jsonlite::base64_dec(.base64url_to_base64(value)),
+    error = function(e) stop("Invalid aggregate share", call. = FALSE))
+  width <- if (identical(ring, "ring127")) 16L else 8L
+  if (length(raw) %% width) stop("Invalid aggregate share width", call. = FALSE)
+  .dsvert_guard_min_agg_count(length(raw) / width)
 }

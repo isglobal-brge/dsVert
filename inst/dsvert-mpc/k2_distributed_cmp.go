@@ -15,7 +15,7 @@
 //
 // The DCF output is an ARITHMETIC share in Ring63 (not a mod-2 bit). Its
 // reconstruction is the exact DCF predicate on the masked values; it equals
-// the intended signed comparison only when the no-differential-wrap
+// the intended signed comparison only when the no-unequal-wraparound
 // precondition holds.
 
 package main

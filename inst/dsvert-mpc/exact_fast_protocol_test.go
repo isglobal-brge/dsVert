@@ -28,13 +28,13 @@ func exactFastKOSBefore(labels []ot.Label, choices []bool, u []byte, n int, ring
 	return x, y
 }
 
-func exactFastVerifyBefore(labels []ot.Label, delta ot.Label, u []byte, n int, ring, domain string, x, y gfElem) bool {
+func exactFastVerifyBefore(labels []ot.Label, increment ot.Label, u []byte, n int, ring, domain string, x, y gfElem) bool {
 	seed := iknpKOSSeed(u, n, ring, domain)
 	var q gfElem
 	for i, label := range labels {
 		q = gfAdd(q, exactFastGFReference(exactFastChiReference(seed, i), labelToGf(label)))
 	}
-	return q == gfAdd(y, exactFastGFReference(x, labelToGf(delta)))
+	return q == gfAdd(y, exactFastGFReference(x, labelToGf(increment)))
 }
 
 type exactFastOTMeasurement struct {
@@ -70,13 +70,13 @@ func exactFastMeasureOT(t *testing.T, n, p int, mode string) exactFastOTMeasurem
 	if err != nil {
 		t.Fatal(err)
 	}
-	delta, err := ot.NewLabel(crand.Reader)
+	increment, err := ot.NewLabel(crand.Reader)
 	if err != nil {
 		t.Fatal(err)
 	}
 	flags := make([]bool, iknpK)
 	for i := range flags {
-		flags[i] = delta.Bit(i) == 1
+		flags[i] = increment.Bit(i) == 1
 	}
 	bundle, points, err := ot.BuildCOChoices(crand.Reader, curve, setup.Ax, setup.Ay, flags)
 	if err != nil {
@@ -138,17 +138,17 @@ func exactFastMeasureOT(t *testing.T, n, p int, mode string) exactFastOTMeasurem
 		if err != nil {
 			t.Fatal(err)
 		}
-		q, err := iknpSenderLabels(base, delta, u, len(aw), domain)
+		q, err := iknpSenderLabels(base, increment, u, len(aw), domain)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !verify(q, delta, u, count, "ring127", domain, xHat, tHat) {
+		if !verify(q, increment, u, count, "ring127", domain, xHat, tHat) {
 			t.Fatal("KOS failed")
 		}
 		c0, c1 := make([]ot.Label, len(aw)), make([]ot.Label, len(aw))
 		for i := range aw {
 			q1 := q[i]
-			q1.Xor(delta)
+			q1.Xor(increment)
 			c0[i] = aw[i].L0
 			c0[i].Xor(pad(q[i], i, 0))
 			c1[i] = aw[i].L1

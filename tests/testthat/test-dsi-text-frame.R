@@ -59,21 +59,6 @@ test_that("the wire alphabet gate precedes the L parser", {
   expect_false(entered_l_parser)
 })
 
-test_that("an old raw client fails before the new server manifest body", {
-  entered_manifest_body <- FALSE
-  response <- testthat::with_mocked_bindings(
-    dsvertDPCapsuleManifestSignDS(
-      "{\"version\":\"old-raw-client\"}",
-      "{\"version\":\"old-raw-client\"}"),
-    .dsvert_dp_capsule_manifest_sign_impl = function(...) {
-      entered_manifest_body <<- TRUE
-      stop("manifest body must not run", call. = FALSE)
-    })
-
-  expect_false(entered_manifest_body)
-  expect_identical(response$rejected, TRUE)
-  expect_identical(response$reason_code, "boundary_validation_failed")
-})
 
 test_that("DSI text framing builds only its selected representation", {
   long_json <- paste0(

@@ -130,7 +130,7 @@ func handleK2FPVecMul() {
 //
 // Optional mask input: if provided, each element is multiplied by its
 // mask bit before accumulation, so the caller can restrict the sum to
-// events (delta_i == 1) in-place without a separate Beaver step.
+// events (increment_i == 1) in-place without a separate Beaver step.
 // The mask must be an encoded public 0/1 vector. The element-wise operation
 // is exact share selection, so it introduces neither truncation nor wrap.
 // ============================================================================

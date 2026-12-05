@@ -85,7 +85,7 @@ test_that("relay spools stay below the private Rock session directory", {
   expect_match(basename(state$spool), "^relay-[0-9a-f]{16}-[A-Za-z0-9]+$")
   for (path in c(session_dir, dirname(state$spool), state$spool)) {
     expect_false(nzchar(Sys.readlink(path)))
-    expect_true(.dsvert_dp_private_mode(path, directory = TRUE))
+    expect_true(.dsvert_private_mode(path, directory = TRUE))
   }
   .dsvert_relay_close(ss)
   expect_false(dir.exists(state$spool))

@@ -45,11 +45,6 @@
     stop("Exact-gc multiplication producer state is unavailable.",
          call. = FALSE)
   }
-  if (identical(stage$producer, "dp.categorical-cross.v1") &&
-      .dsvert_mpc_exact_gc_supports_core_operation(
-        "categorical-product-ring128")) {
-    return("categorical-product-ring128")
-  }
   "mul-truncate-checked"
 }
 
@@ -146,6 +141,12 @@
   y_share <- ss[[batch_keys$y]]
   if (is.null(x_share) || is.null(y_share)) {
     stop("Exact-gc multiplication inputs are unavailable.", call. = FALSE)
+  }
+  if (identical(input_stage$producer, "session.bound-product.v2") &&
+      !identical(input_stage$local_mac, .exact_gc_vecmul_local_mac(
+        ss, input_stage$context_hash, x_share, y_share,
+        input_stage$output_previous_digest))) {
+    stop("Bound multiplication inputs changed.", call. = FALSE)
   }
   x_chunk <- .exact_gc_checked_mul_slice(
     x_share, contract$ring_bits, contract$total_n, contract$offset, contract$n,

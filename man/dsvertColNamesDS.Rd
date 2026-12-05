@@ -2,19 +2,16 @@
 % Please edit documentation in R/mpcUtils.R
 \name{dsvertColNamesDS}
 \alias{dsvertColNamesDS}
-\title{List custodian-published columns for a policy-bound data frame}
+\title{List the column names of a server-side data frame}
 \usage{
 dsvertColNamesDS(data_name)
 }
 \arguments{
-\item{data_name}{Character. Name of the data frame in the DataSHIELD session.}
+\item{data_name}{Character data-frame symbol in the DataSHIELD session.}
 }
 \value{
-List with columns (character vector of column names).
+A list with the character vector named columns.
 }
 \description{
-Returns only the patient-key name and bounded analysis-column names that the
-custodian published for this local dataset in the capsule policy.  This
-metadata endpoint does not resolve or inspect the protected data frame.
-It is used by the client for automatic variable-to-server mapping.
+Used for mapping model variables to their custodian. No row values are returned.
 }

@@ -42,7 +42,6 @@ const (
 	exactGCHybridMulFinalize         exactGCOperation  = "hybrid-mul-finalize"
 	exactGCCountGuard                exactGCOperation  = "count-guard"
 	exactGCClampCount                exactGCOperation  = "clamp-count"
-	exactGCJointDPLaplace            exactGCOperation  = "joint-dp-laplace-v2"
 	exactGCAlignmentMaskRing128      exactGCOperation  = "alignment-mask-ring128"
 	exactGCCategoricalProductRing128 exactGCOperation  = "categorical-product-ring128"
 	exactGCCRTToRingChecked          exactGCOperation  = "crt-to-ring-checked-v1"
@@ -99,7 +98,7 @@ var exactGCCircuitCache = struct {
 
 // Exact-GC circuit source is derived solely from signed public arithmetic
 // parameters. The bounded cache holds compiled source only, never session
-// material, input shares, masks, or DP randomness.
+// material, input shares, masks, or ephemeral randomness.
 func exactGCCircuitCacheTouchLocked(key string) {
 	for index, value := range exactGCCircuitCache.order {
 		if value == key {
@@ -260,16 +259,6 @@ func (s exactGCCircuitSpec) validate() error {
 			s.Threshold.Cmp(exactGCMaxSigned(s.RingBits)) > 0 {
 			return fmt.Errorf("exact-gc: count clamp requires one positive signed upper bound")
 		}
-	case exactGCJointDPLaplace:
-		// The full public sampler contract is validated by the specialised
-		// joint-DP runner.  Keep the generic session shape deliberately narrow
-		// so this operation cannot be routed through exactGCCompileCircuit.
-		if s.Threshold != nil || s.BoundX != nil || s.BoundY != nil ||
-			s.MulBackend != "" || (s.RingBits != 63 && s.RingBits != 127) ||
-			s.FracBits < 0 || s.FracBits >= s.RingBits ||
-			s.VectorLen > jointDPMaxCoordinates {
-			return fmt.Errorf("exact-gc: invalid joint-DP Laplace session shape")
-		}
 	case exactGCAlignmentMaskRing128:
 		// Threshold carries the public number of source custodians. Each peer
 		// supplies VectorLen additive Ring128 value shares followed by two
@@ -293,69 +282,6 @@ func (s exactGCCircuitSpec) validate() error {
 			s.BoundX.Cmp(scale) != 0 || s.BoundY.Cmp(scale) != 0 ||
 			s.MulBackend != exactGCMulBackendDirect {
 			return fmt.Errorf("exact-gc: invalid categorical scaled-indicator product shape")
-		}
-	case crossGridKernelOperation:
-		// The specialised runner binds the full public batch and profile in
-		// Purpose and checks its actual input shape before source resolution.
-		if s.RingBits != 128 || s.FracBits != 0 || s.VectorLen > 8 ||
-			s.Threshold != nil || s.BoundX != nil || s.BoundY != nil || s.MulBackend != "" {
-			return errCrossGridKernel
-		}
-	case groupedLMMWorkerOperation, groupedGLMMWorkerOperation, groupedGEEWorkerOperation, coxLossWorkerOperation:
-		// Only the typed signed-source stage adapter executes this operation;
-		// the ordinary circuit compiler has no implementation for it.
-		if s.RingBits != 128 || s.FracBits != 0 || s.VectorLen > 256 ||
-			s.Threshold != nil || s.BoundX != nil || s.BoundY != nil || s.MulBackend != "" {
-			return errCrossGridStage
-		}
-	case jointDPVectorOperation:
-		// Bounds, global sensitivity, dyadic probabilities and exact delta
-		// accounting live in the specialised vector policy.  The generic
-		// session admits only its fixed Ring128, integer, bounded chunk shape.
-		if s.Threshold != nil || s.BoundX != nil || s.BoundY != nil ||
-			s.MulBackend != "" || s.RingBits != 128 || s.FracBits != 0 ||
-			s.VectorLen > jointDPVectorMaxCoordinates {
-			return fmt.Errorf("exact-gc: invalid joint-DP vector session shape")
-		}
-	case jointDPGaussianOneDrawOperation:
-		// Full CDF, global L2 accounting, pinset/role binding and resource
-		// bounds are validated by the specialised one-draw runner.
-		if s.Threshold != nil || s.BoundX != nil || s.BoundY != nil ||
-			s.MulBackend != "" || s.RingBits != 128 || s.FracBits != 0 ||
-			s.VectorLen > jointDPGaussianOneDrawMaxCoordinates {
-			return fmt.Errorf("exact-gc: invalid one-draw Gaussian session shape")
-		}
-	case exactGCFormalGLMOneIteration:
-		// The complete public policy is checked by the specialised sealed
-		// runner. The generic operation cannot compile or open this workload.
-		if s.Threshold != nil || s.BoundX != nil || s.BoundY != nil ||
-			s.MulBackend != "" || s.RingBits < 128 ||
-			s.FracBits < 8 || s.FracBits >= s.RingBits {
-			return fmt.Errorf("exact-gc: invalid formal GLM session shape")
-		}
-	case exactGCFormalCoxIterations:
-		// Only the purpose-bound internal Cox runner can compile this workload.
-		// Generic admission is intentionally limited to record-layer/session
-		// validation and cannot construct an input or expose an output.
-		if s.Threshold != nil || s.BoundX != nil || s.BoundY != nil ||
-			s.MulBackend != "" || s.RingBits < 128 ||
-			s.FracBits < 8 || s.FracBits >= s.RingBits {
-			return fmt.Errorf("exact-gc: invalid formal Cox session shape")
-		}
-	case exactGCFormalGLMDPBridge:
-		// The dedicated bridge may consume Ring63/127 or a dynamic source
-		// ring, but its fresh selective-sharing mask is always Ring128.  Its
-		// specialised compiler validates the coefficient box and quantizer.
-		if s.Threshold != nil || s.BoundX != nil || s.BoundY != nil ||
-			s.MulBackend != "" || s.FracBits < 0 || s.FracBits >= s.RingBits {
-			return fmt.Errorf("exact-gc: invalid formal GLM DP bridge session shape")
-		}
-	case exactGCPrimitiveV:
-		// Internal composed circuits bind their complete public source and
-		// signed contract digest into Purpose. No generic RPC admits them.
-		if s.Threshold != nil || s.BoundX != nil || s.BoundY != nil ||
-			s.MulBackend != "" || s.FracBits != 0 || s.VectorLen != 1 {
-			return primitiveVError()
 		}
 	case exactGCCRTToRingChecked:
 		// The CRT moduli, product and signed magnitude certificate are bound
@@ -381,8 +307,8 @@ func exactGCCircuitInputBits(spec exactGCCircuitSpec) int {
 		// input share. The masked result is uniform to the evaluator.
 		containers = 3 * spec.VectorLen
 	case exactGCClampCount:
-		// Garbler: one noised input share plus one fresh output mask.
-		// Evaluator: one noised input share.  The pre-clamp reconstruction
+		// Garbler: one input share plus one fresh output mask.
+		// Evaluator: one input share.  The pre-clamp reconstruction
 		// never leaves the circuit.
 		containers = 3 * spec.VectorLen
 	case exactGCMulTruncateChecked:
@@ -395,11 +321,6 @@ func exactGCCircuitInputBits(spec exactGCCircuitSpec) int {
 		containers = 7*spec.VectorLen + 1
 	case exactGCCountGuard:
 		containers = 2*spec.VectorLen + 1
-	case exactGCJointDPLaplace:
-		// Each peer supplies d ring shares and a 256-bit seed; the garbler
-		// additionally supplies d deterministic output masks and one validity
-		// mask.  The specialised compiler enforces this exact struct layout.
-		return exactGCTypeBits(spec.RingBits)*(3*spec.VectorLen) + 513
 	case exactGCAlignmentMaskRing128:
 		// Both peers provide n values and 2*K private digest limbs. The
 		// garbler additionally provides n additive output masks and one XOR
@@ -413,28 +334,6 @@ func exactGCCircuitInputBits(spec exactGCCircuitSpec) int {
 		// Garbler: x/y shares, n output masks and one validity mask.
 		// Evaluator: x/y shares.  Inputs remain Ring128 throughout.
 		return exactGCTypeBits(spec.RingBits) * (5*spec.VectorLen + 1)
-	case jointDPVectorOperation:
-		// The specialised policy enforces the complete stream-input bound once
-		// J and R are known.  Account here for both source shares, the public
-		// upper bounds, output masks and validity bit.
-		return 4*128*spec.VectorLen + 1
-	case jointDPGaussianOneDrawOperation:
-		// Both peers: source, 128-bit stream word and sign. Garbler: upper
-		// bound, output mask and validity mask.
-		return 770*spec.VectorLen + 1
-	case exactGCFormalGLMOneIteration:
-		// Both source-share vectors plus a conservative output-mask envelope.
-		return 3 * exactGCTypeBits(spec.RingBits) * spec.VectorLen
-	case exactGCFormalCoxIterations:
-		// The specialised runner checks its tighter 2*n+p+1 shape. Keep the
-		// generic session gate conservative without adding a generic packer.
-		return 3 * exactGCTypeBits(spec.RingBits) * spec.VectorLen
-	case exactGCFormalGLMDPBridge:
-		// Source shares and Ring128 output masks share the compiler input
-		// container.  Account for the wider of the two, never the source ring
-		// alone (Ring63 otherwise undercounts and overlaps high mask bits).
-		return 3 * formalGLMPhase15DPBridgeInputTypeBits(spec.RingBits) *
-			spec.VectorLen
 	case exactGCCRTToRingChecked:
 		// The specialised CRT policy performs the exact lane-aware resource
 		// accounting.  This lower bound only protects generic session parsing.
@@ -1337,26 +1236,7 @@ func exactGCCompileCircuit(spec exactGCCircuitSpec) (*circuit.Circuit, error) {
 	if err := spec.validate(); err != nil {
 		return nil, err
 	}
-	if spec.Operation == crossGridKernelOperation {
-		return nil, errCrossGridKernel
-	}
 
-	if spec.Operation == exactGCPrimitiveV {
-		return nil, primitiveVError()
-	}
-	if spec.Operation == exactGCJointDPLaplace {
-		return nil, fmt.Errorf("exact-gc: joint-DP circuits require the purpose-bound specialised runner")
-	}
-	if spec.Operation == jointDPGaussianOneDrawOperation {
-		return nil, fmt.Errorf("exact-gc: one-draw Gaussian circuits require the purpose-bound specialised runner")
-	}
-	if spec.Operation == exactGCFormalGLMOneIteration ||
-		spec.Operation == exactGCFormalGLMDPBridge {
-		return nil, fmt.Errorf("exact-gc: formal GLM circuits require the purpose-bound specialised runner")
-	}
-	if spec.Operation == exactGCFormalCoxIterations {
-		return nil, fmt.Errorf("exact-gc: formal Cox circuits require the purpose-bound internal runner")
-	}
 	if spec.Operation == exactGCCRTToRingChecked {
 		return nil, fmt.Errorf("exact-gc: checked CRT-to-Ring circuits require the purpose-bound specialised runner")
 	}
@@ -2091,10 +1971,6 @@ func exactGCRoundingMode(spec exactGCCircuitSpec) string {
 		return "floor"
 	case exactGCTruncateNearestEven:
 		return "nearest-ties-to-even"
-	case exactGCFormalGLMOneIteration:
-		return "formal-glm-fixed-dag-signed-floor-v1"
-	case exactGCFormalGLMDPBridge:
-		return "formal-glm-signed-floor-quantize-ring128-share-v1"
 	case exactGCCRTToRingChecked:
 		return "exact-crt-signed-map-and-bound-v1"
 	default:

@@ -3,10 +3,10 @@
 // Purpose (task #116 step 5c(I-a)): provide a Ring127 `exp(x)` primitive
 // with rel error < 1e-14 on [-5, 5] (NCCTG eta range), as a structural
 // replacement for the wide-spline path at ring=127. The spline approach
-// has a noise floor of ~1e-4 per element that accumulates to O(n·1e-4)
+// has a rounding error floor of ~1e-4 per element that accumulates to O(n·1e-4)
 // additive Fisher bias across observations (see oracle-β diagnostic
 // 2026-04-20). A global polynomial approximation on Ring127 FP removes
-// that noise source entirely; the only residual error is Ring127 ULP
+// that rounding error source entirely; the only residual error is Ring127 ULP
 // (~2^-50 per op) plus Chebyshev truncation (~1e-18 at degree 30).
 //
 // This file ships the PLAINTEXT primitive + exhaustive accuracy test

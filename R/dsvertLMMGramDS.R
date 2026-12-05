@@ -4,9 +4,20 @@
 #'   normal-equations solve used by the gaussian GLM one-shot. The constant
 #'   cluster carries no information.
 #' @param data_name Aligned data-frame name on this server.
+#' @param source_session_id Optional existing session holding standardized local data.
 #' @param session_id Active MPC session id.
 #' @return list(n).
-k2SeedSingleClusterDS <- function(data_name, session_id = NULL) {
+k2SeedSingleClusterDS <- function(data_name, session_id = NULL, source_session_id = NULL) {
+  if (!is.null(source_session_id)) {
+    origin <- .S(source_session_id)
+    if (!identical(origin$std_data_name, data_name) || !is.data.frame(origin$std_data))
+      stop("Standardized analysis data are unavailable in the source session", call. = FALSE)
+    .dsvert_guard_model(origin$std_data, ncol(origin$std_data))
+    target <- .S(session_id)
+    target$std_data <- origin$std_data
+    target$std_data_name <- data_name
+    target$k2_numeric_family <- origin$k2_numeric_family
+  }
   if (is.null(session_id) || !nzchar(session_id))
     stop("session_id required", call. = FALSE)
   .validate_data_name(data_name)
@@ -77,6 +88,9 @@ dsvertLMMLocalGramDS <- function(data_name, columns,
   if (!is.data.frame(data)) stop("not a data frame", call. = FALSE)
   ss <- .S(session_id)
   .dsvert_validate_recipient_pk(peer_pk, ss, "peer")
+  if (!all(c(columns, y_var) %in% names(data))) stop("Model columns are unavailable", call. = FALSE)
+  .dsvert_guard_model(data[unique(c(columns, y_var))], length(columns) + 1L,
+    response = y_var)
   ids <- ss$k2_lmm_cluster_ids
   if (is.null(ids)) stop("cluster IDs not in session", call. = FALSE)
   lambda <- as.numeric(lambda_per_cluster)
@@ -174,7 +188,7 @@ dsvertLMMLocalGramDS <- function(data_name, columns,
   # canonical session key; peer share sealed into a single blob.
   # SNR-boost via SHARE_SCALE (band-aid for Ring63 FP floor): multiply every shared column by share_scale so cross-Gram
   # Beaver products operate on values with larger absolute magnitude
-  # vs the fixed ~1e-4 absolute Ring63 noise. Per docs/acceptance
+  # vs the fixed ~1e-4 absolute Ring63 rounding error. Per docs/acceptance
   # Sec.LMM iterative-refinement band-aid. X, ytilde both pre-multiplied so the
   # GLS solution is INVARIANT (beta = solve(c^2XtX, c^2Xty) = solve(XtX, Xty)).
   # The within-server XtX_local and Xty_local ALSO scale by c^2 and c^2
@@ -183,7 +197,7 @@ dsvertLMMLocalGramDS <- function(data_name, columns,
   if (!is.finite(sc) || sc <= 0) sc <- 1.0
   # Ring dispatch (task #121 LMM Ring127 migration). Ring127 path uses
   # fracBits=50 (Uint128 shares) for a ~2^30 reduction in per-Beaver
-  # truncation noise vs the Ring63 fracBits=20 baseline. Server storage
+  # truncation rounding error vs the Ring63 fracBits=20 baseline. Server storage
   # is base64-wrapped so R is agnostic to the 8-byte vs 16-byte layout.
   ring_tag <- if (is.character(ring)) ring else "ring63"
   if (!(ring_tag %in% c("ring63", "ring127"))) {
@@ -275,7 +289,7 @@ dsvertLMMReceiveGramSharesDS <- function(session_id = NULL) {
 #'   multiplication followed by FP summation to produce this party's
 #'   share of the scalar \code{x^T y}. Requires a Beaver triple to have
 #'   been consumed into the session via
-#'   \code{\link{k2BeaverVecmulConsumeTripleDS}} by the dealer relay.
+#'   the IKNP finalizer by the dealer relay.
 #'
 #'   The R1 variant produces masked outputs for the peer; the R2
 #'   variant consumes the peer's masks and reveals the party's output
@@ -357,6 +371,7 @@ dsvertLMMGramR2DS <- function(is_party0, x_col, y_col,
     peer_d_fp = payload$d_fp, peer_e_fp = payload$e_fp,
     is_party0 = isTRUE(is_party0),
     n = n, frac_bits = fb, ring = ring_tag))
+  .dsvert_guard_share_aggregate(res$z_fp, ring_tag)
   # Reduce to scalar: sum the element-wise product share.
   sc <- .callMpcTool("k2-fp-sum",
                       list(fp_data = res$z_fp, ring = ring_tag))

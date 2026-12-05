@@ -18,7 +18,7 @@ dsvertCoxDiscreteExpandXDS(data_name, new_data_name, x_vars, J, session_id)
 \item{session_id}{Character.}
 }
 \value{
-List(stored=TRUE, n_pp=\if{html}{\out{<int>}}=J*n, p=\if{html}{\out{<int>}}=length(x_vars))
+List(stored=TRUE, n_pp=integer=J*n, p=integer=length(x_vars))
 }
 \description{
 At each feature server, replicate each X_i row J times

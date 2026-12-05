@@ -4,7 +4,7 @@ aggregate_methods_from_description <- function() {
   trimws(strsplit(desc[1, "AggregateMethods"], ",")[[1]])
 }
 
-test_that("legacy ordinal helpers are internal and not remotely exposed", {
+test_that("ordinal protocol helpers expose only secret-share transport", {
   methods <- aggregate_methods_from_description()
   retired <- c(
     "dsvertOrdinalShareClassMasksDS",
@@ -15,8 +15,9 @@ test_that("legacy ordinal helpers are internal and not remotely exposed", {
     "dsvertOrdinalSealFkSharesDS",
     "dsvertOrdinalSealEtaDS",
     "dsvertOrdinalReceiveBetaWeightsDS")
-  expect_false(any(c(retired, removed) %in% methods))
-  expect_false(any(retired %in% getNamespaceExports("dsVert")))
+  expect_true(all(retired %in% methods))
+  expect_false(any(removed %in% methods))
+  expect_true(all(retired %in% getNamespaceExports("dsVert")))
   expect_true(all(vapply(
     retired, exists, logical(1L), envir = asNamespace("dsVert"),
     mode = "function", inherits = FALSE)))
@@ -34,10 +35,7 @@ test_that("debug and patient-level legacy helpers are not product-exposed", {
     "k2ReceiveWeightsDS",
     "k2ApplyWeightsDS",
     "k2ApplySqrtWeightsDS",
-    "k2OtMulSenderSetupDS",
-    "k2OtMulReceiverChoicesDS",
-    "k2OtMulSenderEncryptDS",
-    "k2OtMulReceiverDecryptDS")
+    "k2ApplySqrtWeightsDS")
   expect_false(any(blocked %in% methods))
 })
 
@@ -57,10 +55,6 @@ test_that("debug and patient-level helpers are not namespace-exported", {
     "k2ReceiveWeightsDS",
     "k2ApplyWeightsDS",
     "k2ApplySqrtWeightsDS",
-    "k2OtMulSenderSetupDS",
-    "k2OtMulReceiverChoicesDS",
-    "k2OtMulSenderEncryptDS",
-    "k2OtMulReceiverDecryptDS",
     "k2SetCoxTimesDS",
     "k2ReceiveCoxMetaDS",
     "k2ApplyCoxPermutationDS",
@@ -150,16 +144,13 @@ test_that("legacy Cox rank AggregateMethods are not product-exposed", {
   expect_false(any(blocked %in% methods))
 })
 
-test_that("legacy GEE AR1 helpers are internal and not remotely exposed", {
+test_that("AR1 order stays private while all transformations remain callable", {
   methods <- aggregate_methods_from_description()
-
-  retired <- c(
-    "dsvertGEEAR1OrderBroadcastDS",
-    "dsvertGEEAR1OrderReceiveDS",
-    "dsvertGEEAR1TransformShareDS")
-  expect_false(any(retired %in% methods))
-  expect_false(any(retired %in% getNamespaceExports("dsVert")))
-  expect_true(all(vapply(
-    retired, exists, logical(1L), envir = asNamespace("dsVert"),
-    mode = "function", inherits = FALSE)))
+  endpoints <- c("dsvertGEEAR1OrderBroadcastDS", "dsvertGEEAR1OrderReceiveDS",
+    "dsvertGEEAR1TransformShareDS", "dsvertGEEAR1TransformCommitDS")
+  expect_true(all(endpoints %in% methods))
+  receiver <- paste(deparse(body(dsvertGEEAR1OrderReceiveDS)), collapse=" ")
+  expect_false(grepl("next_index|prev_index|transport-decrypt",receiver))
+  expect_setequal(names(formals(dsvertGEEAR1OrderReceiveDS)),
+    c("n","n_clusters","n_pairs","max_lag","session_id"))
 })

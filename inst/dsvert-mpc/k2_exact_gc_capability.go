@@ -13,7 +13,7 @@ type exactGCCapabilityOutput struct {
 	MaxVectorLen              int      `json:"max_vector_len"`
 	MaxDecimalBoundDigits     int      `json:"max_decimal_bound_digits"`
 	MaxCircuitTypeBits        int      `json:"max_circuit_type_bits"`
-	DirectMulBitWorkBudget    int      `json:"direct_mul_bit_work_budget"`
+	DirectMulBitWorkLimit     int      `json:"direct_mul_bit_work_limit"`
 	Operations                []string `json:"operations"`
 	CoreOperations            []string `json:"core_operations"`
 	VerifiedPurposes          []string `json:"verified_purposes"`
@@ -34,8 +34,6 @@ type exactGCCapabilityOutput struct {
 	VecmulE2EVerified         bool     `json:"vecmul_truncation_e2e_verified"`
 	CountGuardE2EVerified     bool     `json:"count_guard_e2e_verified"`
 	ClampCountE2EVerified     bool     `json:"clamp_count_e2e_verified"`
-	JointDPCountE2EVerified   bool     `json:"joint_dp_count_e2e_verified"`
-	JointDPVectorE2EVerified  bool     `json:"joint_dp_vector_e2e_verified"`
 	AlignmentMaskE2EVerified  bool     `json:"alignment_mask_e2e_verified"`
 	MultiprecisionE2E         bool     `json:"multiprecision_truncation_e2e_verified"`
 	WorkloadGLME2E            bool     `json:"workload_glm_e2e_verified"`
@@ -54,34 +52,30 @@ func handleExactGCCapability() {
 		supported[i] = 63 + i
 	}
 	mpcWriteOutput(exactGCCapabilityOutput{
-		CapabilityID:           "exact_gc_v1",
-		ProtocolVersion:        exactGCWorkerConfigVersion,
-		SupportedRingBits:      supported,
-		WireContainerBits:      []int{64, 128, 256, 512, 1024, 2048, 4096},
-		MinRingBits:            63,
-		MaxRingBits:            exactGCMaxRingBits,
-		MaxFracBits:            exactGCMaxRingBits - 1,
-		MaxVectorLen:           exactGCMaxVectorLen,
-		MaxDecimalBoundDigits:  exactGCMaxDecimalBoundDigits,
-		MaxCircuitTypeBits:     exactGCMaxCircuitTypeBits,
-		DirectMulBitWorkBudget: exactGCMaxDirectMulBitWork,
+		CapabilityID:          "exact_gc_v1",
+		ProtocolVersion:       exactGCWorkerConfigVersion,
+		SupportedRingBits:     supported,
+		WireContainerBits:     []int{64, 128, 256, 512, 1024, 2048, 4096},
+		MinRingBits:           63,
+		MaxRingBits:           exactGCMaxRingBits,
+		MaxFracBits:           exactGCMaxRingBits - 1,
+		MaxVectorLen:          exactGCMaxVectorLen,
+		MaxDecimalBoundDigits: exactGCMaxDecimalBoundDigits,
+		MaxCircuitTypeBits:    exactGCMaxCircuitTypeBits,
+		DirectMulBitWorkLimit: exactGCMaxDirectMulBitWork,
 		// Operations names only routes that are consumable through the R/DSI
 		// adapter. The comparison circuit is deliberately reported separately
 		// until a signed, purpose-bound adapter is available end to end.
 		Operations: []string{
-			"truncate-floor", "count-guard", "clamp-count", "joint-dp-laplace-v2",
-			"joint-dp-vector-laplace-v3", "alignment-mask-ring128",
+			"truncate-floor", "count-guard", "clamp-count", "alignment-mask-ring128",
 		},
 		CoreOperations: []string{
 			"compare-signed", "truncate-floor", "mul-truncate-checked", "count-guard", "clamp-count",
-			"joint-dp-laplace-v2", "joint-dp-vector-laplace-v3", "alignment-mask-ring128",
+			"alignment-mask-ring128",
 		},
 		VerifiedPurposes: []string{
 			"count-guard",
 			"multiprecision-truncate",
-			"joint-dp-count-clamp",
-			"joint-dp-count-one-draw",
-			"joint-dp-biomedical-vector-one-draw",
 			"private-alignment-mask-ring128",
 		},
 		TruncationSemantics: "floor",
@@ -96,8 +90,7 @@ func handleExactGCCapability() {
 		ExactTruncation:           true, ExactComparison: false,
 		CoreExactComparison: true, ComparisonE2EVerified: false,
 		VecmulE2EVerified: false, CountGuardE2EVerified: true,
-		ClampCountE2EVerified: true, JointDPCountE2EVerified: true,
-		JointDPVectorE2EVerified: true,
+		ClampCountE2EVerified:    true,
 		AlignmentMaskE2EVerified: true,
 		MultiprecisionE2E:        true, WorkloadGLME2E: false,
 		KOSCheckedOT: true, AuthenticatedRecords: true, SelectiveOutput: true,

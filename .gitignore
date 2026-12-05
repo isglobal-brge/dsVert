@@ -13,3 +13,6 @@ inst/dsvert-mpc/mhe-tool
 .RData
 .Rproj.user/
 .claude/
+
+# Built by configure for the installing platform.
+inst/bin/

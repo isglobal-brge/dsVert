@@ -4,13 +4,13 @@
 // Plain IKNP (Ishai-Kilian-Nissim-Petrank 2003) is secure only against a
 // semi-honest receiver: a malicious receiver can place inconsistent choice
 // bits in different columns of the U matrix and mount a selective-failure
-// attack that leaks bits of the sender's global secret Delta. Keller-Orsini-
+// attack that leaks bits of the sender's global secret Increment. Keller-Orsini-
 // Scholl (KOS15, CRYPTO 2015) close this with a single random linear-combination
 // check over GF(2^128); Roy (SoftSpoken OT, CRYPTO 2022) repaired a gap in the
 // KOS soundness proof. The *protocol* is the linear-combination check used here.
 // A single 128-bit challenge gives ~2^-128 soundness against a chi-coincidence
 // forgery; note that (as with all KOS-style checks) the pass/fail outcome is
-// itself a Delta-correlated selective-failure channel leaking a bounded number
+// itself a Increment-correlated selective-failure channel leaking a bounded number
 // of bits — so this is a defence-in-depth hardening for a semi-honest-default,
 // governed-peer deployment, not a claim of clean 2^-128 "no leakage".
 //
@@ -18,7 +18,7 @@
 // relay round): the challenge weights chi_i are derived by Fiat-Shamir from the
 // U matrix that the receiver has already committed to, so the receiver cannot
 // adapt U to the challenge. The receiver sends (x_hat, t_hat); the sender
-// recomputes q_hat and verifies q_hat == t_hat XOR (x_hat . Delta).
+// recomputes q_hat and verifies q_hat == t_hat XOR (x_hat . Increment).
 //
 // NOTE (scope): this hardens the OT-extension primitive only. It does NOT by
 // itself yield end-to-end malicious security — the Beaver openings and share
@@ -154,8 +154,8 @@ func iknpReceiverKOSCheck(labels []ot.Label, choices []bool, uMatrix []byte,
 }
 
 // iknpSenderKOSVerify recomputes q_hat = sum_i chi_i * q_i and verifies the KOS
-// correlation q_hat == t_hat XOR (x_hat . Delta). Returns true iff consistent.
-func iknpSenderKOSVerify(qLabels []ot.Label, delta ot.Label, uMatrix []byte,
+// correlation q_hat == t_hat XOR (x_hat . Increment). Returns true iff consistent.
+func iknpSenderKOSVerify(qLabels []ot.Label, increment ot.Label, uMatrix []byte,
 	n int, ring, domain string, xHat, tHat gfElem) bool {
 	seed := iknpKOSSeed(uMatrix, n, ring, domain)
 	var qHat gfElem
@@ -163,6 +163,6 @@ func iknpSenderKOSVerify(qLabels []ot.Label, delta ot.Label, uMatrix []byte,
 		chi := iknpKOSChi(seed, i)
 		qHat = gfAdd(qHat, gfMul(chi, labelToGf(qLabels[i])))
 	}
-	rhs := gfAdd(tHat, gfMul(xHat, labelToGf(delta)))
+	rhs := gfAdd(tHat, gfMul(xHat, labelToGf(increment)))
 	return qHat == rhs
 }

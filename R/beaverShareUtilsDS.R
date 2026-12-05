@@ -226,6 +226,10 @@ k2BeaverSumShareDS <- function(source_key, session_id = NULL,
     ss_ring <- as.integer(ss$k2_ring %||% 63L)
     ring <- if (ss_ring == 127L) "ring127" else "ring63"
   }
+  bytes <- length(jsonlite::base64_dec(fp))
+  width <- if (identical(ring, "ring127")) 16L else 8L
+  if (bytes %% width) stop("Invalid share vector length", call. = FALSE)
+  .dsvert_guard_min_agg_count(bytes / width)
   s <- .callMpcTool("k2-fp-sum", list(fp_data = fp, ring = ring))
   list(sum_share_fp = s$sum_fp, ring = ring)
 }
@@ -262,6 +266,10 @@ k2StoreSumShareDS <- function(source_key, output_key, append = FALSE,
     ss_ring <- as.integer(ss$k2_ring %||% 63L)
     ring <- if (ss_ring == 127L) "ring127" else "ring63"
   }
+  bytes <- length(jsonlite::base64_dec(fp))
+  width <- if (identical(ring, "ring127")) 16L else 8L
+  if (bytes %% width) stop("Invalid share vector length", call. = FALSE)
+  .dsvert_guard_min_agg_count(bytes / width)
   s <- .callMpcTool("k2-fp-sum", list(fp_data = fp, ring = ring))$sum_fp
   new_raw <- jsonlite::base64_dec(s)
   if (isTRUE(append) && !is.null(ss[[output_key]])) {

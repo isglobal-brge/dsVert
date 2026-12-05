@@ -1,3 +1,22 @@
+# dsVert 1.4.2.9002 (development; migration in progress)
+
+- Use dsBase disclosure settings for aggregate releases: `nfilter.tab`,
+  `nfilter.glm`, `nfilter.subset` and their `default.nfilter.*` fallbacks.
+- The former statistical-protection options no longer exist. Historical
+  service state is deleted at package startup. Installation and package loading
+  do not generate persistent secrets; custodians provision signing identities.
+- Restore client-driven fitting with guarded sufficient statistics, scores,
+  information matrices and deviance. Row-level values remain server-side.
+- Add a persistent, authenticated runtime channel with bounded binary frames.
+  Upgrade client, server and all peer runtimes together; runtime API is 2.0.0.
+- Add analytic expected-information computation for canonical two-party GLMs
+  and joint beta/dispersion updates for negative-binomial regression.
+- Optimizers stop at convergence; fixed iteration schedule options no longer exist.
+- This development snapshot has incomplete family and release-boundary
+  validation. Consult the implementation report before deployment.
+
+<!-- historical-release-notes -->
+
 # dsVert 1.4.2.9001 (development; migration incomplete)
 
 - Replace allocating Ring127 multiplication/conversion with bit-identical

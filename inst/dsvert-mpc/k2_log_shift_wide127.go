@@ -12,7 +12,7 @@
 // [1, 10]. The NB full-regression θ MLE pipeline operates on (μ+θ) ∈
 // [θ, θ + e^η_max] with η_max ≈ 5 → range [0.5, 153] for typical
 // biomedical NB θ ∈ [0.5, 5]. Single-scale plaintext rescale leaves
-// most elements outside [1, 10] core (Marginal 11.6× sub-noise ratio
+// most elements outside [1, 10] core (Marginal 11.6× sub-rounding error ratio
 // in 2026-04-29 probe).
 //
 // This wide-domain seed approach mirrors Ring127RecipChebX's wide

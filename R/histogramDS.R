@@ -1,22 +1,15 @@
-#' @title Legacy internal exact histogram helper
-#' @description Compute exact per-bucket counts for focused compatibility tests.
-#'   This function is deliberately unexported and absent from the DataSHIELD
-#'   remote registration surface. Public descriptives use the fixed-grid,
-#'   sticky DP capsule instead.
+#' @title Guarded histogram counts
+#' @description Release counts only when every positive bin, tail and
+#'   missingness count satisfies the custodian's nfilter.tab threshold.
 #'
 #' @param data_name Character. Name of the server-side data frame.
 #' @param variable Character. Name of the numeric column to bucketise.
 #' @param edges Numeric vector (length K+1, strictly increasing). Defines the
 #'   K buckets \code{[edges[1], edges[2]), ..., [edges[K], edges[K+1]]}
 #'   (the last bucket is right-closed).
-#' @param suppress_small_cells Logical. If TRUE (default) cells with positive
-#'   count below the DataSHIELD privacy threshold
-#'   (\code{datashield.privacyLevel}) fail closed by default. Set
-#'   \code{fail_on_small_cells = FALSE} only for legacy diagnostics to return
-#'   suppressed zeros instead.
-#' @param fail_on_small_cells Logical. Stop instead of returning a histogram
-#'   if any positive bucket/underflow/overflow count is below the privacy
-#'   threshold.
+#' @param suppress_small_cells,fail_on_small_cells Compatibility arguments.
+#'   Custodian thresholds always apply and a small positive cell destroys the
+#'   complete result, independently of these values.
 #'
 #' @return A list with elements
 #'   \itemize{
@@ -30,17 +23,12 @@
 #'     \item \code{edges}: the edges vector (echoed for client-side reproducibility)
 #'   }
 #'
-#' @details Small-cell suppression is not a composition or non-reconstruction
-#'   guarantee for repeated analyst-selected exact histograms. Consequently,
-#'   no client call builder can invoke this helper and it must remain both
-#'   unregistered and unexported.
-#'
 #' @seealso \code{getObsCountDS}
 #' @keywords internal
 dsvertHistogramDS <- function(
     data_name, variable, edges,
     suppress_small_cells = TRUE,
-    fail_on_small_cells = getOption("dsvert.fail_on_small_cells", TRUE)) {
+    fail_on_small_cells = TRUE) {
   # --- Validate inputs --------------------------------------------------
   if (!is.character(data_name) || length(data_name) != 1) {
     stop("data_name must be a single character string", call. = FALSE)
@@ -54,11 +42,6 @@ dsvertHistogramDS <- function(
   if (is.unsorted(edges, strictly = TRUE)) {
     stop("edges must be strictly increasing", call. = FALSE)
   }
-  # F9: bound the number of analyst-chosen bins. Very fine, analyst-controlled
-  # edges let an attacker read an exact empirical CDF and difference sliding
-  # two-bucket queries to recover interior order statistics down to 1 record.
-  # Cap the bin count (custodian-tunable). The full defence against un-budgeted
-  # exact-count reconstruction is the output-DP / query-budget layer.
   max_bins <- as.integer(getOption("dsvert.histogram_max_bins", 1000L))
   if (is.finite(max_bins) && (length(edges) - 1L) > max_bins) {
     stop("histogram requested ", length(edges) - 1L, " bins > ",
@@ -96,33 +79,8 @@ dsvertHistogramDS <- function(
   below <- sum(idx == 0L)
   above <- sum(idx > K)
 
-  # --- Disclosure control (SERVER-AUTHORITATIVE, F3) --------------------
-  # A client argument may only make suppression STRICTER, never looser: it is
-  # applied unless the CUSTODIAN option explicitly permits an unsuppressed /
-  # silent release. So an analyst passing suppress_small_cells=FALSE or
-  # fail_on_small_cells=FALSE cannot loosen the control.
-  suppress_effective <- isTRUE(suppress_small_cells) ||
-    !isTRUE(getOption("dsvert.allow_small_cell_release", FALSE))
-  fail_effective <- isTRUE(fail_on_small_cells) ||
-    !isTRUE(getOption("dsvert.allow_silent_small_cells", FALSE))
-  if (suppress_effective) {
-    # F7: independent floor (max of privacyLevel and dsvert.min_release_n).
-    privacy_min <- max(as.integer(getOption("datashield.privacyLevel", 5L)),
-                       as.integer(getOption("dsvert.min_release_n", 1L)))
-    if (is.numeric(privacy_min) && privacy_min > 0) {
-      mask <- counts > 0L & counts < privacy_min
-      small_tail <- (below > 0L && below < privacy_min) ||
-        (above > 0L && above < privacy_min)
-      if ((any(mask) || small_tail) && fail_effective) {
-        stop("Histogram has a positive bucket/tail count below ",
-             "datashield.privacyLevel; refusing to release counts",
-             call. = FALSE)
-      }
-      counts[mask] <- 0L
-      if (below > 0L && below < privacy_min) below <- 0L
-      if (above > 0L && above < privacy_min) above <- 0L
-    }
-  }
+  .dsvert_guard_min_agg_count(length(x), "histogram")
+  .dsvert_guard_cluster_sizes(c(counts, below, above, n_na), "histogram count")
 
   list(
     counts = counts,
@@ -131,10 +89,6 @@ dsvertHistogramDS <- function(
     n_total = length(x),
     n_na = n_na,
     edges = edges,
-    small_cell_policy = if (isTRUE(suppress_small_cells)) {
-      if (isTRUE(fail_on_small_cells)) "fail" else "zero"
-    } else {
-      "none"
-    }
+    small_cell_policy = "fail"
   )
 }

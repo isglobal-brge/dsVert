@@ -2,11 +2,11 @@
 % Please edit documentation in R/dsiRelay.R
 \name{.dsvert_relay_spool_max_bytes}
 \alias{.dsvert_relay_spool_max_bytes}
-\title{Total retained opaque bytes, not a request-count or privacy-budget quota.}
+\title{Total retained opaque bytes across live transport sessions.}
 \usage{
 .dsvert_relay_spool_max_bytes()
 }
 \description{
-Total retained opaque bytes, not a request-count or privacy-budget quota.
+Total retained opaque bytes across live transport sessions.
 }
 \keyword{internal}

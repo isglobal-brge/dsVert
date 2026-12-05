@@ -1,8 +1,8 @@
 # Purpose-bound exact count guard for the cross-server contingency producer.
 # The analyst can orchestrate the opaque transcript, but cannot choose a source
 # slot, destination slot, threshold, producer, or output shape.  Passing this
-# guard never authorises an exact table opening: it only marks the immutable
-# count-share vector as eligible for a future joint DP single opening.
+# guard authorises only the immutable count vector whose every positive cell
+# meets the custodian threshold. Individual indicator rows remain secret-shared.
 
 .DSVERT_CHISQ_COUNT_KEY <- "k2_chisq_cross_count_shares"
 .DSVERT_CHISQ_COUNT_SOURCE <- "k2_beaver_z"
@@ -751,7 +751,7 @@ exactGCChisqGuardFinalizeDS <- function(
   }
   authorization <- list(
     version = "dsvert-chisq-cross-guard-authorization-v1",
-    state = if (authorized) "guard_passed_waiting_joint_dp" else
+    state = if (authorized) "guard_passed" else
       "guard_rejected",
     authorized = authorized,
     failure_code = if (authorized) "" else "non_identifiable",
@@ -790,7 +790,7 @@ exactGCChisqGuardFinalizeDS <- function(
 #' Verify the peer-only aggregate guard result (AGGREGATE)
 #'
 #' A successful guard leaves the exact count vector server-side and marks it
-#' only for a future joint DP opening. It does not create a read capability.
+#' for opening only after the peer-authenticated small-cell check passes.
 #'
 #' @keywords internal
 exactGCChisqGuardAuthorizeDS <- function(
@@ -847,35 +847,24 @@ exactGCChisqGuardAuthorizeDS <- function(
   invisible(TRUE)
 }
 
-#' Finalize the cross-contingency vector without opening it (AGGREGATE)
-#'
-#' @return A typed unavailable receipt until the attested joint DP single
-#'   opening capability is installed. No share or statistic is returned.
+#' Release guarded cross-contingency count shares (AGGREGATE)
+#' @return One additive share of the immutable, threshold-checked count vector.
 #' @keywords internal
 exactGCChisqJointReleaseDS <- function(session_id) {
   session_id <- .dsvert_relay_validate_session_id(session_id)
   ss <- .S(session_id)
   prepared <- ss$.exact_gc_chisq_joint_release
   counts <- ss$.exact_gc_chisq_counts
+  authorization <- ss$.exact_gc_chisq_guard_authorization
+  value <- ss[[.DSVERT_CHISQ_COUNT_KEY]]
   valid <- is.list(prepared) && identical(prepared$state, "prepared") &&
-    identical(prepared$capability_id, .DSVERT_CHISQ_JOINT_CAPABILITY) &&
+    is.list(authorization) && isTRUE(authorization$authorized) &&
+    identical(authorization$state, "guard_passed") &&
     is.list(counts) && identical(counts$status, "complete") &&
+    identical(authorization$source_digest, counts$count_digest) &&
     identical(prepared$source_digest, counts$count_digest) &&
-    identical(counts$count_digest,
-              .exact_gc_chisq_digest(ss[[.DSVERT_CHISQ_COUNT_KEY]]))
-  if (!isTRUE(valid)) {
-    stop("The purpose-bound cross-contingency release is unavailable.",
-         call. = FALSE)
-  }
-  list(
-    released = FALSE,
-    state = "joint_mpc_single_opening_required",
-    reason = "required_capability_unavailable",
-    capability_id = .DSVERT_CHISQ_JOINT_CAPABILITY,
-    policy_scope = "joint_mpc_single_opening",
-    producer = .DSVERT_CHISQ_COUNT_PRODUCER,
-    purpose = .DSVERT_CHISQ_COUNT_KEY,
-    vector_len = prepared$vector_len,
-    ring_bits = prepared$ring_bits,
-    frac_bits = prepared$frac_bits)
+    identical(counts$count_digest, .exact_gc_chisq_digest(value))
+  if (!isTRUE(valid)) stop("Guarded count vector is unavailable", call. = FALSE)
+  list(released = TRUE, share_fp = value, vector_len = prepared$vector_len,
+    ring_bits = prepared$ring_bits, frac_bits = prepared$frac_bits)
 }

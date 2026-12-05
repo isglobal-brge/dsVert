@@ -287,7 +287,7 @@ func exactGCCRTValidateLocalShares(shares [][]uint64,
 
 // CRT circuit source is derived entirely from the public arithmetic and
 // release binding specification. Cache only those immutable compiled circuits;
-// never cache shares, masks, sessions, or noise material.
+// never cache shares, masks, sessions, or private material.
 const exactGCCRTToRingCacheEntries = 4
 
 var exactGCCRTToRingCache = struct {
@@ -322,13 +322,8 @@ func exactGCCRTCompile(spec exactGCCRTToRingSpec) (*circuit.Circuit, error) {
 	}
 	exactGCCRTToRingCache.Unlock()
 
-	var compiled *circuit.Circuit
-	err := jointDPWithMPCLRuntime(func() error {
-		var compileErr error
-		compiled, _, compileErr = compiler.New(utils.NewParams()).Compile(
-			exactGCCRTCircuitSource(spec), nil)
-		return compileErr
-	})
+	compiled, _, err := compiler.New(utils.NewParams()).Compile(
+		exactGCCRTCircuitSource(spec), nil)
 	if err != nil {
 		return nil, exactGCFailure(exactGCFailureNumericBackendUnavailable,
 			fmt.Errorf("exact-gc-crt: compile circuit: %w", err))
@@ -757,4 +752,11 @@ func exactGCCRTReference(first, second [][]uint64,
 		}
 	}
 	return values, allValid, nil
+}
+
+func boolToUint64(value bool) uint64 {
+	if value {
+		return 1
+	}
+	return 0
 }

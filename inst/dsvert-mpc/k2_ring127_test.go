@@ -1,4 +1,4 @@
-// k2_ring127_test.go — ULP budget + correctness tests for Ring127 primitive.
+// k2_ring127_test.go — ULP limit + correctness tests for Ring127 primitive.
 package main
 
 import (
@@ -43,10 +43,10 @@ func TestRing127_Negatives(t *testing.T) {
 	}
 }
 
-// ULP budget: accumulate sum of 10000 products and compare to truth.
+// ULP limit: accumulate sum of 10000 products and compare to truth.
 // With fracBits=63, single product ULP ~ 2^-63 ≈ 1e-19, accumulated over
 // 10^4 ops ~ 1e-15 relative. Pass threshold 1e-12.
-func TestRing127_ULPBudget(t *testing.T) {
+func TestRing127_ULPLimit(t *testing.T) {
 	r := NewRing127(63)
 	total := Uint128{}
 	truth := 0.0
@@ -60,7 +60,7 @@ func TestRing127_ULPBudget(t *testing.T) {
 	got := r.ToDouble(total)
 	relErr := math.Abs(got-truth) / math.Abs(truth)
 	if relErr > 1e-12 {
-		t.Errorf("ULP budget 10k ops: rel err %v > 1e-12", relErr)
+		t.Errorf("ULP limit 10k ops: rel err %v > 1e-12", relErr)
 	}
 	t.Logf("Ring127 10k accumulated: truth=%v MPC=%v rel=%.3e", truth, got, relErr)
 }

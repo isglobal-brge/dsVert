@@ -4,12 +4,14 @@
 \alias{k2SeedSingleClusterDS}
 \title{Seed a single constant cluster for the OLS Gram fast-path}
 \usage{
-k2SeedSingleClusterDS(data_name, session_id = NULL)
+k2SeedSingleClusterDS(data_name, session_id = NULL, source_session_id = NULL)
 }
 \arguments{
 \item{data_name}{Aligned data-frame name on this server.}
 
 \item{session_id}{Active MPC session id.}
+
+\item{source_session_id}{Optional existing session holding standardized local data.}
 }
 \value{
 list(n).

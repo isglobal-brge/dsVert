@@ -2,14 +2,14 @@
 % Please edit documentation in R/contingencyDS.R
 \name{dsvertContingencyDS}
 \alias{dsvertContingencyDS}
-\title{Retired internal exact 2-way contingency helper}
+\title{Guarded two-way contingency table}
 \usage{
 dsvertContingencyDS(
   data_name,
   var1,
   var2,
   suppress_small_cells = TRUE,
-  fail_on_small_cells = getOption("dsvert.fail_on_small_cells", TRUE)
+  fail_on_small_cells = TRUE
 )
 }
 \arguments{
@@ -19,14 +19,9 @@ dsvertContingencyDS(
 
 \item{var2}{Character. Second variable (columns).}
 
-\item{suppress_small_cells}{Logical. If TRUE (default) cells with
-positive counts below the DataSHIELD privacy threshold
-(\code{datashield.privacyLevel}) fail closed by default. Set
-\code{fail_on_small_cells = FALSE} only for legacy diagnostics to return
-suppressed zeros instead.}
-
-\item{fail_on_small_cells}{Logical. Stop instead of returning a table if
-any positive cell or margin count is below the privacy threshold.}
+\item{suppress_small_cells, fail_on_small_cells}{Compatibility arguments.
+Custodian thresholds always apply and a small positive cell destroys the
+complete result, independently of these values.}
 }
 \value{
 A list with elements:
@@ -42,15 +37,8 @@ A list with elements:
 }
 }
 \description{
-Historical helper that computes the joint frequency table of two categorical or
-numeric variables held at the same server. Returns the observed counts
-and margins. It is retained only for source compatibility and focused
-server tests; it is neither exported nor registered as a DataSHIELD
-method because repeated exact tables are reconstructible. Intended
-for the case where both variables are held on the same server (the
-cross-server case with vertically partitioned variables will reuse the
-k2 Beaver dot-product infrastructure and will be added as a separate
-aggregate once the MPC setup flow supports categorical one-hot sharing).
+Release counts and margins only after all positive cells
+satisfy the custodian's disclosure threshold.
 }
 \seealso{
 \code{dsvertHistogramDS}

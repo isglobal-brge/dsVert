@@ -44,7 +44,7 @@ returned object; intended only for controlled local validation.}
 }
 \value{
 List(sealed_m_blob = b64url, sealed_y_blob = b64url,
-n_obs = \if{html}{\out{<int>}}, J = \if{html}{\out{<int>}}, n_pp = \if{html}{\out{<int>}}=J*n).
+n_obs = integer, J = integer, n_pp = integer=J*n).
 }
 \description{
 Hide J_i (per-patient ending bin index) from every covariate
@@ -76,5 +76,5 @@ Mohassel-Zhang 2017 IEEE S&P eprint 2017/396 SecureML; Andreux et
 al. 2020 arXiv:2006.08997 (discrete-time Cox MLE pooled-logistic);
 Allison 1982 \emph{Sociological Methodology} 13:61-98 (canonical pooled-
 logistic equivalence to discrete Cox); Catrina-Saxena 2010 FC2010
-(Ring127 frac=50 truncation noise floor).
+(Ring127 frac=50 truncation rounding error floor).
 }

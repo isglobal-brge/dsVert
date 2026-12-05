@@ -76,7 +76,7 @@ or plaintext opening.
 
 Either compute peer alone sees only one Ring share and, for the evaluator, a
 pseudorandom masked CRT opening. If both compute peers collude, they can combine
-their inputs and outputs; this is an explicit exclusion, not something DP or
+their inputs and outputs; this is an explicit exclusion that neither
 pinning can repair. A malicious custodian lying about its own data or violating
 the signed bound is also outside the current semi-honest protocol and requires
 malicious-secure proofs.

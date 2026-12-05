@@ -1,3 +1,4 @@
+withr::local_options(list(nfilter.glm = 0.9))
 test_that("standardisation enforces raw and encoded custodian bounds", {
   withr::local_options(list(
     dsvert.numeric.enabled = TRUE,

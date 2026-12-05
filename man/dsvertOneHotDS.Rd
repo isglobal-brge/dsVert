@@ -10,7 +10,7 @@ dsvertOneHotDS(
   levels = NULL,
   session_id = NULL,
   suppress_small_cells = TRUE,
-  fail_on_small_cells = getOption("dsvert.fail_on_small_cells", TRUE)
+  fail_on_small_cells = TRUE
 )
 }
 \arguments{
@@ -62,9 +62,6 @@ is stored in the MPC session under \verb{k2_onehot_<var>_fp} (row-major
 n}K FP vector) for the client orchestrator to reference via a
 session_id.
 
-Privacy: the per-level row-margin counts are themselves an aggregate
-(one integer per category) and are subject to the same
-\code{datashield.privacyLevel} suppression rule. This legacy exact helper is
-not a substitute for the signed DP contingency release.
+All positive category and missingness counts must satisfy nfilter.tab.
 }
 \keyword{internal}

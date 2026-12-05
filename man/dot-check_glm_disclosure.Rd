@@ -2,7 +2,7 @@
 % Please edit documentation in R/mpcUtils.R
 \name{.check_glm_disclosure}
 \alias{.check_glm_disclosure}
-\title{Check GLM disclosure controls (saturated model + binary variables)}
+\title{MPC Utility Functions}
 \usage{
 .check_glm_disclosure(X, y = NULL, p_total = NULL)
 }
@@ -18,6 +18,29 @@ vertical partition. If NULL, uses ncol(X).}
 TRUE if all checks pass, otherwise stops with error.
 }
 \description{
+Internal utility functions for calling the dsvert-mpc Go binary
+and handling base64/base64url encoding conversions.
+}
+\details{
+\subsection{Why base64url?}{
+DataSHIELD passes function arguments through R's parser on the Opal/Rock
+server. Standard base64 contains \code{+} and \code{/} characters that
+R's parser can misinterpret in long strings (particularly in function
+call arguments). Base64url replaces these with \code{-} and \code{_},
+which are safe. All data is converted to base64url for transit between
+client and server, then back to standard base64 before passing to the
+Go binary (which uses Go's standard base64 library).
+}
+
+\subsection{File-based I/O}{
+The \code{.callMpcTool} function uses private per-invocation files below
+the configured Rock state root (not stdin/stdout pipes) for JSON I/O
+because encrypted data can be hundreds of KB.
+Pipe-based I/O can cause R's C stack to overflow with large outputs.
+}
+
+Check GLM disclosure controls (saturated model + binary variables)
+
 Checks two disclosure risks following dsBase glmDS1/glmDS2 pattern:
 \enumerate{
 \item \strong{Model saturation}: Blocks if \code{p > nfilter.glm * n},

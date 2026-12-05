@@ -3,7 +3,7 @@
 // Validates that the Goldschmidt/NR recip primitive on Ring127 FP
 // (fracBits=50) hits rel error <1e-12 over the Cox S(t) domain
 // [0.01, 1e4]. This target is ~10^8 better than the wide-spline
-// reciprocal path (1e-4 per-element noise) and sufficient for STRICT
+// reciprocal path (1e-4 per-element rounding error) and sufficient for STRICT
 // closure in Path B Fisher construction.
 
 package main
@@ -112,10 +112,10 @@ func TestRing127Recip_NRConvergenceSuffices(t *testing.T) {
 	}
 }
 
-// TestRing127Recip_vsSplineNoiseFloor: documents improvement over
-// the wide-spline reciprocal (~1e-4 per-element noise). Ring127
+// TestRing127Recip_vsSplineRoundingErrorFloor: documents improvement over
+// the wide-spline reciprocal (~1e-4 per-element rounding error). Ring127
 // Goldschmidt should achieve ~10^8 better across the domain.
-func TestRing127Recip_vsSplineNoiseFloor(t *testing.T) {
+func TestRing127Recip_vsSplineRoundingErrorFloor(t *testing.T) {
 	r := NewRing127(50)
 	// Non-aligned value (not a Chebyshev node of the spline).
 	v := 37.3
@@ -124,10 +124,10 @@ func TestRing127Recip_vsSplineNoiseFloor(t *testing.T) {
 	got := r.ToDouble(recipRing)
 	want := 1.0 / v
 	rel := math.Abs(got-want) / want
-	splineNoiseFloor := 1e-4
-	improvement := splineNoiseFloor / rel
+	splineRoundingErrorFloor := 1e-4
+	improvement := splineRoundingErrorFloor / rel
 	t.Logf("Ring127 Goldschmidt 1/%g: rel=%.3e vs spline floor %.0e → %.1ex improvement",
-		v, rel, splineNoiseFloor, improvement)
+		v, rel, splineRoundingErrorFloor, improvement)
 	if rel >= 1e-12 {
 		t.Errorf("expected rel < 1e-12 at non-aligned x, got %e", rel)
 	}

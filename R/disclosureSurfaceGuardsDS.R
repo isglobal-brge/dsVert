@@ -90,10 +90,11 @@
 }
 
 .dsvert_releasable_share_matches <- function(source_key, value, ss) {
-  stamp <- if (is.list(ss$k2_releasable_digest)) {
-    ss$k2_releasable_digest[[as.character(source_key)[1L]]]
-  } else NULL
-  !is.null(stamp) && identical(stamp, digest::digest(value))
+  authorization <- ss$.exact_gc_chisq_guard_authorization
+  identical(source_key, .DSVERT_CHISQ_COUNT_KEY) &&
+    is.list(authorization) && isTRUE(authorization$authorized) &&
+    identical(authorization$state, "guard_passed") &&
+    identical(authorization$source_digest, .exact_gc_chisq_digest(value))
 }
 
 #' @keywords internal

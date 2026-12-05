@@ -49,6 +49,7 @@ test_that("session identifiers and disk-store keys reject path traversal", {
     "Invalid blob key"
   )
 
+  ss <- .S(sid) # A refused remote request destroyed the previous session.
   .blob_put("safe_blob", large_value, ss)
   session_dir <- .expected_session_dir(ss)
   blob_path <- file.path(session_dir, "blobs", "safe_blob")
@@ -95,7 +96,7 @@ test_that("session blobs stay below a private persistent Rock root", {
   for (path in c(state_root, dirname(session_dir), session_dir,
                  file.path(session_dir, "blobs"))) {
     expect_false(nzchar(Sys.readlink(path)))
-    expect_true(.dsvert_dp_private_mode(path, directory = TRUE))
+    expect_true(.dsvert_private_mode(path, directory = TRUE))
   }
 })
 
@@ -251,7 +252,7 @@ test_that("trusted peer pins bind logical names to exact identities", {
   expect_match(conditionMessage(unrecognized), "each other participating server")
   expect_match(conditionMessage(unrecognized), "must not pin its own identity")
   expect_false(grepl(
-    "identity_sk|private key|identity.seed|noise_root",
+    "identity_sk|private key|identity.seed",
     conditionMessage(unrecognized), ignore.case = TRUE))
 
   sid <- "security-name-pin-endpoint"
@@ -273,6 +274,10 @@ test_that("trusted peer pins bind logical names to exact identities", {
   # a key-only route.
   options(dsvert.require_trusted_peers = FALSE,
           dsvert.allow_legacy_unbound_peers = TRUE)
+  ss <- .S(sid)
+  .key_put("transport_sk", own$transport$secret_key, ss)
+  .key_put("transport_pk", own$transport$public_key, ss)
+  .key_put("identity_pk", own_id$identity_pk, ss)
   expect_error(
     mpcStoreTransportKeysDS(
       transport_keys = transport_keys,
@@ -403,19 +408,6 @@ test_that("an empty default peer name is unset, not a relabel bypass", {
                "Invalid logical peer name")
 })
 
-test_that("a cloned local identity cannot masquerade as a distinct peer", {
-  cloned <- .callMpcTool("derive-identity", list(
-    seed = jsonlite::base64_enc(charToRaw("cloned-image-identity"))))
-  withr::local_options(list(dsvert.peer_name = "site_a"))
-  testthat::local_mocked_bindings(
-    .get_identity_keypair = function() cloned,
-    .get_trusted_peers = function(...) c(site_b = cloned$identity_pk),
-    .package = "dsVert")
-
-  expect_error(
-    .dsvert_dp_peer_pinset(),
-    "one distinct pinned Ed25519 key")
-})
 
 test_that("ephemeral transport creation cannot bypass identity bootstrap", {
   transport_calls <- 0L

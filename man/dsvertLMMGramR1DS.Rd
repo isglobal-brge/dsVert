@@ -32,7 +32,7 @@ FP shares of vectors x and y (n-long), runs one round of Beaver
 multiplication followed by FP summation to produce this party's
 share of the scalar \code{x^T y}. Requires a Beaver triple to have
 been consumed into the session via
-\code{\link{k2BeaverVecmulConsumeTripleDS}} by the dealer relay.
+the IKNP finalizer by the dealer relay.
 
 The R1 variant produces masked outputs for the peer; the R2
 variant consumes the peer's masks and reveals the party's output

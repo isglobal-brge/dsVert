@@ -63,23 +63,23 @@ func TestIKNPKOSOpenerIsMandatory(t *testing.T) {
 }
 
 // iknpKOSTranscript builds an honest IKNP extension transcript: base wires,
-// the sender's Delta and its base labels L_{Delta_i}, a random choice vector,
+// the sender's Increment and its base labels L_{Increment_i}, a random choice vector,
 // the receiver's extended seeds t_i + U matrix, and the sender's q_i.
 func iknpKOSTranscript(t *testing.T, n int) (recv, send []ot.Label, choices []bool,
-	uMatrix []byte, delta ot.Label, domain string, baseLabels []ot.Label) {
+	uMatrix []byte, increment ot.Label, domain string, baseLabels []ot.Label) {
 	t.Helper()
 	domain = "kos-test"
 	wires, err := iknpRandomBaseWires()
 	if err != nil {
 		t.Fatal(err)
 	}
-	delta, err = ot.NewLabel(crand.Reader)
+	increment, err = ot.NewLabel(crand.Reader)
 	if err != nil {
 		t.Fatal(err)
 	}
 	baseLabels = make([]ot.Label, iknpK)
 	for i := 0; i < iknpK; i++ {
-		if delta.Bit(i) == 1 {
+		if increment.Bit(i) == 1 {
 			baseLabels[i] = wires[i].L1
 		} else {
 			baseLabels[i] = wires[i].L0
@@ -97,7 +97,7 @@ func iknpKOSTranscript(t *testing.T, n int) (recv, send []ot.Label, choices []bo
 	if err != nil {
 		t.Fatal(err)
 	}
-	send, err = iknpSenderLabels(baseLabels, delta, uMatrix, n, domain)
+	send, err = iknpSenderLabels(baseLabels, increment, uMatrix, n, domain)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,12 +106,12 @@ func iknpKOSTranscript(t *testing.T, n int) (recv, send []ot.Label, choices []bo
 
 func TestIKNPInvariantAndKOSHonest(t *testing.T) {
 	n := 200
-	recv, send, choices, uMatrix, delta, domain, _ := iknpKOSTranscript(t, n)
-	// Core IKNP correlation: q_i == t_i XOR (r_i ? Delta : 0).
+	recv, send, choices, uMatrix, increment, domain, _ := iknpKOSTranscript(t, n)
+	// Core IKNP correlation: q_i == t_i XOR (r_i ? Increment : 0).
 	for i := 0; i < n; i++ {
 		exp := recv[i]
 		if choices[i] {
-			exp.Xor(delta)
+			exp.Xor(increment)
 		}
 		if exp != send[i] {
 			t.Fatalf("IKNP correlation broken at row %d", i)
@@ -119,31 +119,31 @@ func TestIKNPInvariantAndKOSHonest(t *testing.T) {
 	}
 	// Honest KOS consistency check must pass.
 	xHat, tHat := iknpReceiverKOSCheck(recv, choices, uMatrix, n, "63", domain)
-	if !iknpSenderKOSVerify(send, delta, uMatrix, n, "63", domain, xHat, tHat) {
+	if !iknpSenderKOSVerify(send, increment, uMatrix, n, "63", domain, xHat, tHat) {
 		t.Fatal("honest KOS consistency check was rejected")
 	}
 }
 
 func TestIKNPKOSRejectsInconsistentChoice(t *testing.T) {
 	n := 200
-	recv, send, choices, uMatrix, delta, domain, _ := iknpKOSTranscript(t, n)
+	recv, send, choices, uMatrix, increment, domain, _ := iknpKOSTranscript(t, n)
 	// A malicious receiver opens with a choice vector that differs from what its
 	// U matrix actually encodes -> x_hat is wrong -> the check must reject.
 	bad := make([]bool, n)
 	copy(bad, choices)
 	bad[7] = !bad[7]
 	xHat, tHat := iknpReceiverKOSCheck(recv, bad, uMatrix, n, "63", domain)
-	if iknpSenderKOSVerify(send, delta, uMatrix, n, "63", domain, xHat, tHat) {
+	if iknpSenderKOSVerify(send, increment, uMatrix, n, "63", domain, xHat, tHat) {
 		t.Fatal("KOS check accepted an inconsistent choice vector")
 	}
 }
 
 func TestIKNPKOSRejectsTamperedLabel(t *testing.T) {
 	n := 128
-	recv, send, choices, uMatrix, delta, domain, _ := iknpKOSTranscript(t, n)
+	recv, send, choices, uMatrix, increment, domain, _ := iknpKOSTranscript(t, n)
 	xHat, tHat := iknpReceiverKOSCheck(recv, choices, uMatrix, n, "63", domain)
 	send[3].D0 ^= 1 // corrupt one sender seed -> q_hat changes -> must reject
-	if iknpSenderKOSVerify(send, delta, uMatrix, n, "63", domain, xHat, tHat) {
+	if iknpSenderKOSVerify(send, increment, uMatrix, n, "63", domain, xHat, tHat) {
 		t.Fatal("KOS check accepted a tampered sender label")
 	}
 }
@@ -153,7 +153,7 @@ func TestIKNPKOSRejectsTamperedLabel(t *testing.T) {
 // choice bits across columns of the same row (no single r_j explains the row).
 func TestIKNPKOSRejectsInconsistentUMatrix(t *testing.T) {
 	n := 128 // single chunk (< iknpChunkRows), byteRows = 16
-	recv, _, choices, uMatrix, delta, domain, baseLabels := iknpKOSTranscript(t, n)
+	recv, _, choices, uMatrix, increment, domain, baseLabels := iknpKOSTranscript(t, n)
 	byteRows := (n + 7) / 8
 	bad := make([]byte, len(uMatrix))
 	copy(bad, uMatrix)
@@ -163,12 +163,12 @@ func TestIKNPKOSRejectsInconsistentUMatrix(t *testing.T) {
 	for i := 0; i < 64; i++ {
 		bad[i*byteRows] ^= 1 // column i, row 0, bit 0
 	}
-	sendBad, err := iknpSenderLabels(baseLabels, delta, bad, n, domain)
+	sendBad, err := iknpSenderLabels(baseLabels, increment, bad, n, domain)
 	if err != nil {
 		t.Fatal(err)
 	}
 	xHat, tHat := iknpReceiverKOSCheck(recv, choices, bad, n, "63", domain)
-	if iknpSenderKOSVerify(sendBad, delta, bad, n, "63", domain, xHat, tHat) {
+	if iknpSenderKOSVerify(sendBad, increment, bad, n, "63", domain, xHat, tHat) {
 		t.Fatal("KOS check accepted an inconsistent (malformed) U matrix")
 	}
 }

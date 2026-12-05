@@ -370,7 +370,7 @@ func TestExactGCSpecializedTruncateCircuitBoundN180(t *testing.T) {
 	t.Logf("Ring127 specialized truncate n=%d: gates=%d AND=%d wires=%d",
 		vectorLen, circ.NumGates, andGates, circ.NumWires)
 	if circ.NumGates > 2_000_000 || andGates > 500_000 {
-		t.Fatalf("specialized truncation exceeded linear circuit budget")
+		t.Fatalf("specialized truncation exceeded linear circuit limit")
 	}
 }
 

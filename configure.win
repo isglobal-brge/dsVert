@@ -1,0 +1,19 @@
+#!/bin/sh
+# Build the native runtime; deployment identities are provisioned separately.
+set -eu
+runtime_go=${DSVERT_BUILD_GO:-go}
+if ! command -v "$runtime_go" >/dev/null 2>&1; then
+  echo 'dsVert requires Go >= 1.25 to build its native runtime.' >&2
+  exit 1
+fi
+runtime_root=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+runtime_os=$("$runtime_go" env GOOS)
+runtime_arch=$("$runtime_go" env GOARCH)
+runtime_name=dsvert-mpc
+if test "$runtime_os" = windows; then runtime_name=dsvert-mpc.exe; fi
+runtime_relative="$runtime_os-$runtime_arch/$runtime_name"
+runtime_output="$runtime_root/inst/bin/$runtime_relative"
+mkdir -p "$(dirname -- "$runtime_output")"
+cd "$runtime_root/inst/dsvert-mpc"
+CGO_ENABLED=0 "$runtime_go" build -trimpath -ldflags='-s -w' -o "$runtime_output" .
+"${R_HOME}/bin/Rscript" "$runtime_root/tools/runtime-manifest.R" "$runtime_root/inst/bin" "$runtime_relative"

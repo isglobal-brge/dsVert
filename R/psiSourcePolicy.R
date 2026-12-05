@@ -44,5 +44,5 @@ dsvertPSISourceDescriptor <- function(
     id_col = id_col,
     privacy_unit_id = label(privacy_unit_id, "privacy-unit identifier"),
     purpose = label(purpose, "alignment purpose"),
-    snapshot_sha256 = .dsvert_dp_snapshot_digest(data))
+    snapshot_sha256 = .dsvert_snapshot_digest(data))
 }

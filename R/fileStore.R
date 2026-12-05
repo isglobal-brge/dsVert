@@ -170,24 +170,24 @@
   }
   root <- path.expand(root)
   if (!isTRUE(.dsvert_identity_test_mode())) {
-    .dsvert_dp_reject_ephemeral_or_library_path(
+    .dsvert_reject_ephemeral_or_library_path(
       root, "private session storage root")
   }
   if (!dir.exists(root) && !dir.create(root, recursive = TRUE,
                                        showWarnings = FALSE, mode = "0700")) {
     stop("Could not create the private session storage root", call. = FALSE)
   }
-  if (.dsvert_dp_path_is_link(root)) {
+  if (.dsvert_path_is_link(root)) {
     stop("The private session storage root must not be a symbolic link",
          call. = FALSE)
   }
   Sys.chmod(root, mode = "0700")
-  if (!.dsvert_dp_private_mode(root, directory = TRUE)) {
+  if (!.dsvert_private_mode(root, directory = TRUE)) {
     stop("The private session storage root must be owner-only", call. = FALSE)
   }
   root <- normalizePath(root, winslash = "/", mustWork = TRUE)
   if (!isTRUE(.dsvert_identity_test_mode())) {
-    .dsvert_dp_reject_ephemeral_or_library_path(
+    .dsvert_reject_ephemeral_or_library_path(
       root, "private session storage root")
   }
   sessions <- file.path(root, "transient-sessions-v1")
@@ -196,12 +196,12 @@
     stop("Could not create the private session storage directory",
          call. = FALSE)
   }
-  if (.dsvert_dp_path_is_link(sessions)) {
+  if (.dsvert_path_is_link(sessions)) {
     stop("The private session storage directory must not be a symbolic link",
          call. = FALSE)
   }
   Sys.chmod(sessions, mode = "0700")
-  if (!.dsvert_dp_private_mode(sessions, directory = TRUE)) {
+  if (!.dsvert_private_mode(sessions, directory = TRUE)) {
     stop("The private session storage directory must be owner-only",
          call. = FALSE)
   }
@@ -209,8 +209,8 @@
 }
 
 .dsvert_session_private_directory <- function(path, label) {
-  if (.dsvert_dp_path_is_link(path) || !dir.exists(path) ||
-      !.dsvert_dp_private_mode(path, directory = TRUE)) {
+  if (.dsvert_path_is_link(path) || !dir.exists(path) ||
+      !.dsvert_private_mode(path, directory = TRUE)) {
     stop("The ", label, " must be an owner-only directory, not a symbolic link",
          call. = FALSE)
   }
@@ -220,7 +220,15 @@
 .expected_session_dir <- function(ss) {
   sid <- ss$.session_id
   .validate_storage_component(sid, "session storage identifier")
-  file.path(.dsvert_session_storage_root(), paste0("dsvert_", sid))
+  # Bind administrator configuration once. Other logins may share this R
+  # process while retaining independent custodian roots (for example DSLite).
+  if (is.null(ss$.session_storage_root)) {
+    ss$.session_storage_root <- .dsvert_session_storage_root()
+  }
+  root <- ss$.session_storage_root
+  .dsvert_session_private_directory(root, "private session storage root")
+  .dsvert_session_private_directory(dirname(root), "private custodian root")
+  file.path(root, paste0("dsvert_", sid))
 }
 
 .assert_session_dir <- function(ss) {

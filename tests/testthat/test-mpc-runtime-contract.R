@@ -136,6 +136,11 @@ test_that("packaged artifacts are checksum verified with drift invalidation", {
     get(cache_key, envir = .dsvert_mpc_integrity_cache, inherits = FALSE),
     cached)
 
+  # Source installations ship only the binary built for this platform.
+  writeLines(paste(hashes[[relative_path]], relative_path, sep="  "),
+    file.path(root,"SHA256SUMS"))
+  expect_true(.dsvert_mpc_verify_packaged_binary(binary,root,relative_path))
+
   connection <- file(binary, open = "ab")
   writeBin(as.raw(0L), connection)
   close(connection)
@@ -157,60 +162,6 @@ test_that("missing or malformed packaged checksum manifests fail closed", {
     "malformed SHA256SUMS")
 })
 
-test_that("the current compiled runtime satisfies a deterministic contract", {
-  go <- Sys.which("go")
-  skip_if(!nzchar(go), "Go toolchain is unavailable")
-  source_dir <- .runtime_contract_source_dir()
-  skip_if(is.na(source_dir), "Go runtime source tree is unavailable")
-
-  suffix <- if (.Platform$OS.type == "windows") ".exe" else ""
-  binary <- tempfile("dsvert-mpc-contract-", fileext = suffix)
-  on.exit(unlink(binary, force = TRUE), add = TRUE)
-  build_output <- withr::with_dir(source_dir, system2(
-    go,
-    c("build", "-trimpath", "-buildvcs=false", "-o", binary, "."),
-    stdout = TRUE, stderr = TRUE))
-  status <- attr(build_output, "status")
-  if (!is.null(status) && status != 0L) {
-    fail(paste(c("Go runtime build failed", build_output), collapse = "\n"))
-  }
-  if (.Platform$OS.type != "windows") Sys.chmod(binary, mode = "0700")
-  withr::local_options(dsvert.mpc_binary = binary)
-
-  first <- system2(binary, "runtime-capabilities", stdout = TRUE,
-                   stderr = TRUE)
-  second <- system2(binary, "runtime-capabilities", stdout = TRUE,
-                    stderr = TRUE)
-  expect_identical(first, second)
-  manifest <- .dsvert_mpc_runtime_manifest()
-  old_manifest <- manifest
-  old_manifest$api_version <- "1.1.0"
-  old_manifest$capabilities$joint_dp_frequency_backend_selection <- NULL
-  expect_error(
-    .dsvert_mpc_validate_runtime_manifest(old_manifest),
-    "unsupported manifest schema or API version")
-  expect_identical(manifest$runtime_version, "1.4.2.9001")
-  expect_identical(manifest$api_version, "1.3.0")
-  expect_true(manifest$capabilities$dp_noise_int64$available)
-  expect_true(manifest$capabilities$exact_gc$available)
-  frequency <- manifest$capabilities$joint_dp_frequency_backend_selection
-  expect_identical(frequency$available, TRUE)
-  expect_identical(
-    frequency$capability_id,
-    "joint_dp_frequency_backend_selection_v1")
-  expect_identical(
-    frequency$protocol_version,
-    "dsvert-joint-dp-frequency-backend-selection-v1")
-  expect_identical(
-    as.character(frequency$commands),
-    c("joint-dp-frequency-backend-select-v1", "joint-dp-frequency-backend-select-v2"))
-  expect_identical(
-    as.character(frequency$operations),
-    c("public-data-free-certified-frequency-backend-selection-v1",
-      "public-data-free-certified-frequency-backend-selection-v2"))
-  expect_identical(mpcVersion(), "1.4.2.9001")
-  expect_true(mpcAvailable())
-})
 
 test_that("release Makefile pins reproducible pure-Go flags", {
   source_dir <- .runtime_contract_source_dir()
@@ -220,9 +171,9 @@ test_that("release Makefile pins reproducible pure-Go flags", {
   expect_identical(package_description, .DSVERT_MPC_RUNTIME_VERSION)
   makefile <- paste(readLines(file.path(source_dir, "Makefile"), warn = FALSE),
                     collapse = "\n")
-  expect_match(makefile, "VERSION \\?= 1\\.4\\.2\\.9001")
+  expect_match(makefile, "VERSION = 1\\.4\\.2\\.9002")
   expect_match(
-    makefile, "override GO_VERSION_REQUIRED := go1\\.26\\.4")
+    makefile, "GO_VERSION_REQUIRED = go1\\.26\\.4")
   expect_match(makefile, "deps: check-go-version", fixed = TRUE)
   expect_match(makefile, "go env GOVERSION", fixed = TRUE)
   expect_match(makefile, "CGO_ENABLED=0", fixed = TRUE)

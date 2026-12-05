@@ -28,7 +28,7 @@ A small typed acknowledgement of the received padding.
 \description{
 This control-plane endpoint accepts only public printable-ASCII padding.
 It verifies the caller-supplied SHA-256 and returns a small typed
-acknowledgement. It does not access data, MPC sessions, privacy ledgers or
+acknowledgement. It does not access data, MPC sessions, persistent state or
 persisted state. The byte limit is an availability bound, not a query or
-privacy-budget limit.
+data-release control.
 }

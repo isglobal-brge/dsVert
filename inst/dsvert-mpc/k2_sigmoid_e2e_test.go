@@ -16,7 +16,7 @@
 // If this test PASSES at ≤1e-10 abs uniformly on [-8, 8], hypothesis (H1)
 // from the ranking doc is FALSIFIED — the share-domain σ pipeline is NOT
 // the floor — and PHASE 1 should focus on (H2) Newton conditioning amplifier
-// or (H3) Hessian assembly noise rather than ring/spline rewrite.
+// or (H3) Hessian assembly rounding error rather than ring/spline rewrite.
 //
 // If this test FAILS at some η bucket with abs ≥ 1e-5, (H1) is confirmed
 // and PHASE 1 = option (b) piecewise-spline targeted at that specific

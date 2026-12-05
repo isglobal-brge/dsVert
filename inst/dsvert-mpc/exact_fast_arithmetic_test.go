@@ -53,14 +53,14 @@ func TestExactFastDoubleHalfwayRounding(t *testing.T) {
 		r := NewRing127(f)
 		for shift := uint(1); shift <= 73; shift++ {
 			for _, significand := range []uint64{1 << 52, (1 << 52) + 1, (1 << 53) - 1} {
-				for _, delta := range []int64{-1, 0, 1} {
+				for _, increment := range []int64{-1, 0, 1} {
 					base := new(big.Int).Lsh(new(big.Int).SetUint64(significand), shift)
 					base.Add(base, new(big.Int).Lsh(big.NewInt(1), shift-1))
-					base.Add(base, big.NewInt(delta))
+					base.Add(base, big.NewInt(increment))
 					x := U128FromBig(base)
 					for _, v := range []Uint128{x, r.Neg(x)} {
 						if math.Float64bits(r.ToDouble(v)) != math.Float64bits(exactFastDoubleOracle(r, v)) {
-							t.Fatalf("halfway rounding f=%d shift=%d delta=%d", f, shift, delta)
+							t.Fatalf("halfway rounding f=%d shift=%d increment=%d", f, shift, increment)
 						}
 					}
 				}

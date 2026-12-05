@@ -22,7 +22,7 @@ A list with four numeric scalars:
 \item \code{y_mean}:  sample mean of y (ybar)
 }
 Returned as \code{NA_real_} if the cohort falls below the
-\code{datashield.privacyLevel} threshold.
+\code{nfilter.tab} threshold.
 }
 \description{
 Compute scalar sums needed to evaluate the profile

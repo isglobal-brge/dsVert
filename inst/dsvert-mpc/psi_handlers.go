@@ -5,26 +5,25 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"os"
 )
 
 func handlePSIMask() {
 	inputBytes, err := readInputBytes()
 	if err != nil {
 		outputError(fmt.Sprintf("Failed to read input: %v", err))
-		os.Exit(1)
+		commandExit()
 	}
 
 	var input PSIMaskInput
 	if err := json.Unmarshal(inputBytes, &input); err != nil {
 		outputError(fmt.Sprintf("Failed to parse input: %v", err))
-		os.Exit(1)
+		commandExit()
 	}
 
 	output, err := psiMask(&input)
 	if err != nil {
 		outputError(fmt.Sprintf("PSI mask failed: %v", err))
-		os.Exit(1)
+		commandExit()
 	}
 
 	outputJSON(output)
@@ -34,19 +33,19 @@ func handlePSIDoubleMask() {
 	inputBytes, err := readInputBytes()
 	if err != nil {
 		outputError(fmt.Sprintf("Failed to read input: %v", err))
-		os.Exit(1)
+		commandExit()
 	}
 
 	var input PSIDoubleMaskInput
 	if err := json.Unmarshal(inputBytes, &input); err != nil {
 		outputError(fmt.Sprintf("Failed to parse input: %v", err))
-		os.Exit(1)
+		commandExit()
 	}
 
 	output, err := psiDoubleMask(&input)
 	if err != nil {
 		outputError(fmt.Sprintf("PSI double-mask failed: %v", err))
-		os.Exit(1)
+		commandExit()
 	}
 
 	outputJSON(output)
@@ -56,19 +55,19 @@ func handlePSIMatch() {
 	inputBytes, err := readInputBytes()
 	if err != nil {
 		outputError(fmt.Sprintf("Failed to read input: %v", err))
-		os.Exit(1)
+		commandExit()
 	}
 
 	var input PSIMatchInput
 	if err := json.Unmarshal(inputBytes, &input); err != nil {
 		outputError(fmt.Sprintf("Failed to parse input: %v", err))
-		os.Exit(1)
+		commandExit()
 	}
 
 	output, err := psiMatch(&input)
 	if err != nil {
 		outputError(fmt.Sprintf("PSI match failed: %v", err))
-		os.Exit(1)
+		commandExit()
 	}
 
 	outputJSON(output)

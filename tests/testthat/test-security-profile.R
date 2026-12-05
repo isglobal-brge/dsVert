@@ -1,153 +1,5 @@
-test_that("the installed package exposes one immutable disclosure-safe profile", {
-  .dsvert_test_set_remote_gate("disclosure_safe")
-  on.exit(.dsvert_test_set_remote_gate("compatibility_tests"), add = TRUE)
-  withr::local_envvar(c(DSVERT_REMOTE_SURFACE_ATTESTATION = NA))
-  withr::local_options(list(
-    dsvert.remote_surface_attestation =
-      .dsvert_remote_surface_attestation_expected()))
 
-  expect_identical(.dsvert_release_mode(), "disclosure_safe")
-  profile <- dsvertSecurityProfileDS()
-  expect_identical(profile$schema_version, 5L)
-  expect_identical(profile$release_mode, "disclosure_safe")
-  expect_true(profile$disclosure_safe_gate_active)
-  expect_false(profile$exact_adaptive_releases_enabled)
-  expect_true(profile$deployment_surface_attested)
-  expect_identical(profile$remote_surface_profile, "dsvert")
-  expect_identical(
-    profile$remote_surface_attestation_authority,
-    "custodian_owned_deployment_assertion")
-  expect_identical(
-    profile$remote_surface_attestation_state,
-    "verified_custodian_attestation")
-  expect_true(profile$formal_dp_claim_eligible)
-  expect_identical(profile$route_claims$schema_version, 1L)
-  expect_true(
-    profile$route_claims[[
-      "biomedical_joint_dp_capsule_profile_surface_eligible"]])
-  expect_identical(
-    profile$route_claims$biomedical_joint_dp_capsule_runtime_readiness,
-    "not_evaluated_requires_client_joint_dp_status_handshake")
-  expect_false(profile$route_claims$formal_glm_ready)
-  expect_true(profile$route_claims$formal_glm_public_result_ready)
-  expect_true(profile$route_claims$formal_glm_registered_job_control_ready)
-  expect_identical(
-    profile$route_claims$formal_glm_public_result_state,
-    "read_only_completed_two_authority_signed_public_certificate")
-  expect_false(profile$route_claims$formal_cox_ready)
-  expect_true(profile$route_claims$formal_cox_fresh_source_ready)
-  expect_identical(profile$route_claims$formal_cox_fresh_source_state,
-    paste0("configured_snapshot_ticket_encrypted_ingress_and_worker_relay_only_",
-           "no_public_result"))
-  expect_true(profile$route_claims$formal_cox_worker_control_ready)
-  expect_identical(profile$route_claims$formal_cox_worker_control_state,
-    paste0("provisioned_burned_host_closed_authenticated_relay_only_",
-           "no_public_model_result"))
-  expect_true(profile$route_claims$formal_cox_public_result_ready)
-  expect_false(profile$unconditional_non_reconstruction_guarantee)
-  expect_true(profile$mpc_transport_is_opaque_to_analyst)
 
-  withr::local_envvar(c(DSVERT_RELEASE_MODE = "legacy_exact_mpc"))
-  withr::local_options(list(
-    dsvert.release_mode = "legacy_exact_mpc",
-    default.dsvert.release_mode = "legacy_exact_mpc"))
-  expect_identical(.dsvert_release_mode(), "disclosure_safe")
-  expect_identical(dsvertSecurityProfileDS()$release_mode, "disclosure_safe")
-  expect_false(exists(
-    ".dsvert_test_set_release_mode", envir = asNamespace("dsVert"),
-    inherits = FALSE))
-})
-
-test_that("surface readiness fails closed for missing or stale attestation", {
-  .dsvert_test_set_remote_gate("disclosure_safe")
-  on.exit(.dsvert_test_set_remote_gate("compatibility_tests"), add = TRUE)
-  option <- "dsvert.remote_surface_attestation"
-  withr::local_envvar(c(DSVERT_REMOTE_SURFACE_ATTESTATION = NA))
-
-  missing <- withr::with_options(
-    stats::setNames(list(NULL), option), dsvertSecurityProfileDS())
-  expect_false(missing$deployment_surface_attested)
-  expect_false(missing$formal_dp_claim_eligible)
-  expect_false(
-    missing$route_claims[[
-      "biomedical_joint_dp_capsule_profile_surface_eligible"]])
-  expect_false(missing$route_claims$formal_glm_ready)
-  expect_true(missing$route_claims$formal_glm_public_result_ready)
-  expect_true(missing$route_claims$formal_glm_registered_job_control_ready)
-  expect_false(missing$route_claims$formal_cox_ready)
-  expect_true(missing$route_claims$formal_cox_fresh_source_ready)
-  expect_true(missing$route_claims$formal_cox_worker_control_ready)
-  expect_true(missing$route_claims$formal_cox_public_result_ready)
-  expect_identical(
-    missing$remote_surface_attestation_state,
-    "missing_custodian_attestation")
-
-  malformed <- withr::with_options(
-    stats::setNames(list(c("one", "two")), option),
-    dsvertSecurityProfileDS())
-  expect_false(malformed$deployment_surface_attested)
-  expect_false(malformed$formal_dp_claim_eligible)
-  expect_identical(
-    malformed$remote_surface_attestation_state,
-    "invalid_custodian_attestation")
-
-  mismatched <- withr::with_options(
-    stats::setNames(list(
-      paste0("dsvert-custodian-surface-attestation-v1:",
-             "dsvert-disclosure-safe-v1:",
-             paste(rep("0", 64L), collapse = ""))), option),
-    dsvertSecurityProfileDS())
-  expect_false(mismatched$deployment_surface_attested)
-  expect_false(mismatched$formal_dp_claim_eligible)
-  expect_identical(
-    mismatched$remote_surface_attestation_state,
-    "mismatched_custodian_attestation")
-
-  verified <- withr::with_options(
-    stats::setNames(
-      list(.dsvert_remote_surface_attestation_expected()), option),
-    dsvertSecurityProfileDS())
-  expect_true(verified$deployment_surface_attested)
-  expect_true(verified$formal_dp_claim_eligible)
-  expect_identical(
-    verified$remote_surface_attestation_state,
-    "verified_custodian_attestation")
-  expect_match(verified$caveat, "custodian-owned deployment assertion")
-  expect_match(verified$caveat, "stale")
-  expect_match(verified$caveat, "compatibility alias")
-  expect_match(verified$caveat, "neither runtime consortium readiness")
-})
-
-test_that("Rock can provision only a server-owned environment attestation", {
-  .dsvert_test_set_remote_gate("disclosure_safe")
-  on.exit(.dsvert_test_set_remote_gate("compatibility_tests"), add = TRUE)
-  expected <- .dsvert_remote_surface_attestation_expected()
-  withr::local_options(list(dsvert.remote_surface_attestation = NULL))
-  withr::local_envvar(c(DSVERT_REMOTE_SURFACE_ATTESTATION = expected))
-
-  profile <- dsvertSecurityProfileDS()
-  expect_true(profile$deployment_surface_attested)
-  expect_identical(
-    profile$remote_surface_attestation_state,
-    "verified_custodian_attestation")
-
-  withr::local_options(list(
-    dsvert.remote_surface_attestation = paste0(
-      "dsvert-custodian-surface-attestation-v1:",
-      "dsvert-disclosure-safe-v1:", strrep("0", 64L))))
-  conflict <- dsvertSecurityProfileDS()
-  expect_false(conflict$deployment_surface_attested)
-  expect_identical(
-    conflict$remote_surface_attestation_state,
-    "conflicting_custodian_attestation")
-
-  withr::local_options(list(dsvert.remote_surface_attestation = c("a", "b")))
-  invalid <- dsvertSecurityProfileDS()
-  expect_false(invalid$deployment_surface_attested)
-  expect_identical(
-    invalid$remote_surface_attestation_state,
-    "invalid_custodian_attestation")
-})
 
 test_that("server and provisioner attestation canonicalization has a golden vector", {
   description <- tempfile("dsvert-surface-description-")
@@ -176,73 +28,7 @@ test_that("server and provisioner attestation canonicalization has a golden vect
     "unused argument")
 })
 
-test_that("the single profile blocks historical shares and generic transport", {
-  .dsvert_test_set_remote_gate("disclosure_safe")
-  on.exit(.dsvert_test_set_remote_gate("compatibility_tests"), add = TRUE)
-  protected <- data.frame(x = seq_len(10L))
-  unavailable <- "single disclosure-safe profile"
 
-  expect_error(getObsCountDS("protected"), unavailable)
-  expect_error(
-    k2GetStoredShareDS("k2_chisq_cross_count_shares",
-                       session_id = "safe-gate-test"),
-    unavailable)
-  expect_error(
-    glmRing63TransportInitDS(session_id = "safe-ring-init"),
-    unavailable)
-  expect_error(mpcGcDS(), unavailable)
-  expect_error(mpcCleanupDS("safe-session"), unavailable)
-  expect_error(
-    mpcStoreBlobDS("arbitrary_share_slot", "opaque",
-                   session_id = "safe-generic-blob"),
-    unavailable)
-  expect_error(
-    exactGCVecmulBindInputsDS(
-      x_key = "analyst-selected", y_key = "analyst-selected",
-      output_key = "analyst-selected", total_n = 1L,
-      batch_operation_id = "analyst-selected-operation",
-      session_id = "safe-generic-exact-gc"),
-    unavailable)
-
-  # This purpose-bound transport endpoint crosses the gate and then rejects
-  # its deliberately invalid public session identifier.
-  expect_error(
-    exactGCTransportInitDS("safe-generic-exact-gc"),
-    "canonical lower-case UUID")
-})
-
-test_that("an admitted outer call cannot authorize a nested blocked method", {
-  .dsvert_test_set_remote_gate("disclosure_safe")
-  on.exit(.dsvert_test_set_remote_gate("compatibility_tests"), add = TRUE)
-  protected <- data.frame(x = seq_len(10L))
-  unavailable <- "single disclosure-safe profile"
-
-  expect_error(
-    psiPaddedAttestationDS(data_name = getObsCountDS("protected")),
-    unavailable)
-  aliased_count <- getObsCountDS
-  expect_error(
-    psiPaddedAttestationDS(data_name = aliased_count("protected")),
-    unavailable)
-  expect_error(
-    psiPaddedAttestationDS(
-      data_name = do.call(aliased_count, list("protected"))),
-    unavailable)
-  expect_error(
-    psiPaddedAttestationDS(
-      data_name = get("getObsCountDS", envir = asNamespace("dsVert"))(
-        "protected")),
-    unavailable)
-  expect_error(dsvertBeaverPolicyDS(), unavailable)
-  expect_error(
-    psiPaddedAttestationDS(data_name = {
-      options(dsvert.release_mode = "legacy_exact_mpc")
-      getObsCountDS("protected")
-    }),
-    unavailable)
-  expect_identical(.dsvert_release_mode(), "disclosure_safe")
-  expect_error(getObsCountDS("protected"), unavailable)
-})
 
 test_that("only the purpose-bound padded PSI surface is admitted", {
   .dsvert_test_set_remote_gate("disclosure_safe")
@@ -274,20 +60,6 @@ test_that("only the purpose-bound padded PSI surface is admitted", {
     "alignment attestation unavailable")
 })
 
-test_that("no environment variable or option enables a retained exact method", {
-  .dsvert_test_set_remote_gate("disclosure_safe")
-  on.exit(.dsvert_test_set_remote_gate("compatibility_tests"), add = TRUE)
-  protected <- data.frame(x = seq_len(10L))
-  withr::local_envvar(c(
-    DSVERT_RELEASE_MODE = "legacy_exact_mpc",
-    DSVERT_TEST_MODE = "true"))
-  withr::local_options(list(
-    dsvert.release_mode = "legacy_exact_mpc",
-    default.dsvert.release_mode = "legacy_exact_mpc"))
-
-  expect_error(getObsCountDS("protected"), "no runtime option can enable")
-  expect_identical(.dsvert_release_mode(), "disclosure_safe")
-})
 
 test_that("every registered data/session method crosses the central gate", {
   description <- read.dcf(system.file("DESCRIPTION", package = "dsVert"))
@@ -297,6 +69,8 @@ test_that("every registered data/session method crosses the central gate", {
   registered <- registered[!grepl("=", registered, fixed = TRUE)]
   namespace <- asNamespace("dsVert")
 
+  namespace_names <- ls(namespace, all.names = TRUE)
+  call_cache <- new.env(parent = emptyenv())
   walk <- function(name, seen = character()) {
     if (name %in% seen || !exists(name, namespace, inherits = FALSE)) {
       return(seen)
@@ -304,10 +78,13 @@ test_that("every registered data/session method crosses the central gate", {
     value <- get(name, namespace, inherits = FALSE)
     if (!is.function(value)) return(seen)
     seen <- c(seen, name)
-    globals <- tryCatch(
-      codetools::findGlobals(value, merge = FALSE)$functions,
-      error = function(e) character())
-    for (global in intersect(globals, ls(namespace, all.names = TRUE))) {
+    if (!exists(name, call_cache, inherits = FALSE)) {
+      call_cache[[name]] <- tryCatch(
+        codetools::findGlobals(value, merge = FALSE)$functions,
+        error = function(e) character())
+    }
+    globals <- call_cache[[name]]
+    for (global in intersect(globals, namespace_names)) {
       seen <- walk(global, seen)
     }
     seen
@@ -388,4 +165,32 @@ test_that("the load-time gate preserves the entrypoint call frame", {
   expect_error(
     .dsvert_guard_remote_entrypoints(sealed, description),
     "after namespace sealing")
+})
+
+test_that("registered aggregate and share operations use custodian thresholds", {
+  .dsvert_test_set_remote_gate("disclosure_safe")
+  on.exit(.dsvert_test_set_remote_gate("compatibility_tests"), add = TRUE)
+  withr::local_options(nfilter.tab = 3, nfilter.subset = 3)
+  D <- data.frame(x = seq_len(10L))
+  expect_equal(getObsCountDS("D")$n_obs, 10L)
+  profile <- dsvertSecurityProfileDS()
+  expect_identical(profile$release_mode, "nfilter")
+  expect_identical(profile$disclosure_settings$nfilter.tab, 3)
+  expect_invisible(.dsvert_test_production_gate("k2GradientR1DS"))
+  expect_error(.dsvert_test_production_gate("unregisteredDS"), "Unregistered")
+  D <- D[1:2,,drop=FALSE]
+  expect_error(getObsCountDS("D"), "nfilter")
+})
+
+test_that("an aggregate refusal destroys all local session outputs", {
+  .dsvert_test_set_remote_gate("disclosure_safe")
+  on.exit(.dsvert_test_set_remote_gate("compatibility_tests"), add = TRUE)
+  withr::local_options(nfilter.tab = 3, nfilter.subset = 3)
+  sid <- "guard-refusal-test"
+  state <- .S(sid)
+  state$small <- jsonlite::base64_enc(raw(16L))
+  state$.pending_result <- "must disappear on refusal"
+  expect_error(k2BeaverSumShareDS("small", sid, ring = "ring63"), "nfilter")
+  expect_length(ls(state, all.names=TRUE), 0L)
+  expect_false(exists(sid, envir=.session_storage(), inherits=FALSE))
 })

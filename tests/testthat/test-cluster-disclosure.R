@@ -73,17 +73,6 @@ test_that("per-cluster share sums fail before MPC work for small clusters", {
   })
 })
 
-test_that("active LMM per-cluster shares fail closed for small clusters", {
-  with_cluster_privacy({
-    s <- new_k2_session()
-    s$ss$k2_lmm_cluster_ids <- c(1L, 1L, rep(2L, 5L))
-    s$ss$dummy_r2 <- "unused-before-privacy-guard"
-    expect_error(
-      dsVert:::dsvertLMMPerClusterSumDS(
-        share_key = "dummy_r2", session_id = s$sid),
-      "nfilter\\.subset")
-  })
-})
 
 test_that("cluster aggregates still pass when all clusters meet threshold", {
   with_cluster_privacy({

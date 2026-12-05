@@ -61,7 +61,7 @@ const (
 //	iter 3 : 1.35e-2
 //	iter 4 : 1.83e-4
 //	iter 5 : 3.36e-8
-//	iter 6 : 1.62e-12       (noise-floor limited)
+//	iter 6 : 1.62e-12       (rounding error-floor limited)
 //
 // However for x BELOW 1 (Cox S(t) can dip into [0.03, 1) for strong-signal
 // scenarios — diagnosed 2026-04-20 from strong_synth failure), the
@@ -79,7 +79,7 @@ const (
 // Cost: +12 Beaver rounds per recip call vs 6 iters (≈ 50% wall time
 // increase for recip, ~25% for a full Path B iter, ~15 % overall for
 // scenarios that stay inside [1, 3000] the convergence is just faster
-// — trajectory still terminates at the noise floor around iter 6).
+// — trajectory still terminates at the rounding error floor around iter 6).
 const Ring127RecipChebNRSteps = 12
 
 // Ring127RecipChebCoeffsFP computes the Chebyshev expansion coefficients

@@ -21,7 +21,7 @@ to compute the iid-mu Method-of-Moments theta-estimator (Anscombe 1950
 Biometrika 37(3-4):358-382; Saha & Paul 2005 Biometrics 61(1):179-185
 Sec.3 reduction under common-mu). All outputs are functions of y alone
 (no mu or beta disclosure), revealing 4 floats per call (Sumy, Sumy^2, n, ybar).
-Disclosure budget is the SAME as \code{dsvertNBProfileSumsDS} --
+Disclosure limit is the SAME as \code{dsvertNBProfileSumsDS} --
 y aggregates only; ZERO new disclosure beyond the existing iid-mu
 path.
 
@@ -33,7 +33,7 @@ variance. Closed form -- no Newton iteration on theta. The iid-mu
 approximation propagates through both estimators (iid-mu MLE and
 iid-mu MoM) with the same structural bias direction; full-regression
 MoM (Saha-Paul Method 2 with per-patient mu_i) requires eta at OS,
-currently outside the K=2-safe disclosure budget.
+currently outside the K=2-safe disclosure limit.
 }
 \seealso{
 \code{ds.vertNBMoMTheta}, \code{dsvertNBProfileSumsDS}

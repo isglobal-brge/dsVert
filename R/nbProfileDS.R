@@ -32,7 +32,7 @@
 #'     \item \code{y_mean}:  sample mean of y (ybar)
 #'   }
 #'   Returned as \code{NA_real_} if the cohort falls below the
-#'   \code{datashield.privacyLevel} threshold.
+#'   \code{nfilter.tab} threshold.
 #'
 #' @seealso \code{dsvertLocalMomentsDS}, \code{ds.vertNB}, \code{dsvertNBMomentSumsDS}
 dsvertNBProfileSumsDS <- function(data_name, variable, theta) {
@@ -64,11 +64,8 @@ dsvertNBProfileSumsDS <- function(data_name, variable, theta) {
 
   x <- raw[!is.na(raw)]
   n_total <- length(x)
-  privacy_min <- getOption("datashield.privacyLevel", 5L)
-  if (is.numeric(privacy_min) && n_total < privacy_min) {
-    return(list(sum_psi = NA_real_, sum_tri = NA_real_,
-                n_total = n_total, y_mean = NA_real_))
-  }
+  .dsvert_guard_min_agg_count(n_total, "outcome moment")
+  .dsvert_guard_model(data.frame(y = x), 1L, response = "y")
   list(
     sum_psi = sum(digamma(x + theta)),
     sum_tri = sum(trigamma(x + theta)),
@@ -83,7 +80,7 @@ dsvertNBProfileSumsDS <- function(data_name, variable, theta) {
 #'   Biometrika 37(3-4):358-382; Saha & Paul 2005 Biometrics 61(1):179-185
 #'   Sec.3 reduction under common-mu). All outputs are functions of y alone
 #'   (no mu or beta disclosure), revealing 4 floats per call (Sumy, Sumy^2, n, ybar).
-#'   Disclosure budget is the SAME as \code{dsvertNBProfileSumsDS} --
+#'   Disclosure limit is the SAME as \code{dsvertNBProfileSumsDS} --
 #'   y aggregates only; ZERO new disclosure beyond the existing iid-mu
 #'   path.
 #'
@@ -95,7 +92,7 @@ dsvertNBProfileSumsDS <- function(data_name, variable, theta) {
 #'   approximation propagates through both estimators (iid-mu MLE and
 #'   iid-mu MoM) with the same structural bias direction; full-regression
 #'   MoM (Saha-Paul Method 2 with per-patient mu_i) requires eta at OS,
-#'   currently outside the K=2-safe disclosure budget.
+#'   currently outside the K=2-safe disclosure limit.
 #'
 #' @param data_name Character. Name of the server-side data frame.
 #' @param variable  Character. Name of the non-negative integer outcome.
@@ -124,12 +121,8 @@ dsvertNBMomentSumsDS <- function(data_name, variable) {
   }
   x <- raw[!is.na(raw)]
   n_total <- length(x)
-  privacy_min <- getOption("datashield.privacyLevel", 5L)
-  if (is.numeric(privacy_min) && n_total < privacy_min) {
-    return(list(n_total = n_total, sum_y = NA_real_,
-                sum_y_sq = NA_real_, y_mean = NA_real_,
-                y_var = NA_real_))
-  }
+  .dsvert_guard_min_agg_count(n_total, "outcome moment")
+  .dsvert_guard_model(data.frame(y = x), 1L, response = "y")
   sy   <- sum(x)
   sy2  <- sum(x * x)
   ybar <- sy / n_total

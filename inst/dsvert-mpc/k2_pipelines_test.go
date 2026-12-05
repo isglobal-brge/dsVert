@@ -13,9 +13,9 @@ import (
 
 // TestCoxGradient_EndToEnd exercises the full Cox reverse-cumsum
 // gradient: sort, exp(eta) via DCF wide-spline, reverse cumsum to S,
-// 1/S via Goldschmidt-refined reciprocal, forward cumsum of delta/S
+// 1/S via Goldschmidt-refined reciprocal, forward cumsum of increment/S
 // to G, triple Beaver product x_j*exp(eta_j)*G_j, plus the plaintext
-// first term sum_{delta=1} x_j. Compares reconstructed gradient to
+// first term sum_{increment=1} x_j. Compares reconstructed gradient to
 // the plaintext Cox gradient on the same cohort.
 func TestCoxGradient_EndToEnd(t *testing.T) {
 	rng := rand.New(rand.NewSource(42))
@@ -26,16 +26,16 @@ func TestCoxGradient_EndToEnd(t *testing.T) {
 
 	X := make([][]float64, n)
 	tTimes := make([]float64, n)
-	delta := make([]float64, n)
+	increment := make([]float64, n)
 	for i := 0; i < n; i++ {
 		X[i] = make([]float64, p)
 		for j := 0; j < p; j++ {
 			X[i][j] = rng.NormFloat64() * 0.5
 		}
 		tTimes[i] = rng.ExpFloat64() + 0.1
-		delta[i] = 0
+		increment[i] = 0
 		if rng.Float64() < 0.6 {
-			delta[i] = 1
+			increment[i] = 1
 		}
 	}
 
@@ -45,7 +45,7 @@ func TestCoxGradient_EndToEnd(t *testing.T) {
 	}
 	idxs := make([]idxT, n)
 	for i := 0; i < n; i++ {
-		idxs[i] = idxT{i, tTimes[i], delta[i]}
+		idxs[i] = idxT{i, tTimes[i], increment[i]}
 	}
 	sort.SliceStable(idxs, func(a, b int) bool {
 		if idxs[a].t != idxs[b].t {
@@ -57,7 +57,7 @@ func TestCoxGradient_EndToEnd(t *testing.T) {
 	ds := make([]float64, n)
 	for i, e := range idxs {
 		Xs[i] = X[e.i]
-		ds[i] = delta[e.i]
+		ds[i] = increment[e.i]
 	}
 
 	eta := make([]float64, n)
@@ -134,15 +134,15 @@ func TestCoxGradient_EndToEnd(t *testing.T) {
 		t.Errorf("1/S rel err %.4f%% exceeds 3%% tolerance", maxRecipErr*100)
 	}
 
-	deltaFP := make([]uint64, n)
+	incrementFP := make([]uint64, n)
 	for i := 0; i < n; i++ {
-		deltaFP[i] = ring.FromDouble(ds[i])
+		incrementFP[i] = ring.FromDouble(ds[i])
 	}
 	maskedR0 := make([]uint64, n)
 	maskedR1 := make([]uint64, n)
 	for i := 0; i < n; i++ {
-		maskedR0[i] = ring.TruncMulSigned(recipS0[i], deltaFP[i])
-		maskedR1[i] = ring.TruncMulSigned(recipS1[i], deltaFP[i])
+		maskedR0[i] = ring.TruncMulSigned(recipS0[i], incrementFP[i])
+		maskedR1[i] = ring.TruncMulSigned(recipS1[i], incrementFP[i])
 	}
 	G0 := make([]uint64, n)
 	G1 := make([]uint64, n)

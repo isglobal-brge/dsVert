@@ -35,12 +35,12 @@ test_that("every active-first recipient requires typed provenance", {
   }
 })
 
-test_that("retired correlation controls are internal and unreachable", {
+test_that("correlation controls remain guarded registered methods", {
   methods <- c("glmRing63CorSetZeroYDS", "glmRing63CorSetColDS")
   registered <- .dsvert_registered_remote_methods(
     .dsvert_test_package_file("DESCRIPTION"))
-  expect_length(intersect(methods, registered), 0L)
-  expect_length(intersect(methods, getNamespaceExports("dsVert")), 0L)
+  expect_setequal(intersect(methods, registered), methods)
+  expect_setequal(intersect(methods, getNamespaceExports("dsVert")), methods)
   for (method in methods) {
     expect_true(exists(method, envir = asNamespace("dsVert"),
                        mode = "function", inherits = FALSE))

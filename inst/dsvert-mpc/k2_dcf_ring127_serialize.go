@@ -19,7 +19,7 @@
 //   Per element: keySize = 16 + 1 + 127·34 + 16                = 4351 bytes
 //   Per element with MaskShare: elemSize = keySize + 16        = 4367 bytes
 //
-// Byte budget note: Ring127 blobs are ~2.6× larger than the Ring63 blob
+// Byte limit note: Ring127 blobs are ~2.6× larger than the Ring63 blob
 // (1671 B/elem → 4367 B/elem). For Cox Path B at n≤500, numThresh≈102
 // (K2ReciprocalIntervals+2), one DCF batch is ~223 MB → pre-P1 GLM is
 // unaffected; Ring127 specifically targets the recip/score paths whose

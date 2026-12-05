@@ -20,7 +20,7 @@
 //   Round 2: m := own_masked + peer_masked. share := DCFEval127(partyID, key, m).
 //
 // The historical mask range is modulus/4 = 2^125, matching Ring63's 2^61.
-// It avoids differential wrap only for inputs and thresholds constrained to
+// It avoids unequal wraparound only for inputs and thresholds constrained to
 // a suitable interior domain; no such secret-domain proof occurs here.
 
 package main
@@ -102,7 +102,7 @@ func cmpRound1_127(ring Ring127, partyID int, etaShare []Uint128, preproc CmpPre
 
 // cmpRound2_127 evaluates DCF and returns arithmetic Ring127 shares of the
 // masked predicate. Mapping that predicate back to eta < threshold requires
-// the no-differential-wrap precondition described above.
+// the no-unequal-wraparound precondition described above.
 func cmpRound2_127(ring Ring127, partyID int, preproc CmpPreprocessPerParty127, ownMsg, peerMsg CmpMaskedValues127) CmpArithResult127 {
 	n := len(ownMsg.Values)
 	result := CmpArithResult127{Shares: make([]Uint128, n)}

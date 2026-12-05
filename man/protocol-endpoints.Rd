@@ -1,0 +1,45 @@
+\name{protocol-endpoints}
+\alias{dsvertClusterIDsBroadcastDS}
+\alias{dsvertClusterIDsReceiveDS}
+\alias{dsvertGEEAR1OrderBroadcastDS}
+\alias{dsvertGEEAR1OrderReceiveDS}
+\alias{dsvertGEEAR1TransformShareDS}
+\alias{dsvertGLMMOneMinusMuDS}
+\alias{dsvertPerClusterSumShareDS}
+\alias{dsvertSecurityProfileDS}
+\alias{exactGCAbortDS}
+\alias{exactGCBindPeersDS}
+\alias{exactGCExchangeDS}
+\alias{exactGCGLMSoftplusPrepareDS}
+\alias{exactGCTransportInitDS}
+\alias{exactGCVecmulBindInputsDS}
+\alias{exactGCVecmulClaimInputsDS}
+\alias{glmRing63CorSetColDS}
+\alias{glmRing63CorSetZeroYDS}
+\alias{mpcTypedBlobReadDS}
+\alias{mpcTypedBlobReceiptDS}
+\alias{mpcTypedBlobStoreDS}
+\alias{mpcTypedSourceProbeDS}
+\alias{psiPaddedANDAcceptDS}
+\alias{psiPaddedANDFinalizeDS}
+\alias{psiPaddedANDStartDS}
+\alias{psiPaddedAttestationDS}
+\alias{psiPaddedBindDS}
+\alias{psiPaddedConfirmDS}
+\alias{psiPaddedFilterDS}
+\alias{psiPaddedFinalPrepareDS}
+\alias{psiPaddedInitDS}
+\alias{psiPaddedMembershipAcceptDS}
+\alias{psiPaddedPrepareDS}
+\alias{psiPaddedReferenceDoubleDS}
+\alias{psiPaddedReferenceExportDS}
+\alias{psiPaddedRelayExchangeDS}
+\alias{psiPaddedTargetMatchDS}
+\alias{psiPaddedTargetProcessDS}
+\alias{dsvertGEEAR1TransformCommitDS}
+\alias{localCorDS}
+\alias{dsvertLiteralAssignDS}
+\title{Internal DataSHIELD protocol endpoints}
+\description{Authenticated session, transport, alignment and arithmetic operations used by the package client. These methods are registered by the custodian DataSHIELD profile.}
+\details{The client coordinates secret shares between pinned peers and requests aggregate results under the server disclosure settings. Use the documented analysis functions in dsVertClient for statistical analyses.}
+\keyword{internal}

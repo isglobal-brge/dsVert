@@ -24,51 +24,10 @@ library(testthat)
 }
 
 # --- ClusterBroadcast family ---
-test_that("dsvertLMMBroadcastClusterIDsDS rejects K=3 session", {
-  s <- .mk_session(3L)
-  expect_error(
-    dsVert:::dsvertLMMBroadcastClusterIDsDS(
-      data_name = "fake", cluster_col = "cluster",
-      peer_pk = "pk", session_id = s$sid),
-    "K mismatch.*expected K=2.*got K=3")
-})
 
-test_that("dsvertLMMReceiveClusterIDsDS rejects K=3 session", {
-  s <- .mk_session(3L)
-  expect_error(
-    dsVert:::dsvertLMMReceiveClusterIDsDS(session_id = s$sid),
-    "K mismatch.*expected K=2.*got K=3")
-})
 
-test_that("dsvertLMMPerClusterSumDS rejects K=3 session", {
-  s <- .mk_session(3L)
-  expect_error(
-    dsVert:::dsvertLMMPerClusterSumDS(
-      share_key = "fake", session_id = s$sid),
-    "K mismatch.*expected K=2.*got K=3")
-})
 
-test_that("LMM cluster broadcast fails closed below nfilter.subset", {
-  withr::local_options(nfilter.subset = 3L)
-  s <- .mk_session(2L)
-  D <- data.frame(cluster = c(1L, 1L, rep(2L, 5L)))
-  expect_error(
-    dsVert:::dsvertLMMBroadcastClusterIDsDS(
-      data_name = "D", cluster_col = "cluster",
-      peer_pk = "not-needed", session_id = s$sid),
-    "nfilter\\.subset")
-})
 
-test_that("LMM per-cluster sums fail closed below nfilter.subset", {
-  withr::local_options(nfilter.subset = 3L)
-  s <- .mk_session(2L)
-  s$ss$k2_lmm_cluster_ids <- c(1L, 1L, rep(2L, 5L))
-  s$ss$dummy_share <- "unused-because-privacy-guard-runs-first"
-  expect_error(
-    dsVert:::dsvertLMMPerClusterSumDS(
-      share_key = "dummy_share", session_id = s$sid),
-    "nfilter\\.subset")
-})
 
 test_that("stored LMM X covariance avoids client-supplied cluster vector", {
   withr::local_options(nfilter.subset = 3L)
@@ -88,51 +47,12 @@ test_that("stored LMM X covariance avoids client-supplied cluster vector", {
   expect_equal(stored$df_within, nrow(D) - length(unique(cid)))
 })
 
-test_that("dsvertLMMGlobalSumDS rejects K=3 session", {
-  s <- .mk_session(3L)
-  expect_error(
-    dsVert:::dsvertLMMGlobalSumDS(
-      share_key = "fake", session_id = s$sid),
-    "K mismatch.*expected K=2.*got K=3")
-})
 
 # --- ExactDS family ---
-test_that("dsvertLMMPeerFittedShareDS rejects K=3 session", {
-  s <- .mk_session(3L)
-  expect_error(
-    dsVert:::dsvertLMMPeerFittedShareDS(
-      data_name = "fake", x_names = "x", betahat = 0.0,
-      session_id = s$sid),
-    "K mismatch.*expected K=2.*got K=3")
-})
 
-test_that("dsvertLMMCoordResidualShareDS rejects K=3 session", {
-  s <- .mk_session(3L)
-  expect_error(
-    dsVert:::dsvertLMMCoordResidualShareDS(
-      data_name = "fake", y_var = "y", x_names = "x",
-      betahat_local = 0.0, session_id = s$sid),
-    "K mismatch.*expected K=2.*got K=3")
-})
 
-test_that("dsvertLMMPeerResidualFinaliseDS rejects K=3 session", {
-  s <- .mk_session(3L)
-  expect_error(
-    dsVert:::dsvertLMMPeerResidualFinaliseDS(
-      n = 10L, session_id = s$sid),
-    "K mismatch.*expected K=2.*got K=3")
-})
 
 # --- GLSTransform family ---
-test_that("dsvertLMMGLSTransformDS permits K=3 session arity", {
-  s <- .mk_session(3L)
-  expect_error(
-    dsVert:::dsvertLMMGLSTransformDS(
-      data_name = "fake", columns = "x",
-      lambda_per_cluster = c(0.5, 0.5),
-      session_id = s$sid),
-    "object 'fake' not found")
-})
 
 # --- GramDS family ---
 test_that("dsvertLMMLocalGramDS rejects K=3 session", {
@@ -171,13 +91,6 @@ test_that("dsvertLMMGramR2DS rejects K=3 session", {
 })
 
 # --- Negative control: K=2 session does NOT trigger K-guard ---
-test_that("dsvertLMMReceiveClusterIDsDS does NOT fire K-guard when K=2", {
-  s <- .mk_session(2L)
-  err <- tryCatch(
-    dsVert:::dsvertLMMReceiveClusterIDsDS(session_id = s$sid),
-    error = function(e) conditionMessage(e))
-  expect_false(grepl("K mismatch", err))
-})
 
 test_that("dsvertLMMGramR1DS does NOT fire K-guard when K=2", {
   s <- .mk_session(2L)

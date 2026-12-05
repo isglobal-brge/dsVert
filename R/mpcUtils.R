@@ -1,5 +1,5 @@
-.DSVERT_MPC_RUNTIME_VERSION <- "1.4.2.9001"
-.DSVERT_MPC_API_VERSION <- "1.3.0"
+.DSVERT_MPC_RUNTIME_VERSION <- "1.4.2.9002"
+.DSVERT_MPC_API_VERSION <- "2.0.0"
 .DSVERT_MPC_RUNTIME_PROTOCOL <- "dsvert-mpc-runtime-v1"
 .DSVERT_MPC_RUNTIME_SCHEMA <- 1L
 .DSVERT_MPC_PACKAGED_PATHS <- c(
@@ -62,74 +62,19 @@
     .dsvert_mpc_runtime_error("unsupported manifest schema or API version")
   }
   capabilities <- value$capabilities
-  if (!.dsvert_mpc_runtime_exact_names(
-        capabilities, c(
-          "dp_noise_int64", "dp_gaussian_int64", "exact_gc",
-          "typed_source_stream", "joint_dp_vector_convolution",
-          "joint_dp_frequency_backend_selection")) ||
-      !.dsvert_mpc_validate_feature(
-        capabilities$dp_noise_int64,
-        "dp_noise_int64_v2", "dsvert-dp-noise-int64-v2",
-        "dp-noise-int64", "deterministic-granular-laplace-int64") ||
-      !.dsvert_mpc_validate_feature(
-        capabilities$dp_gaussian_int64,
-        "dp_gaussian_int64_v3", "dsvert-dp-gaussian-int64-v3",
-        c("dp-gaussian-int64", "dp-noise-select-int64"),
-        c(paste0(
-            "deterministic-approximate-gaussian-int64-l2-",
-            "dp-transfer-tv-accounted"),
-          "minimum-conservative-95-radius-v3")) ||
-      !.dsvert_mpc_validate_feature(
-        capabilities$exact_gc,
+  operations <- c("compare-signed", "truncate-floor", "mul-truncate-checked",
+    "categorical-product-ring128", "count-guard", "clamp-count", "alignment-mask-ring128")
+  if (!.dsvert_mpc_runtime_exact_names(capabilities, c("exact_gc", "typed_source_stream")) ||
+      !.dsvert_mpc_validate_feature(capabilities$exact_gc,
         "exact_gc_v1", "dsvert-exact-gc-worker-v4",
-        c("exact-gc-derive-master", "exact-gc-capability",
-          "exact-gc-plan-mul", "joint-dp-laplace-plan-v2",
-          "joint-dp-laplace-worker-contract-v2",
-          "joint-dp-vector-laplace-plan-v3",
-          "joint-dp-vector-worker-contract-v3", "exact-gc-worker"),
-        c("truncate-floor", "count-guard", "clamp-count",
-          "joint-dp-laplace-v2", "joint-dp-vector-laplace-v3",
-          "alignment-mask-ring128"),
-        c("compare-signed", "truncate-floor", "mul-truncate-checked",
-          "count-guard", "clamp-count", "joint-dp-laplace-v2",
-          "joint-dp-vector-laplace-v3", "alignment-mask-ring128"),
-        optional_core_operations = c(
-          "compare-signed", "truncate-floor", "mul-truncate-checked",
-          "categorical-product-ring128", "count-guard", "clamp-count",
-          "joint-dp-laplace-v2", "joint-dp-vector-laplace-v3",
-          "alignment-mask-ring128")) ||
-      !.dsvert_mpc_validate_feature(
-        capabilities$typed_source_stream,
+        c("exact-gc-derive-master", "exact-gc-capability", "exact-gc-plan-mul", "exact-gc-worker"),
+        operations, operations) ||
+      !.dsvert_mpc_validate_feature(capabilities$typed_source_stream,
         "typed_source_stream_probe_v1", "dsvert-typed-source-stream-v1",
-        "typed-source-stream-probe", "data-free-random-source-probe") ||
-      !.dsvert_mpc_validate_feature(
-        capabilities$joint_dp_vector_convolution,
-        "joint_dp_vector_hybrid_v5",
-        "dsvert-joint-dp-vector-hybrid-v5",
-        c("joint-dp-vector-convolution-plan-v3",
-          "joint-dp-vector-convolution-share-v3",
-          "joint-dp-vector-convolution-finalize-v3",
-          "joint-dp-vector-convolution-plan-v4",
-          "joint-dp-vector-convolution-share-v4",
-          "joint-dp-vector-convolution-finalize-v4",
-          "joint-dp-vector-gaussian-plan-v2",
-          "joint-dp-vector-gaussian-share-v2",
-          "joint-dp-vector-gaussian-finalize-v2"),
-        c("sticky-independent-complete-vector-discrete-laplace-ring128-v3",
-          paste0("sticky-independent-complete-vector-dyadic-discrete-",
-                 "gaussian-tv-bounded-ring128-v2"),
-          "sticky-independent-exact-unbounded-discrete-laplace-modular-ring128-v4",
-          "signed-decode-fixed-public-clamp-certified-wrap-v4",
-          "signed-decode-fixed-public-clamp-no-wrap-v3")) ||
-      !.dsvert_mpc_validate_feature(
-        capabilities$joint_dp_frequency_backend_selection,
-        "joint_dp_frequency_backend_selection_v1",
-        "dsvert-joint-dp-frequency-backend-selection-v1",
-        c("joint-dp-frequency-backend-select-v1", "joint-dp-frequency-backend-select-v2"),
-        c("public-data-free-certified-frequency-backend-selection-v1",
-          "public-data-free-certified-frequency-backend-selection-v2"))) {
+        "typed-source-stream-probe", "data-free-random-source-probe")) {
     .dsvert_mpc_runtime_error("required capability contract is absent")
   }
+
   value
 }
 
@@ -204,10 +149,7 @@
 #' @return The validated manifest.
 #' @keywords internal
 .dsvert_mpc_require_capabilities <- function(capabilities) {
-  known <- c(
-    "dp_noise_int64", "dp_gaussian_int64", "exact_gc",
-    "typed_source_stream", "joint_dp_vector_convolution",
-    "joint_dp_frequency_backend_selection")
+  known <- c("exact_gc", "typed_source_stream")
   if (!is.character(capabilities) || !length(capabilities) ||
       anyNA(capabilities) || anyDuplicated(capabilities) ||
       length(setdiff(capabilities, known))) {
@@ -241,7 +183,7 @@
     return(invisible(cached))
   }
   manifest <- .dsvert_mpc_require_capabilities(c(
-    "dp_noise_int64", "dp_gaussian_int64", "exact_gc"))
+    "exact_gc"))
   cached <- .dsvert_mpc_cached_manifest(identity)
   if (is.null(cached) || !identical(cached, manifest)) {
     .dsvert_mpc_runtime_error(
@@ -404,7 +346,7 @@ base64_to_base64url <- function(x) {
          "SHA256SUMS manifest", call. = FALSE)
   }
   lines <- readLines(checksum_path, warn = FALSE, encoding = "bytes")
-  valid <- length(lines) == length(.DSVERT_MPC_PACKAGED_PATHS) &&
+  valid <- length(lines) >= 1L && length(lines) <= length(.DSVERT_MPC_PACKAGED_PATHS) &&
     all(grepl("^[0-9a-f]{64}  [A-Za-z0-9._/-]+$", lines))
   if (!valid) {
     stop("dsvert-mpc packaged binary integrity check failed: malformed ",
@@ -413,7 +355,7 @@ base64_to_base64url <- function(x) {
   hashes <- substr(lines, 1L, 64L)
   paths <- substring(lines, 67L)
   if (anyDuplicated(paths) ||
-      !identical(paths, .DSVERT_MPC_PACKAGED_PATHS)) {
+      !identical(paths, .DSVERT_MPC_PACKAGED_PATHS[.DSVERT_MPC_PACKAGED_PATHS %in% paths])) {
     stop("dsvert-mpc packaged binary integrity check failed: unexpected ",
          "SHA256SUMS entries", call. = FALSE)
   }
@@ -442,6 +384,8 @@ base64_to_base64url <- function(x) {
          "missing, non-regular, or outside its package path", call. = FALSE)
   }
   checksums <- .dsvert_mpc_packaged_checksums(bin_root)
+  if (!relative_path %in% names(checksums))
+    stop("dsvert-mpc binary integrity manifest lacks this platform", call. = FALSE)
   expected <- unname(checksums[[relative_path]])
   checksum_path <- file.path(bin_root, "SHA256SUMS")
   bin_info <- file.info(bin_path)
@@ -607,12 +551,12 @@ base64_to_base64url <- function(x) {
     stop("Could not create the private dsvert-mpc invocation root",
          call. = FALSE)
   }
-  if (.dsvert_dp_path_is_link(root)) {
+  if (.dsvert_path_is_link(root)) {
     stop("The private dsvert-mpc invocation root must not be a symbolic link",
          call. = FALSE)
   }
   Sys.chmod(root, mode = "0700")
-  if (!.dsvert_dp_private_mode(root, directory = TRUE)) {
+  if (!.dsvert_private_mode(root, directory = TRUE)) {
     stop("The private dsvert-mpc invocation root must be owner-only",
          call. = FALSE)
   }
@@ -621,13 +565,13 @@ base64_to_base64url <- function(x) {
 
 #' @keywords internal
 .dsvert_mpc_private_file <- function(path) {
-  if (.dsvert_dp_path_is_link(path) || !file.exists(path) ||
+  if (.dsvert_path_is_link(path) || !file.exists(path) ||
       isTRUE(file.info(path)$isdir) ||
-      !.dsvert_dp_private_mode(path, directory = FALSE)) {
+      !.dsvert_private_mode(path, directory = FALSE)) {
     return(FALSE)
   }
   if (identical(.Platform$OS.type, "unix") && !identical(
-      tryCatch(.dsvert_dp_noise_link_count(path), error = function(e) NA_real_),
+      tryCatch(.dsvert_link_count(path), error = function(e) NA_real_),
       1)) {
     return(FALSE)
   }
@@ -635,17 +579,6 @@ base64_to_base64url <- function(x) {
 }
 
 #' @keywords internal
-.dsvert_mpc_command_environment <- function() {
-  root <- file.path(
-    dirname(.dsvert_session_storage_root()),
-    "formal-finalizer-handoff-v1")
-  if (!is.character(root) || length(root) != 1L || is.na(root) ||
-      !grepl("^/", root) || grepl("[\r\n]", root)) {
-    stop("The configured finalizer state root is invalid", call. = FALSE)
-  }
-  paste0("DSVERT_FINALIZER_STATE_ROOT=", root)
-}
-
 #' @keywords internal
 .dsvert_mpc_private_invocation_dir <- function(
     root = .dsvert_mpc_invocation_root()) {
@@ -653,13 +586,13 @@ base64_to_base64url <- function(x) {
     path <- tempfile("call-", tmpdir = root)
     if (!dir.create(path, showWarnings = FALSE, mode = "0700")) next
     Sys.chmod(path, mode = "0700")
-    if (!.dsvert_dp_path_is_link(path) &&
-        .dsvert_dp_private_mode(path, directory = TRUE) &&
+    if (!.dsvert_path_is_link(path) &&
+        .dsvert_private_mode(path, directory = TRUE) &&
         identical(dirname(normalizePath(path, winslash = "/", mustWork = TRUE)),
                   root)) {
       return(path)
     }
-    if (!.dsvert_dp_path_is_link(path)) unlink(path, force = TRUE)
+    if (!.dsvert_path_is_link(path)) unlink(path, force = TRUE)
     stop("Could not create a safe private dsvert-mpc invocation directory",
          call. = FALSE)
   }
@@ -671,8 +604,8 @@ base64_to_base64url <- function(x) {
 .dsvert_mpc_remove_private_invocation_dir <- function(path, root) {
   if (!is.character(path) || length(path) != 1L || is.na(path) ||
       !is.character(root) || length(root) != 1L || is.na(root) ||
-      !dir.exists(path) || .dsvert_dp_path_is_link(path) ||
-      !.dsvert_dp_private_mode(path, directory = TRUE)) {
+      !dir.exists(path) || .dsvert_path_is_link(path) ||
+      !.dsvert_private_mode(path, directory = TRUE)) {
     return(invisible(NULL))
   }
   if (!identical(dirname(normalizePath(path, winslash = "/", mustWork = TRUE)),
@@ -699,7 +632,7 @@ base64_to_base64url <- function(x) {
   # A transport key is meaningful only as an ephemeral child of the node's
   # persistent pinned identity.  Keep this check at the shared process
   # boundary as a backstop: a future caller cannot accidentally mint
-  # transport state before the locked, atomic identity bootstrap has run.
+  # transport state before the custodian-provisioned identity is available.
   # `derive-identity` itself is excluded to avoid recursion; its only package
   # caller obtains the seed through .get_identity_seed() first.
   if (identical(command, "transport-keygen") &&
@@ -712,6 +645,10 @@ base64_to_base64url <- function(x) {
   # successful probe is cached against the executable's filesystem identity.
   if (!identical(command, "runtime-capabilities")) {
     .dsvert_mpc_require_compatible_binary(bin_path)
+  }
+
+  if (!identical(getOption("dsvert.mpc.worker", TRUE), FALSE)) {
+    return(.dsvert_mpc_worker_call(bin_path, command, input_data, simplify_output))
   }
 
   # Requests and responses can contain private shares and ephemeral key
@@ -776,7 +713,7 @@ base64_to_base64url <- function(x) {
   # encoding quirks that can corrupt base64 strings in multi-round chains
   # Seventeen significant digits are sufficient for an IEEE-754 double to
   # round-trip exactly.  The jsonlite default (four digits) can otherwise
-  # change an accounted DP epsilon or a public numeric parameter in transit.
+  # change a public numeric parameter in transit.
   json_str <- .dsvert_mpc_encode_json(input_data)
   writeLines(json_str, input_file, useBytes = TRUE)
   Sys.chmod(input_file, mode = "0600")
@@ -787,8 +724,7 @@ base64_to_base64url <- function(x) {
     args = command,
     stdin = input_file,
     stdout = output_file,
-    stderr = stderr_file,
-    env = .dsvert_mpc_command_environment()
+    stderr = stderr_file
   )
 
   # Check for errors
@@ -822,8 +758,7 @@ base64_to_base64url <- function(x) {
 
 #' Check if a compatible MPC runtime is available
 #'
-#' Availability requires the exact runtime manifest, API version, DP sampler,
-#' exact-GC capability contract, and (for packaged artifacts) SHA-256 checksum
+#' Availability requires the exact runtime manifest, API version, exact-GC capability contract, and (for packaged artifacts) SHA-256 checksum
 #' expected by this package. Mere file existence is not sufficient.
 #' The checksum detects release-packaging drift; it is not a signature and
 #' cannot defend against an administrator replacing both artifact and manifest.
@@ -833,7 +768,7 @@ base64_to_base64url <- function(x) {
 mpcAvailable <- function() {
   tryCatch({
     .dsvert_mpc_require_capabilities(c(
-      "dp_noise_int64", "dp_gaussian_int64", "exact_gc"))
+      "exact_gc"))
     TRUE
   }, error = function(e) {
     FALSE
@@ -855,64 +790,17 @@ mpcVersion <- function() {
 # Column Discovery (Smart UX)
 # ============================================================================
 
-#' List custodian-published columns for a policy-bound data frame
+#' List the column names of a server-side data frame
 #'
-#' Returns only the patient-key name and bounded analysis-column names that the
-#' custodian published for this local dataset in the capsule policy.  This
-#' metadata endpoint does not resolve or inspect the protected data frame.
-#' It is used by the client for automatic variable-to-server mapping.
-#'
-#' @param data_name Character. Name of the data frame in the DataSHIELD session.
-#' @return A versioned public catalogue containing the logical dataset,
-#'   columns, policy-declared kinds and identifier/data roles. The legacy
-#'   `columns` member is retained for compatible clients.
+#' Used for mapping model variables to their custodian. No row values are returned.
+#' @param data_name Character data-frame symbol in the DataSHIELD session.
+#' @return A list with the character vector named columns.
 #' @export
 dsvertColNamesDS <- function(data_name) {
   .validate_data_name(data_name)
-  policy <- .dsvert_dp_policy()
-  mapping <- .dsvert_dp_capsule_manifest_local_mapping(policy)$datasets
-  if (!data_name %in% names(mapping)) {
-    .dsvert_dp_capsule_manifest_abort(
-      "unknown_policy_dataset",
-      "The requested dataset is not published in the custodian capsule policy")
-  }
-  columns <- sort(
-    unique(c(policy$patient_column, mapping[[data_name]])), method = "radix")
-  dataset <- policy$datasets[[data_name]]
-  scalar_string <- function(value) {
-    is.character(value) && length(value) == 1L && !is.na(value) &&
-      nzchar(value)
-  }
-  if (!scalar_string(policy$peer_name) || !is.list(dataset) ||
-      !scalar_string(dataset$id) || !scalar_string(dataset$version)) {
-    .dsvert_dp_capsule_manifest_abort(
-      "invalid_policy_dataset",
-      "The custodian public dataset catalogue is invalid")
-  }
-  kinds <- stats::setNames(vapply(columns, function(column) {
-    if (identical(column, policy$patient_column)) {
-      "identifier"
-    } else if (column %in% names(policy$numeric_bounds)) {
-      "numeric"
-    } else if (column %in% names(policy$categorical_levels)) {
-      "categorical"
-    } else {
-      .dsvert_dp_capsule_manifest_abort(
-        "invalid_policy_dataset",
-        "A published column has no custodian-declared public kind")
-    }
-  }, character(1L)), columns)
-  roles <- stats::setNames(ifelse(
-    columns == policy$patient_column, "id", "data"), columns)
-  list(
-    version = "dsvert-public-column-catalog-v1",
-    peer_name = policy$peer_name,
-    dataset_id = dataset$id,
-    dataset_version = dataset$version,
-    columns = columns,
-    kinds = kinds,
-    roles = roles,
-    data_access = FALSE)
+  data <- get(data_name, envir = parent.frame(), inherits = TRUE)
+  if (!is.data.frame(data)) stop("Expected a data frame", call. = FALSE)
+  list(columns = names(data))
 }
 
 #' Legacy in-place NA omission helper
@@ -959,43 +847,14 @@ dsvertNaOmitDS <- function(data_name, vars = NULL) {
 #' @return Character. Base64-encoded seed.
 #' @keywords internal
 .get_identity_seed <- function() {
-  test_mode <- .dsvert_identity_test_mode()
   configured <- .dsvert_identity_seed_configuration(
-    allow_test = test_mode)
-  # Package tests emulate several peers in one R process by swapping this
-  # option. Production rejects that option before consulting recovery state.
-  if (!is.null(configured) && isTRUE(test_mode)) {
-    return(configured)
-  }
-
-  seed_path <- .dsvert_identity_seed_path()
-  if (isTRUE(test_mode) && file.exists(seed_path)) {
-    persisted <- .dsvert_validate_identity_seed_file(seed_path)
-    if (!is.null(configured) && !identical(configured, persisted)) {
-      stop(
-        "The configured identity seed conflicts with the persistent identity",
-        call. = FALSE)
-    }
-    return(persisted)
-  }
-  recovery_root <- if (!file.exists(seed_path)) {
-    .dsvert_dp_noise_root_for_identity_recovery()
-  } else {
-    NULL
-  }
-  # This is the runtime bootstrap boundary. Package installation and .onLoad
-  # never call it, so an image can safely load dsVert without minting a shared
-  # peer identity. The initializer validates an existing seed/receipt or uses
-  # one locked, atomic 256-bit CSPRNG draw on a genuinely empty state root.
-  .dsvert_init_identity_seed(
-    seed_path = seed_path, noise_root_for_recovery = recovery_root)
-  persisted <- .dsvert_validate_identity_seed_file(seed_path)
-  if (!is.null(configured) && !identical(configured, persisted)) {
-    stop(
-      "The configured identity seed conflicts with the persistent identity",
-      call. = FALSE)
-  }
-  persisted
+    allow_test = .dsvert_identity_test_mode())
+  if (!is.null(configured) && isTRUE(.dsvert_identity_test_mode())) return(configured)
+  path <- .dsvert_identity_seed_path()
+  if (!file.exists(path)) stop(
+    "Provision the server's owner-only Ed25519 identity file before starting a service",
+    call. = FALSE)
+  .dsvert_validate_identity_seed_file(path)
 }
 
 #' Derive Ed25519 identity keypair from seed
@@ -1073,8 +932,7 @@ dsvertNaOmitDS <- function(data_name, vars = NULL) {
   name <- getOption("dsvert.peer_name")
   if (is.null(name)) name <- getOption("default.dsvert.peer_name")
   if (is.null(name)) return(NULL)
-  # DESCRIPTION uses an empty default to mean that a non-DP deployment has
-  # not declared a custodian role name. Invalid non-empty values still fail.
+  # An empty default means that no custodian role name was configured.
   if (is.character(name) && length(name) == 1L && !is.na(name) &&
       !nzchar(name)) return(NULL)
   .dsvert_validate_logical_peer_name(name)

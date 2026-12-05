@@ -27,7 +27,7 @@
 #'   al. 2020 arXiv:2006.08997 (discrete-time Cox MLE pooled-logistic);
 #'   Allison 1982 *Sociological Methodology* 13:61-98 (canonical pooled-
 #'   logistic equivalence to discrete Cox); Catrina-Saxena 2010 FC2010
-#'   (Ring127 frac=50 truncation noise floor).
+#'   (Ring127 frac=50 truncation rounding error floor).
 #'
 #' @param data_name Character. Local data frame name on outcome server.
 #' @param time_var Character. Survival time column name.
@@ -45,7 +45,7 @@
 #' @param debug Logical. If TRUE, include diagnostic plaintext fields in the
 #'   returned object; intended only for controlled local validation.
 #' @return List(sealed_m_blob = b64url, sealed_y_blob = b64url,
-#'   n_obs = <int>, J = <int>, n_pp = <int>=J*n).
+#'   n_obs = integer, J = integer, n_pp = integer=J*n).
 dsvertCoxDiscreteShareMaskDS <- function(data_name, time_var, status_var,
                                           J, bin_breaks,
                                           mask_output_key, y_output_key,
@@ -82,7 +82,7 @@ dsvertCoxDiscreteShareMaskDS <- function(data_name, time_var, status_var,
   t_vec <- as.numeric(data[[time_var]])
   d_vec <- as.integer(data[[status_var]])
   n <- length(t_vec)
-  privacy_min <- getOption("datashield.privacyLevel", 5L)
+  privacy_min <- .dsvert_disclosure_settings()$nfilter.tab
   if (is.numeric(privacy_min) && n < privacy_min)
     stop("Insufficient observations (n=", n, ")", call. = FALSE)
 
@@ -96,8 +96,7 @@ dsvertCoxDiscreteShareMaskDS <- function(data_name, time_var, status_var,
   # of covariate x in bin j, so a bin whose risk set is a single subject reveals
   # that subject's covariate. The risk set at bin j is #{i : J_i >= j}; refuse
   # if any bin's at-risk count is below the floor (coarsen the tail bins).
-  risk_min <- max(as.integer(getOption("datashield.privacyLevel", 5L)),
-                  as.integer(getOption("dsvert.min_release_n", 1L)))
+  risk_min <- .dsvert_cluster_min_size()
   if (risk_min > 1L) {
     risk_sets <- vapply(seq_len(J), function(j) sum(J_i >= j), integer(1L))
     small <- risk_sets > 0L & risk_sets < risk_min
@@ -214,7 +213,7 @@ dsvertCoxEventTimeShareMaskDS <- function(data_name, time_var, status_var,
   t_vec <- as.numeric(data[[time_var]])
   d_vec <- as.integer(data[[status_var]])
   n <- length(t_vec)
-  privacy_min <- getOption("datashield.privacyLevel", 5L)
+  privacy_min <- .dsvert_disclosure_settings()$nfilter.tab
   if (is.numeric(privacy_min) && n < privacy_min)
     stop("Insufficient observations (n=", n, ")", call. = FALSE)
   if (anyNA(t_vec) || anyNA(d_vec))
@@ -247,8 +246,7 @@ dsvertCoxEventTimeShareMaskDS <- function(data_name, time_var, status_var,
   # last bin that still meets the disclosure floor; every retained bin then has
   # an at-risk count >= the floor, and no event is dropped (tail events fall into
   # the final retained bin).
-  risk_min <- max(as.integer(getOption("datashield.privacyLevel", 5L)),
-                  as.integer(getOption("dsvert.min_release_n", 1L)))
+  risk_min <- .dsvert_cluster_min_size()
   if (risk_min > 1L) {
     risk_sets <- vapply(event_times, function(tt) sum(t_vec >= tt), integer(1L))
     keep <- which(risk_sets >= risk_min)
@@ -382,7 +380,7 @@ dsvertCoxDiscreteReceiveSharesDS <- function(mask_blob_key, y_blob_key,
 #' @param x_vars Character vector of covariate column names.
 #' @param J Integer. Number of bins.
 #' @param session_id Character.
-#' @return List(stored=TRUE, n_pp=<int>=J*n, p=<int>=length(x_vars))
+#' @return List(stored=TRUE, n_pp=integer=J*n, p=integer=length(x_vars))
 dsvertCoxDiscreteExpandXDS <- function(data_name, new_data_name,
                                         x_vars, J, session_id) {
   if (is.null(session_id) || !nzchar(session_id))

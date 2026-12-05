@@ -2,7 +2,7 @@
 //
 // Purpose: validate that Ring127 arithmetic (as opposed to Ring63) reduces
 // the Cox Path B score-at-MLE residual (observed 0.18 in MPC Ring63 at
-// NCCTG β_oracle) to within ULP noise floor.
+// NCCTG β_oracle) to within ULP rounding error floor.
 //
 // This is a PURE-ARITHMETIC simulation: given plaintext X, β_oracle, time,
 // event vectors, compute Cox score and Fisher via the exact MPC pipeline
@@ -23,7 +23,7 @@ import (
 
 // Synthetic Cox data seeded from the same RNG as NCCTG-like setup
 // (n=210, |β|≤0.7, risk-set sums span [1, 250]).
-func generateCoxSynthRing127POC() (X [][]float64, beta []float64, delta []float64, n int, p int) {
+func generateCoxSynthRing127POC() (X [][]float64, beta []float64, increment []float64, n int, p int) {
 	n = 210
 	p = 6
 	// Deterministic seed-equivalent synthetic design
@@ -35,17 +35,17 @@ func generateCoxSynthRing127POC() (X [][]float64, beta []float64, delta []float6
 		}
 	}
 	beta = []float64{0.02, -0.015, -0.013, 0.013, -0.625, 0.674}
-	delta = make([]float64, n)
+	increment = make([]float64, n)
 	for i := 0; i < n; i++ {
 		if (i*13+7)%3 != 0 {
-			delta[i] = 1.0
+			increment[i] = 1.0
 		}
 	}
 	return
 }
 
 // Ring127 implementation of Cox score + Fisher from plaintext inputs.
-func coxScoreFisherRing127(X [][]float64, beta []float64, delta []float64, r Ring127) (score []float64, fisher [][]float64) {
+func coxScoreFisherRing127(X [][]float64, beta []float64, increment []float64, r Ring127) (score []float64, fisher [][]float64) {
 	n := len(X)
 	p := len(beta)
 
@@ -91,7 +91,7 @@ func coxScoreFisherRing127(X [][]float64, beta []float64, delta []float64, r Rin
 	Gfp := make([]Uint128, n)
 	accG := Uint128{}
 	for i := 0; i < n; i++ {
-		if delta[i] == 1.0 {
+		if increment[i] == 1.0 {
 			accG = r.Add(accG, recipSfp[i])
 		}
 		Gfp[i] = accG
@@ -106,7 +106,7 @@ func coxScoreFisherRing127(X [][]float64, beta []float64, delta []float64, r Rin
 	// residual_i = δ_i − μG_i
 	residFP := make([]Uint128, n)
 	for i := 0; i < n; i++ {
-		residFP[i] = r.Sub(r.FromDouble(delta[i]), muGfp[i])
+		residFP[i] = r.Sub(r.FromDouble(increment[i]), muGfp[i])
 	}
 
 	// score_j = Σ_i X_ij × residual_i
@@ -153,7 +153,7 @@ func coxScoreFisherRing127(X [][]float64, beta []float64, delta []float64, r Rin
 			// Term2: Σ_i δ_i T_j T_k / S²
 			t2 := Uint128{}
 			for i := 0; i < n; i++ {
-				if delta[i] == 0 {
+				if increment[i] == 0 {
 					continue
 				}
 				tt := r.TruncMulSigned(Tfp[j][i], Tfp[k][i])
@@ -170,7 +170,7 @@ func coxScoreFisherRing127(X [][]float64, beta []float64, delta []float64, r Rin
 	return
 }
 
-func coxScoreFloat64(X [][]float64, beta []float64, delta []float64) ([]float64, [][]float64) {
+func coxScoreFloat64(X [][]float64, beta []float64, increment []float64) ([]float64, [][]float64) {
 	n := len(X)
 	p := len(beta)
 	eta := make([]float64, n)
@@ -195,7 +195,7 @@ func coxScoreFloat64(X [][]float64, beta []float64, delta []float64) ([]float64,
 	{
 		acc := 0.0
 		for i := 0; i < n; i++ {
-			if delta[i] == 1 {
+			if increment[i] == 1 {
 				acc += 1.0 / S[i]
 			}
 			G[i] = acc
@@ -205,7 +205,7 @@ func coxScoreFloat64(X [][]float64, beta []float64, delta []float64) ([]float64,
 	for j := 0; j < p; j++ {
 		s := 0.0
 		for i := 0; i < n; i++ {
-			s += X[i][j] * (delta[i] - mu[i]*G[i])
+			s += X[i][j] * (increment[i] - mu[i]*G[i])
 		}
 		score[j] = s
 	}
@@ -231,7 +231,7 @@ func coxScoreFloat64(X [][]float64, beta []float64, delta []float64) ([]float64,
 				t1 += X[i][j] * X[i][k] * mu[i] * G[i]
 			}
 			for i := 0; i < n; i++ {
-				if delta[i] == 0 {
+				if increment[i] == 0 {
 					continue
 				}
 				t2 += T[j][i] * T[k][i] / (S[i] * S[i])
@@ -246,22 +246,22 @@ func coxScoreFloat64(X [][]float64, beta []float64, delta []float64) ([]float64,
 }
 
 func TestCoxRing127POC(t *testing.T) {
-	X, beta, delta, n, p := generateCoxSynthRing127POC()
+	X, beta, increment, n, p := generateCoxSynthRing127POC()
 	t.Logf("Synth Cox: n=%d, p=%d, n_events=%.0f", n, p,
 		func() float64 {
 			s := 0.0
-			for _, d := range delta {
+			for _, d := range increment {
 				s += d
 			}
 			return s
 		}())
 
 	// Float64 reference
-	scoreRef, fisherRef := coxScoreFloat64(X, beta, delta)
+	scoreRef, fisherRef := coxScoreFloat64(X, beta, increment)
 
 	// Ring127 (63 fracBits)
 	r127 := NewRing127(63)
-	score127, fisher127 := coxScoreFisherRing127(X, beta, delta, r127)
+	score127, fisher127 := coxScoreFisherRing127(X, beta, increment, r127)
 
 	// Compare score
 	maxAbsScore := 0.0
@@ -340,7 +340,7 @@ func TestCoxRing127POC(t *testing.T) {
 		G := make([]uint64, n)
 		accG := uint64(0)
 		for i := 0; i < n; i++ {
-			if delta[i] == 1 {
+			if increment[i] == 1 {
 				accG = r63.Add(accG, recipS[i])
 			}
 			G[i] = accG
@@ -350,7 +350,7 @@ func TestCoxRing127POC(t *testing.T) {
 			for i := 0; i < n; i++ {
 				xij := r63.FromDouble(X[i][j])
 				muG := r63.TruncMulSigned(muFP[i], G[i])
-				resid := r63.Sub(r63.FromDouble(delta[i]), muG)
+				resid := r63.Sub(r63.FromDouble(increment[i]), muG)
 				s = r63.Add(s, r63.TruncMulSigned(xij, resid))
 			}
 			score63[j] = r63.ToDouble(s)

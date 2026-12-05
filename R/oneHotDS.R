@@ -16,10 +16,7 @@
 #'   n*K FP vector) for the client orchestrator to reference via a
 #'   session_id.
 #'
-#'   Privacy: the per-level row-margin counts are themselves an aggregate
-#'   (one integer per category) and are subject to the same
-#'   `datashield.privacyLevel` suppression rule. This legacy exact helper is
-#'   not a substitute for the signed DP contingency release.
+#'   All positive category and missingness counts must satisfy nfilter.tab.
 #'
 #' @param data_name Character. Name of the server-side data frame.
 #' @param var Character. Name of the categorical column to encode.
@@ -47,8 +44,7 @@
 dsvertOneHotDS <- function(data_name, var, levels = NULL,
                            session_id = NULL,
                            suppress_small_cells = TRUE,
-                           fail_on_small_cells = getOption(
-                             "dsvert.fail_on_small_cells", TRUE)) {
+                           fail_on_small_cells = TRUE) {
   if (!is.character(data_name) || length(data_name) != 1L) {
     stop("data_name must be a single character string", call. = FALSE)
   }
@@ -92,24 +88,8 @@ dsvertOneHotDS <- function(data_name, var, levels = NULL,
   }
   row_margins <- as.integer(colSums(mat))
 
-  # SERVER-AUTHORITATIVE disclosure control (F3): a client arg may only make
-  # suppression stricter; applied unless the CUSTODIAN explicitly permits.
-  suppress_effective <- isTRUE(suppress_small_cells) ||
-    !isTRUE(getOption("dsvert.allow_small_cell_release", FALSE))
-  fail_effective <- isTRUE(fail_on_small_cells) ||
-    !isTRUE(getOption("dsvert.allow_silent_small_cells", FALSE))
-  if (suppress_effective) {
-    privacy_min <- getOption("datashield.privacyLevel", 5L)
-    if (is.numeric(privacy_min) && privacy_min > 0) {
-      small <- row_margins > 0L & row_margins < privacy_min
-      if ((any(small) || (n > 0L && n < privacy_min)) && fail_effective) {
-        stop("One-hot level count below datashield.privacyLevel; ",
-             "refusing to release categorical metadata", call. = FALSE)
-      }
-      row_margins[row_margins > 0L & row_margins < privacy_min] <- 0L
-      if (n < privacy_min) n <- 0L
-    }
-  }
+  .dsvert_guard_min_agg_count(n, "categorical margins")
+  .dsvert_guard_cluster_sizes(c(row_margins, n_na), "categorical count")
 
   # Store the flat row-major FP matrix into the session so that a
   # subsequent Beaver dot-product reduction can consume it without the
@@ -130,11 +110,7 @@ dsvertOneHotDS <- function(data_name, var, levels = NULL,
     n = n,
     n_na = n_na,
     session_key = session_key,
-    small_cell_policy = if (suppress_effective) {
-      if (fail_effective) "fail" else "zero"
-    } else {
-      "none"
-    }
+    small_cell_policy = "fail"
   )
 }
 
@@ -153,7 +129,7 @@ dsvertOneHotDS <- function(data_name, var, levels = NULL,
 #' @param drop_first Logical. If TRUE, omit the first level to avoid
 #'   collinearity with the intercept.
 #' @param suppress_small_cells Logical. If \code{TRUE}, fail closed when an
-#'   observed level count is below \code{datashield.privacyLevel}.
+#'   observed level count is below \code{nfilter.tab}.
 #' @return list(levels, dummy_columns, counts)
 #' @keywords internal
 dsvertAddFactorDummiesDS <- function(data_name, var, prefix = NULL,
@@ -186,15 +162,8 @@ dsvertAddFactorDummiesDS <- function(data_name, var, prefix = NULL,
   }
   counts <- stats::setNames(tabulate(match(x, lvls), nbins = length(lvls)),
                             lvls)
-  if (isTRUE(suppress_small_cells)) {
-    privacy_min <- getOption("datashield.privacyLevel", 5L)
-    if (is.numeric(privacy_min) && privacy_min > 0L) {
-      if (any(counts > 0L & counts < privacy_min)) {
-        stop("Factor level count below datashield.privacyLevel; refusing ",
-             "to create dummy expansion", call. = FALSE)
-      }
-    }
-  }
+  .dsvert_guard_min_agg_count(length(x), "factor expansion")
+  .dsvert_guard_cluster_sizes(c(counts, sum(is.na(x))), "factor level count")
   assign(data_name, data, envir = parent.frame())
   list(levels = lvls, dummy_columns = dummy_cols,
        counts = as.integer(counts))

@@ -14,12 +14,13 @@
 ^CODE_OF_CONDUCT\.md$
 ^_pkgdown\.yml$
 ^pkgdown$
-^inst/dsvert-mpc/(?!THIRD_PARTY_NOTICES\.md$|third_party(?:$|/[^/]+\.LICENSE$))
 ^inst/mhe-tool$
 ^inst/k2-mpc-tool$
 ^\.claude$
 ^\.claude/
-^inst/cross-grid-v2/(?!admission_certificate\.json$)
-^((STATUS|CHECKS|DECISIONS|BLOCKED|BENCH|DP_SELECTION|LAYER[123]|MATHEMATICS|NUMERIC_CERTIFICATE|SECURE_INTEGER)_V[12]\.(md|json))$
 
 ^bench$
+^inst/bin$
+^inst/dsvert-mpc/dsvert-mpc$
+^CLAUSE5_ARITHMETIC_GROUPED\.md$
+^DISCLOSURE_CONTROL\.md$

@@ -13,6 +13,6 @@ exactGCChisqGuardAuthorizeDS(
 }
 \description{
 A successful guard leaves the exact count vector server-side and marks it
-only for a future joint DP opening. It does not create a read capability.
+for opening only after the peer-authenticated small-cell check passes.
 }
 \keyword{internal}

@@ -1,24 +1,13 @@
-#' @title Retired internal exact 2-way contingency helper
-#' @description Historical helper that computes the joint frequency table of two categorical or
-#'   numeric variables held at the same server. Returns the observed counts
-#'   and margins. It is retained only for source compatibility and focused
-#'   server tests; it is neither exported nor registered as a DataSHIELD
-#'   method because repeated exact tables are reconstructible. Intended
-#'   for the case where both variables are held on the same server (the
-#'   cross-server case with vertically partitioned variables will reuse the
-#'   k2 Beaver dot-product infrastructure and will be added as a separate
-#'   aggregate once the MPC setup flow supports categorical one-hot sharing).
+#' @title Guarded two-way contingency table
+#' @description Release counts and margins only after all positive cells
+#'   satisfy the custodian's disclosure threshold.
 #'
 #' @param data_name Character. Name of the server-side data frame.
 #' @param var1 Character. First variable (rows of the contingency table).
 #' @param var2 Character. Second variable (columns).
-#' @param suppress_small_cells Logical. If TRUE (default) cells with
-#'   positive counts below the DataSHIELD privacy threshold
-#'   (\code{datashield.privacyLevel}) fail closed by default. Set
-#'   \code{fail_on_small_cells = FALSE} only for legacy diagnostics to return
-#'   suppressed zeros instead.
-#' @param fail_on_small_cells Logical. Stop instead of returning a table if
-#'   any positive cell or margin count is below the privacy threshold.
+#' @param suppress_small_cells,fail_on_small_cells Compatibility arguments.
+#'   Custodian thresholds always apply and a small positive cell destroys the
+#'   complete result, independently of these values.
 #'
 #' @return A list with elements:
 #'   \itemize{
@@ -35,7 +24,7 @@
 dsvertContingencyDS <- function(
     data_name, var1, var2,
     suppress_small_cells = TRUE,
-    fail_on_small_cells = getOption("dsvert.fail_on_small_cells", TRUE)) {
+    fail_on_small_cells = TRUE) {
   if (!is.character(data_name) || length(data_name) != 1) {
     stop("data_name must be a single character string", call. = FALSE)
   }
@@ -78,36 +67,9 @@ dsvertContingencyDS <- function(
   row_margins <- as.integer(rowSums(counts))
   col_margins <- as.integer(colSums(counts))
 
-  # SERVER-AUTHORITATIVE disclosure control (F3): a client argument may only
-  # make suppression STRICTER. Applied unless the CUSTODIAN explicitly permits.
-  suppress_effective <- isTRUE(suppress_small_cells) ||
-    !isTRUE(getOption("dsvert.allow_small_cell_release", FALSE))
-  fail_effective <- isTRUE(fail_on_small_cells) ||
-    !isTRUE(getOption("dsvert.allow_silent_small_cells", FALSE))
-  if (suppress_effective) {
-    # F7: independent floor (max of privacyLevel and dsvert.min_release_n).
-    privacy_min <- max(as.integer(getOption("datashield.privacyLevel", 5L)),
-                       as.integer(getOption("dsvert.min_release_n", 1L)))
-    if (is.numeric(privacy_min) && privacy_min > 0) {
-      mask <- counts > 0L & counts < privacy_min
-      small_margin <- any(row_margins > 0L & row_margins < privacy_min) ||
-        any(col_margins > 0L & col_margins < privacy_min) ||
-        (n > 0L && n < privacy_min)
-      if ((any(mask) || small_margin) && fail_effective) {
-        stop("Contingency table has a positive cell or margin below ",
-             "datashield.privacyLevel; refusing to release counts",
-             call. = FALSE)
-      }
-      counts[mask] <- 0L
-      # F6: mask the level LABELS of any suppressed margin, so the exact
-      # value domain of a (possibly continuous) column is not echoed.
-      row_levels[row_margins > 0L & row_margins < privacy_min] <- "<suppressed>"
-      col_levels[col_margins > 0L & col_margins < privacy_min] <- "<suppressed>"
-      row_margins[row_margins > 0L & row_margins < privacy_min] <- 0L
-      col_margins[col_margins > 0L & col_margins < privacy_min] <- 0L
-      if (n < privacy_min) n <- 0L
-    }
-  }
+  .dsvert_guard_min_agg_count(n, "contingency table")
+  .dsvert_guard_cluster_sizes(c(as.numeric(counts), row_margins, col_margins, n_na),
+    "contingency count")
 
   list(
     counts = counts,
@@ -117,10 +79,6 @@ dsvertContingencyDS <- function(
     col_margins = col_margins,
     n = n,
     n_na = n_na,
-    small_cell_policy = if (isTRUE(suppress_small_cells)) {
-      if (isTRUE(fail_on_small_cells)) "fail" else "zero"
-    } else {
-      "none"
-    }
+    small_cell_policy = "fail"
   )
 }

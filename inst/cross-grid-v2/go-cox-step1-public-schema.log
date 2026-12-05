@@ -1,3 +1,0 @@
-PUBLIC_SCHEMA_ONLY step1 exit=1
-Error: A pinned custodian signature on the formal Cox schema is invalid.
-Execution halted

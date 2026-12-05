@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"os"
 )
 
 // fpVecToBytes serializes a FixedPoint vector to little-endian bytes.
@@ -33,7 +32,7 @@ func bytesToFPVec(buf []byte) []FixedPoint {
 
 // mpcReadInput reads JSON from stdin into the provided struct.
 func mpcReadInput(v interface{}) {
-	data, err := io.ReadAll(os.Stdin)
+	data, err := io.ReadAll(commandInput)
 	if err != nil {
 		mpcFatalError("read stdin: " + err.Error())
 	}
@@ -48,14 +47,10 @@ func mpcWriteOutput(v interface{}) {
 	if err != nil {
 		mpcFatalError("marshal output: " + err.Error())
 	}
-	fmt.Println(string(j))
+	fmt.Fprintln(commandOutput, string(j))
 }
 
-func mpcFatalError(message string) {
-	j, _ := json.Marshal(ErrorOutput{Error: message})
-	fmt.Fprintln(os.Stderr, string(j))
-	os.Exit(1)
-}
+func mpcFatalError(message string) { panic(commandFailure{message}) }
 
 // bytesToBase64 encodes bytes as standard base64.
 func bytesToBase64(data []byte) string {
@@ -77,11 +72,11 @@ func base64ToBytes(s string) []byte {
 
 // readInput reads raw bytes from stdin (for PSI commands).
 func readInputBytes() ([]byte, error) {
-	return io.ReadAll(os.Stdin)
+	return io.ReadAll(commandInput)
 }
 
 // outputJSON writes a JSON object to stdout (PSI/transport compatibility).
 func outputJSON(v interface{}) {
 	j, _ := json.Marshal(v)
-	fmt.Println(string(j))
+	fmt.Fprintln(commandOutput, string(j))
 }

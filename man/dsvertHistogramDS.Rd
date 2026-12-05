@@ -2,14 +2,14 @@
 % Please edit documentation in R/histogramDS.R
 \name{dsvertHistogramDS}
 \alias{dsvertHistogramDS}
-\title{Legacy internal exact histogram helper}
+\title{Guarded histogram counts}
 \usage{
 dsvertHistogramDS(
   data_name,
   variable,
   edges,
   suppress_small_cells = TRUE,
-  fail_on_small_cells = getOption("dsvert.fail_on_small_cells", TRUE)
+  fail_on_small_cells = TRUE
 )
 }
 \arguments{
@@ -21,15 +21,9 @@ dsvertHistogramDS(
 K buckets \code{[edges[1], edges[2]), ..., [edges[K], edges[K+1]]}
 (the last bucket is right-closed).}
 
-\item{suppress_small_cells}{Logical. If TRUE (default) cells with positive
-count below the DataSHIELD privacy threshold
-(\code{datashield.privacyLevel}) fail closed by default. Set
-\code{fail_on_small_cells = FALSE} only for legacy diagnostics to return
-suppressed zeros instead.}
-
-\item{fail_on_small_cells}{Logical. Stop instead of returning a histogram
-if any positive bucket/underflow/overflow count is below the privacy
-threshold.}
+\item{suppress_small_cells, fail_on_small_cells}{Compatibility arguments.
+Custodian thresholds always apply and a small positive cell destroys the
+complete result, independently of these values.}
 }
 \value{
 A list with elements
@@ -45,16 +39,8 @@ highest edge \code{edges[K+1]}
 }
 }
 \description{
-Compute exact per-bucket counts for focused compatibility tests.
-This function is deliberately unexported and absent from the DataSHIELD
-remote registration surface. Public descriptives use the fixed-grid,
-sticky DP capsule instead.
-}
-\details{
-Small-cell suppression is not a composition or non-reconstruction
-guarantee for repeated analyst-selected exact histograms. Consequently,
-no client call builder can invoke this helper and it must remain both
-unregistered and unexported.
+Release counts only when every positive bin, tail and
+missingness count satisfies the custodian's nfilter.tab threshold.
 }
 \seealso{
 \code{getObsCountDS}

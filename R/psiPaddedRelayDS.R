@@ -1,6 +1,6 @@
 # Fixed-geometry DSI framing adapter for padded PSI. This is transport
 # chunking only: it does not split a statistical query and never changes the
-# result, privacy budget, or request semantics.
+# result or request semantics.
 
 .DSVERT_PSI_PADDED_RELAY_CAPABILITY <- "psi.padded.v4"
 .DSVERT_PSI_PADDED_RELAY_DESCRIPTOR <- "dsvert-psi-padded-relay-v4"

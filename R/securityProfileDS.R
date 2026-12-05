@@ -1,11 +1,3 @@
-# Single disclosure-safe profile for the remotely callable surface.
-#
-# MPC hides intermediate values from the analyst, but an unrestricted exact
-# query catalogue can still reconstruct protected records by differencing.
-# There is consequently no runtime selector that can enable the historical
-# exact/adaptive surface. Only immutable-schema, purpose-bound DP/MPC and
-# authenticated peer-transport entry points are admitted. Retained methods
-# remain denied until their purpose-bound migration is complete.
 
 .DSVERT_RELEASE_MODE <- "disclosure_safe"
 .DSVERT_REMOTE_SURFACE_ID <- "dsvert"
@@ -17,8 +9,6 @@
 .dsvert_service_bootstrap_state <- new.env(parent = emptyenv())
 
 .dsvert_ensure_service_state <- function() {
-  # Tests emulate multiple independent peers inside one R process and supply
-  # their own ephemeral identities. They must never write deployment secrets.
   if (isTRUE(.dsvert_identity_test_mode())) return(invisible(NULL))
   if (isTRUE(.dsvert_service_bootstrap_state$ready)) {
     return(invisible(NULL))
@@ -77,139 +67,12 @@
   character()
 }
 
-.dsvert_disclosure_safe_remote_methods <- c(
-  "dsvertSecurityProfileDS",
-  "dsvertTransportProbeDS",
-  "dsvertIdentityPkDS",
-  "dsvertNumericPolicyDS",
-  "dsvertProvenanceCapabilitiesDS",
-  "dsvertColNamesDS",
-  "dsvertDPCountCompileDS",
-  "dsvertDPCountAuthorizeDS",
-  "dsvertDPCountStartDS",
-  "dsvertDPCountFinalShareDS",
-  "dsvertDPCountReleaseDS",
-  "dsvertDPFrequencyClaimDS",
-  "dsvertDPFrequencyCompileDS",
-  "dsvertDPFrequencyAuthorizeDS",
-  "dsvertDPFrequencySourceWindowDS",
-  "dsvertDPFrequencyFinalizeWindowDS",
-  "dsvertDPFrequencyReplayDS",
-  "dsvertDPFrequencyCleanupDS",
-  "dsvertDPSynopsisBootstrapDS",
-  "dsvertDPSynopsisBindDS",
-  "dsvertDPSynopsisClaimDS",
-  "dsvertDPSynopsisCompileDS",
-  "dsvertDPSynopsisPrepareDS",
-  "dsvertDPSynopsisStartDS",
-  "dsvertDPSynopsisResultDS",
-  "dsvertDPSynopsisFinalShareDS",
-  "dsvertDPSynopsisReleaseDS",
-  "dsvertDPSynopsisSourceTicketDS",
-  "dsvertDPSynopsisSourcePrepareDS",
-  "dsvertDPSynopsisSourceChunkDS",
-  "dsvertDPSynopsisSourceAcceptDS",
-  "dsvertDPSynopsisPublicationDS",
-  "dsvertDPSynopsisPublishedReplayDS",
-  "dsvertDPSynopsisFinalizeAckDS",
-  "dsvertDPSynopsisCategoricalCrossBindDS",
-  "dsvertDPSynopsisCategoricalCrossFinalizeDS",
-  "dsvertDPSynopsisGaussianCrossBindDS",
-  "dsvertDPSynopsisGLMGridCrossDS",
-  "dsvertDPSynopsisGaussianCrossFinalizeDS",
-  "dsvertDPSynopsisGaussianCrossEvidenceDS",
-  "dsvertDPSynopsisAlignmentMaskStartDS",
-  "dsvertDPSynopsisAlignmentMaskStoreDS",
-  "dsvertDPSynopsisAlignmentMaskSealDS",
-  "dsvertDPSynopsisAlignmentMaskReceiveDS",
-  "psiPaddedInitDS",
-  "psiPaddedBindDS",
-  "psiPaddedConfirmDS",
-  "psiPaddedPrepareDS",
-  "psiPaddedReferenceExportDS",
-  "psiPaddedTargetProcessDS",
-  "psiPaddedReferenceDoubleDS",
-  "psiPaddedTargetMatchDS",
-  "psiPaddedMembershipAcceptDS",
-  "psiPaddedANDStartDS",
-  "psiPaddedANDFinalizeDS",
-  "psiPaddedANDAcceptDS",
-  "psiPaddedFinalPrepareDS",
-  "psiPaddedAttestationDS",
-  "psiPaddedRelayExchangeDS",
-  "psiPaddedFilterDS",
-  "mpcTypedBlobReadDS",
-  "mpcTypedBlobStoreDS",
-  "mpcTypedBlobReceiptDS",
-  "dsvertFormalFinalizerHandoffSourceDS",
-  "dsvertFormalGLMControlSourceDS",
-  "dsvertFormalGLMPublicResultDS",
-  "dsvertFormalGLMRegisteredSourceDS",
-  "dsvertFormalGLMRegisteredFreshSourceDS",
-  "dsvertFormalGLMRegisteredJobControlDS",
-  "dsvertFormalCoxFreshSourceDS",
-  "dsvertFormalCoxWorkerControlDS",
-  "dsvertFormalCoxPublicResultDS",
-  "dsvertFormalCoxDiscretePublicResultDS",
-  "exactGCTransportInitDS",
-  "exactGCBindPeersDS",
-  "exactGCExchangeDS",
-  "exactGCAbortDS",
-  "exactGCCleanupDS",
-  "exactGCVecmulClaimInputsDS",
-  "exactGCVecmulStartDS",
-  "exactGCVecmulValidityDS",
-  "exactGCVecmulValidityReceiveDS",
-  "exactGCVecmulCommitDS",
-  "dsvertDPCapsuleManifestDraftDS",
-  "dsvertDPCapsuleManifestSignDS",
-  "dsvertDPCapsuleManifestBuildDS",
-  "dsvertDPCapsuleSourceTicketDS",
-  "dsvertDPCapsuleSourcePrepareDS",
-  "dsvertDPCapsuleSourceChunkDS",
-  "dsvertDPCapsuleSourceAcceptDS",
-  "dsvertDPAlignmentMaskStartDS",
-  "dsvertDPAlignmentMaskStoreDS",
-  "dsvertDPAlignmentMaskSealDS",
-  "dsvertDPAlignmentMaskReceiveDS",
-  "dsvertDPCategoricalCrossBindDS",
-  "dsvertDPCategoricalCrossPrepareDS",
-  "dsvertDPCategoricalCrossFinalizeDS",
-  "dsvertDPGaussianCrossBindDS",
-  "dsvertDPGaussianCrossPrepareDS",
-  "dsvertDPGaussianCrossFinalizeDS"
-)
+.dsvert_disclosure_safe_remote_methods <- character()
 
 .dsvert_enforce_release_mode <- function(entry = NULL) {
-  # This is the first real server-operation boundary. Package installation and
-  # .onLoad remain secret-write-free, while every production DSI entrypoint
-  # atomically guarantees the persistent identity before it can return any
-  # response. Legacy DP routes initialize their independent noise root lazily
-  # through the complete policy boundary.
   .dsvert_ensure_service_state()
-
-  if (is.null(entry)) {
-    entries <- .dsvert_active_remote_methods()
-  } else {
-    if (!is.character(entry) || length(entry) != 1L || is.na(entry) ||
-        !grepl("^[A-Za-z][A-Za-z0-9.]*DS$", entry)) {
-      stop("Invalid protected entrypoint identity.", call. = FALSE)
-    }
-    entries <- entry
-  }
-  # If one closure is bound under multiple DS names, it receives only the
-  # intersection of their authority. This prevents an alias from lending an
-  # allowlisted name to a blocked endpoint.
-  if (!length(entries) ||
-      any(!entries %in% .dsvert_disclosure_safe_remote_methods)) {
-    stop(
-      "This exact or generic release is unavailable in dsVert's single ",
-      "disclosure-safe profile. Use a supported purpose-bound DP/MPC method; ",
-      "a retained method remains unavailable until its safe migration is ",
-      "complete, and no runtime option can enable it.",
-      call. = FALSE
-    )
-  }
+  if (!is.null(entry) && !entry %in% .dsvert_disclosure_safe_remote_methods)
+    stop("Unregistered remote method", call. = FALSE)
   invisible(TRUE)
 }
 
@@ -349,16 +212,18 @@
 
 .dsvert_guard_remote_entrypoints <- function(namespace, description_path) {
   registered <- .dsvert_registered_remote_methods(description_path)
+  if (!identical(get0(".dsvert_disclosure_safe_remote_methods", envir = namespace,
+      inherits = FALSE), registered)) {
+    if (environmentIsLocked(namespace))
+      stop("Cannot install the dsVert remote-entrypoint security gate after namespace sealing.", call. = FALSE)
+    assign(".dsvert_disclosure_safe_remote_methods", registered, envir = namespace)
+  }
   namespace_ds <- ls(namespace, all.names = TRUE)
   namespace_ds <- namespace_ds[
     grepl("^[A-Za-z][A-Za-z0-9.]*DS$", namespace_ds)]
   namespace_ds <- namespace_ds[vapply(namespace_ds, function(name) {
     is.function(get(name, envir = namespace, inherits = FALSE))
   }, logical(1L))]
-  # Guard registered entrypoints and any retained/exported legacy DS closure.
-  # The latter cannot be reached as a top-level DataSHIELD method, but guarding
-  # it also prevents nested evaluation from performing work before its normal
-  # central boundary is reached.
   methods <- unique(c(registered, namespace_ds))
   for (method in methods) {
     if (!exists(method, envir = namespace, inherits = FALSE)) next
@@ -367,25 +232,20 @@
         identical(attr(original, "dsvert.guarded.entrypoint"), method)) {
       next
     }
-    # Prepend the literal guard to the existing closure instead of adding a
-    # forwarding wrapper. Many DataSHIELD methods intentionally use
-    # parent.frame() to resolve protected symbols in the DSI evaluation frame;
-    # an extra wrapper frame would change that security/correctness boundary.
     guarded <- original
     body(guarded) <- substitute({
-      .dsvert_enforce_release_mode(METHOD)
-      ORIGINAL_BODY
+      .dsvert_entry_frame <- environment()
+      withCallingHandlers({
+        .dsvert_enforce_release_mode(METHOD)
+        ORIGINAL_BODY
+      }, error = function(error) {
+        id <- get0("session_id", envir = .dsvert_entry_frame, inherits = FALSE)
+        if (is.character(id) && length(id) == 1L && !is.na(id) && nzchar(id))
+          tryCatch(.cleanup_session(id), error = function(cleanup_error) NULL)
+      })
     }, list(METHOD = method, ORIGINAL_BODY = body(original)))
-    cmpfun <- get0(
-      "cmpfun", envir = asNamespace("compiler"),
-      mode = "function", inherits = FALSE)
-    if (is.function(cmpfun)) guarded <- cmpfun(guarded)
     attr(guarded, "dsvert.guarded.entrypoint") <- method
 
-    # Both base::loadNamespace() and pkgload run .onLoad before sealing the
-    # namespace.  Refuse to mutate a closure if that loader invariant ever
-    # changes; bypassing a namespace lock would turn a load-time guard into a
-    # runtime namespace patch.
     if (environmentIsLocked(namespace) ||
         bindingIsLocked(method, namespace)) {
       stop(
@@ -399,93 +259,8 @@
   invisible(methods)
 }
 
-#' Report the disclosure-safe profile
-#'
-#' dsVert exposes one immutable profile. Historical exact/adaptive releases
-#' cannot be enabled by an environment variable, R option or request. Retained
-#' methods stay behind the central deny gate until their purpose-bound DP/MPC
-#' migration is complete.
-#' The logical remote-surface attestation is connector-neutral. It must be
-#' provisioned by the custodian after connector-specific administrative tooling
-#' verifies that the effective callable inventory exactly matches the installed
-#' dsVert contract. Opal may persist it as the server profile option
-#' \code{dsvert.remote_surface_attestation}; Rock may receive the same token through
-#' the server/container environment variable
-#' \code{DSVERT_REMOTE_SURFACE_ATTESTATION}. Neither source is generated
-#' automatically or accepted as a client-call argument, and conflicting
-#' server-side sources fail closed.
-#'
-#' @return A public, custodian-owned schema-v5 security-profile description.
-#'   The route-specific claims distinguish local profile/surface eligibility
-#'   from consortium runtime readiness; the latter requires the client joint-DP
-#'   handshake. The top-level compatibility alias `formal_dp_claim_eligible`
-#'   applies only to biomedical joint-DP capsule profile/surface eligibility.
-#'   It and a client top-level `ready` value never promote formal GLM or formal
-#'   Cox compute: their compute `ready` fields remain false while sealed.
-#'   Completed two-authority GLM and Cox certificates have separate read-only
-#'   route claims.
-#' @export
 dsvertSecurityProfileDS <- function() {
-  surface <- .dsvert_remote_surface_attestation_status()
-  list(
-    schema_version = 5L,
-    release_mode = .dsvert_release_mode(),
-    exact_adaptive_releases_enabled = FALSE,
-    disclosure_safe_gate_active = TRUE,
-    deployment_surface_attested = surface$attested,
-    # Compatibility field: this is a connector-neutral logical surface id,
-    # not the name of an Opal profile.
-    remote_surface_profile = .DSVERT_REMOTE_SURFACE_ID,
-    remote_surface_attestation_authority =
-      "custodian_owned_deployment_assertion",
-    remote_surface_attestation_state = surface$state,
-    formal_dp_claim_eligible = surface$attested,
-    route_claims = list(
-      schema_version = 1L,
-      biomedical_joint_dp_capsule_profile_surface_eligible =
-        surface$attested,
-      biomedical_joint_dp_capsule_runtime_readiness =
-        "not_evaluated_requires_client_joint_dp_status_handshake",
-      formal_glm_ready = FALSE,
-      formal_glm_state =
-        "sealed_no_registered_r_dsi_joint_dp_release_lifecycle",
-      formal_glm_public_result_ready = TRUE,
-      formal_glm_public_result_state = paste0(
-        "read_only_completed_two_authority_signed_public_",
-        "certificate"),
-      formal_glm_registered_job_control_ready = TRUE,
-      formal_glm_registered_job_control_state = paste0(
-        "provisioned_host_closed_authenticated_relay_only_",
-        "no_public_model_result"),
-      formal_cox_ready = FALSE,
-      formal_cox_state = paste0(
-        "sealed_no_recipient_encrypted_r_dsi_lifecycle_or_",
-        "end_to_end_numeric_certificate"),
-      formal_cox_fresh_source_ready = TRUE,
-      formal_cox_fresh_source_state = paste0(
-        "configured_snapshot_ticket_encrypted_ingress_and_worker_relay_only_",
-        "no_public_result"),
-      formal_cox_worker_control_ready = TRUE,
-      formal_cox_worker_control_state = paste0(
-        "provisioned_burned_host_closed_authenticated_relay_only_",
-        "no_public_model_result"),
-      formal_cox_public_result_ready = TRUE,
-      formal_cox_public_result_state = paste0(
-        "read_only_completed_two_authority_signed_sticky_",
-        "opening_certificate")),
-    unconditional_non_reconstruction_guarantee = FALSE,
-    mpc_transport_is_opaque_to_analyst = TRUE,
-    caveat = paste(
-      "The single release profile cannot be weakened at runtime.",
-      "The remote-surface token is a custodian-owned deployment assertion,",
-      "not a live introspection proof; it becomes stale if an administrator",
-      "changes the effective DataSHIELD callable surface and must then be",
-      "reconciled and re-attested with connector-specific admin tooling.",
-      "formal_dp_claim_eligible is a compatibility alias for biomedical",
-      "joint-DP capsule profile/surface eligibility only; it is neither",
-      "runtime consortium readiness nor a formal GLM or Cox readiness claim.",
-      "Eligibility also requires immutable DP manifests, a healthy authenticated",
-      "ledger, pinned non-colluding peers, and no separate release path.",
-      "DP bounds inference risk; it is not a logical impossibility theorem.")
-  )
+  list(schema_version = 6L, release_mode = "nfilter",
+       disclosure_settings = .dsvert_disclosure_settings(),
+       peer_authentication_required = TRUE)
 }

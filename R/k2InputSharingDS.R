@@ -71,9 +71,8 @@ glmRing63ShareExtraInputDS <- function(data_name, x_vars, peer_pk,
   n <- nrow(X)
   p <- ncol(X)
 
-  privacy_level <- getOption("datashield.privacyLevel", 5)
-  if (n < privacy_level) stop("Insufficient observations", call. = FALSE)
-  .check_glm_disclosure(X)
+  .check_glm_disclosure(X, if (is.null(y_var)) NULL else data[[y_var]],
+    p_total = ncol(X) + 1L)
 
   ring <- as.integer(ring)
   if (!ring %in% c(63L, 127L)) stop("ring must be 63 or 127", call. = FALSE)
@@ -208,6 +207,7 @@ k2ComputeEtaShareDS <- function(beta_coord, beta_nl, intercept = 0.0,
   p_own <- ss$k2_x_p
   p_peer <- ss$k2_peer_p
   p_total <- p_own + p_peer
+  .dsvert_guard_matrix_release(n, p_total + 1L)
 
   # Ring selection -- read from session when an upstream orchestrator pins it.
   # Default Ring63.
@@ -312,6 +312,7 @@ k2GradientR1DS <- function(peer_pk, session_id = NULL) {
   p_own <- ss$k2_x_p
   p_peer <- ss$k2_peer_p
   p_total <- p_own + p_peer
+  .dsvert_guard_matrix_release(n, p_total + 1L)
 
   # Ring selection -- session-pinned by upstream setup. Default Ring63.
   ring <- as.integer(ss$k2_ring %||% 63L)
@@ -376,6 +377,7 @@ k2GradientR2DS <- function(party_id = 0L, peer_name,
   ## Shared infra -- see header comment on k2ShareInputDS.
   n <- ss$k2_x_n
   p_total <- ss$k2_x_p + ss$k2_peer_p
+  .dsvert_guard_matrix_release(n, p_total + 1L)
 
   # Ring selection -- session-pinned by upstream setup. Default Ring63.
   ring <- as.integer(ss$k2_ring %||% 63L)
@@ -411,60 +413,4 @@ k2GradientR2DS <- function(party_id = 0L, peer_name,
 
   list(gradient_share = result$gradient, sum_residual = result$sum_residual,
        gradient_fp = result$gradient_fp, sum_residual_fp = result$sum_residual_fp)
-}
-
-#' Store gradient Beaver triple (Ring63 FP format)
-#'
-#' @param grad_triple_key Blob-store key under which the encrypted Beaver
-#'   triple was deposited. Defaults to "k2_grad_triple_fp" for backwards
-#'   compatibility with single-shot GLM. Multi-round consumers (multinom-
-#'   joint, ordinal-joint) MUST pass a per-class / per-iter key
-#'   (e.g. paste0("k2_grad_triple_fp_class_", ki)) to avoid blob-key
-#'   collision across the K-1 classes within an outer Newton iter and
-#'   between consecutive outer iters. This eliminates a race-prone
-#'   pattern documented in ABY3 Sec.IV.D (Mohassel-Rindal 2018 CCS) and
-#'   MP-SPDZ Programs/Source/Multiplications.hpp where pool isolation
-#'   is per-multiplication, not per-pool.
-#' @param session_id Character. Active MPC session identifier.
-#' @keywords internal
-k2StoreGradTripleDS <- function(session_id = NULL,
-                                grad_triple_key = "k2_grad_triple_fp") {
-  ss <- .S(session_id)
-  blob <- .blob_consume(grad_triple_key, ss)
-  if (is.null(blob)) {
-    if (!is.null(ss$k2_grad_a_fp) &&
-        !is.null(ss$k2_grad_b_fp) &&
-        !is.null(ss$k2_grad_c_fp)) {
-      return(list(stored = TRUE, source = "session"))
-    }
-    stop(sprintf("No gradient triple blob at key '%s'", grad_triple_key),
-         call. = FALSE)
-  }
-  tsk <- .key_get("transport_sk", ss)
-  dec <- .callMpcTool("transport-decrypt", list(
-    sealed = .base64url_to_base64(blob), recipient_sk = tsk))
-  # Ring127 fix 2026-04-21 15:00: bypass rawToChar which truncates at
-  # the first NUL byte in the plaintext. Ring127 Beaver triples
-  # serialized via base64_enc(charToRaw(toJSON(...))) occasionally
-  # produce base64 text that after transport-decrypt contains
-  # NUL-equivalent byte sequences in the sealed envelope tail; the
-  # resulting rawToChar silently halved the carried payload, leading
-  # to handleK2FullIterR3_127 panic (k2_full_iter_ring127.go:158
-  # index-out-of-range [450]/[450]). Write raw bytes to a temp file
-  # and let jsonlite::fromJSON read the connection, which preserves
-  # all bytes regardless of embedded NULs.
-  raw_bytes <- jsonlite::base64_dec(dec$data)
-  tmpf <- tempfile(fileext = ".json")
-  on.exit(try(unlink(tmpf), silent = TRUE), add = TRUE)
-  writeBin(raw_bytes, tmpf)
-  msg <- jsonlite::fromJSON(tmpf)
-  ss$k2_grad_a_fp <- msg$a
-  ss$k2_grad_b_fp <- msg$b
-  ss$k2_grad_c_fp <- msg$c
-  if (identical(Sys.getenv("DSVERT_RING127_TRACE"), "1")) {
-    message(sprintf("[trace k2StoreGradTripleDS] a=%d b=%d c=%d chars",
-                     nchar(msg$a %||% ""), nchar(msg$b %||% ""),
-                     nchar(msg$c %||% "")))
-  }
-  list(stored = TRUE)
 }

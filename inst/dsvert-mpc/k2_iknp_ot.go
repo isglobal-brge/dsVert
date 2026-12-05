@@ -43,7 +43,7 @@ type iknpBaseSenderChoicesInput struct {
 }
 
 type iknpBaseSenderStateWire struct {
-	Delta        string `json:"delta"`
+	Increment        string `json:"increment"`
 	ChoiceBundle string `json:"choice_bundle"`
 	BaseLabels   string `json:"base_labels,omitempty"`
 }
@@ -170,14 +170,14 @@ func handleK2IKNPBaseSenderChoices() {
 		outputError("k2-iknp-base-sender-choices: " + err.Error())
 		return
 	}
-	delta, err := ot.NewLabel(crand.Reader)
+	increment, err := ot.NewLabel(crand.Reader)
 	if err != nil {
 		outputError("k2-iknp-base-sender-choices: " + err.Error())
 		return
 	}
 	flags := make([]bool, iknpK)
 	for i := 0; i < iknpK; i++ {
-		flags[i] = delta.Bit(i) == 1
+		flags[i] = increment.Bit(i) == 1
 	}
 	curve := ellipticP256()
 	bundle, points, err := ot.BuildCOChoices(crand.Reader, curve, pub.Ax, pub.Ay, flags)
@@ -201,7 +201,7 @@ func handleK2IKNPBaseSenderChoices() {
 		pw[i] = otPointWire{X: b64Big(p.X), Y: b64Big(p.Y)}
 	}
 	state := iknpBaseSenderStateWire{
-		Delta:        iknpEncodeLabels([]ot.Label{delta}),
+		Increment:        iknpEncodeLabels([]ot.Label{increment}),
 		ChoiceBundle: encodeJSONB64(bw),
 	}
 	mpcWriteOutput(iknpBaseSenderChoicesOutput{
@@ -355,7 +355,7 @@ func handleK2IKNPSenderEncrypt() {
 		outputError("k2-iknp-sender-encrypt: " + err.Error())
 		return
 	}
-	delta, baseLabels, err := iknpSenderBaseLabels(state)
+	increment, baseLabels, err := iknpSenderBaseLabels(state)
 	if err != nil {
 		outputError("k2-iknp-sender-encrypt: " + err.Error())
 		return
@@ -370,7 +370,7 @@ func handleK2IKNPSenderEncrypt() {
 		outputError("k2-iknp-sender-encrypt: bad u_matrix base64")
 		return
 	}
-	labels, err := iknpSenderLabels(baseLabels, delta, uMatrix, len(wires), input.Domain)
+	labels, err := iknpSenderLabels(baseLabels, increment, uMatrix, len(wires), input.Domain)
 	if err != nil {
 		outputError("k2-iknp-sender-encrypt: " + err.Error())
 		return
@@ -382,7 +382,7 @@ func handleK2IKNPSenderEncrypt() {
 		outputError("k2-iknp-sender-encrypt: " + err.Error())
 		return
 	}
-	if !iknpSenderKOSVerify(labels, delta, uMatrix, input.N, ring, input.Domain, xHat, tHat) {
+	if !iknpSenderKOSVerify(labels, increment, uMatrix, input.N, ring, input.Domain, xHat, tHat) {
 		outputError("k2-iknp-sender-encrypt: KOS consistency check FAILED -- aborting OT extension (possible malicious receiver)")
 		return
 	}
@@ -391,7 +391,7 @@ func handleK2IKNPSenderEncrypt() {
 	for i := range wires {
 		q0 := labels[i]
 		q1 := q0
-		q1.Xor(delta)
+		q1.Xor(increment)
 		c0[i] = wires[i].L0
 		c0[i].Xor(iknpPad(q0, i, 0))
 		c1[i] = wires[i].L1
@@ -564,7 +564,7 @@ func iknpDecodeReceiverExtendState(s string) (iknpReceiverExtendStateWire, error
 }
 
 func iknpSenderBaseLabels(state iknpBaseSenderStateWire) (ot.Label, []ot.Label, error) {
-	deltaLabels, err := iknpDecodeLabels(state.Delta, 1)
+	incrementLabels, err := iknpDecodeLabels(state.Increment, 1)
 	if err != nil {
 		return ot.Label{}, nil, err
 	}
@@ -572,7 +572,7 @@ func iknpSenderBaseLabels(state iknpBaseSenderStateWire) (ot.Label, []ot.Label, 
 	if err != nil {
 		return ot.Label{}, nil, err
 	}
-	return deltaLabels[0], baseLabels, nil
+	return incrementLabels[0], baseLabels, nil
 }
 
 func iknpReceiverExtend(wires []ot.Wire, choices []bool, domain string) ([]ot.Label, []byte, error) {
@@ -617,7 +617,7 @@ func iknpReceiverExtend(wires []ot.Wire, choices []bool, domain string) ([]ot.La
 	return labels, uMatrix, nil
 }
 
-func iknpSenderLabels(baseLabels []ot.Label, delta ot.Label, uMatrix []byte, n int, domain string) ([]ot.Label, error) {
+func iknpSenderLabels(baseLabels []ot.Label, increment ot.Label, uMatrix []byte, n int, domain string) ([]ot.Label, error) {
 	var g0 [iknpK]cipher.Stream
 	var err error
 	for i := 0; i < iknpK; i++ {
@@ -643,7 +643,7 @@ func iknpSenderLabels(baseLabels []ot.Label, delta ot.Label, uMatrix []byte, n i
 		for i := 0; i < iknpK; i++ {
 			col := t[i*byteRows : (i+1)*byteRows]
 			iknpPrg(g0[i], col)
-			if delta.Bit(i) == 1 {
+			if increment.Bit(i) == 1 {
 				iknpXor(col, uChunk[i*byteRows:(i+1)*byteRows])
 			}
 		}

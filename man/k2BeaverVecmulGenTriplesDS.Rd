@@ -44,7 +44,7 @@ two additive shares, and emits two self-contained payloads sealed
 The client relays each blob to the corresponding party via
 \code{mpcStoreBlobDS} under the key \code{"k2_beaver_vecmul_triple"};
 each party then consumes it via
-\code{\link{k2BeaverVecmulConsumeTripleDS}}.
+the IKNP finalizer.
 
 DEPRECATED / DEALER PATH (F2/F17): this generates the full (a,b,c) triple
 in one server's process. That server (the dealer) knows a and b, and from

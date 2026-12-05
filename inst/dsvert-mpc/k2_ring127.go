@@ -1,7 +1,7 @@
 // k2_ring127.go — Ring127 fixed-point arithmetic for 2-party MPC.
 //
 // Goal: provide a wider modulus (2^127) + larger fracBits (up to 63) for
-// protocols that compound more noise than Ring63 can tolerate — Cox Path B
+// protocols that compound more rounding error than Ring63 can tolerate — Cox Path B
 // score/Fisher and LMM closed-form Gram assembly being the primary drivers.
 //
 // Representation: Uint128{Hi, Lo} with schoolbook arithmetic via math/bits.

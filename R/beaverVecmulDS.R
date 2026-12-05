@@ -6,7 +6,7 @@
 #'   The client relays each blob to the corresponding party via
 #'   \code{mpcStoreBlobDS} under the key \code{"k2_beaver_vecmul_triple"};
 #'   each party then consumes it via
-#'   \code{\link{k2BeaverVecmulConsumeTripleDS}}.
+#'   the IKNP finalizer.
 #'
 #'   DEPRECATED / DEALER PATH (F2/F17): this generates the full (a,b,c) triple
 #'   in one server's process. That server (the dealer) knows a and b, and from
@@ -83,37 +83,6 @@ k2BeaverVecmulGenTriplesDS <- function(dcf0_pk, dcf1_pk, n,
        n = as.integer(n))
 }
 
-#' @title Consume a relayed Beaver vecmul triple
-#' @description Per-party aggregate. Decrypts the session blob
-#'   \code{"k2_beaver_vecmul_triple"} (relayed by the client from the
-#'   dealer's \code{\link{k2BeaverVecmulGenTriplesDS}}) using this
-#'   server's transport secret key and stores the base64 triple payload
-#'   under \code{ss$k2_beaver_vecmul_triple} for subsequent round-1 /
-#'   round-2 calls.
-#' @param session_id MPC session id.
-#' @return list(stored = TRUE).
-#' @keywords internal
-k2BeaverVecmulConsumeTripleDS <- function(session_id = NULL) {
-  if (is.null(session_id) || !nzchar(session_id)) {
-    stop("session_id required", call. = FALSE)
-  }
-  ss <- .S(session_id)
-  blob <- .blob_consume("k2_beaver_vecmul_triple", ss)
-  if (is.null(blob)) {
-    if (!is.null(ss$k2_beaver_vecmul_triple)) {
-      return(list(stored = TRUE, source = "session"))
-    }
-    stop("No k2_beaver_vecmul_triple blob in session; client must ",
-         "relay it from the dealer.", call. = FALSE)
-  }
-  tsk <- .key_get("transport_sk", ss)
-  if (is.null(tsk)) stop("Transport secret key missing", call. = FALSE)
-  dec <- .callMpcTool("transport-decrypt",
-    list(sealed = .base64url_to_base64(blob),
-         recipient_sk = tsk))
-  ss$k2_beaver_vecmul_triple <- dec$data
-  list(stored = TRUE)
-}
 
 #' @title Beaver vecmul round 1
 #' @description Per-party aggregate. Reads the own x- and y-share FP
@@ -155,7 +124,7 @@ k2BeaverVecmulR1DS <- function(peer_pk, x_key, y_key, n,
   }
   if (is.null(ss$k2_beaver_vecmul_triple)) {
     stop("Beaver vecmul triple not consumed; call ",
-         "k2BeaverVecmulConsumeTripleDS first.", call. = FALSE)
+         "the IKNP finalizer first.", call. = FALSE)
   }
   ring <- as.integer(ring)
   if (!ring %in% c(63L, 127L)) stop("ring must be 63 or 127", call. = FALSE)

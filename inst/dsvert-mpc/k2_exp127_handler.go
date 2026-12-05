@@ -5,7 +5,7 @@
 // computed deterministically from exp on Chebyshev nodes at init()), so
 // distributing them does not leak any secret. The R client fetches these
 // once per dsVert session and uses them to drive 30 Beaver vecmul rounds
-// per exp call at ring=127 — replacing the spline noise path (1e-4 floor)
+// per exp call at ring=127 — replacing the spline rounding error path (1e-4 floor)
 // with structural Chebyshev evaluation (~3e-14 rel).
 //
 // Step 5c(I-c-1): minimal Go deliverable to unblock the R-side

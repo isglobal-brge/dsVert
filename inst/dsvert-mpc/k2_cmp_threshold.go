@@ -5,7 +5,7 @@ import "encoding/binary"
 // k2_cmp_threshold.go: minimal DCF comparison commands for DataSHIELD
 // relay workflows that need a threshold bit without reconstructing the
 // underlying shared scalar/vector exactly. The current quarter-ring mask
-// still leaks coarse range information and needs a no-differential-wrap
+// still leaks coarse range information and needs a no-unequal-wraparound
 // domain proof; these commands remain historical/quarantined primitives.
 
 type K2CmpGenInput struct {

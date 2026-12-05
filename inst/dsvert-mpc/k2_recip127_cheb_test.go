@@ -24,7 +24,7 @@ func TestRing127RecipCheb_GridAccuracy(t *testing.T) {
 		got := r.ToDouble(Ring127RecipChebPlaintext(r, xRing))
 		want := 1.0 / x
 		rel := math.Abs(got-want) / want
-		// Threshold 5e-12: empirical noise floor on [1, 3000] after 6 NR
+		// Threshold 5e-12: empirical rounding error floor on [1, 3000] after 6 NR
 		// iters is ~1.6e-12 (amplified by x=3000 endpoint scale on a
 		// 42-deep mul pipeline at fracBits=50). Still 7 orders of
 		// magnitude below the Cox STRICT per-coef target of 1e-4.
@@ -53,7 +53,7 @@ func TestRing127RecipCheb_CoxSDomain(t *testing.T) {
 		}
 	}
 	// NCCTG sub-range has tighter Chebyshev start than worst-case but
-	// noise floor is dominated by the same 42-deep mul pipeline. Expect
+	// rounding error floor is dominated by the same 42-deep mul pipeline. Expect
 	// ~1.2e-12 measured ceiling, threshold 5e-12 for margin.
 	if maxRel > 5e-12 {
 		t.Errorf("NCCTG S-domain dense grid max rel err %e at x=%g "+
@@ -116,8 +116,8 @@ func TestRing127RecipCheb_NRConvergence(t *testing.T) {
 	// small safety margin. If NR arithmetic regresses, these trip.
 	// Measured trajectory (see .go comment): 0.58 → 0.34 → 0.12 → 1.4e-2
 	// → 1.8e-4 → 3.4e-8 → ~1.6e-12 (floor-limited by accumulated ULP
-	// noise through the mul pipeline, not pure quadratic squaring).
-	// Iters beyond 6 remain at the noise floor.
+	// rounding error through the mul pipeline, not pure quadratic squaring).
+	// Iters beyond 6 remain at the rounding error floor.
 	bounds := [7]float64{0.6, 0.4, 0.15, 2.0e-2, 5.0e-4, 5.0e-7, 5.0e-12}
 	for n, w := range worst {
 		if w > bounds[n] {

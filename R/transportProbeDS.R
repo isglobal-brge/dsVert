@@ -1,7 +1,7 @@
 # Stateless, data-free request-size probe for direct DSI transports.
 #
 # The caller supplies only public ASCII padding and its digest.  This endpoint
-# does not open an MPC session, inspect protected symbols, touch a DP ledger or
+# does not open an MPC session, inspect protected symbols, change persistent state or
 # retain any state.  Its sole purpose is to let the client prove that a complete
 # connector/proxy/parser path accepts a candidate expression before any opaque
 # protocol payload is transmitted.
@@ -43,9 +43,9 @@
 #'
 #' This control-plane endpoint accepts only public printable-ASCII padding.
 #' It verifies the caller-supplied SHA-256 and returns a small typed
-#' acknowledgement. It does not access data, MPC sessions, privacy ledgers or
+#' acknowledgement. It does not access data, MPC sessions, persistent state or
 #' persisted state. The byte limit is an availability bound, not a query or
-#' privacy-budget limit.
+#' data-release control.
 #'
 #' @param nonce A fresh public probe identifier.
 #' @param padding Public printable-ASCII probe bytes.

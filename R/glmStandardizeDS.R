@@ -91,12 +91,8 @@ glmStandardizeDS <- function(data_name, output_name, x_vars, y_var = NULL,
     stop("Object '", data_name, "' is not a data frame", call. = FALSE)
   }
 
-  # Privacy check
   n <- nrow(data)
-  privacy_level <- getOption("datashield.privacyLevel", 5)
-  if (n < privacy_level) {
-    stop("Insufficient observations for privacy-preserving analysis", call. = FALSE)
-  }
+  .dsvert_guard_min_agg_count(n, "model standardization")
 
   analysis_vars <- unique(c(x_vars, y_var, numeric_y_var))
   absent <- setdiff(analysis_vars, names(data))
@@ -149,6 +145,13 @@ glmStandardizeDS <- function(data_name, output_name, x_vars, y_var = NULL,
       stop("DSVERT_NUMERIC_DOMAIN_FAILURE: binomial response must be 0/1",
            call. = FALSE)
     }
+  }
+
+  for (v in analysis_vars) {
+    observed <- data[[v]][!is.na(data[[v]])]
+    .dsvert_guard_min_agg_count(length(observed), "observed model values")
+    .dsvert_guard_model(data.frame(value = observed), 1L,
+      response = if (v %in% c(y_var, numeric_y_var)) "value" else NULL)
   }
 
   prepare_column <- function(x) {
@@ -231,6 +234,9 @@ glmStandardizeDS <- function(data_name, output_name, x_vars, y_var = NULL,
       anyNA(new_data[[numeric_y_var]])) {
     new_data[[numeric_y_var]] <- prepare_column(new_data[[numeric_y_var]])
   }
+
+  .dsvert_guard_model(new_data[analysis_vars], max(1L, length(x_vars) + 1L),
+    response = unique(c(y_var, numeric_y_var)))
 
   frac_bits <- if (numeric_ring == 127L) 50L else 20L
   for (v in x_vars) {

@@ -56,14 +56,8 @@ getObsCountDS <- function(data_name, variables = NULL) {
     n_vars <- length(variables)
   }
 
-  # F8: apply the DataSHIELD min-count floor. Without it, an analyst can choose
-  # `variables` subsets and difference the complete-case counts (inclusion-
-  # exclusion over {a},{b},{a,b}) to recover missingness-pattern overlaps down
-  # to a single individual. Censor any count below the privacy threshold.
-  privacy_min <- getOption("datashield.privacyLevel", 5L)
-  if (is.numeric(privacy_min) && privacy_min > 0 && n_obs < privacy_min) {
-    n_obs <- NA_integer_
-  }
+  .dsvert_guard_min_agg_count(n_obs, "observation count")
+  .dsvert_guard_cluster_sizes(c(n_obs, nrow(data) - n_obs), "missingness count")
 
   list(
     n_obs = n_obs,

@@ -9,8 +9,8 @@
 #'   Fits a Bayesian ridge regression with an unpenalized intercept and
 #'   default hyperparameters \eqn{\alpha_0 = 1, \beta_0 = 1}, draws a
 #'   posterior sample \eqn{(\beta^*, \sigma^{2*})}, and imputes each
-#'   missing cell as \eqn{x_\ast^T \beta^* + \sigma^* \epsilon},
-#'   \eqn{\epsilon \sim N(0, 1)}.
+#'   missing cell as \eqn{x_\ast^T \beta^* + \sigma^* \residual_draw},
+#'   \eqn{\residual_draw \sim N(0, 1)}.
 #'   If the server that owns \code{impute_column} has no other complete
 #'   numeric predictors, the server uses a deterministic aggregate-only
 #'   fallback: the observed mean for numeric columns and the observed
@@ -28,8 +28,9 @@
 #' @param output_column Character. Name under which the imputed column
 #'   is written.
 #' @param seed Integer. RNG seed for reproducible draws.
+#' @param predictor_columns Optional local predictor names.
 #' @param allow_intercept_only Logical. Explicitly permit the aggregate
-#'   mean/mode imputation alternative when no complete numeric predictor is
+#'   local posterior predictive alternative when no complete numeric predictor is
 #'   available. Defaults to \code{FALSE}; this prevents an automatic change of
 #'   imputation model.
 #' @return List with components \code{n_imputed} (count of cells
@@ -39,7 +40,8 @@
 dsvertImputeColumnDS <- function(data_name, impute_column,
                                   output_column = NULL,
                                   seed = 1L,
-                                  allow_intercept_only = FALSE) {
+                                  allow_intercept_only = FALSE,
+                                  predictor_columns = NULL) {
   .validate_data_name(data_name)
   data <- get(data_name, envir = parent.frame())
   if (!is.data.frame(data)) stop("not a data frame", call. = FALSE)
@@ -59,6 +61,8 @@ dsvertImputeColumnDS <- function(data_name, impute_column,
   miss <- is.na(y)
   n_missing <- sum(miss)
   n_observed <- sum(!miss)
+  .dsvert_guard_min_agg_count(n_observed, "observed imputation cohort")
+  if (n_missing > 0L) .dsvert_guard_min_agg_count(n_missing, "missing imputation count")
   if (n_missing == 0L) {
     data[[output_column]] <- y
     assign(data_name, data, envir = parent.frame())
@@ -68,6 +72,7 @@ dsvertImputeColumnDS <- function(data_name, impute_column,
   }
 
   other_cols <- setdiff(names(data), c(impute_column, output_column))
+  if (!is.null(predictor_columns)) other_cols <- intersect(other_cols, predictor_columns)
   # Repeated MI rounds write complete columns such as x1__mi_1,
   # x1__mi_2, ... into the same server-side data frame. They must not
   # become predictors for later imputations; otherwise the imputation
@@ -85,10 +90,12 @@ dsvertImputeColumnDS <- function(data_name, impute_column,
     if (is.numeric(col) && !any(is.na(col))) keep <- c(keep, c)
   }
   intercept_only <- length(keep) == 0L
+  .dsvert_guard_model(data[!miss, c(impute_column, keep), drop = FALSE],
+    n_parameters = length(keep) + 1L, response = impute_column)
   if (isTRUE(intercept_only) && !isTRUE(allow_intercept_only)) {
     stop(paste0(
       "No complete numeric predictor is available for '", impute_column,
-      "'. The aggregate mean/mode alternative was not requested."),
+      "'. The local posterior predictive alternative was not requested."),
       call. = FALSE)
   }
 
@@ -112,8 +119,10 @@ dsvertImputeColumnDS <- function(data_name, impute_column,
     X_obs <- build_design(data, !miss)
     y_obs <- y[!miss]
     if (intercept_only) {
-      imp <- rep(mean(y_obs), n_missing)
-      method <- "mean_intercept"
+      variance <- sum((y_obs - mean(y_obs))^2) / stats::rchisq(1L, length(y_obs)-1L)
+      location <- stats::rnorm(1L, mean(y_obs), sqrt(variance/length(y_obs)))
+      imp <- stats::rnorm(n_missing, location, sqrt(variance))
+      method <- "normal_intercept"
     } else {
       # Bayesian ridge: beta_post ~ N((X^T X + alpha I)^-1 X^T y,
       #                                sigma^2 (X^T X + alpha I)^-1), with
@@ -156,9 +165,11 @@ dsvertImputeColumnDS <- function(data_name, impute_column,
     if (intercept_only) {
       counts <- tabulate(as.integer(yf[!miss]), nbins = length(lvls))
       y_out <- y
-      y_out[miss] <- lvls[which.max(counts)]
+      probability <- stats::rgamma(length(counts), counts + 0.5)
+      probability <- probability / sum(probability)
+      y_out[miss] <- lvls[sample.int(length(lvls), n_missing, replace = TRUE, prob = probability)]
       y_out <- factor(y_out, levels = lvls)
-      method <- "mode_intercept"
+      method <- "categorical_intercept"
     } else if (length(lvls) == 2L) {
       y01 <- as.integer(yf) - 1L
       y_obs <- y01[!miss]

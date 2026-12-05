@@ -447,9 +447,7 @@ glmRing63CorSetZeroYDS <- function(session_id = NULL) {
   list(status = "ok")
 }
 
-# Retired correlation control-plane compatibility helper. The promoted
-# correlation path uses a joint DP capsule and has no caller for this mutating
-# session endpoint.
+# Select a local column for aggregate correlation computation.
 glmRing63CorSetColDS <- function(col_idx = NULL, p_total = NULL,
                                   from_storage = FALSE, session_id = NULL) {
   ss <- .S(session_id)

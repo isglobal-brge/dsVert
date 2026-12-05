@@ -74,7 +74,7 @@ dsvertNBEtaShareDS <- function(data_name, x_vars, beta_values,
   X <- as.matrix(data[, x_vars, drop = FALSE])
   eta_nl <- as.numeric(X %*% beta_values)
   n <- length(eta_nl)
-  privacy_min <- getOption("datashield.privacyLevel", 5L)
+  privacy_min <- .dsvert_disclosure_settings()$nfilter.tab
   if (is.numeric(privacy_min) && n < privacy_min)
     stop("Insufficient observations", call. = FALSE)
 
@@ -167,7 +167,7 @@ dsvertNBEtaTotalReceiveDS <- function(data_name, y_var,
   y <- as.numeric(data[[y_var]])
   ok <- !is.na(y); y <- y[ok]
   n <- length(y)
-  privacy_min <- getOption("datashield.privacyLevel", 5L)
+  privacy_min <- .dsvert_disclosure_settings()$nfilter.tab
   if (is.numeric(privacy_min) && n < privacy_min)
     stop("Insufficient observations", call. = FALSE)
 
@@ -261,7 +261,7 @@ dsvertNBYThetaShareDS <- function(theta, target_pk, session_id = NULL) {
     stop("y cache missing -- call dsvertNBEtaTotalReceiveDS first",
          call. = FALSE)
   n <- length(y)
-  privacy_min <- getOption("datashield.privacyLevel", 5L)
+  privacy_min <- .dsvert_disclosure_settings()$nfilter.tab
   if (is.numeric(privacy_min) && n < privacy_min)
     stop("Insufficient observations", call. = FALSE)
 
@@ -335,6 +335,7 @@ dsvertNBSumShareDS <- function(input_key, session_id = NULL) {
   if (is.null(share))
     stop("session slot '", input_key, "' empty -- orchestrator step missing?",
          call. = FALSE)
+  .dsvert_guard_share_aggregate(share, "ring127")
   s <- .callMpcTool("k2-fp-sum", list(
     fp_data = share, ring = "ring127", frac_bits = 50L))
   list(sum_share_fp = s$sum_fp,
@@ -362,7 +363,7 @@ dsvertNBPsiAggregateDS <- function(theta, session_id = NULL) {
     stop("y cache missing -- call dsvertNBEtaTotalReceiveDS or k2ShareInputDS first",
          call. = FALSE)
   n <- length(y)
-  privacy_min <- getOption("datashield.privacyLevel", 5L)
+  privacy_min <- .dsvert_disclosure_settings()$nfilter.tab
   if (is.numeric(privacy_min) && n < privacy_min)
     return(list(sum_psi = NA_real_, sum_tri = NA_real_, n = n))
   list(sum_psi = sum(digamma(y + theta)),

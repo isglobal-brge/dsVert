@@ -254,7 +254,7 @@
   value
 }
 
-#' Total retained opaque bytes, not a request-count or privacy-budget quota.
+#' Total retained opaque bytes across live transport sessions.
 #' @keywords internal
 .dsvert_relay_spool_max_bytes <- function() {
   .dsvert_relay_option_uint(

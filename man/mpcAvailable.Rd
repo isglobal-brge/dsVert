@@ -10,8 +10,7 @@ mpcAvailable()
 TRUE if a compatible dsvert-mpc runtime is available, FALSE otherwise
 }
 \description{
-Availability requires the exact runtime manifest, API version, DP sampler,
-exact-GC capability contract, and (for packaged artifacts) SHA-256 checksum
+Availability requires the exact runtime manifest, API version, exact-GC capability contract, and (for packaged artifacts) SHA-256 checksum
 expected by this package. Mere file existence is not sufficient.
 The checksum detects release-packaging drift; it is not a signature and
 cannot defend against an administrator replacing both artifact and manifest.

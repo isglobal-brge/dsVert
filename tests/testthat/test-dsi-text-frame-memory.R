@@ -81,17 +81,3 @@ test_that("dense canonical L batches remain bounded", {
       encoded, maximum_bytes = nchar(value, type = "bytes")),
     value)
 })
-
-test_that("allocation leader omission uses the canonical empty wire default", {
-  expect_identical(
-    formals(dsvertJointDPVectorAllocationPrepareDS)$leader_prepare_json,
-    "DSV1R_")
-  result <- testthat::with_mocked_bindings(
-    dsvertJointDPVectorAllocationPrepareDS(
-      .dsvert_dsi_text_encode("{}")),
-    .dsvert_joint_dp_vector_allocation_prepare_impl =
-      function(manifest_json, leader_prepare_json) {
-        list(manifest = manifest_json, leader = leader_prepare_json)
-      })
-  expect_identical(result, list(manifest = "{}", leader = ""))
-})

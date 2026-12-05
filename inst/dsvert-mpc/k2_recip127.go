@@ -5,7 +5,7 @@
 // with rel error < 1e-12 over the Cox S(t) domain [~0.01, ~1e4], as
 // the structural replacement for the wide-spline reciprocal path at
 // ring=127. Combined with the Chebyshev exp primitive from 5c(I-a),
-// this removes the spline noise floor from the Cox Path B pipeline
+// this removes the spline rounding error floor from the Cox Path B pipeline
 // and unblocks STRICT closure at large |β|.
 //
 // Algorithm:

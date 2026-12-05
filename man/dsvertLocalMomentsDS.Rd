@@ -11,11 +11,7 @@ dsvertLocalMomentsDS(data_name, variable, return_extrema = FALSE)
 
 \item{variable}{Character. Name of the numeric column.}
 
-\item{return_extrema}{Logical. Client REQUEST for exact min/max. Extrema are
-released only if BOTH this is \code{TRUE} AND the custodian option
-\code{getOption("dsvert.allow_exact_extrema", FALSE)} is \code{TRUE}
-(server-authoritative, F3): a client argument can never loosen the control,
-because exact extrema disclose two identifiable outliers.}
+\item{return_extrema}{Deprecated request; exact extrema are refused.}
 }
 \value{
 A list with elements:
@@ -29,8 +25,7 @@ exact extrema are explicitly enabled
 \item \code{n_total}: number of non-missing observations
 \item \code{n_na}:    number of missing observations
 }
-If the cohort is below the DataSHIELD privacy threshold the numeric
-summaries are returned as \code{NA} and only counts are released.
+The entire result is refused if a positive count is below nfilter.tab.
 }
 \description{
 Compute plaintext mean, standard deviation, optional min/max,

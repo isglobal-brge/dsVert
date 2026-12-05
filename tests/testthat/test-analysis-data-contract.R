@@ -2,8 +2,8 @@ test_that("GLM standardisation fails closed on missing and non-finite values", {
   sid <- "11111111-1111-4111-8111-111111111111"
   on.exit(mpcCleanupDS(sid), add = TRUE)
   D <- data.frame(
-    x = c(1, 2, NA, 4, 5, 6),
-    y = c(1, 2, 3, 4, 5, 6))
+    x = c(1, 2, NA, 4, 5, 6, 7, 8, 9),
+    y = c(1, 2, 3, 4, 5, 6, 7, 8, 9))
 
   expect_error(
     glmStandardizeDS("D", "D_std", "x", "y", session_id = sid),
@@ -22,8 +22,8 @@ test_that("mean imputation is explicit and correct on every scaling mode", {
   on.exit(mpcCleanupDS(sid), add = TRUE)
   for (mode in c("full", "scale_only", "none")) {
     D <- data.frame(
-      x = c(1, 2, NA, 4, 5, 6),
-      y = c(2, 4, 6, NA, 10, 12))
+      x = c(1, 2, NA, 4, 5, 6, 7, 8, 9),
+      y = c(2, 4, 6, NA, 10, 12, 14, 16, 18) / 10)
 
     res <- glmStandardizeDS(
       "D", "D_std", "x", "y",

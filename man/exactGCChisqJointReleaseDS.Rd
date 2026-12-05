@@ -2,15 +2,14 @@
 % Please edit documentation in R/exactGCChisqGuardDS.R
 \name{exactGCChisqJointReleaseDS}
 \alias{exactGCChisqJointReleaseDS}
-\title{Finalize the cross-contingency vector without opening it (AGGREGATE)}
+\title{Release guarded cross-contingency count shares (AGGREGATE)}
 \usage{
 exactGCChisqJointReleaseDS(session_id)
 }
 \value{
-A typed unavailable receipt until the attested joint DP single
-opening capability is installed. No share or statistic is returned.
+One additive share of the immutable, threshold-checked count vector.
 }
 \description{
-Finalize the cross-contingency vector without opening it (AGGREGATE)
+Release guarded cross-contingency count shares (AGGREGATE)
 }
 \keyword{internal}

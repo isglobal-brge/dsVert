@@ -119,7 +119,7 @@ func TestWideReciprocalParamsNarrow(t *testing.T) {
 		numIntervals, lower, upper, maxRelErr*100, worstX)
 	// Theoretical ceiling with log-spacing: (r-1)^2/4 where r = 10^(1/50) = 1.0471
 	// -> err <= (0.0471)^2/4 = 0.055%. Tolerance set at 0.15% to cover Ring63
-	// FP rounding and test sampling noise.
+	// FP rounding and test sampling rounding error.
 	if maxRelErr > 0.0015 {
 		t.Errorf("reciprocal narrow (log-spaced) max rel err %.4f%% exceeds 0.15%% target", maxRelErr*100)
 	}
@@ -411,7 +411,7 @@ func TestGoldschmidtReciprocalStep(t *testing.T) {
 	t.Logf("Goldschmidt refinement: baseline max rel err=%.4f%%, refined=%.6f%% (%.0fx improvement)",
 		maxRelBaseline*100, maxRelRefined*100, improvement)
 	// Theory says ~(0.05%)^2 = 2.5e-7 plus one Ring63 rounding ~ 1e-6.
-	// Tolerance 5e-5 to cover DCF + FP truncation noise.
+	// Tolerance 5e-5 to cover DCF + FP truncation rounding error.
 	if maxRelRefined > 5e-5 {
 		t.Errorf("refined max rel err %.6e exceeds 5e-5 target", maxRelRefined)
 	}

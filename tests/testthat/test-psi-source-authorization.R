@@ -7,8 +7,7 @@ test_that("padded PSI source authorization is custodian-owned and snapshot-bound
 
   authorization <- .psi_padded_authorize_source(
     "D", "patient_id", data)
-  expect_named(authorization, c("public", "snapshot_sha256",
-    "authorization_epoch", "source_contract_id", "derivation_policy_id", "data"))
+  expect_named(authorization, c("public", "snapshot_sha256"))
   expect_identical(
     authorization$public,
     .psi_padded_test_source_public(
@@ -24,8 +23,9 @@ test_that("padded PSI source authorization is custodian-owned and snapshot-bound
     "not custodian-authorized")
   changed <- data
   changed$value[[1L]] <- 99L
-  expect_identical(
-    .psi_padded_authorize_source("D", "patient_id", changed), authorization)
+  expect_error(
+    .psi_padded_authorize_source("D", "patient_id", changed),
+    "custodian-approved snapshot")
 })
 
 test_that("the local PSI descriptor helper is complete and never remote", {
@@ -52,47 +52,7 @@ test_that("the local PSI descriptor helper is complete and never remote", {
   expect_false("dsvertPSISourceDescriptor" %in% remote)
 })
 
-test_that("unauthorized padded PSI fails before allocating protocol state", {
-  data <- data.frame(patient_id = "p1", value = 1L)
-  withr::local_options(list(
-    dsvert.psi.authorized_sources = NULL,
-    default.dsvert.psi.authorized_sources = NULL,
-    dsvert.dp.datasets = NULL,
-    default.dsvert.dp.datasets = NULL,
-    dsvert.dp.patient_column = NULL,
-    default.dsvert.dp.patient_column = NULL))
-  state <- new.env(parent = emptyenv())
-  expect_error(
-    .psi_padded_init_impl(
-      state, data, "D", "patient_id",
-      "52345678-1234-4234-9234-123456789abc",
-      paste0("op_", strrep("5", 32L))),
-    "source policy is unavailable")
-  expect_false(exists(".psi_padded_state", envir = state, inherits = FALSE))
-})
 
-test_that("padded PSI reuses a matching custodian DP dataset binding", {
-  data <- data.frame(patient_id = c("p1", "p2"), value = 1:2)
-  withr::local_options(list(
-    dsvert.psi.authorized_sources = NULL,
-    default.dsvert.psi.authorized_sources = NULL,
-    dsvert.dp.patient_column = "patient_id",
-    dsvert.dp.datasets = list(D = list(
-      id = "cohort-main", version = "v3",
-      snapshot_sha256 = .dsvert_dp_snapshot_digest(data),
-      alignment_manifest_hash = NULL,
-      alignment_manifest_version = NULL))))
-
-  authorization <- .psi_padded_authorize_source(
-    "D", "patient_id", data)
-  expect_identical(
-    authorization$public,
-    .psi_padded_test_source_public(
-      "patient_id", "cohort-main", "v3"))
-  expect_error(
-    .psi_padded_authorize_source("D", "value", data),
-    "not custodian-authorized")
-})
 
 test_that("padded PSI source binding rejects a validly signed purpose mismatch", {
   testthat::local_mocked_bindings(
@@ -121,10 +81,6 @@ test_that("padded PSI source binding rejects a validly signed purpose mismatch",
     .psi_padded_sign_offer(
       peer, identities[[peer]], transports[[peer]]$public_key,
       capacity = 64L, session_id = session_id, operation_id = operation_id,
-      authorization_epoch = digest::digest(paste0("test/", peer),
-        algo = "sha256", serialize = FALSE),
-      source_contract_id = strrep("e", 64L),
-      derivation_policy_id = strrep("f", 64L),
       policy_id = paste0("policy_", strrep("2", 64L)),
       source_authorization = source, pinset_id = pinset_id,
       snapshot_id = paste0("snap_", digest::digest(

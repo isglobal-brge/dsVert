@@ -257,7 +257,7 @@ func TestWideSplineRing127_Poisson_EndToEnd(t *testing.T) {
 	// approximation error in the steeply-varying exp regime. At eta=2,
 	// measured ~1.5e-3. This is spline quality, not Ring127 precision —
 	// the Ring127 improvement is invisible here until we enter Cox Path B
-	// where compounded FP noise dominates.
+	// where compounded FP rounding error dominates.
 	if maxRelErr > 5e-3 {
 		t.Errorf("Ring127 poisson spline max rel err %.3e > 5e-3 (spline quality)", maxRelErr)
 	}
@@ -269,7 +269,7 @@ func TestWideSplineRing127_Poisson_EndToEnd(t *testing.T) {
 // Ring63 sigmoid at numInt=100 on [-8,8] sits around 1e-3..3e-3 relative
 // (spline error dominates); Ring127 should match the same spline floor, NOT be
 // worse. The win from Ring127 shows up in paths where cumulative FP-bias
-// noise (Cox reciprocal compound) dominates — not this direct-evaluation
+// rounding error (Cox reciprocal compound) dominates — not this direct-evaluation
 // sigmoid test. So here we only assert Ring127 ≤ Ring63 (i.e. no regression).
 func TestWideSplineRing127_VsRing63_Sigmoid(t *testing.T) {
 	r127 := NewRing127(50)

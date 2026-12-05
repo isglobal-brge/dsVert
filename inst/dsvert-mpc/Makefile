@@ -2,8 +2,8 @@
 # Builds binaries for all supported platforms
 
 BINARY_NAME = dsvert-mpc
-VERSION ?= 1.4.2.9001
-override GO_VERSION_REQUIRED := go1.26.4
+VERSION = 1.4.2.9002
+GO_VERSION_REQUIRED = go1.26.4
 
 # Output directories
 BIN_DIR = ../bin

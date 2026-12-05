@@ -1,0 +1,13 @@
+test_that("worker finalization never closes a reused R connection", {
+  worker <- new.env(parent = emptyenv())
+  worker$connection <- rawConnection(raw(), "w")
+  old_number <- as.integer(worker$connection)
+  worker$process <- list(kill = function() invisible(NULL))
+  .dsvert_mpc_worker_close(worker)
+  replacement <- rawConnection(raw(), "w")
+  on.exit(close(replacement))
+  expect_identical(as.integer(replacement), old_number)
+  .dsvert_mpc_worker_close(worker)
+  expect_silent(writeBin(as.raw(42L), replacement))
+  expect_identical(rawConnectionValue(replacement), as.raw(42L))
+})

@@ -1,3 +1,4 @@
+withr::local_options(list(dsvert.mpc.worker = FALSE))
 test_that("the R-to-Go bridge preserves every binary64 input bit", {
   values <- c(
     1 / 3, .Machine$double.eps, 0.03125, 1e-12,
@@ -37,7 +38,7 @@ test_that("private per-call bridge files use Rock and are removed", {
   trace("system2", where = baseenv(), print = FALSE,
         tracer = quote({
           paths <- as.character(c(stdin, stdout, stderr))
-          private_file <- get(".dsvert_dp_private_mode",
+          private_file <- get(".dsvert_private_mode",
                               envir = asNamespace("dsVert"), inherits = FALSE)
           assign(".dsvert_mpc_bridge_trace_capture", list(
             command = as.character(command), args = as.character(args),
@@ -66,11 +67,7 @@ test_that("private per-call bridge files use Rock and are removed", {
     unlist(captured[c("stdin", "stdout", "stderr")]))) )
   expect_true(all(captured$files_private))
   expect_true(captured$directory_private)
-  expect_identical(
-    captured$env,
-    paste0("DSVERT_FINALIZER_STATE_ROOT=", file.path(
-      dirname(.dsvert_session_storage_root()),
-      "formal-finalizer-handoff-v1")))
+  expect_identical(captured$env, character())
 })
 
 test_that("the MPC bridge rejects a temporary invocation root in production", {

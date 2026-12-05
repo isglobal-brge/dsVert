@@ -7,11 +7,7 @@
 #'
 #' @param data_name Character. Name of the server-side data frame.
 #' @param variable Character. Name of the numeric column.
-#' @param return_extrema Logical. Client REQUEST for exact min/max. Extrema are
-#'   released only if BOTH this is \code{TRUE} AND the custodian option
-#'   \code{getOption("dsvert.allow_exact_extrema", FALSE)} is \code{TRUE}
-#'   (server-authoritative, F3): a client argument can never loosen the control,
-#'   because exact extrema disclose two identifiable outliers.
+#' @param return_extrema Deprecated request; exact extrema are refused.
 #'
 #' @return A list with elements:
 #'   \itemize{
@@ -24,8 +20,7 @@
 #'     \item \code{n_total}: number of non-missing observations
 #'     \item \code{n_na}:    number of missing observations
 #'   }
-#'   If the cohort is below the DataSHIELD privacy threshold the numeric
-#'   summaries are returned as \code{NA} and only counts are released.
+#'   The entire result is refused if a positive count is below nfilter.tab.
 #'
 #' @details Because the variable is held in plaintext by a single server,
 #'   this is not a secure-computation step -- it is a plain release of
@@ -37,11 +32,9 @@
 #' @importFrom stats sd
 dsvertLocalMomentsDS <- function(data_name, variable,
                                  return_extrema = FALSE) {
-  # F3 (server-authoritative): a client arg may only REQUEST extrema; the
-  # custodian option must also permit them. AND-combine so the analyst cannot
-  # force exact min/max by passing return_extrema=TRUE.
-  allow_extrema <- isTRUE(return_extrema) &&
-    isTRUE(getOption("dsvert.allow_exact_extrema", FALSE))
+  if (isTRUE(return_extrema))
+    stop("Exact extrema identify individual rows; request aggregate moments", call. = FALSE)
+  allow_extrema <- FALSE
   if (!is.character(data_name) || length(data_name) != 1) {
     stop("data_name must be a single character string", call. = FALSE)
   }
@@ -69,20 +62,9 @@ dsvertLocalMomentsDS <- function(data_name, variable,
   x <- raw[!is.na(raw)]
   n_total <- length(x)
 
-  # F7: the release floor is max(datashield.privacyLevel, an INDEPENDENT
-  # custodian option) so a control exists even when privacyLevel is 0 (parity
-  # with the historical exact-correlation minimum). Default 1 preserves current
-  # behaviour; production custodians should set dsvert.min_release_n >= 3.
-  privacy_min <- max(as.integer(getOption("datashield.privacyLevel", 5L)),
-                     as.integer(getOption("dsvert.min_release_n", 1L)))
-  if (is.numeric(privacy_min) && privacy_min > 0L && n_total < privacy_min) {
-    return(list(
-      mean = NA_real_, sd = NA_real_,
-      min = NA_real_, max = NA_real_,
-      n_total = n_total, n_na = n_na,
-      extrema_released = FALSE
-    ))
-  }
+  .dsvert_guard_min_agg_count(n_total, "local moments")
+  .dsvert_guard_cluster_sizes(c(n_total, n_na), "missingness count")
+  if (any(!is.finite(x))) stop("Non-finite moment input", call. = FALSE)
 
   list(
     mean = mean(x),

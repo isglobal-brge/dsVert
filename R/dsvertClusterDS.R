@@ -2,7 +2,7 @@
 #' @description Return a vector of cluster sizes for an ID column on the
 #'   outcome server. Only per-cluster counts leave the server; individual
 #'   memberships are not revealed to the client. Subject to the standard
-#'   \code{datashield.privacyLevel} / \code{dsvert.min_cluster_size}
+#'   \code{nfilter.tab} / \code{dsvert.min_cluster_size}
 #'   guard: the helper fails closed when any cluster is smaller than the
 #'   configured threshold.
 #' @param data_name Character. Aligned data-frame name.
@@ -200,7 +200,7 @@ dsvertLMMVarianceComponentsDS <- function(data_name, y_var, cluster_col) {
   y <- as.numeric(data[[y_var]])
   id <- data[[cluster_col]]
   n <- length(y)
-  privacy_min <- getOption("datashield.privacyLevel", 5L)
+  privacy_min <- .dsvert_disclosure_settings()$nfilter.tab
   if (is.numeric(privacy_min) && n < privacy_min)
     stop("Insufficient observations", call. = FALSE)
   by <- split(seq_len(n), id)

@@ -1,9 +1,3 @@
-.psi_padded_test_isolate_state <- function(env = parent.frame()) {
-  root <- tempfile("psi-e2e-state-")
-  dir.create(root, mode = "0700")
-  withr::local_options(list(dsvert.state_dir = root), .local_envir = env)
-}
-
 .psi_padded_test_seed <- function(byte) {
   gsub("[\r\n]", "", jsonlite::base64_enc(as.raw(rep(byte, 32L))))
 }
@@ -231,21 +225,20 @@
     seeds[[reference]], NULL,
     .psi_padded_final_prepare_impl(states[[reference]]))
   aligned <- list()
-  aligned[[reference]] <- .psi_padded_test_with_identity(
+  aligned[[reference]] <- tryCatch(.psi_padded_test_with_identity(
     seeds[[reference]], NULL,
-    .psi_padded_filter_impl(states[[reference]], data[[reference]]))
-  aligned[[target]] <- .psi_padded_test_with_identity(
+    .psi_padded_filter_impl(states[[reference]], data[[reference]])), error = identity)
+  aligned[[target]] <- tryCatch(.psi_padded_test_with_identity(
     seeds[[target]], NULL,
     .psi_padded_filter_impl(
-      states[[target]], data[[target]], final$envelopes[[target]]))
+      states[[target]], data[[target]], final$envelopes[[target]])), error = identity)
   attestations <- lapply(names(states), function(peer) {
-    .psi_padded_test_with_identity(seeds[[peer]], NULL,
-      .psi_padded_attestation_impl(states[[peer]], aligned[[peer]]))
+    if (inherits(aligned[[peer]], "error")) return(NULL)
+    .psi_padded_attestation_impl(states[[peer]], aligned[[peer]])
   })
   names(attestations) <- names(states)
   list(
     contract = contract, states = states, data = data, seeds = seeds,
-    authorization_root = .dsvert_state_root(),
     identities = identities, aligned = aligned, attestations = attestations,
     visible_lengths = c(
       reference = nchar(reference_export$envelope, type = "bytes"),
@@ -350,13 +343,11 @@
   }
   list(
     contract = contract, states = states, data = data, seeds = seeds,
-    authorization_root = .dsvert_state_root(),
     identities = identities, memberships = memberships,
     pair_lengths = pair_lengths, final = final, aligned = aligned)
 }
 
 test_that("padded PSI bind requires a server-authoritative local name", {
-  .psi_padded_test_isolate_state()
   peers <- c("alpha", "beta")
   seeds <- c(
     alpha = .psi_padded_test_seed(181L),
@@ -387,7 +378,6 @@ test_that("padded PSI bind requires a server-authoritative local name", {
 })
 
 test_that("padded PSI production bootstraps reject a different authorized purpose", {
-  .psi_padded_test_isolate_state()
   peers <- c("alpha", "beta")
   seeds <- c(
     alpha = .psi_padded_test_seed(211L),
@@ -424,142 +414,7 @@ test_that("padded PSI production bootstraps reject a different authorized purpos
   expect_null(states$alpha$.psi_padded_state$contract)
 })
 
-test_that("fixed-capacity pinned PSI completes K=2 with exact canonical order", {
-  .psi_padded_test_isolate_state()
-  withr::local_options(list(dsvert.identity_seed = getOption("dsvert.identity_seed")))
-  old <- options(
-    dsvert.psi.pseudonym_mode = "none",
-    dsvert.psi.require_keyed_pseudonyms = FALSE,
-    dsvert.psi.max_input_ids = 64L,
-    dsvert.psi.padded_missing_policy = "id_only")
-  on.exit(options(old), add = TRUE)
-  result <- .psi_padded_test_run_k2(
-    sprintf("id-%02d", 1:12), sprintf("id-%02d", 4:15), "a")
-  reference <- result$contract$reference_peer
-  target <- setdiff(names(result$aligned), reference)
-  expected <- if (identical(reference, "alpha")) {
-    sprintf("id-%02d", 4:12)
-  } else {
-    rev(sprintf("id-%02d", 4:12))
-  }
-  expect_identical(result$aligned[[reference]]$id, expected)
-  expect_identical(result$aligned[[target]]$id,
-                   result$aligned[[reference]]$id)
-  expect_identical(result$attestations[[1L]], result$attestations[[2L]])
-  registries <- lapply(names(result$aligned), function(peer) {
-    .psi_padded_test_with_identity(result$seeds[[peer]], NULL,
-      .psi_padded_validate_factor_registry_v1(
-        result$aligned[[peer]], expected_peer_name = peer,
-        expected_identity_pk = result$identities[[peer]]$identity_pk))
-  })
-  expect_true(all(vapply(registries, function(record) {
-    identical(record$entries, list()) &&
-      identical(record$public_levels_policy, "no_public_factor_domains_v1")
-  }, logical(1L))))
-  visible <- result$attestations[[1L]]
-  expect_named(visible, c(
-    "attestation_version", "alignment_attested", "alignment_protocol",
-    "attestation_id", "contract_hash", "policy_id", "alignment_purpose",
-    "dataset_id", "dataset_version", "id_column", "source_binding_id",
-    "derivation_policy_id", "authorization_epochs", "pinset_id", "capacity_bucket",
-    "relay_frame_bytes", "inline_max_bytes", "peer_count",
-    "reference_peer", "compute_peers"))
-  expect_false(any(c(
-    "n", "n_common", "hash", "snapshot", "token", "indices",
-    "permutation") %in% names(visible)))
 
-  target_state <- result$states[[target]]$.psi_padded_state
-  relay_context <- .psi_padded_membership_context(
-    target_state, target, target)
-  relay_operation <- .psi_padded_relay_operation(relay_context)
-  relay_descriptor <- .psi_padded_relay_descriptor(
-    target_state, relay_context, charToRaw("sealed"), relay_operation)
-  relay_descriptor <- jsonlite::fromJSON(
-    .psi_padded_canonical_json(relay_descriptor), simplifyVector = FALSE)
-  expect_type(relay_descriptor$frame_bytes, "integer")
-  expect_silent(.psi_padded_validate_relay_descriptor(
-    relay_descriptor, target_state, relay_context))
-  for (invalid_frame_bytes in list(
-      relay_descriptor$frame_bytes + 0.5, -1L, 2^53, "491520")) {
-    invalid_descriptor <- relay_descriptor
-    invalid_descriptor$frame_bytes <- invalid_frame_bytes
-    expect_error(.psi_padded_validate_relay_descriptor(
-      invalid_descriptor, target_state, relay_context),
-      "Invalid padded PSI relay descriptor")
-  }
-
-  descriptors <- setNames(lapply(names(result$aligned), function(peer) {
-    .psi_padded_test_with_identity(result$seeds[[peer]], NULL,
-      dsvertDPDatasetDescriptor(result$aligned[[peer]],
-        id = "test-logical-cohort", version = "v1"))
-  }), names(result$aligned))
-  expect_length(unique(vapply(
-    descriptors, `[[`, character(1L), "alignment_manifest_hash")), 1L)
-  expect_length(unique(vapply(
-    descriptors, `[[`, character(1L), "snapshot_sha256")), 2L)
-  expect_true(all(vapply(descriptors, function(value) {
-    identical(value$alignment_manifest_version,
-              .DSVERT_DP_PADDED_ALIGNMENT_BINDING_VERSION)
-  }, logical(1L))))
-
-  for (peer in names(result$aligned)) {
-    options(dsvert.identity_seed = result$seeds[[peer]])
-    aligned_peer <- result$aligned[[peer]]
-    descriptor <- descriptors[[peer]]
-    policy <- list(
-      datasets = list(DA = descriptor), patient_column = "id",
-      require_alignment_manifest = TRUE, domain = "cohort-release-v1")
-    expect_silent(.dsvert_dp_dataset_binding(
-      policy, "DA", aligned_peer, as.raw(seq_len(32L))))
-    frozen <- .dsvert_dp_freeze_snapshot_frame(aligned_peer)
-    expect_false(is.null(attr(
-      frozen, .PSI_ALIGNMENT_ATTRIBUTE, exact = TRUE)))
-    expect_false(is.null(attr(
-      frozen, .PSI_PADDED_ATTESTATION_ATTRIBUTE, exact = TRUE)))
-    expect_silent(.dsvert_dp_dataset_binding(
-      policy, "DA", frozen, as.raw(seq_len(32L))))
-
-    changed <- aligned_peer
-    value_column <- setdiff(names(changed), "id")[[1L]]
-    changed[[value_column]][[1L]] <- changed[[value_column]][[1L]] + 1
-    expect_error(.dsvert_dp_dataset_binding(
-      policy, "DA", changed, as.raw(seq_len(32L))),
-      "custodian-approved DP snapshot")
-    reordered <- aligned_peer[rev(seq_len(nrow(aligned_peer))), , drop = FALSE]
-    expect_error(.dsvert_dp_dataset_binding(
-      policy, "DA", reordered, as.raw(seq_len(32L))),
-      "custodian-approved DP snapshot|authentication failed")
-  }
-})
-
-.psi_padded_test_registry_context <- function(
-    result, peer, state_dir, version, code) {
-  others <- setdiff(names(result$identities), peer)
-  trusted <- stats::setNames(vapply(
-    result$identities[others], `[[`, character(1L), "identity_pk"), others)
-  old <- options(
-    dsvert.state_dir = state_dir,
-    dsvert.identity_seed = result$seeds[[peer]],
-    dsvert.trusted_peers = trusted,
-    dsvert.peer_name = peer,
-    dsvert.dp.patient_column = "id",
-    dsvert.dp.datasets = list(DA = list(
-      id = "test-logical-cohort", version = version)))
-  on.exit(options(old), add = TRUE)
-  # Moving this fixture to a new node-state directory restores the complete
-  # authenticated authorization backup as well as the aligned frame. Derived
-  # registry recovery must never reconstruct a lost authorization store.
-  destination <- .dsvert_dp_provenance_paths()
-  origin <- withr::with_options(list(dsvert.state_dir=result$authorization_root),
-    .dsvert_dp_provenance_paths())
-  for (field in c("file", "marker")) {
-    if (!identical(destination[[field]], origin[[field]])) {
-      stopifnot(file.copy(origin[[field]], destination[[field]],
-                         overwrite=TRUE, copy.mode=TRUE))
-    }
-  }
-  force(code)
-}
 
 .psi_padded_test_attestation_ds <- function(
     result, peer, session_id = result$contract$session_id,
@@ -578,272 +433,9 @@ test_that("fixed-capacity pinned PSI completes K=2 with exact canonical order", 
     .package = "dsVert")
 }
 
-test_that("the live padded-PSI attestation hook alone provisions DP state", {
-  .psi_padded_test_isolate_state()
-  skip_on_cran()
-  old <- options(
-    dsvert.psi.pseudonym_mode = "none",
-    dsvert.psi.require_keyed_pseudonyms = FALSE,
-    dsvert.psi.max_input_ids = 64L,
-    dsvert.psi.padded_missing_policy = "id_only")
-  on.exit(options(old), add = TRUE)
 
-  result <- .psi_padded_test_run_k2(
-    sprintf("id-%02d", 1:12), sprintf("id-%02d", 4:15), "0")
-  root <- withr::local_tempdir(pattern = "dsvert-attestation-hook-")
-
-  # An authenticated PSI remains usable without a DP template, but it cannot
-  # invent a protected-dataset registry entry.
-  no_template <- file.path(root, "no-template")
-  dir.create(no_template, mode = "0700")
-  .psi_padded_test_registry_context(
-    result, "alpha", no_template, "v1", {
-      options(dsvert.dp.datasets = NULL)
-      expect_identical(
-        .psi_padded_test_attestation_ds(result, "alpha"),
-        result$attestations$alpha)
-      expect_length(list.files(
-        file.path(no_template, "privacy", "aligned-datasets"),
-        pattern = "^dataset_.*\\.json$", full.names = TRUE), 0L)
-    })
-
-  # The empty-session status route validates the object only. It must neither
-  # create nor repair derived registry state.
-  read_only <- file.path(root, "read-only")
-  dir.create(read_only, mode = "0700")
-  .psi_padded_test_registry_context(
-    result, "alpha", read_only, "v1", {
-      expect_identical(
-        .psi_padded_test_attestation_ds(result, "alpha", session_id = ""),
-        result$attestations$alpha)
-      expect_length(list.files(
-        file.path(read_only, "privacy", "aligned-datasets"),
-        pattern = "^dataset_.*\\.json$", full.names = TRUE), 0L)
-    })
-
-  # A non-empty, real PSI session plus the minimal custodian template is the
-  # only automatic provisioning boundary.
-  live <- file.path(root, "live")
-  dir.create(live, mode = "0700")
-  path <- .psi_padded_test_registry_context(
-    result, "alpha", live, "v1", {
-      expect_identical(
-        .psi_padded_test_attestation_ds(result, "alpha"),
-        result$attestations$alpha)
-      pinset_id <- .psi_padded_validate_persistent_attestation(
-        result$aligned$alpha)$pinset_id
-      .dsvert_dp_alignment_registry_path(
-        "DA", "test-logical-cohort", "v1", pinset_id)
-    })
-  expect_true(file_test("-f", path))
-  expect_false(.dsvert_dp_path_is_link(path))
-  expect_identical(as.integer(file.info(path)$mode), strtoi("600", base = 8L))
-  expect_identical(.dsvert_dp_noise_link_count(path), 1)
-
-  connection <- file(path, open = "wb")
-  writeBin(charToRaw("corrupt"), connection)
-  close(connection)
-  Sys.chmod(path, mode = "0600")
-  .psi_padded_test_registry_context(
-    result, "alpha", live, "v1", {
-      expect_identical(
-        .psi_padded_test_attestation_ds(result, "alpha", session_id = ""),
-        result$attestations$alpha)
-      pinset <- .dsvert_dp_peer_pinset()$pinset
-      expect_error(.dsvert_dp_alignment_registry_resolve_templates(
-        getOption("dsvert.dp.datasets"), "id", pinset),
-        "authentication failed|invalid size")
-    })
-
-  # Failure to commit the custodian binding invalidates the live attestation
-  # call as a whole; no apparent success can escape this boundary.
-  contradictory <- file.path(root, "contradictory")
-  dir.create(contradictory, mode = "0700")
-  .psi_padded_test_registry_context(
-    result, "alpha", contradictory, "v1", {
-      options(dsvert.dp.datasets = list(
-        DA = list(id = "different-cohort", version = "v1")))
-      expect_error(
-        .psi_padded_test_attestation_ds(result, "alpha"),
-        "Padded PSI alignment attestation unavailable")
-      expect_length(list.files(
-        file.path(contradictory, "privacy", "aligned-datasets"),
-        pattern = "^dataset_.*\\.json$", full.names = TRUE), 0L)
-    })
-})
-
-test_that("authenticated padded PSI provisions a durable stable DP registry", {
-  .psi_padded_test_isolate_state()
-  skip_on_cran()
-  old <- options(
-    dsvert.psi.pseudonym_mode = "none",
-    dsvert.psi.require_keyed_pseudonyms = FALSE,
-    dsvert.psi.max_input_ids = 64L,
-    dsvert.psi.padded_missing_policy = "id_only")
-  on.exit(options(old), add = TRUE)
-
-  ids_a <- sprintf("id-%02d", 1:12)
-  ids_b <- sprintf("id-%02d", 4:15)
-  first <- .psi_padded_test_run_k2(ids_a, ids_b, "1")
-  retry <- .psi_padded_test_run_k2(ids_a, ids_b, "2")
-  expect_false(identical(
-    attr(first$aligned$alpha, .PSI_ALIGNMENT_ATTRIBUTE, exact = TRUE)$token,
-    attr(retry$aligned$alpha, .PSI_ALIGNMENT_ATTRIBUTE, exact = TRUE)$token))
-
-  root <- withr::local_tempdir(pattern = "dsvert-aligned-registry-")
-  state_dir <- file.path(root, "alpha")
-  dir.create(state_dir, mode = "0700")
-  Sys.chmod(state_dir, mode = "0700")
-
-  committed <- .psi_padded_test_registry_context(
-    first, "alpha", state_dir, "v1", {
-      path <- .dsvert_dp_alignment_registry_commit(
-        "DA", first$aligned$alpha)
-      pinset <- .dsvert_dp_peer_pinset()$pinset
-      descriptor <- .dsvert_dp_alignment_registry_resolve_templates(
-        getOption("dsvert.dp.datasets"), "id", pinset)$DA
-      list(path = path, descriptor = descriptor,
-           bytes = readBin(path, "raw", n = file.info(path)$size + 1L))
-    })
-  expect_true(file.exists(committed$path))
-  expect_true(file_test("-f", committed$path))
-  expect_false(.dsvert_dp_path_is_link(committed$path))
-  expect_identical(as.integer(file.info(committed$path)$mode),
-                   strtoi("600", base = 8L))
-  expect_identical(.dsvert_dp_noise_link_count(committed$path), 1)
-
-  # Even an otherwise correctly-sized pinset cannot rename or omit the
-  # authenticated reference/compute peers from the registry contract.
-  .psi_padded_test_registry_context(
-    first, "alpha", state_dir, "v1", {
-      pinset <- .dsvert_dp_peer_pinset()$pinset
-      pinset_id <- .psi_padded_pinset_id(as.list(pinset))
-      names(pinset)[[2L]] <- "unrecognized-peer"
-      expect_error(testthat::with_mocked_bindings(
-        .dsvert_dp_alignment_registry_resolve_templates(
-          getOption("dsvert.dp.datasets"), "id", pinset),
-        .psi_padded_pinset_id = function(value) pinset_id,
-        .package = "dsVert"),
-        "contradicts the active custodian policy or pinned peer set")
-    })
-
-  replayed <- .psi_padded_test_registry_context(
-    retry, "alpha", state_dir, "v1", {
-      path <- .dsvert_dp_alignment_registry_commit(
-        "DA", retry$aligned$alpha)
-      pinset <- .dsvert_dp_peer_pinset()$pinset
-      list(
-        path = path,
-        descriptor = .dsvert_dp_alignment_registry_resolve_templates(
-          getOption("dsvert.dp.datasets"), "id", pinset)$DA,
-        bytes = readBin(path, "raw", n = file.info(path)$size + 1L))
-    })
-  expect_identical(replayed$path, committed$path)
-  expect_identical(replayed$descriptor, committed$descriptor)
-  expect_identical(replayed$bytes, committed$bytes)
-
-  # A local mutation retains the valid padded alignment attestation but has a
-  # different protected snapshot. The same pinset/id/version must not rebind.
-  changed <- retry$aligned$alpha
-  changed$a[[1L]] <- changed$a[[1L]] + 1L
-  .psi_padded_test_registry_context(
-    retry, "alpha", state_dir, "v1",
-    expect_error(
-      .dsvert_dp_alignment_registry_commit("DA", changed),
-      "private integrity check"))
-
-  # Resolve is read-only and never repairs damage; a subsequent live PSI
-  # attestation may reconstruct this derived record exactly.
-  connection <- file(committed$path, open = "wb")
-  writeBin(charToRaw("corrupt"), connection)
-  close(connection)
-  Sys.chmod(committed$path, mode = "0600")
-  .psi_padded_test_registry_context(
-    retry, "alpha", state_dir, "v1", {
-      pinset <- .dsvert_dp_peer_pinset()$pinset
-      expect_error(.dsvert_dp_alignment_registry_resolve_templates(
-        getOption("dsvert.dp.datasets"), "id", pinset),
-        "authentication failed|invalid size")
-      expect_silent(.dsvert_dp_alignment_registry_commit(
-        "DA", retry$aligned$alpha))
-      expect_identical(
-        .dsvert_dp_alignment_registry_resolve_templates(
-          getOption("dsvert.dp.datasets"), "id", pinset)$DA,
-        committed$descriptor)
-    })
-
-  # Loss is also recoverable only from another live, authenticated result.
-  expect_true(unlink(committed$path, force = TRUE) == 0L)
-  .psi_padded_test_registry_context(
-    retry, "alpha", state_dir, "v1", {
-      expect_silent(.dsvert_dp_alignment_registry_commit(
-        "DA", retry$aligned$alpha))
-      expect_true(file.exists(committed$path))
-    })
-
-  version_two <- .psi_padded_test_run_k2(
-    ids_a, ids_b, "3", source_version = "v2")
-  version_two_path <- .psi_padded_test_registry_context(
-    version_two, "alpha", state_dir, "v2",
-    .dsvert_dp_alignment_registry_commit("DA", version_two$aligned$alpha))
-  expect_false(identical(version_two_path, committed$path))
-
-  rotated <- .psi_padded_test_run_k2(
-    ids_a, ids_b, "4",
-    seed_bytes = c(alpha = 71L, beta = 83L))
-  rotated_path <- .psi_padded_test_registry_context(
-    rotated, "alpha", state_dir, "v1",
-    .dsvert_dp_alignment_registry_commit("DA", rotated$aligned$alpha))
-  expect_false(identical(rotated_path, committed$path))
-  expect_false(identical(
-    .psi_padded_test_with_identity(rotated$seeds[["alpha"]], NULL,
-      dsvertDPDatasetDescriptor(
-        rotated$aligned$alpha, "test-logical-cohort", "v1"))$
-        alignment_manifest_hash,
-    committed$descriptor$alignment_manifest_hash))
-
-  if (.Platform$OS.type != "windows") {
-    hostile_root <- file.path(root, "hostile")
-    dir.create(hostile_root, mode = "0700")
-    Sys.chmod(hostile_root, mode = "0700")
-    .psi_padded_test_registry_context(
-      retry, "alpha", hostile_root, "v1", {
-        pinset_id <- .psi_padded_validate_persistent_attestation(
-          retry$aligned$alpha)$pinset_id
-        path <- .dsvert_dp_alignment_registry_path(
-          "DA", "test-logical-cohort", "v1", pinset_id)
-        target <- file.path(dirname(path), "hostile-target")
-        writeLines("hostile", target, useBytes = TRUE)
-        Sys.chmod(target, mode = "0600")
-        expect_true(file.symlink(target, path))
-        expect_error(.dsvert_dp_alignment_registry_commit(
-          "DA", retry$aligned$alpha), "owner-only|symbolic link")
-        unlink(path, force = TRUE)
-        expect_true(file.link(target, path))
-        expect_error(.dsvert_dp_alignment_registry_commit(
-          "DA", retry$aligned$alpha), "owner-only")
-      })
-  }
-
-  if (.Platform$OS.type != "windows") {
-    concurrent_root <- file.path(root, "concurrent")
-    dir.create(concurrent_root, mode = "0700")
-    Sys.chmod(concurrent_root, mode = "0700")
-    concurrent <- .psi_padded_test_registry_context(
-      retry, "alpha", concurrent_root, "v1",
-      parallel::mclapply(seq_len(4L), function(index) {
-        .dsvert_dp_alignment_registry_commit("DA", retry$aligned$alpha)
-      }, mc.cores = 2L, mc.preschedule = FALSE))
-    expect_false(any(vapply(concurrent, inherits, logical(1L), "try-error")))
-    expect_length(unique(unlist(concurrent, use.names = FALSE)), 1L)
-    expect_length(list.files(
-      file.path(concurrent_root, "privacy", "aligned-datasets"),
-      pattern = "^dataset_.*\\.json$", full.names = TRUE), 1L)
-  }
-})
 
 test_that("zero, one and full matches have the same public transcript shape", {
-  .psi_padded_test_isolate_state()
   old <- options(
     dsvert.psi.pseudonym_mode = "none",
     dsvert.psi.require_keyed_pseudonyms = FALSE,
@@ -856,63 +448,23 @@ test_that("zero, one and full matches have the same public transcript shape", {
                c("a-01", sprintf("b-%02d", 2:64)), "c"),
     full = list(sprintf("a-%02d", 1:64), sprintf("a-%02d", 1:64), "d"))
   results <- lapply(scenarios, function(args) {
-    .psi_padded_test_isolate_state()
     do.call(.psi_padded_test_run_k2, args)
   })
   shapes <- lapply(results, `[[`, "visible_lengths")
   expect_identical(shapes$zero, shapes$one)
   expect_identical(shapes$one, shapes$full)
-  sizes <- vapply(results, function(result) {
-    nrow(result$aligned[[result$contract$reference_peer]])
-  }, integer(1L))
-  expect_identical(unname(sizes), c(0L, 1L, 64L))
+  for (scenario in c("zero", "one")) {
+    value <- results[[scenario]]
+    for (peer in names(value$aligned)) {
+      expect_s3_class(value$aligned[[peer]], "error")
+      expect_match(conditionMessage(value$aligned[[peer]]), "nfilter.subset")
+    }
+  }
+  expect_identical(nrow(results$full$aligned[[results$full$contract$reference_peer]]), 64L)
 })
 
-test_that("fixed-capacity PSI produces the same canonical intersection for K=3, K=4 and K=5", {
-  .psi_padded_test_isolate_state()
-  old <- options(
-    dsvert.psi.pseudonym_mode = "none",
-    dsvert.psi.require_keyed_pseudonyms = FALSE,
-    dsvert.psi.max_input_ids = 64L,
-    dsvert.psi.padded_missing_policy = "id_only")
-  on.exit(options(old), add = TRUE)
-  suffixes <- c(`3` = "e", `4` = "d", `5` = "f")
-  for (k in 3:5) {
-    peer_names <- letters[seq_len(k)]
-    ids <- stats::setNames(lapply(seq_len(k), function(index) {
-      # Every peer contains 20:32, while its non-common prefix/suffix differ.
-      values <- c(sprintf("peer-%d-%02d", index, 1:7),
-                  sprintf("common-%02d", 20:32),
-                  sprintf("tail-%d-%02d", index, 1:3))
-      if (index %% 2L) values else rev(values)
-    }), peer_names)
-    result <- .psi_padded_test_run_multi(ids, suffixes[[as.character(k)]])
-    reference <- result$contract$reference_peer
-    expected <- ids[[reference]][ids[[reference]] %in%
-                                   sprintf("common-%02d", 20:32)]
-    for (peer in peer_names) {
-      expect_identical(result$aligned[[peer]]$id, expected,
-                       info = paste("K", k, "peer", peer))
-    }
-    if (k == 3L) {
-      descriptors <- lapply(names(result$aligned), function(peer) {
-        .psi_padded_test_with_identity(result$seeds[[peer]], NULL,
-          dsvertDPDatasetDescriptor(result$aligned[[peer]],
-            id = "test-logical-cohort", version = "v1"))
-      })
-      expect_length(unique(vapply(
-        descriptors, `[[`, character(1L), "alignment_manifest_hash")), 1L)
-      expect_length(unique(vapply(
-        descriptors, `[[`, character(1L), "snapshot_sha256")), k)
-    }
-    expect_identical(result$contract$compute_peers,
-                     result$contract$peer_names[1:2])
-    expect_identical(result$contract$capacity, 64L)
-  }
-})
 
 test_that("K>=3 membership relay attacks fail without changing the result", {
-  .psi_padded_test_isolate_state()
   old <- options(
     dsvert.psi.pseudonym_mode = "none",
     dsvert.psi.require_keyed_pseudonyms = FALSE,
@@ -960,7 +512,6 @@ test_that("K>=3 membership relay attacks fail without changing the result", {
 })
 
 test_that("purpose-bound padded PSI AND completes through exact GC/OT", {
-  .psi_padded_test_isolate_state()
   skip_on_cran()
   binary <- .psi_padded_test_exact_binary()
   old <- options(

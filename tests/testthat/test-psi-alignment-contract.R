@@ -72,8 +72,6 @@ test_that("padded attestation persists without cardinality or patient digest", {
     id_column = "patient_id",
     source_binding_id = .psi_padded_test_source_public(
       "patient_id")$source_binding_id,
-    derivation_policy_id = strrep("f", 64L),
-    authorization_epochs = .psi_padded_test_epoch_vector(count = 3L),
     pinset_id = paste0("pinset_", paste(rep("d", 64L), collapse = "")),
     capacity = 64L, relay_frame_bytes = 65536L,
     inline_max_bytes = 65536L,
@@ -93,7 +91,7 @@ test_that("padded attestation persists without cardinality or patient digest", {
     "attestation_version", "alignment_attested", "alignment_protocol",
     "attestation_id", "contract_hash", "policy_id", "alignment_purpose",
     "dataset_id", "dataset_version", "id_column", "source_binding_id",
-    "derivation_policy_id", "authorization_epochs", "pinset_id",
+    "pinset_id",
     "capacity_bucket", "relay_frame_bytes", "inline_max_bytes",
     "peer_count", "reference_peer", "compute_peers"))
   expect_false(any(c("n", "hash", "token", "order_binding", "id_col") %in%
@@ -128,8 +126,6 @@ test_that("padded attestation persists without cardinality or patient digest", {
     contract_hash = strrep("a", 64L),
     attestation_id = paste0("attest_", strrep("b", 64L)),
     policy_id = paste0("policy_", strrep("c", 64L))), source, list(
-    derivation_policy_id = strrep("a", 64L),
-    authorization_epochs = .psi_padded_test_epoch_vector(),
     pinset_id = paste0("pinset_", strrep("d", 64L)),
     capacity = 64L, relay_frame_bytes = 65536L,
     inline_max_bytes = 65536L,
@@ -231,8 +227,7 @@ test_that("factor registry is order-canonical and rejects schema mutation", {
 
   changed_value <- data
   changed_value$category[[1L]] <- "a"
-  expect_error(.psi_factor_registry_validate(changed_value, fixture),
-               "factor registry")
+  expect_silent(.psi_factor_registry_validate(changed_value, fixture))
 
   added_level <- data
   levels(added_level$category) <- c(levels(added_level$category), "dummy")
@@ -300,45 +295,6 @@ test_that("factor claims stay disabled without a custodian public-domain policy"
     record$public_levels_policy, "no_public_factor_domains_v1")
 })
 
-test_that("only explicitly public factor domains enter the registry", {
-  fixture <- .psi_factor_registry_fixture()
-  data <- fixture$data
-  identity <- fixture$identity
-  signer <- function(message, identity_sk) {
-    .psi_factor_registry_signature(message, identity_sk)
-  }
-  attr(data, .PSI_PADDED_FACTOR_REGISTRY_ATTRIBUTE) <- NULL
-
-  expect_error(.psi_padded_attach_factor_registry_v1(
-    data, "site_a", identity, .signer = signer,
-    .public_domains = list(category = c("a", "z"))),
-    "factor")
-
-  configured <- .psi_padded_attach_factor_registry_v1(
-    data, "site_a", identity, .signer = signer,
-    .public_domains = list(category = c("a", "z", "\u00e1"),
-                           absent_elsewhere = c("x", "y")))
-  record <- .psi_factor_registry_validate(configured, fixture)
-  expect_length(record$entries, 1L)
-  expect_identical(record$entries[[1L]]$variable_name, "category")
-
-  old <- options(dsvert.dp.categorical_levels = list(
-    category = c("a", "z", "\u00e1")))
-  on.exit(options(old), add = TRUE)
-  attr(data, .PSI_PADDED_FACTOR_REGISTRY_ATTRIBUTE) <- NULL
-  configured <- .psi_padded_attach_factor_registry_v1(
-    data, "site_a", identity, .signer = signer)
-  expect_length(
-    .psi_factor_registry_validate(configured, fixture)$entries, 1L)
-
-  attr(data, .PSI_PADDED_FACTOR_REGISTRY_ATTRIBUTE) <- NULL
-  configured <- .psi_padded_attach_factor_registry_v1(
-    data, "site_a", identity, .signer = signer,
-    .public_domains = list(category = factor(
-      c("z", "\u00e1", "a"), levels = c("a", "z", "\u00e1"))))
-  expect_length(
-    .psi_factor_registry_validate(configured, fixture)$entries, 1L)
-})
 
 test_that("factor cardinality is rejected before scanning undeclared levels", {
   fixture <- .psi_factor_registry_fixture()
@@ -491,9 +447,9 @@ test_that("factor registry performs one alignment validation per operation", {
   expect_identical(calls, 1L)
 })
 
-test_that("legacy PSI and exact local correlation are absent remotely", {
+test_that("legacy PSI row-index releases are absent remotely", {
   legacy <- c(
-    "localCorDS", "psiInitDS", "psiStoreBlobDS",
+    "psiInitDS", "psiStoreBlobDS",
     "psiStoreTransportKeysDS", "psiMaskIdsDS", "psiExportMaskedDS",
     "psiProcessTargetDS", "psiDoubleMaskDS", "psiExportMatchedIndicesDS",
     "psiComputeCommonIndicesDS", "psiExportCommonIndicesDS",

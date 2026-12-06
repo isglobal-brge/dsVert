@@ -137,7 +137,7 @@
       if (tag == 8L) {
         values <- readBin(take(n*8), double(), n = n, size = 8L, endian = "little")
         if (any(!is.finite(values))) stop("Nonfinite runtime binary vector", call. = FALSE)
-        return(as.list(values))
+        return(if (isTRUE(simplify) && n) values else as.list(values))
       }
       values <- vector("list", n)
       for (i in seq_len(n)) values[i] <- list(get(depth + 1L))
@@ -155,7 +155,7 @@
       if (length(values) != n || !all(validUTF8(values)))
         stop("Invalid runtime UTF8 vector", call. = FALSE)
       Encoding(values) <- "UTF-8"
-      return(as.list(values))
+      return(if (isTRUE(simplify) && n) values else as.list(values))
     }
     if (tag == 7L) {
       n <- count(6L); values <- vector("list", n); keys <- character(n)

@@ -94,6 +94,22 @@ func (s *residentShareStore) close(scope string) {
 		clear(s.key[:])
 	}
 }
+func (s *residentShareStore) drop(scope, handle string) error {
+	raw, err := s.get(scope, handle)
+	if err != nil {
+		return err
+	}
+	clear(raw)
+	s.Lock()
+	defer s.Unlock()
+	v, ok := s.values[handle]
+	if ok {
+		clear(v.data)
+		s.bytes -= len(v.data)
+		delete(s.values, handle)
+	}
+	return nil
+}
 func (s *residentShareStore) expand(scope string, value interface{}) (interface{}, error) {
 	switch v := value.(type) {
 	case string:
@@ -138,6 +154,21 @@ var residentOutputFields = map[string][]string{
 	"k2-fp-column-concat": {"result"}, "k2-fp-extract-column": {"result"},
 	"k2-compute-eta-fp":         {"eta_fp", "x_full_fp"},
 	"k2-ring127-affine-combine": {"result"}, "k2-ring127-local-scale-share": {"result"},
+	"k2-beaver-vecmul-round1":       {"d_fp", "e_fp"},
+	"k2-beaver-vecmul-round2":       {"z_fp"},
+	"k2-ot-beaver-sample":           {"a", "b", "b_expanded"},
+	"k2-ot-beaver-finalize":         {"triple_blob", "a", "b", "c"},
+	"k2-ot-mul-sender-setup":        {"secret_setup"},
+	"k2-ot-mul-receiver-choices":    {"choice_bundle"},
+	"k2-ot-mul-sender-encrypt":      {"sender_share"},
+	"k2-ot-mul-receiver-decrypt":    {"receiver_share"},
+	"k2-iknp-base-receiver-setup":   {"receiver_state"},
+	"k2-iknp-base-sender-choices":   {"sender_state"},
+	"k2-iknp-base-receiver-encrypt": {},
+	"k2-iknp-base-sender-finalize":  {"sender_state"},
+	"k2-iknp-receiver-extend":       {"receiver_extend_state"},
+	"k2-iknp-sender-encrypt":        {"sender_share"},
+	"k2-iknp-receiver-decrypt":      {"receiver_share"},
 }
 
 // This command is available only on the already authenticated local channel.
@@ -155,6 +186,7 @@ func handleSessionShare() {
 		Command     string                 `json:"command"`
 		Arguments   map[string]interface{} `json:"arguments"`
 		Handles     []string               `json:"handles"`
+		Bundle      map[string]string      `json:"bundle"`
 		Offset      int                    `json:"offset"`
 		Count       int                    `json:"count"`
 		RecipientPK string                 `json:"recipient_pk"`
@@ -181,6 +213,84 @@ func handleSessionShare() {
 		return v
 	}
 	switch input.Action {
+	case "drop":
+		for _, h := range input.Handles {
+			if err := sessionShares.drop(input.Scope, h); err != nil {
+				mpcFatalError(err.Error())
+			}
+		}
+		mpcWriteOutput(map[string]interface{}{"dropped": true})
+	case "seal-bundle":
+		if len(input.Bundle) < 1 || len(input.Bundle) > 4096 {
+			mpcFatalError("invalid resident bundle size")
+		}
+		values := make(map[string]interface{}, len(input.Bundle))
+		defer func() {
+			for _, v := range values {
+				clear(v.([]byte))
+			}
+		}()
+		for name, h := range input.Bundle {
+			if name == "" || len(name) > 1024 {
+				mpcFatalError("invalid resident bundle name")
+			}
+			values[name] = get(h)
+		}
+		raw, err := encodeBinaryFrame(map[string]interface{}{"version": "dsvert-resident-bundle-v1", "shares": values})
+		if err != nil {
+			mpcFatalError("invalid resident bundle")
+		}
+		defer clear(raw)
+		pk, err := base64.StdEncoding.Strict().DecodeString(input.RecipientPK)
+		if err != nil {
+			mpcFatalError("invalid resident recipient")
+		}
+		sealed, err := transportEncryptBytes(raw, pk)
+		if err != nil {
+			mpcFatalError("resident bundle sealing failed")
+		}
+		mpcWriteOutput(map[string]interface{}{"sealed": base64.StdEncoding.EncodeToString(sealed)})
+	case "open-bundle":
+		sealed, err := base64.StdEncoding.Strict().DecodeString(input.Sealed)
+		if err != nil {
+			mpcFatalError("invalid resident sealed input")
+		}
+		sk, err := base64.StdEncoding.Strict().DecodeString(input.RecipientSK)
+		if err != nil {
+			mpcFatalError("invalid resident recipient")
+		}
+		defer clear(sk)
+		raw, err := transportDecryptBytes(sealed, sk)
+		if err != nil {
+			mpcFatalError("resident bundle opening failed")
+		}
+		defer clear(raw)
+		value, err := decodeBinaryFrame(raw)
+		if err != nil {
+			mpcFatalError("invalid resident bundle frame")
+		}
+		bundle, ok := value.(map[string]interface{})
+		if !ok || len(bundle) != 2 || bundle["version"] != "dsvert-resident-bundle-v1" {
+			mpcFatalError("unsupported resident bundle version")
+		}
+		values, ok := bundle["shares"].(map[string]interface{})
+		if !ok || len(values) < 1 || len(values) > 4096 {
+			mpcFatalError("invalid resident bundle size")
+		}
+		handles := make(map[string]interface{}, len(values))
+		for name, v := range values {
+			encoded, ok := v.(string)
+			if !ok || name == "" || len(name) > 1024 {
+				mpcFatalError("invalid resident bundle field")
+			}
+			decoded, err := base64.StdEncoding.Strict().DecodeString(encoded)
+			if err != nil {
+				mpcFatalError("invalid resident bundle bytes")
+			}
+			handles[name] = put(decoded)
+			clear(decoded)
+		}
+		mpcWriteOutput(map[string]interface{}{"bundle": handles})
 	case "close":
 		sessionShares.close(input.Scope)
 		mpcWriteOutput(map[string]interface{}{"closed": true})

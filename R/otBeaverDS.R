@@ -11,6 +11,21 @@ NULL
 
 .otb_key <- function(beaver_key, suffix) paste0(beaver_key, "_", suffix)
 
+# The Gram route keeps sampled operands, OT states and triple shares in its
+# authenticated worker. Other routes retain their existing representation until
+# their consumers are migrated together.
+.otb_store <- function(ss, key, value) {
+  previous <- ss[[key]]
+  if (isTRUE(ss$lmm_gram_resident) && .dsvert_share_handle(previous) &&
+      !identical(previous, value)) .dsvert_share_drop(ss, previous)
+  ss[[key]] <- value
+  invisible(NULL)
+}
+.otb_forget <- function(ss, keys) {
+  if (isTRUE(ss$lmm_gram_resident)) for (key in unique(keys)) .otb_store(ss, key, NULL)
+  invisible(NULL)
+}
+
 .otb_b64u <- function(x) base64_to_base64url(x)
 
 .otb_b64 <- function(x) .base64url_to_base64(x)
@@ -49,17 +64,17 @@ k2OtBeaverSampleDS <- function(kind = "vecmul", n, p = 0L, ring = 63L,
   ring <- as.integer(ring)
   if (!ring %in% c(63L, 127L)) stop("ring must be 63 or 127", call. = FALSE)
   ring_tag <- if (ring == 127L) "ring127" else "ring63"
-  res <- .callMpcTool("k2-ot-beaver-sample", list(
+  res <- .lmm_gram_call(ss, "k2-ot-beaver-sample", list(
     kind = as.character(kind), n = as.integer(n), p = as.integer(p),
     ring = ring_tag))
   ss[[.otb_key(beaver_key, "kind")]] <- as.character(kind)
   ss[[.otb_key(beaver_key, "n")]] <- as.integer(n)
   ss[[.otb_key(beaver_key, "p")]] <- as.integer(p)
   ss[[.otb_key(beaver_key, "ring")]] <- ring
-  ss[[.otb_key(beaver_key, "a")]] <- res$a
-  ss[[.otb_key(beaver_key, "b")]] <- res$b
+  .otb_store(ss, .otb_key(beaver_key, "a"), res$a)
+  .otb_store(ss, .otb_key(beaver_key, "b"), res$b)
   if (!is.null(res$b_expanded)) {
-    ss[[.otb_key(beaver_key, "b_expanded")]] <- res$b_expanded
+    .otb_store(ss, .otb_key(beaver_key, "b_expanded"), res$b_expanded)
   }
   list(stored = TRUE, beaver_key = beaver_key, kind = as.character(kind),
        n = as.integer(n), p = as.integer(p), ring = ring)
@@ -76,8 +91,8 @@ k2OtMulSenderSetupDS <- function(ot_key, session_id = NULL) {
     stop("session_id required", call. = FALSE)
   }
   ss <- .S(session_id)
-  res <- .callMpcTool("k2-ot-mul-sender-setup", list())
-  ss[[.otb_key(ot_key, "secret_setup")]] <- res$secret_setup
+  res <- .lmm_gram_call(ss, "k2-ot-mul-sender-setup", list())
+  .otb_store(ss, .otb_key(ot_key, "secret_setup"), res$secret_setup)
   list(public_setup = .otb_b64u(res$public_setup), ot_key = ot_key)
 }
 
@@ -104,10 +119,10 @@ k2OtMulReceiverChoicesDS <- function(public_setup, y_key, ot_key, n,
   if (is.null(y)) stop("Missing OT receiver operand key ", y_key, call. = FALSE)
   ring <- as.integer(ring)
   ring_tag <- if (ring == 127L) "ring127" else "ring63"
-  res <- .callMpcTool("k2-ot-mul-receiver-choices", list(
+  res <- .lmm_gram_call(ss, "k2-ot-mul-receiver-choices", list(
     public_setup = .otb_b64(public_setup), y = y,
     n = as.integer(n), ring = ring_tag))
-  ss[[.otb_key(ot_key, "choice_bundle")]] <- res$choice_bundle
+  .otb_store(ss, .otb_key(ot_key, "choice_bundle"), res$choice_bundle)
   points <- .otb_b64u(res$points)
   if (!is.null(points_blob_key) && nzchar(points_blob_key)) {
     .blob_put(points_blob_key, points, ss)
@@ -144,11 +159,11 @@ k2OtMulSenderEncryptDS <- function(points = NULL, points_blob_key = NULL,
   if (is.null(secret)) stop("Missing OT sender setup for ", ot_key, call. = FALSE)
   ring <- as.integer(ring)
   ring_tag <- if (ring == 127L) "ring127" else "ring63"
-  res <- .callMpcTool("k2-ot-mul-sender-encrypt", list(
+  res <- .lmm_gram_call(ss, "k2-ot-mul-sender-encrypt", list(
     secret_setup = secret,
     points = .otb_blob_or_arg(points, points_blob_key, ss),
     x = x, n = as.integer(n), ring = ring_tag))
-  ss[[output_key]] <- res$sender_share
+  .otb_store(ss, output_key, res$sender_share)
   cts <- .otb_b64u(res$ciphertexts)
   if (!is.null(ciphertexts_blob_key) && nzchar(ciphertexts_blob_key)) {
     .blob_put(ciphertexts_blob_key, cts, ss)
@@ -180,11 +195,11 @@ k2OtMulReceiverDecryptDS <- function(ciphertexts = NULL,
   if (is.null(bundle)) stop("Missing OT receiver bundle for ", ot_key, call. = FALSE)
   ring <- as.integer(ring)
   ring_tag <- if (ring == 127L) "ring127" else "ring63"
-  res <- .callMpcTool("k2-ot-mul-receiver-decrypt", list(
+  res <- .lmm_gram_call(ss, "k2-ot-mul-receiver-decrypt", list(
     choice_bundle = bundle,
     ciphertexts = .otb_blob_or_arg(ciphertexts, ciphertexts_blob_key, ss),
     n = as.integer(n), ring = ring_tag))
-  ss[[output_key]] <- res$receiver_share
+  .otb_store(ss, output_key, res$receiver_share)
   list(stored = TRUE, output_key = output_key)
 }
 
@@ -198,8 +213,8 @@ k2IknpBaseReceiverSetupDS <- function(iknp_key, session_id = NULL) {
     stop("session_id required", call. = FALSE)
   }
   ss <- .S(session_id)
-  res <- .callMpcTool("k2-iknp-base-receiver-setup", list())
-  ss[[.otb_key(iknp_key, "receiver_state")]] <- res$receiver_state
+  res <- .lmm_gram_call(ss, "k2-iknp-base-receiver-setup", list())
+  .otb_store(ss, .otb_key(iknp_key, "receiver_state"), res$receiver_state)
   list(public_setup = .otb_b64u(res$public_setup), iknp_key = iknp_key)
 }
 
@@ -227,9 +242,9 @@ k2IknpBaseSenderChoicesDS <- function(public_setup, iknp_key, recipient_pk,
   replay <- .dsvert_typed_blob_operation_replay(
     ss, "k2IknpBaseSenderChoicesDS", request)
   if (isTRUE(replay$hit)) return(replay$result)
-  res <- .callMpcTool("k2-iknp-base-sender-choices", list(
+  res <- .lmm_gram_call(ss, "k2-iknp-base-sender-choices", list(
     public_setup = .otb_b64(public_setup)))
-  ss[[.otb_key(iknp_key, "sender_state")]] <- res$sender_state
+  .otb_store(ss, .otb_key(iknp_key, "sender_state"), res$sender_state)
   points <- .otb_b64u(res$points)
   result <- list(
     points = points, iknp_key = iknp_key,
@@ -292,7 +307,7 @@ k2IknpBaseReceiverEncryptDS <- function(points = NULL,
   state <- ss[[.otb_key(iknp_key, "receiver_state")]]
   if (is.null(state)) stop("Missing IKNP receiver state for ", iknp_key,
                            call. = FALSE)
-  res <- .callMpcTool("k2-iknp-base-receiver-encrypt", list(
+  res <- .lmm_gram_call(ss, "k2-iknp-base-receiver-encrypt", list(
     receiver_state = state,
     points = .otb_b64(points)))
   cts <- .otb_b64u(res$ciphertexts)
@@ -342,10 +357,10 @@ k2IknpBaseSenderFinalizeDS <- function(ciphertexts = NULL,
   state <- ss[[.otb_key(iknp_key, "sender_state")]]
   if (is.null(state)) stop("Missing IKNP sender state for ", iknp_key,
                            call. = FALSE)
-  res <- .callMpcTool("k2-iknp-base-sender-finalize", list(
+  res <- .lmm_gram_call(ss, "k2-iknp-base-sender-finalize", list(
     sender_state = state,
     ciphertexts = .otb_b64(ciphertexts)))
-  ss[[.otb_key(iknp_key, "sender_state")]] <- res$sender_state
+  .otb_store(ss, .otb_key(iknp_key, "sender_state"), res$sender_state)
   list(stored = TRUE, iknp_key = iknp_key)
 }
 
@@ -395,11 +410,10 @@ k2IknpReceiverExtendDS <- function(y_key, iknp_key, n, ring = 63L,
   if (identical(y_key, ".__ar1_choices"))
     .dsvert_ar1_operand(ss,TRUE,iknp_key,y_key,n,ring)
   ring_tag <- if (ring == 127L) "ring127" else "ring63"
-  res <- .callMpcTool("k2-iknp-receiver-extend", list(
+  res <- .lmm_gram_call(ss, "k2-iknp-receiver-extend", list(
     receiver_state = state, y = y, n = as.integer(n), ring = ring_tag,
     domain = iknp_key))
-  ss[[.otb_key(iknp_key, "receiver_extend_state")]] <-
-    res$receiver_extend_state
+  .otb_store(ss, .otb_key(iknp_key, "receiver_extend_state"), res$receiver_extend_state)
   if (identical(y_key, ".__group_choices"))
     ss$.group_sum_work$extension_digest <- .exact_gc_vecmul_value_digest(res$receiver_extend_state)
   if (identical(y_key, ".__ar1_choices"))
@@ -509,12 +523,12 @@ k2IknpSenderEncryptDS <- function(u_matrix = NULL, u_matrix_blob_key = NULL,
          "unchecked OT is not supported.", call. = FALSE)
   }
   kos_arg <- .otb_b64(kos_check)
-  res <- .callMpcTool("k2-iknp-sender-encrypt", list(
+  res <- .lmm_gram_call(ss, "k2-iknp-sender-encrypt", list(
     sender_state = state,
     u_matrix = .otb_b64(u_matrix),
     x = x, n = as.integer(n), ring = ring_tag, domain = iknp_key,
     kos_check = kos_arg))
-  ss[[output_key]] <- res$sender_share
+  .otb_store(ss, output_key, res$sender_share)
   if (identical(output_key, ".__group_cross"))
     .dsvert_group_sum_product(ss,res$sender_share)
   if (identical(output_key, ".__ar1_cross"))
@@ -584,11 +598,12 @@ k2IknpReceiverDecryptDS <- function(ciphertexts = NULL,
   }
   ring <- as.integer(ring)
   ring_tag <- if (ring == 127L) "ring127" else "ring63"
-  res <- .callMpcTool("k2-iknp-receiver-decrypt", list(
+  res <- .lmm_gram_call(ss, "k2-iknp-receiver-decrypt", list(
     receiver_extend_state = state,
     ciphertexts = .otb_b64(ciphertexts),
     n = as.integer(n), ring = ring_tag))
-  ss[[output_key]] <- res$receiver_share
+  .otb_store(ss, output_key, res$receiver_share)
+  .otb_forget(ss, .otb_key(iknp_key, "receiver_extend_state"))
   if (identical(output_key, ".__group_cross"))
     .dsvert_group_sum_product(ss,res$receiver_share)
   if (identical(output_key, ".__ar1_cross"))
@@ -630,12 +645,12 @@ k2OtBeaverFinalizeDS <- function(beaver_key = "k2_ot_beaver",
          call. = FALSE)
   }
   ring_tag <- if (as.integer(ring) == 127L) "ring127" else "ring63"
-  res <- .callMpcTool("k2-ot-beaver-finalize", list(
+  res <- .lmm_gram_call(ss, "k2-ot-beaver-finalize", list(
     kind = kind, n = as.integer(n), p = as.integer(p),
     ring = ring_tag, a = a, b = b,
     cross_send = cs, cross_receive = cr))
   if (target == "vecmul") {
-    ss$k2_beaver_vecmul_triple <- res$triple_blob
+    .otb_store(ss, "k2_beaver_vecmul_triple", res$triple_blob)
   } else if (target == "grad") {
     ss$k2_grad_a_fp <- res$a
     ss$k2_grad_b_fp <- res$b
@@ -647,5 +662,7 @@ k2OtBeaverFinalizeDS <- function(beaver_key = "k2_ot_beaver",
     ss$k2_ws_triples[[paste0(op, "_b")]] <- res$b
     ss$k2_ws_triples[[paste0(op, "_c")]] <- res$c
   }
+  .otb_forget(ss, c(.otb_key(beaver_key, "a"), .otb_key(beaver_key, "b"),
+    .otb_key(beaver_key, "b_expanded"), cross_send_key, cross_receive_key))
   list(stored = TRUE, target = target, beaver_key = beaver_key)
 }

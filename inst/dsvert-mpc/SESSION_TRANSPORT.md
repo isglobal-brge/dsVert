@@ -24,9 +24,13 @@ admission and aggregate authorization. A worker lost after resident state was
 used poisons that login: the caller must create a new DataSHIELD login and rerun
 the analysis. Neither inputs nor unfinished operations are replayed automatically.
 
-Migration status: the existing fitting routes still use their original share
-slots. The resident API is infrastructure, not a claim that every family has
-already migrated. Interactive exact-circuit jobs still use their existing private
+Migration status: Gaussian normal equations and independent Gram pair sessions
+retain column vectors, masked products, OT operands, private OT state and triple
+shares in the worker. Gram peer bundles use versioned binary values inside the
+encrypted envelope; R handles only their ciphertexts. Temporary products and OT
+extension state are wiped after consumption. Grouped-model sessions that reuse
+Gram columns in generic products retain their original representation, as do
+the nonlinear fitting routes. Interactive exact-circuit jobs still use private
 configuration/result spools. Their migration, generic provenance enforcement,
 and batching of complete model passes remain required before issue #28/#29 can
 be closed. The binary local codec alone does not remove all inner text encodings

@@ -35,6 +35,20 @@
   handles <- lapply(values, function(x) .dsvert_share_import(ss, x))
   .dsvert_share_request(ss, "concat", handles = unname(handles))$handle
 }
+.dsvert_share_drop <- function(ss, values) {
+  handles <- unique(unlist(values, use.names = FALSE))
+  handles <- handles[vapply(handles, .dsvert_share_handle, logical(1L))]
+  if (length(handles)) .dsvert_share_request(ss, "drop", handles = as.list(handles))
+  invisible(NULL)
+}
+.dsvert_share_seal_bundle <- function(ss, values, recipient_pk) {
+  .dsvert_share_request(ss, "seal-bundle", bundle = values,
+    recipient_pk = .base64url_to_base64(recipient_pk))$sealed
+}
+.dsvert_share_open_bundle <- function(ss, sealed, recipient_sk) {
+  .dsvert_share_request(ss, "open-bundle", sealed = .base64url_to_base64(sealed),
+    recipient_sk = recipient_sk)$bundle
+}
 .dsvert_share_close <- function(ss, storage = .session_storage()) {
   if (is.environment(storage$.runtime_worker) &&
       isTRUE(storage$.runtime_worker$resident_seen) &&

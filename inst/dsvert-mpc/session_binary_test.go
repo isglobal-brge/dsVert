@@ -68,7 +68,7 @@ func TestBinaryFrameRejectsMalformedInput(t *testing.T) {
 			t.Fatal("accepted malformed frame")
 		}
 	}
-	for _, tag := range []byte{4, 5, 6, 7, 8} {
+	for _, tag := range []byte{4, 5, 6, 7, 8, 9} {
 		v := append(append([]byte(nil), sessionBinaryMagic...), tag, 255, 255, 255, 255)
 		if _, err := decodeBinaryFrame(v); err == nil {
 			t.Fatal("accepted oversized nested length")
@@ -93,6 +93,55 @@ func TestBinaryFrameRejectsMalformedInput(t *testing.T) {
 	}
 	if decoded.(map[string]interface{})["error"] != "unsupported worker frame version" {
 		t.Fatal(decoded)
+	}
+}
+
+func TestPackedStringVectors(t *testing.T) {
+	strings := []string{"", "é", "x\ny", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}
+	frame, err := encodeBinaryFrame(strings)
+	if err != nil || frame[5] != 9 {
+		t.Fatal(frame, err)
+	}
+	got, err := decodeBinaryFrame(frame)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := make([]interface{}, len(strings))
+	for i, s := range strings {
+		want[i] = s
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatal(got)
+	}
+	var target []string
+	if err := assignBinaryValue(reflect.ValueOf(&target).Elem(), got); err != nil || !reflect.DeepEqual(target, strings) {
+		t.Fatal(target, err)
+	}
+	for n := 0; n < len(frame); n++ {
+		if _, err := decodeBinaryFrame(frame[:n]); err == nil {
+			t.Fatalf("accepted length %d", n)
+		}
+	}
+	for _, at := range []int{9, 13, len(frame) - 1} {
+		bad := append([]byte(nil), frame...)
+		bad[at] = 255
+		if _, err := decodeBinaryFrame(bad); err == nil {
+			t.Fatalf("accepted corruption at %d", at)
+		}
+	}
+	for _, list := range [][]string{{}, {""}, {string(bytes.Repeat([]byte{'x'}, 10001)), "end"}} {
+		encoded, err := encodeBinaryFrame(list)
+		if err != nil {
+			t.Fatal(err)
+		}
+		decoded, err := decodeBinaryFrame(encoded)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var result []string
+		if err := assignBinaryValue(reflect.ValueOf(&result).Elem(), decoded); err != nil || !reflect.DeepEqual(result, list) {
+			t.Fatal(result, err)
+		}
 	}
 }
 

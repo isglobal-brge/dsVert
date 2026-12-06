@@ -33,7 +33,21 @@
       return(invisible(NULL))
     }
     if (is.list(x) || length(x) != 1L || inherits(x, "AsIs") || length(shape)) {
-      if (is.numeric(x) && !anyNA(x) && all(is.finite(x))) {
+      strings <- is.character(x) && !anyNA(x)
+      if (is.list(x) && length(x) && all(vapply(x, function(y)
+          is.character(y) && length(y) == 1L && !is.na(y), logical(1L)))) {
+        x <- unlist(x, use.names = FALSE)
+        strings <- TRUE
+      }
+      # readBin's native character reader accepts at most 10,000 bytes per
+      # terminated element. Longer strings retain the general value encoding.
+      if (strings) strings <- all(nchar(enc2utf8(x), type = "bytes") < 10000L)
+      if (strings) {
+        x <- enc2utf8(as.character(x))
+        if (!all(validUTF8(x))) stop("Invalid runtime UTF8", call. = FALSE)
+        tag(9L); put_count(length(x)); put_count(sum(nchar(x, type = "bytes")) + length(x))
+        writeBin(x, con, useBytes = TRUE)
+      } else if (is.numeric(x) && !anyNA(x) && all(is.finite(x))) {
         tag(8L); put_count(length(x)); writeBin(as.double(x), con, size = 8L, endian = "little")
       } else {
         tag(6L); put_count(length(x))
@@ -128,6 +142,20 @@
       values <- vector("list", n)
       for (i in seq_len(n)) values[i] <- list(get(depth + 1L))
       return(values)
+    }
+    if (tag == 9L) {
+      n <- count(); value <- take(count())
+      ends <- which(value == as.raw(0))
+      if (length(value) < n || length(ends) != n ||
+          (n && tail(value, 1L) != as.raw(0)) || (!n && length(value)))
+        stop("Invalid runtime string vector", call. = FALSE)
+      if (any(diff(c(0L, ends)) > 10000L))
+        stop("Runtime string vector element limit", call. = FALSE)
+      values <- if (n) readBin(value, character(), n = n) else character()
+      if (length(values) != n || !all(validUTF8(values)))
+        stop("Invalid runtime UTF8 vector", call. = FALSE)
+      Encoding(values) <- "UTF-8"
+      return(as.list(values))
     }
     if (tag == 7L) {
       n <- count(6L); values <- vector("list", n); keys <- character(n)

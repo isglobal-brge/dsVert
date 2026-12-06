@@ -17,7 +17,8 @@ dsvertLMMLocalGramDS(
   share_scale = 1,
   column_scales = NULL,
   standardize = FALSE,
-  ring = "ring63"
+  ring = "ring63",
+  resident = FALSE
 )
 }
 \arguments{
@@ -46,6 +47,9 @@ dsvertLMMLocalGramDS(
 \item{standardize}{Logical. If TRUE, standardise columns to unit SD before computing the Gram block.}
 
 \item{ring}{Integer (63 or 127). MPC ring selector; controls fixed-point precision.}
+
+\item{resident}{Logical. Retain Gram shares in the persistent runtime. All
+consumers of this session must support resident handles.}
 }
 \description{
 Per-server aggregate. Computes the Laird-Ware cluster-mean-

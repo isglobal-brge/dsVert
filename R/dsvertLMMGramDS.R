@@ -1,3 +1,37 @@
+.lmm_gram_call <- function(ss, command, arguments) {
+  if (isTRUE(ss$lmm_gram_resident)) .dsvert_share_call(ss, command, arguments)
+  else .callMpcTool(command, arguments)
+}
+.lmm_gram_seal <- function(ss, values, peer_pk) {
+  if (isTRUE(ss$lmm_gram_resident))
+    return(.dsvert_share_seal_bundle(ss, values, peer_pk))
+  payload <- jsonlite::toJSON(values, auto_unbox = TRUE)
+  .callMpcTool("transport-encrypt", list(
+    data = jsonlite::base64_enc(charToRaw(as.character(payload))),
+    recipient_pk = .base64url_to_base64(peer_pk)))$sealed
+}
+.lmm_gram_open <- function(ss, blob, secret_key) {
+  if (isTRUE(ss$lmm_gram_resident))
+    return(.dsvert_share_open_bundle(ss, blob, secret_key))
+  dec <- .callMpcTool("transport-decrypt", list(
+    sealed = .base64url_to_base64(blob), recipient_sk = secret_key))
+  jsonlite::fromJSON(rawToChar(jsonlite::base64_dec(dec$data)))
+}
+.lmm_gram_drop <- function(ss, values) {
+  if (isTRUE(ss$lmm_gram_resident)) .dsvert_share_drop(ss, values)
+  invisible(NULL)
+}
+.lmm_gram_validate_vectors <- function(ss, values) {
+  if (!is.list(values) || !length(values) || is.null(names(values)) ||
+      anyNA(names(values)) || any(!nzchar(names(values))) || anyDuplicated(names(values)))
+    stop("Invalid Gram share bundle", call. = FALSE)
+  expected <- as.double(ss$lmm_gram_n) * if (ss$lmm_gram_ring == "ring127") 16 else 8
+  if (!is.finite(expected) || expected < 1 || any(vapply(values, function(x)
+      !identical(as.double(.dsvert_share_info(ss, x)$bytes), expected), logical(1L))))
+    stop("Invalid Gram share shape", call. = FALSE)
+  invisible(NULL)
+}
+
 #' @title Seed a single constant cluster for the OLS Gram fast-path
 #' @description Sets every observation to one constant cluster so the LMM Gram
 #'   driver, run with a zero variance-ratio, degenerates to the ordinary
@@ -68,6 +102,8 @@ k2SeedSingleClusterDS <- function(data_name, session_id = NULL, source_session_i
 #' @param column_scales Numeric vector. Per-column scaling factors used during standardisation.
 #' @param standardize Logical. If TRUE, standardise columns to unit SD before computing the Gram block.
 #' @param ring Integer (63 or 127). MPC ring selector; controls fixed-point precision.
+#' @param resident Logical. Retain Gram shares in the persistent runtime. All
+#'   consumers of this session must support resident handles.
 dsvertLMMLocalGramDS <- function(data_name, columns,
                                   y_var = NULL,
                                   lambda_per_cluster,
@@ -79,7 +115,7 @@ dsvertLMMLocalGramDS <- function(data_name, columns,
                                   share_scale = 1.0,
                                   column_scales = NULL,
                                   standardize = FALSE,
-                                  ring = "ring63") {
+                                  ring = "ring63", resident = FALSE) {
   if (is.null(session_id) || !nzchar(session_id))
     stop("session_id required", call. = FALSE)
   .k2_enforce_K(.S(session_id), 2L, "dsvertLMMLocalGramDS")
@@ -205,16 +241,20 @@ dsvertLMMLocalGramDS <- function(data_name, columns,
          call. = FALSE)
   }
   fp_frac <- if (ring_tag == "ring127") 50L else as.integer(frac_bits)
+  if (!is.logical(resident) || length(resident) != 1L || is.na(resident))
+    stop("resident must be TRUE or FALSE", call. = FALSE)
+  ss$lmm_gram_resident <- isTRUE(resident) && !identical(getOption("dsvert.mpc.worker", TRUE), FALSE)
   peer_shares <- list()
   share_col <- function(name, vec) {
-    fp <- .callMpcTool("k2-float-to-fp",
+    fp <- .lmm_gram_call(ss, "k2-float-to-fp",
       list(values = as.numeric(sc * vec),
            frac_bits = fp_frac,
            ring = ring_tag))$fp_data
-    split_res <- .callMpcTool("k2-split-fp-share",
+    split_res <- .lmm_gram_call(ss, "k2-split-fp-share",
       list(data_fp = fp, n = length(vec), ring = ring_tag))
     ss[[paste0("lmm_gram_col_", name)]] <- split_res$own_share
     peer_shares[[name]] <<- split_res$peer_share
+    .lmm_gram_drop(ss, fp)
   }
   for (nm in col_order) share_col(nm, tx[[nm]])
   if (!is.null(y_tx)) share_col(y_key, y_tx)
@@ -232,11 +272,8 @@ dsvertLMMLocalGramDS <- function(data_name, columns,
   }
   ss$lmm_gram_share_scale <- sc
 
-  payload_json <- jsonlite::toJSON(peer_shares, auto_unbox = TRUE)
-  payload_b64  <- jsonlite::base64_enc(charToRaw(as.character(payload_json)))
-  sealed <- .callMpcTool("transport-encrypt",
-    list(data = payload_b64,
-         recipient_pk = .base64url_to_base64(peer_pk)))
+  sealed <- .lmm_gram_seal(ss, peer_shares, peer_pk)
+  .lmm_gram_drop(ss, peer_shares)
 
   # Store n and a list of local column keys for R1/R2 helpers.
   ss$lmm_gram_n <- as.integer(n)
@@ -250,7 +287,7 @@ dsvertLMMLocalGramDS <- function(data_name, columns,
        column_names = col_order,
        y_key       = y_key,
        l2_scales   = as.list(l2_scales[col_order]),
-       peer_blob   = base64_to_base64url(sealed$sealed))
+       peer_blob   = base64_to_base64url(sealed))
 }
 
 #' @title LMM closed-form GLS: receive peer's column shares
@@ -271,9 +308,10 @@ dsvertLMMReceiveGramSharesDS <- function(session_id = NULL) {
          call. = FALSE)
   tsk <- .key_get("transport_sk", ss)
   if (is.null(tsk)) stop("transport_sk missing", call. = FALSE)
-  dec <- .callMpcTool("transport-decrypt",
-    list(sealed = .base64url_to_base64(blob), recipient_sk = tsk))
-  payload <- jsonlite::fromJSON(rawToChar(jsonlite::base64_dec(dec$data)))
+  payload <- .lmm_gram_open(ss, blob, tsk)
+  .lmm_gram_validate_vectors(ss, payload)
+  if (any(names(payload) %in% c(ss$lmm_gram_local_cols, ss$lmm_gram_y_key)))
+    stop("Gram peer columns conflict with local columns", call. = FALSE)
   stored <- character(0)
   for (nm in names(payload)) {
     ss[[paste0("lmm_gram_col_", nm)]] <- payload[[nm]]
@@ -318,17 +356,21 @@ dsvertLMMGramR1DS <- function(peer_pk, x_col, y_col,
   ring_tag <- if (!is.null(ring) && nzchar(ring)) ring else
                 if (!is.null(ss$lmm_gram_ring)) ss$lmm_gram_ring else "ring63"
   fb <- if (ring_tag == "ring127") 50L else as.integer(frac_bits)
-  r1 <- .callMpcTool("k2-beaver-vecmul-round1", list(
+  if (!identical(ring_tag, ss$lmm_gram_ring) || !identical(fb, ss$lmm_gram_frac_bits))
+    stop("Gram arithmetic differs from the prepared columns", call. = FALSE)
+  if (!is.null(ss$lmm_gram_pending)) stop("A Gram product is already pending", call. = FALSE)
+  triple <- ss$k2_beaver_vecmul_triple
+  if (isTRUE(ss$lmm_gram_resident)) triple <- .dsvert_share_import(ss, triple)
+  r1 <- .lmm_gram_call(ss, "k2-beaver-vecmul-round1", list(
     x_fp = ss[[x_key]], y_fp = ss[[y_key]],
-    triple_blob = ss$k2_beaver_vecmul_triple,
+    triple_blob = triple,
     n = n, frac_bits = fb, ring = ring_tag))
-  payload <- jsonlite::toJSON(list(d_fp = r1$d_fp, e_fp = r1$e_fp),
-                              auto_unbox = TRUE)
-  payload_b64 <- jsonlite::base64_enc(charToRaw(as.character(payload)))
-  sealed <- .callMpcTool("transport-encrypt",
-    list(data = payload_b64,
-         recipient_pk = .base64url_to_base64(peer_pk)))
-  list(peer_blob = base64_to_base64url(sealed$sealed))
+  masked <- list(d_fp = r1$d_fp, e_fp = r1$e_fp)
+  sealed <- .lmm_gram_seal(ss, masked, peer_pk)
+  .lmm_gram_drop(ss, masked)
+  ss$lmm_gram_pending <- list(x_col = x_col, y_col = y_col, triple = triple,
+    x = ss[[x_key]], y = ss[[y_key]], n = n, ring = ring_tag, frac_bits = fb)
+  list(peer_blob = base64_to_base64url(sealed))
 }
 
 #' LMM Gram R2: close peer-Beaver-share round on a single (x_col, y_col)
@@ -353,28 +395,41 @@ dsvertLMMGramR2DS <- function(is_party0, x_col, y_col,
   .k2_enforce_K(ss, 2L, "dsvertLMMGramR2DS")
   x_key <- paste0("lmm_gram_col_", x_col)
   y_key <- paste0("lmm_gram_col_", y_col)
+  pending <- ss$lmm_gram_pending
+  if (is.null(pending) || !identical(pending$x_col, x_col) || !identical(pending$y_col, y_col))
+    stop("Gram product does not match the pending round", call. = FALSE)
+  ring_tag <- if (!is.null(ring) && nzchar(ring)) ring else ss$lmm_gram_ring
+  fb <- if (ring_tag == "ring127") 50L else as.integer(frac_bits)
+  if (!identical(pending$x, ss[[x_key]]) || !identical(pending$y, ss[[y_key]]) ||
+      !identical(pending$n, as.integer(ss$lmm_gram_n)) ||
+      !identical(pending$ring, ring_tag) || !identical(pending$frac_bits, fb))
+    stop("Gram inputs changed between rounds", call. = FALSE)
   blob <- .blob_consume("k2_beaver_vecmul_peer_masked", ss)
   if (is.null(blob))
     stop("peer masked blob missing; client must relay after R1",
          call. = FALSE)
   tsk <- .key_get("transport_sk", ss)
-  dec <- .callMpcTool("transport-decrypt",
-    list(sealed = .base64url_to_base64(blob), recipient_sk = tsk))
-  payload <- jsonlite::fromJSON(rawToChar(jsonlite::base64_dec(dec$data)))
+  payload <- .lmm_gram_open(ss, blob, tsk)
+  if (!identical(sort(names(payload)), c("d_fp", "e_fp")))
+    stop("Invalid Gram masked bundle", call. = FALSE)
+  .lmm_gram_validate_vectors(ss, payload)
   n <- as.integer(ss$lmm_gram_n)
-  ring_tag <- if (!is.null(ring) && nzchar(ring)) ring else
-                if (!is.null(ss$lmm_gram_ring)) ss$lmm_gram_ring else "ring63"
-  fb <- if (ring_tag == "ring127") 50L else as.integer(frac_bits)
-  res <- .callMpcTool("k2-beaver-vecmul-round2", list(
+  res <- .lmm_gram_call(ss, "k2-beaver-vecmul-round2", list(
     x_fp = ss[[x_key]], y_fp = ss[[y_key]],
-    triple_blob = ss$k2_beaver_vecmul_triple,
+    triple_blob = pending$triple,
     peer_d_fp = payload$d_fp, peer_e_fp = payload$e_fp,
     is_party0 = isTRUE(is_party0),
     n = n, frac_bits = fb, ring = ring_tag))
-  .dsvert_guard_share_aggregate(res$z_fp, ring_tag)
+  if (isTRUE(ss$lmm_gram_resident)) {
+    .lmm_gram_validate_vectors(ss, list(z_fp = res$z_fp))
+    .dsvert_guard_min_agg_count(n, "Gram product sum")
+  } else .dsvert_guard_share_aggregate(res$z_fp, ring_tag)
   # Reduce to scalar: sum the element-wise product share.
-  sc <- .callMpcTool("k2-fp-sum",
+  sc <- .lmm_gram_call(ss, "k2-fp-sum",
                       list(fp_data = res$z_fp, ring = ring_tag))
+  .lmm_gram_drop(ss, c(payload, list(res$z_fp, pending$triple)))
+  if (identical(ss$k2_beaver_vecmul_triple, pending$triple)) ss$k2_beaver_vecmul_triple <- NULL
+  ss$lmm_gram_pending <- NULL
   list(scalar_share = sc$sum_fp,
        x_col = x_col, y_col = y_col)
 }

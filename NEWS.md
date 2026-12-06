@@ -4,6 +4,9 @@
   including packed double and UTF8 string arrays and malformed-frame checks.
 - Add internal analysis-bound resident share handles, with explicit wiping and
   refusal after worker loss. Existing family share slots still need migration.
+- Keep Gaussian Gram vectors, masked products and OT preprocessing state in
+  the worker when the client requests the resident route; transfer Gram bundles
+  as encrypted binary frames and wipe temporary handles after consumption.
 - Preserve the complete typed transport manifest when a designated pair starts
   exact arithmetic inside a larger federation; bind that manifest into the pair
   context and reject changed keys or pair membership.

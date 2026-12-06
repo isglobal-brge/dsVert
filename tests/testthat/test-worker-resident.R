@@ -72,3 +72,54 @@ test_that("sealed resident transfers preserve bytes and isolate analysis cleanup
     keys$secret_key, text = TRUE), "Runtime command failed")
   expect_true(storage$.runtime_failed)
 })
+
+test_that("binary bundles transfer named vectors without exporting their shares", {
+  storage <- new.env(parent = emptyenv())
+  testthat::local_mocked_bindings(.session_storage = function() storage)
+  withr::local_options(list(dsvert.mpc.worker = TRUE))
+  on.exit(.dsvert_mpc_worker_stop(storage), add = TRUE)
+  sender <- new.env(parent = emptyenv()); sender$.session_id <- "gram-sender"
+  receiver <- new.env(parent = emptyenv()); receiver$.session_id <- "gram-receiver"
+  keys <- .callMpcTool("transport-keygen", list())
+  input <- list(x = .dsvert_share_import(sender, jsonlite::base64_enc(as.raw(0:255))),
+    y = .dsvert_share_import(sender, jsonlite::base64_enc(as.raw(255:0))))
+  expected <- lapply(input, function(x) .dsvert_share_info(sender, x))
+  sealed <- .dsvert_share_seal_bundle(sender, input, keys$public_key)
+  output <- .dsvert_share_open_bundle(receiver, sealed, keys$secret_key)
+  expect_identical(names(output), names(input))
+  expect_true(all(vapply(output, .dsvert_share_handle, logical(1L))))
+  expect_identical(lapply(output, function(x) .dsvert_share_info(receiver, x)), expected)
+  expect_silent(.dsvert_share_drop(sender, input))
+  receiver$lmm_gram_resident <- TRUE
+  receiver$lmm_gram_ring <- "ring127"; receiver$lmm_gram_n <- 16L
+  expect_silent(.lmm_gram_validate_vectors(receiver, output))
+  receiver$lmm_gram_n <- 15L
+  expect_error(.lmm_gram_validate_vectors(receiver, output), "share shape")
+  # Erasing one analysis's temporary inputs leaves its peer's copy intact.
+  expect_identical(lapply(output, function(x) .dsvert_share_info(receiver, x)), expected)
+})
+
+test_that("Gram closure rejects inputs or arithmetic changed after its first round", {
+  ss <- new.env(parent = emptyenv())
+  ss$peer_transport_pks <- list(peer = "pinned")
+  ss$lmm_gram_col_x <- "original-x"; ss$lmm_gram_col_y <- "original-y"
+  ss$lmm_gram_n <- 24L; ss$lmm_gram_ring <- "ring63"
+  ss$lmm_gram_pending <- list(x_col = "x", y_col = "y", x = "original-x",
+    y = "original-y", n = 24L, ring = "ring63", frac_bits = 20L)
+  consumed <- FALSE
+  testthat::local_mocked_bindings(.S = function(...) ss,
+    .blob_consume = function(...) { consumed <<- TRUE; NULL })
+  close <- function(...) dsvertLMMGramR2DS(TRUE, "x", "y", session_id = "test", ...)
+  ss$lmm_gram_col_x <- "replacement"
+  expect_error(close(), "inputs changed")
+  expect_false(consumed)
+  ss$lmm_gram_col_x <- "original-x"; ss$lmm_gram_n <- 23L
+  expect_error(close(), "inputs changed")
+  expect_false(consumed)
+  ss$lmm_gram_n <- 24L
+  expect_error(close(ring = "ring127"), "inputs changed")
+  expect_error(close(frac_bits = 19L), "inputs changed")
+  expect_false(consumed)
+  expect_error(close(), "peer masked blob missing")
+  expect_true(consumed)
+})

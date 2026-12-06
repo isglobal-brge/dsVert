@@ -85,6 +85,8 @@ test_that('pair arithmetic preserves and authenticates an existing federation', 
       expect_null(s$.typed_blob_parent_binding_digest)
       expect_identical(s$peer_transport_pks, f$keys[setdiff(names(f$keys), own)])
       expect_identical(names(.exact_gc_pair_transport(s)), setdiff(pair, own))
+      expect_identical(.exact_gc_vecmul_party_context(s),
+        list(self_name = own, peer_name = setdiff(pair, own)))
       expect_true(.pinned_pair_bind(f, own, pair, s)$bound)
       s
     })

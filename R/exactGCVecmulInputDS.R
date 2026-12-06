@@ -350,7 +350,7 @@ exactGCVecmulClaimInputsDS <- function(manifest_handle, batch_operation_id, sess
 
 .exact_gc_vecmul_party_context <- function(ss) {
     self_name <- ss$.exact_gc_self_name
-    peer_names <- names(ss$peer_transport_pks)
+    peer_names <- names(.exact_gc_pair_transport(ss))
     if (!isTRUE(ss$.exact_gc_transport_initialized) || is.null(ss$.exact_gc_peer_binding_digest) || !is.character(self_name) ||
         length(self_name) != 1L || length(peer_names) != 1L || is.null(ss$.exact_gc_peer_identity_pks[[peer_names[[1L]]]])) {
         stop("Exact-gc vecmul requires one initialized pinned peer.", call. = FALSE)

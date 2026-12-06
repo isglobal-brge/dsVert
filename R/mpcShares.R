@@ -8,6 +8,8 @@
   .callMpcTool("session-share", c(list(scope = ss$.session_id, action = action), list(...)))
 }
 .dsvert_share_call <- function(ss, command, input_data) {
+  # Empty command arguments are an object, not a binary array (e.g. OT setup).
+  if (is.list(input_data) && !length(input_data)) names(input_data) <- character()
   .dsvert_share_request(ss, "call", command = command, arguments = input_data)
 }
 .dsvert_share_import <- function(ss, value) {

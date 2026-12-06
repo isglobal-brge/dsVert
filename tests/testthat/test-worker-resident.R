@@ -4,6 +4,10 @@ test_that("resident worker handles keep arithmetic private and bind the analysis
   withr::local_options(list(dsvert.mpc.worker = TRUE))
   on.exit(.dsvert_mpc_worker_stop(storage), add = TRUE)
   ss <- new.env(parent = emptyenv()); ss$.session_id <- "resident-test-A"
+  setup <- .dsvert_share_call(ss, "k2-iknp-base-receiver-setup", list())
+  expect_match(setup$receiver_state, "^dsvh1_")
+  expect_gt(.dsvert_share_info(ss, setup$receiver_state)$bytes, 0L)
+  expect_false(.dsvert_share_handle(setup$public_setup))
   input <- list(values = c(-.25, .5, 1.125), ring = "ring127", frac_bits = 50L)
   fp <- .dsvert_share_call(ss, "k2-float-to-fp", input)$fp_data
   expect_match(fp, "^dsvh1_[0-9a-f]{64}_[0-9a-f]{64}$")

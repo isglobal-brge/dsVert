@@ -1,7 +1,10 @@
 The persistent local channel accepts DSVB version 1 frames with a four-byte
 big-endian outer length and a 256 MiB ceiling. Its value tags distinguish null,
 booleans, IEEE754 doubles, UTF8 strings, canonical base64 byte strings, arrays,
-objects and packed double vectors. Every nested length is checked before use;
+objects, packed double vectors and packed UTF8 string vectors. String vectors
+carry an element count, byte count and NUL-terminated strings shorter than
+10,000 bytes; longer or mixed values use the general array encoding. Every
+nested length is checked before use;
 duplicate object keys, trailing bytes, unsupported versions and nonfinite numbers
 are refused. Existing CLI JSON requests remain available for administrator tools.
 

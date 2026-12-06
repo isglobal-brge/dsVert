@@ -101,6 +101,32 @@ func binaryDecodeValue(r *bytes.Reader, depth int) (interface{}, error) {
 			}
 		}
 		return values, nil
+	case 9:
+		n, err := binaryCount(r, 1)
+		if err != nil {
+			return nil, err
+		}
+		size, err := binaryCount(r, 1)
+		if err != nil {
+			return nil, err
+		}
+		data := make([]byte, size)
+		if _, err := io.ReadFull(r, data); err != nil {
+			return nil, err
+		}
+		if bytes.Count(data, []byte{0}) != n || (size > 0 && data[size-1] != 0) || (n == 0 && size != 0) || !utf8.Valid(data) {
+			return nil, fmt.Errorf("invalid binary string vector")
+		}
+		values := make([]interface{}, n)
+		for i := range values {
+			end := bytes.IndexByte(data, 0)
+			if end >= 10000 {
+				return nil, fmt.Errorf("binary string vector element limit")
+			}
+			values[i] = string(data[:end])
+			data = data[end+1:]
+		}
+		return values, nil
 	case 7:
 		n, err := binaryCount(r, 6)
 		if err != nil {
@@ -225,7 +251,56 @@ func binaryEncodeValue(w *bytes.Buffer, value reflect.Value, depth int) error {
 			return nil
 		}
 		if value.Type().Elem().Kind() == reflect.Uint8 {
-			return binaryEncodeValue(w, reflect.ValueOf(base64.StdEncoding.EncodeToString(value.Bytes())), depth+1)
+			w.WriteByte(5)
+			if err := binaryWriteLength(w, value.Len()); err != nil {
+				return err
+			}
+			if value.Kind() == reflect.Slice {
+				w.Write(value.Bytes())
+			} else {
+				for i := 0; i < value.Len(); i++ {
+					w.WriteByte(byte(value.Index(i).Uint()))
+				}
+			}
+			return nil
+		}
+		// PSI emits large string lists. Pack their UTF8 bytes with NUL
+		// terminators so R can read/write the entire vector in native code.
+		stringsOnly := value.Type().Elem().Kind() == reflect.String || value.Len() > 0
+		var packed bytes.Buffer
+		for i := 0; stringsOnly && i < value.Len(); i++ {
+			item := value.Index(i)
+			if item.Kind() == reflect.Interface && !item.IsNil() {
+				item = item.Elem()
+			}
+			if item.Kind() != reflect.String {
+				stringsOnly = false
+				break
+			}
+			s := item.String()
+			if !utf8.ValidString(s) {
+				return fmt.Errorf("invalid binary UTF8")
+			}
+			if len(s) >= 10000 || strings.IndexByte(s, 0) >= 0 {
+				stringsOnly = false
+				break
+			}
+			if len(s)+1 > sessionFrameLimit-packed.Len() {
+				return fmt.Errorf("binary string vector limit")
+			}
+			packed.WriteString(s)
+			packed.WriteByte(0)
+		}
+		if stringsOnly {
+			w.WriteByte(9)
+			if err := binaryWriteLength(w, value.Len()); err != nil {
+				return err
+			}
+			if err := binaryWriteLength(w, packed.Len()); err != nil {
+				return err
+			}
+			w.Write(packed.Bytes())
+			return nil
 		}
 		w.WriteByte(6)
 		if err := binaryWriteLength(w, value.Len()); err != nil {

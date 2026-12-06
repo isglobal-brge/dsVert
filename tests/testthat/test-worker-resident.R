@@ -45,3 +45,30 @@ test_that("closing a resident analysis invalidates its handles", {
   expect_true(.dsvert_share_request(ss, "close")$closed)
   expect_error(.dsvert_share_info(ss, fp), "Runtime command failed")
 })
+
+test_that("sealed resident transfers preserve bytes and isolate analysis cleanup", {
+  storage <- new.env(parent = emptyenv())
+  testthat::local_mocked_bindings(.session_storage = function() storage)
+  withr::local_options(list(dsvert.mpc.worker = TRUE))
+  on.exit(.dsvert_mpc_worker_stop(storage), add = TRUE)
+  sender <- new.env(parent = emptyenv()); sender$.session_id <- "resident-sender"
+  receiver <- new.env(parent = emptyenv()); receiver$.session_id <- "resident-receiver"
+  keys <- .callMpcTool("transport-keygen", list())
+  values <- as.raw(0:255)
+  input <- .dsvert_share_import(sender, jsonlite::base64_enc(values))
+  expected <- .dsvert_share_info(sender, input)
+  for (legacy_text in c(FALSE, TRUE)) {
+    sealed <- .dsvert_share_seal(sender, input, keys$public_key, text = legacy_text)
+    opened <- .dsvert_share_open(receiver, sealed, keys$secret_key, text = legacy_text)
+    expect_match(opened, "^dsvh1_")
+    expect_identical(.dsvert_share_info(receiver, opened), expected)
+  }
+  expect_true(.dsvert_share_request(sender, "close")$closed)
+  expect_identical(.dsvert_share_info(receiver, opened), expected)
+  # Authentication rejects altered ciphertext without exposing decrypted bytes.
+  damaged <- jsonlite::base64_dec(sealed)
+  damaged[[length(damaged)]] <- as.raw(bitwXor(as.integer(tail(damaged, 1L)), 1L))
+  expect_error(.dsvert_share_open(receiver, jsonlite::base64_enc(damaged),
+    keys$secret_key, text = TRUE), "Runtime command failed")
+  expect_true(storage$.runtime_failed)
+})

@@ -21,7 +21,6 @@ import (
 	crand "crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
-	"encoding/json"
 	"fmt"
 	"io"
 
@@ -217,7 +216,7 @@ func handleTransportEncrypt() {
 	}
 
 	var input TransportEncryptInput
-	if err := json.Unmarshal(inputBytes, &input); err != nil {
+	if err := unmarshalCommand(inputBytes, &input); err != nil {
 		outputError(fmt.Sprintf("Failed to parse input: %v", err))
 		return
 	}
@@ -264,7 +263,7 @@ func handleTransportDecrypt() {
 	}
 
 	var input TransportDecryptInput
-	if err := json.Unmarshal(inputBytes, &input); err != nil {
+	if err := unmarshalCommand(inputBytes, &input); err != nil {
 		outputError(fmt.Sprintf("Failed to parse input: %v", err))
 		return
 	}

@@ -113,30 +113,59 @@ func executeSessionRequest(frame []byte) (response []byte, failed bool) {
 	var output bytes.Buffer
 	oldInput, oldOutput := commandInput, commandOutput
 	oldSession := commandSessionActive
+	oldBinary := commandBinaryOutput
+	oldBinaryInput := commandBinaryInput
+	var binaryInput interface{}
+	binaryRequest := bytes.HasPrefix(frame, []byte("DSVB"))
 	defer func() {
 		commandInput, commandOutput = oldInput, oldOutput
 		commandSessionActive = oldSession
+		commandBinaryOutput = oldBinary
+		commandBinaryInput = oldBinaryInput
 		if failure := recover(); failure != nil {
-			response, _ = json.Marshal(ErrorOutput{Error: commandFailureMessage(failure)})
+			if binaryRequest {
+				response, _ = encodeBinaryFrame(ErrorOutput{Error: commandFailureMessage(failure)})
+			} else {
+				response, _ = json.Marshal(ErrorOutput{Error: commandFailureMessage(failure)})
+			}
 			failed = true
 		}
 		clear(output.Bytes())
 	}()
 	var request sessionRequest
-	decoder := json.NewDecoder(bytes.NewReader(frame))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&request); err != nil {
-		mpcFatalError("invalid worker request")
-	}
-	var trailing interface{}
-	if decoder.Decode(&trailing) != io.EOF {
-		mpcFatalError("trailing worker request")
+	if binaryRequest {
+		decoded, err := decodeBinaryFrame(frame)
+		if err != nil {
+			mpcFatalError(err.Error())
+		}
+		fields, ok := decoded.(map[string]interface{})
+		if !ok || len(fields) != 2 {
+			mpcFatalError("invalid binary worker request")
+		}
+		request.Command, ok = fields["command"].(string)
+		data, exists := fields["data"]
+		if !ok || !exists {
+			mpcFatalError("invalid binary worker request")
+		}
+		binaryInput = data
+	} else {
+		decoder := json.NewDecoder(bytes.NewReader(frame))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&request); err != nil {
+			mpcFatalError("invalid worker request")
+		}
+		var trailing interface{}
+		if decoder.Decode(&trailing) != io.EOF {
+			mpcFatalError("trailing worker request")
+		}
 	}
 	if request.Command == "session-worker" || request.Command == "exact-gc-worker" {
 		mpcFatalError("command unavailable on session channel")
 	}
 	commandInput, commandOutput = bytes.NewReader(request.Data), &output
 	commandSessionActive = true
+	commandBinaryOutput = binaryRequest
+	commandBinaryInput = binaryInput
 	dispatchCommand(request.Command)
 	if output.Len() == 0 {
 		mpcFatalError("missing worker response")
@@ -183,6 +212,11 @@ func serveSessionWorker() error {
 	}
 	clear(secret)
 	clear(offered)
+	sessionShares, err = newResidentShareStore()
+	if err != nil {
+		return err
+	}
+	defer func() { sessionShares.close(""); sessionShares = nil }()
 	reader := bufio.NewReaderSize(conn, 64<<10)
 	for {
 		if err = conn.SetDeadline(time.Now().Add(sessionIdleTimeout)); err != nil {

@@ -1,0 +1,33 @@
+The persistent local channel accepts DSVB version 1 frames with a four-byte
+big-endian outer length and a 256 MiB ceiling. Its value tags distinguish null,
+booleans, IEEE754 doubles, UTF8 strings, canonical base64 byte strings, arrays,
+objects and packed double vectors. Every nested length is checked before use;
+duplicate object keys, trailing bytes, unsupported versions and nonfinite numbers
+are refused. Existing CLI JSON requests remain available for administrator tools.
+
+The authenticated loopback channel owns a resident store of immutable byte
+buffers. Each handle contains an independent random nonce and an HMAC bound to
+the analysis scope and worker secret. Cross-analysis, modified, closed and
+previous-worker handles are refused. Per-analysis close overwrites its buffers;
+channel closure wipes the entire store. The store is bounded to 512 MiB and never
+writes its buffers to disk. Process termination destroys its address space; it
+cannot promise erasure of operating-system crash dumps or swap.
+
+The internal session-share command supports conversion, local fixed-point
+arithmetic, inspection of byte length/digest, slices, concatenation and transport
+sealing/opening. No registered DataSHIELD method exposes arbitrary dispatch or
+direct resident byte retrieval. Custodian R methods remain responsible for
+admission and aggregate authorization. A worker lost after resident state was
+used poisons that login: the caller must create a new DataSHIELD login and rerun
+the analysis. Neither inputs nor unfinished operations are replayed automatically.
+
+Migration status: the existing fitting routes still use their original share
+slots. The resident API is infrastructure, not a claim that every family has
+already migrated. Interactive exact-circuit jobs still use their existing private
+configuration/result spools. Their migration, generic provenance enforcement,
+and batching of complete model passes remain required before issue #28/#29 can
+be closed. The binary local codec alone does not remove all inner text encodings
+from peer payloads; issue #30's end-to-end acceptance remains broader.
+
+Arithmetic and peer cryptography are unchanged. No cross-product replacement,
+lattice encryption, new party, or new trust assumption is introduced.

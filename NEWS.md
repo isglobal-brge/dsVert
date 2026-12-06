@@ -1,5 +1,9 @@
 # dsVert 1.4.2.9002 (development; migration in progress)
 
+- Use a versioned binary value codec on the local persistent runtime channel,
+  including packed double input arrays and malformed-frame checks.
+- Add internal analysis-bound resident share handles, with explicit wiping and
+  refusal after worker loss. Existing family share slots still need migration.
 - Use dsBase disclosure settings for aggregate releases: `nfilter.tab`,
   `nfilter.glm`, `nfilter.subset` and their `default.nfilter.*` fallbacks.
 - The former statistical-protection options no longer exist. Historical

@@ -9,8 +9,6 @@
 package main
 
 import (
-	"encoding/json"
-	"fmt"
 	"os"
 )
 
@@ -19,17 +17,11 @@ type ErrorOutput struct {
 }
 
 func outputError(msg string) {
-	j, _ := json.Marshal(ErrorOutput{Error: msg})
-	fmt.Fprintln(commandOutput, string(j))
+	writeCommandOutput(ErrorOutput{Error: msg})
 }
 
 func output(v interface{}) {
-	j, err := json.Marshal(v)
-	if err != nil {
-		outputError("JSON marshal error: " + err.Error())
-		commandExit()
-	}
-	fmt.Fprintln(commandOutput, string(j))
+	writeCommandOutput(v)
 }
 
 func main() {
@@ -53,6 +45,8 @@ func main() {
 
 func dispatchCommand(cmd string) {
 	switch cmd {
+	case "session-share":
+		handleSessionShare()
 	// Transport encryption (X25519 + AES-256-GCM)
 	case "transport-keygen":
 		handleTransportKeygen()

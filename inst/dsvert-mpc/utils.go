@@ -6,8 +6,6 @@ package main
 import (
 	"encoding/base64"
 	"encoding/binary"
-	"encoding/json"
-	"fmt"
 	"io"
 )
 
@@ -36,18 +34,15 @@ func mpcReadInput(v interface{}) {
 	if err != nil {
 		mpcFatalError("read stdin: " + err.Error())
 	}
-	if err := json.Unmarshal(data, v); err != nil {
+	defer clear(data)
+	if err := unmarshalCommand(data, v); err != nil {
 		mpcFatalError("parse input: " + err.Error())
 	}
 }
 
 // mpcWriteOutput writes a struct as JSON to stdout.
 func mpcWriteOutput(v interface{}) {
-	j, err := json.Marshal(v)
-	if err != nil {
-		mpcFatalError("marshal output: " + err.Error())
-	}
-	fmt.Fprintln(commandOutput, string(j))
+	writeCommandOutput(v)
 }
 
 func mpcFatalError(message string) { panic(commandFailure{message}) }
@@ -77,6 +72,5 @@ func readInputBytes() ([]byte, error) {
 
 // outputJSON writes a JSON object to stdout (PSI/transport compatibility).
 func outputJSON(v interface{}) {
-	j, _ := json.Marshal(v)
-	fmt.Fprintln(commandOutput, string(j))
+	writeCommandOutput(v)
 }

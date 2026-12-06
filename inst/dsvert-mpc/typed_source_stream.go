@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
-	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -111,7 +110,7 @@ func handleTypedSourceStreamProbe() {
 		return
 	}
 	var input typedSourceStreamInput
-	if err := json.Unmarshal(inputBytes, &input); err != nil {
+	if err := unmarshalCommand(inputBytes, &input); err != nil {
 		outputError("Failed to parse typed-source input")
 		return
 	}

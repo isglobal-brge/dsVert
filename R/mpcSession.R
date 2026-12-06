@@ -548,6 +548,7 @@ NULL
     storage <- .session_storage()
     s <- storage[[session_id]]
     if (!is.null(s)) {
+      .dsvert_share_close(s, storage)
       tryCatch(.psi_padded_state_delete(s$.psi_padded_state),
                error = function(e) NULL)
       tryCatch(.exact_gc_abort_all(s), error = function(e) NULL)
@@ -580,6 +581,7 @@ NULL
       expired <- length(activity) != 1L || is.na(activity) ||
         !is.finite(activity) || now - activity > .SESSION_TTL_SECONDS
       if (isTRUE(expired)) {
+        .dsvert_share_close(s, storage)
         tryCatch(.psi_padded_state_delete(s$.psi_padded_state),
                  error = function(e) NULL)
         tryCatch(.exact_gc_abort_all(s), error = function(e) NULL)

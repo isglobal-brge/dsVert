@@ -52,15 +52,26 @@
 
 .dsvert_mpc_worker_call <- function(binary, command, input_data, simplify_output) {
   owner <- .session_storage()
+  if (isTRUE(owner$.runtime_failed))
+    stop("Runtime share state was lost; create a fresh DataSHIELD login and restart the analysis", call. = FALSE)
   worker <- owner$.runtime_worker
   identity <- .dsvert_mpc_binary_identity(binary)
   if (!is.environment(worker) || !isTRUE(worker$process$is_alive()) ||
       !identical(worker$binary, identity)) {
+    if (is.environment(worker) && isTRUE(worker$resident_seen)) {
+      owner$.runtime_failed <- TRUE
+      .dsvert_mpc_worker_stop(owner)
+      stop("Runtime share state was lost; create a fresh DataSHIELD login and restart the analysis", call. = FALSE)
+    }
     worker <- .dsvert_mpc_worker_start(owner, binary)
   }
+  if (identical(command, "session-share")) worker$resident_seen <- TRUE
   success <- FALSE
-  on.exit(if (!success) .dsvert_mpc_worker_stop(owner), add = TRUE)
-  request <- charToRaw(.dsvert_mpc_encode_json(list(command = command, data = input_data)))
+  on.exit(if (!success) {
+    if (isTRUE(worker$resident_seen)) owner$.runtime_failed <- TRUE
+    .dsvert_mpc_worker_stop(owner)
+  }, add = TRUE)
+  request <- .dsvert_binary_encode(list(command = command, data = input_data))
   if (!length(request) || length(request) > 256 * 1024^2) {
     stop("Runtime request exceeds the frame limit", call. = FALSE)
   }
@@ -72,7 +83,7 @@
   }
   response <- readBin(worker$connection, raw(), n = count)
   if (length(response) != count) stop("Runtime response was truncated", call. = FALSE)
-  value <- jsonlite::fromJSON(rawToChar(response), simplifyVector = simplify_output)
+  value <- .dsvert_binary_decode(response, simplify = simplify_output)
   request[] <- as.raw(0L); response[] <- as.raw(0L)
   if (!is.list(value) || !is.null(value$error)) {
     # This planner error depends only on the supplied public numeric bounds.

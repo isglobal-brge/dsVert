@@ -3,7 +3,6 @@
 package main
 
 import (
-	"encoding/json"
 	"fmt"
 )
 
@@ -15,7 +14,7 @@ func handlePSIMask() {
 	}
 
 	var input PSIMaskInput
-	if err := json.Unmarshal(inputBytes, &input); err != nil {
+	if err := unmarshalCommand(inputBytes, &input); err != nil {
 		outputError(fmt.Sprintf("Failed to parse input: %v", err))
 		commandExit()
 	}
@@ -37,7 +36,7 @@ func handlePSIDoubleMask() {
 	}
 
 	var input PSIDoubleMaskInput
-	if err := json.Unmarshal(inputBytes, &input); err != nil {
+	if err := unmarshalCommand(inputBytes, &input); err != nil {
 		outputError(fmt.Sprintf("Failed to parse input: %v", err))
 		commandExit()
 	}
@@ -59,7 +58,7 @@ func handlePSIMatch() {
 	}
 
 	var input PSIMatchInput
-	if err := json.Unmarshal(inputBytes, &input); err != nil {
+	if err := unmarshalCommand(inputBytes, &input); err != nil {
 		outputError(fmt.Sprintf("Failed to parse input: %v", err))
 		commandExit()
 	}

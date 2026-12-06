@@ -21,7 +21,6 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/binary"
-	"encoding/json"
 	"fmt"
 	"math/big"
 	"sort"
@@ -544,7 +543,7 @@ func handlePSIPackPoints() {
 	}
 
 	var input PSIPackInput
-	if err := json.Unmarshal(inputBytes, &input); err != nil {
+	if err := unmarshalCommand(inputBytes, &input); err != nil {
 		outputError(fmt.Sprintf("Failed to parse input: %v", err))
 		return
 	}
@@ -568,7 +567,7 @@ func handlePSIUnpackPoints() {
 	}
 
 	var input PSIUnpackInput
-	if err := json.Unmarshal(inputBytes, &input); err != nil {
+	if err := unmarshalCommand(inputBytes, &input); err != nil {
 		outputError(fmt.Sprintf("Failed to parse input: %v", err))
 		return
 	}

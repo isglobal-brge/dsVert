@@ -4,6 +4,9 @@
   including packed double input arrays and malformed-frame checks.
 - Add internal analysis-bound resident share handles, with explicit wiping and
   refusal after worker loss. Existing family share slots still need migration.
+- Preserve the complete typed transport manifest when a designated pair starts
+  exact arithmetic inside a larger federation; bind that manifest into the pair
+  context and reject changed keys or pair membership.
 - Use dsBase disclosure settings for aggregate releases: `nfilter.tab`,
   `nfilter.glm`, `nfilter.subset` and their `default.nfilter.*` fallbacks.
 - The former statistical-protection options no longer exist. Historical

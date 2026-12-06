@@ -357,12 +357,57 @@
     list(peer_transport = peer_transport, identity_pks = normalized_identity[expected_names], transport_pks = normalized_transport[expected_names])
 }
 
-.exact_gc_designated_binding_digest <- function(session_id, policy_context, verified) {
+.exact_gc_federation_manifest <- function(ss) {
+    self <- ss$.typed_blob_self_name
+    identities <- ss$.typed_blob_peer_identity_pks
+    transports <- ss$peer_transport_pks
+    if (!is.character(self) || length(self) != 1L || is.na(self) ||
+        !identical(self, .dsvert_require_configured_local_peer_name()) ||
+        !is.list(identities) || !length(identities) || is.null(names(identities)) ||
+        anyNA(names(identities)) || anyDuplicated(names(identities)) ||
+        self %in% names(identities) || !is.list(transports) ||
+        is.null(names(transports)) || anyDuplicated(names(transports)) ||
+        !setequal(names(identities), names(transports)) ||
+        !is.null(ss$.typed_blob_parent_binding_digest))
+        stop("Invalid exact-gc federation manifest.", call. = FALSE)
+    identities <- c(stats::setNames(list(.key_get("identity_pk", ss)), self), identities)
+    transports <- c(stats::setNames(list(.key_get("transport_pk", ss)), self), transports)
+    identities <- vapply(identities, .dsvert_relay_normalize_identity_pk, character(1L))
+    transports <- vapply(transports, .dsvert_relay_normalize_identity_pk, character(1L))
+    pins <- c(stats::setNames(.get_identity_keypair()$identity_pk, self), .get_trusted_peers())
+    pins <- vapply(pins, .dsvert_relay_normalize_identity_pk, character(1L))
+    if (anyDuplicated(unname(identities)) || anyDuplicated(unname(transports)) ||
+        !all(names(identities) %in% names(pins)) ||
+        !identical(identities, pins[names(identities)]))
+        stop("Exact-gc federation identities disagree with custodian pins.", call. = FALSE)
+    digest <- .dsvert_typed_blob_peer_binding(
+        lapply(identities, function(pk) list(identity_pk = pk)), as.list(transports))
+    if (!identical(digest, ss$.typed_blob_peer_binding_digest))
+        stop("Exact-gc federation manifest has changed.", call. = FALSE)
+    list(digest = digest, identities = identities, transports = transports)
+}
+
+.exact_gc_pair_transport <- function(ss) {
+    if (identical(ss$.exact_gc_peer_binding_contract$version,
+        "dsvert-exact-gc-designated-binding-v3")) ss$.exact_gc_peer_transport_pks
+    else ss$peer_transport_pks
+}
+
+.exact_gc_designated_binding_digest <- function(session_id, policy_context, verified, federation = NULL) {
     contract <- list(version = "dsvert-exact-gc-designated-binding-v2", capability_id = .DSVERT_EXACT_GC_CAPABILITY,
         session_id = session_id, consortium_id = policy_context$consortium_id, full_peer_pinset_sha256 = policy_context$full_pinset_sha256,
         designated_peers = as.list(policy_context$designated), designated_peer_pinset = as.list(stats::setNames(vapply(policy_context$pins,
             .dsvert_relay_normalize_identity_pk, character(1L)), policy_context$designated)), identity_pks = as.list(verified$identity_pks),
         transport_pks = as.list(verified$transport_pks))
+    if (!is.null(federation)) {
+        pair <- policy_context$designated
+        if (!all(pair %in% names(federation$identities)) ||
+            !identical(federation$identities[pair], verified$identity_pks[pair]) ||
+            !identical(federation$transports[pair], verified$transport_pks[pair]))
+            stop("Exact-gc pair disagrees with the federation manifest.", call. = FALSE)
+        contract$version <- "dsvert-exact-gc-designated-binding-v3"
+        contract$federation_manifest_sha256 <- federation$digest
+    }
     list(contract = contract, sha256 = .exact_gc_peer_binding_contract_digest(contract))
 }
 
@@ -393,8 +438,10 @@
     }
     required <- c("version", "capability_id", "session_id", "consortium_id", "full_peer_pinset_sha256",
         "designated_peers", "designated_peer_pinset", "identity_pks", "transport_pks")
+    federation_bound <- identical(contract$version, "dsvert-exact-gc-designated-binding-v3")
+    if (federation_bound) required <- c(required, "federation_manifest_sha256")
     if (is.null(names(contract)) || anyNA(names(contract)) || anyDuplicated(names(contract)) || !setequal(names(contract),
-        required) || !contract$version %in% c("dsvert-exact-gc-designated-binding-v2", "dsvert-exact-gc-psi-binding-v1") ||
+        required) || !contract$version %in% c("dsvert-exact-gc-designated-binding-v2", "dsvert-exact-gc-designated-binding-v3", "dsvert-exact-gc-psi-binding-v1") ||
         !identical(contract$capability_id, .DSVERT_EXACT_GC_CAPABILITY) || !identical(contract$session_id,
         session_id) || !is.character(contract$consortium_id) || length(contract$consortium_id) != 1L ||
         is.na(contract$consortium_id) || !nzchar(contract$consortium_id) || !is.character(contract$full_peer_pinset_sha256) ||
@@ -408,7 +455,8 @@
         stop("Invalid exact-gc designated peer binding.", call. = FALSE)
     }
     self_name <- ss$.exact_gc_self_name
-    peer_names <- names(ss$peer_transport_pks %||% list())
+    pair_transport <- .exact_gc_pair_transport(ss)
+    peer_names <- names(pair_transport %||% list())
     if (!is.character(self_name) || length(self_name) != 1L || is.na(self_name) || !self_name %in% designated ||
         length(peer_names) != 1L || !identical(peer_names, setdiff(designated, self_name))) {
         stop("Exact-gc session peers disagree with the authenticated binding.", call. = FALSE)
@@ -420,7 +468,7 @@
         ss)), self_name), vapply(ss$.exact_gc_peer_identity_pks[peer_names], .dsvert_relay_normalize_identity_pk,
         character(1L), USE.NAMES = TRUE))
     current_transports <- c(stats::setNames(.dsvert_relay_normalize_identity_pk(.key_get("transport_pk",
-        ss)), self_name), vapply(ss$peer_transport_pks[peer_names], .dsvert_relay_normalize_identity_pk,
+        ss)), self_name), vapply(pair_transport[peer_names], .dsvert_relay_normalize_identity_pk,
         character(1L), USE.NAMES = TRUE))
     current_identities <- current_identities[designated]
     current_transports <- current_transports[designated]
@@ -428,23 +476,31 @@
         !identical(bound_pins, bound_identities)) {
         stop("Exact-gc session keys disagree with the authenticated peer binding.", call. = FALSE)
     }
-    if (identical(contract$version, "dsvert-exact-gc-designated-binding-v2")) {
-        typed_identity_info <- lapply(as.list(bound_identities), function(identity_pk) {
-            list(identity_pk = identity_pk)
-        })
-        expected_typed_digest <- .dsvert_typed_blob_peer_binding(typed_identity_info, as.list(bound_transports),
-            parent_binding_digest = binding_digest)
-        typed_peers <- ss$.typed_blob_peer_identity_pks
-        if (!is.list(typed_peers) || is.null(names(typed_peers)) || anyNA(names(typed_peers)) || anyDuplicated(names(typed_peers)) ||
-            !setequal(names(typed_peers), peer_names) || !identical(ss$.typed_blob_self_name, self_name) ||
-            !identical(ss$.typed_blob_parent_binding_digest, binding_digest) || !identical(ss$.typed_blob_peer_binding_digest,
-            expected_typed_digest)) {
-            stop("Exact-gc typed transport disagrees with the authenticated peer ", "binding.", call. = FALSE)
-        }
-        normalized_typed_peers <- vapply(typed_peers[peer_names], .dsvert_relay_normalize_identity_pk,
-            character(1L), USE.NAMES = TRUE)
-        if (!identical(normalized_typed_peers, bound_identities[peer_names])) {
-            stop("Exact-gc typed transport disagrees with the authenticated peer ", "binding.", call. = FALSE)
+    if (federation_bound || identical(contract$version, "dsvert-exact-gc-designated-binding-v2")) {
+        if (federation_bound) {
+            federation <- .exact_gc_federation_manifest(ss)
+            if (!identical(federation$digest, contract$federation_manifest_sha256) ||
+                !identical(federation$identities[designated], bound_identities) ||
+                !identical(federation$transports[designated], bound_transports))
+                stop("Exact-gc federation disagrees with the authenticated pair binding.", call. = FALSE)
+        } else {
+            typed_identity_info <- lapply(as.list(bound_identities), function(identity_pk) {
+                list(identity_pk = identity_pk)
+            })
+            expected_typed_digest <- .dsvert_typed_blob_peer_binding(typed_identity_info, as.list(bound_transports),
+                parent_binding_digest = binding_digest)
+            typed_peers <- ss$.typed_blob_peer_identity_pks
+            if (!is.list(typed_peers) || is.null(names(typed_peers)) || anyNA(names(typed_peers)) || anyDuplicated(names(typed_peers)) ||
+                !setequal(names(typed_peers), peer_names) || !identical(ss$.typed_blob_self_name, self_name) ||
+                !identical(ss$.typed_blob_parent_binding_digest, binding_digest) || !identical(ss$.typed_blob_peer_binding_digest,
+                expected_typed_digest)) {
+                stop("Exact-gc typed transport disagrees with the authenticated peer ", "binding.", call. = FALSE)
+            }
+            normalized_typed_peers <- vapply(typed_peers[peer_names], .dsvert_relay_normalize_identity_pk,
+                character(1L), USE.NAMES = TRUE)
+            if (!identical(normalized_typed_peers, bound_identities[peer_names])) {
+                stop("Exact-gc typed transport disagrees with the authenticated peer ", "binding.", call. = FALSE)
+            }
         }
         {
             context <- .exact_gc_designated_policy_context(designated)
@@ -1951,13 +2007,14 @@
     if (!is.null(ss$.exact_gc_outputs[[output_key]])) {
         stop("Exact-gc output key is already in use.", call. = FALSE)
     }
+    pair_transport <- .exact_gc_pair_transport(ss)
     if (!.key_exists("transport_sk", ss) || !.key_exists("transport_pk", ss) || !.key_exists("identity_pk",
         ss) || !isTRUE(ss$.exact_gc_transport_initialized) || is.null(ss$.exact_gc_peer_binding_digest) ||
-        is.null(ss$peer_transport_pks) || length(ss$peer_transport_pks) != 1L || is.null(names(ss$peer_transport_pks)) ||
-        !nzchar(names(ss$peer_transport_pks)[[1L]])) {
+        is.null(pair_transport) || length(pair_transport) != 1L || is.null(names(pair_transport)) ||
+        !nzchar(names(pair_transport)[[1L]])) {
         stop("Exact-gc requires exactly two initialized pinned peers.", call. = FALSE)
     }
-    peer_name <- names(ss$peer_transport_pks)[[1L]]
+    peer_name <- names(pair_transport)[[1L]]
     peer_identity_pk <- .get_trusted_peers()[[peer_name]]
     if (is.null(peer_identity_pk)) stop("Missing pinned peer identity", call. = FALSE)
     own_identity_pk <- .key_get("identity_pk", ss)
@@ -1974,7 +2031,7 @@
     else "evaluator"
     protocol_session <- .exact_gc_protocol_session(session_id, operation_id, attempt, peer_binding_digest = peer_binding_digest)
     derived <- .callMpcTool("exact-gc-derive-master", list(local_secret = .key_get("transport_sk", ss),
-        local_public = .key_get("transport_pk", ss), peer_public = unname(ss$peer_transport_pks[[1L]]),
+        local_public = .key_get("transport_pk", ss), peer_public = unname(pair_transport[[1L]]),
         session_id = protocol_session, garbler_id = garbler_id, evaluator_id = evaluator_id, purpose = protocol_purpose,
         operation = operation, ring_bits = ring, frac_bits = frac_bits, threshold = threshold, mul_backend = if (is.null(mul_plan)) "" else mul_plan$backend,
         bound_x = if (is.null(mul_plan)) "" else mul_plan$bound_x, bound_y = if (is.null(mul_plan)) "" else mul_plan$bound_y,
@@ -2292,21 +2349,26 @@ exactGCBindPeersDS <- function(transport_keys_b64, identity_info_b64, session_id
     own_identity <- .key_get("identity_pk", ss)
     verified <- .exact_gc_verify_designated_pair(identity_info, transport_keys, own_identity, own_transport,
         policy_context)
-    binding <- .exact_gc_designated_binding_digest(session_id, policy_context, verified)
+    federation <- if (!is.null(ss$.typed_blob_peer_binding_digest) &&
+        is.null(ss$.typed_blob_parent_binding_digest)) .exact_gc_federation_manifest(ss) else NULL
+    binding <- .exact_gc_designated_binding_digest(session_id, policy_context, verified, federation)
     canonical_digest <- binding$sha256
     if (!is.null(ss$.exact_gc_peer_binding_digest)) {
         if (!identical(ss$.exact_gc_peer_binding_digest, canonical_digest)) {
             stop("Conflicting retry for exact-gc peer binding.", call. = FALSE)
         }
-        if (!identical(ss$.typed_blob_parent_binding_digest, canonical_digest)) {
+        if (is.null(federation) && !identical(ss$.typed_blob_parent_binding_digest, canonical_digest)) {
             stop("Exact-gc typed transport lost its parent policy binding.", call. = FALSE)
         }
         .exact_gc_validate_bound_peer_context(ss, session_id)
         return(.exact_gc_bind_public(ss, session_id))
     }
-    .dsvert_typed_blob_install_peer_manifest(ss, identity_info = identity_info, transport_keys = transport_keys,
-        parent_binding_digest = canonical_digest, expected_own_name = policy_context$peer_name)
-    ss$peer_transport_pks <- as.list(verified$peer_transport)
+    if (is.null(federation)) {
+        .dsvert_typed_blob_install_peer_manifest(ss, identity_info = identity_info, transport_keys = transport_keys,
+            parent_binding_digest = canonical_digest, expected_own_name = policy_context$peer_name)
+        ss$peer_transport_pks <- as.list(verified$peer_transport)
+    }
+    ss$.exact_gc_peer_transport_pks <- as.list(verified$peer_transport)
     peer_names <- names(verified$peer_transport)
     ss$.exact_gc_peer_identity_pks <- stats::setNames(lapply(identity_info[peer_names], function(info) {
         .base64url_to_base64(info$identity_pk)

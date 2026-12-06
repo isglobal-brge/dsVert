@@ -252,7 +252,7 @@ exactGCVecmulStartDS <- function(
     auto_unbox = TRUE)))
   sealed <- .callMpcTool("transport-encrypt", list(
     data = gsub("[\r\n]", "", jsonlite::base64_enc(envelope)),
-    recipient_pk = unname(ss$peer_transport_pks[[1L]])))
+    recipient_pk = unname(.exact_gc_pair_transport(ss)[[1L]])))
   base64_to_base64url(sealed$sealed)
 }
 

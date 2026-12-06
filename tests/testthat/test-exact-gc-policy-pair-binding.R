@@ -70,3 +70,47 @@ test_that('a pair binding authenticates the complete custodian pinset', {
   expect_false(identical(a$.exact_gc_peer_binding_digest, b$.exact_gc_peer_binding_digest))
   expect_false(identical(a$.typed_blob_peer_binding_digest, b$.typed_blob_peer_binding_digest))
 })
+
+test_that('pair arithmetic preserves and authenticates an existing federation', {
+  for (k in c(3L, 5L)) {
+    f <- .pinned_pair_fixture(k)
+    pair <- names(f$identities)[c(1L, k)]
+    sessions <- lapply(pair, function(own) {
+      s <- .pinned_pair_session(f, own)
+      .dsvert_typed_blob_install_peer_manifest(s, f$info, f$keys, expected_own_name = own)
+      s$peer_transport_pks <- f$keys[setdiff(names(f$keys), own)]
+      before <- s$.typed_blob_peer_binding_digest
+      expect_true(.pinned_pair_bind(f, own, pair, s)$bound)
+      expect_identical(s$.typed_blob_peer_binding_digest, before)
+      expect_null(s$.typed_blob_parent_binding_digest)
+      expect_identical(s$peer_transport_pks, f$keys[setdiff(names(f$keys), own)])
+      expect_identical(names(.exact_gc_pair_transport(s)), setdiff(pair, own))
+      expect_true(.pinned_pair_bind(f, own, pair, s)$bound)
+      s
+    })
+    expect_identical(sessions[[1L]]$.exact_gc_peer_binding_digest,
+      sessions[[2L]]$.exact_gc_peer_binding_digest)
+    own <- pair[[1L]]; s <- sessions[[1L]]
+    bystander <- setdiff(names(f$keys), pair)[[1L]]
+    s$peer_transport_pks[[bystander]] <- f$keys[[own]]
+    expect_error(.pinned_pair_bind(f, own, pair, s), 'federation')
+  }
+})
+
+test_that('federation binding rejects changed pair keys and changed peers', {
+  f <- .pinned_pair_fixture(3L); own <- names(f$keys)[[1L]]
+  pair <- names(f$keys)[1:2]
+  s <- .pinned_pair_session(f, own)
+  .dsvert_typed_blob_install_peer_manifest(s, f$info, f$keys, expected_own_name = own)
+  s$peer_transport_pks <- f$keys[-1L]
+  original <- s$.typed_blob_peer_binding_digest
+  changed <- f
+  changed$transports[[2L]] <- .callMpcTool('transport-keygen', list())
+  changed$keys[[2L]] <- changed$transports[[2L]]$public_key
+  changed$info[[2L]]$signature <- .sign_transport_pk(changed$keys[[2L]], changed$identities[[2L]]$identity_sk)
+  expect_error(.pinned_pair_bind(changed, own, pair, s), 'disagrees with the federation')
+  expect_null(s$.exact_gc_peer_binding_digest)
+  expect_identical(s$.typed_blob_peer_binding_digest, original)
+  expect_true(.pinned_pair_bind(f, own, pair, s)$bound)
+  expect_error(.pinned_pair_bind(f, own, names(f$keys)[c(1L,3L)], s), 'Conflicting retry')
+})

@@ -181,3 +181,5 @@ export(dsvertGLMMOffsetDS)
 
 export(exactGCPublicShiftStartDS)
 export(exactGCPublicShiftCommitDS)
+
+export(vertKeyDS)

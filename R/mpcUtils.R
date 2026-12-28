@@ -617,16 +617,6 @@ base64_to_base64url <- function(x) {
       is.na(simplify_output)) {
     stop("Invalid dsvert-mpc simplify_output", call. = FALSE)
   }
-  # A transport key is meaningful only as an ephemeral child of the node's
-  # persistent pinned identity.  Keep this check at the shared process
-  # boundary as a backstop: a future caller cannot accidentally mint
-  # transport state before the custodian-provisioned identity is available.
-  # `derive-identity` itself is excluded to avoid recursion; its only package
-  # caller obtains the seed through .get_identity_seed() first.
-  if (identical(command, "transport-keygen") &&
-      !isTRUE(.dsvert_identity_test_mode())) {
-    invisible(.get_identity_seed())
-  }
   bin_path <- .findMpcBinary()
   # The manifest command is the bootstrap root and is validated by its caller.
   # Every operational command is otherwise version/capability-gated. The
@@ -831,52 +821,15 @@ dsvertNaOmitDS <- function(data_name, vars = NULL) {
   FALSE
 }
 
-#' Get the persistent identity seed
-#' @return Character. Base64-encoded seed.
-#' @keywords internal
-.get_identity_seed <- function() {
-  configured <- .dsvert_identity_seed_configuration(
-    allow_test = .dsvert_identity_test_mode())
-  if (!is.null(configured) && isTRUE(.dsvert_identity_test_mode())) return(configured)
-  path <- .dsvert_identity_seed_path()
-  if (!file.exists(path)) stop(
-    "Provision the server's owner-only Ed25519 identity file before starting a service",
-    call. = FALSE)
-  .dsvert_validate_identity_seed_file(path)
-}
-
-#' Derive Ed25519 identity keypair from seed
-#' @return List with identity_pk and identity_sk (standard base64).
-#' @keywords internal
+# Private signing takes place inside the native worker.
 .get_identity_keypair <- function() {
-  result <- .callMpcTool(
-    "derive-identity", list(seed = .get_identity_seed()))
-  if (!is.list(result) || is.null(names(result)) || anyNA(names(result)) ||
-      anyDuplicated(names(result)) ||
-      !setequal(names(result), c("identity_pk", "identity_sk"))) {
-    stop("The persistent Ed25519 identity derivation returned an invalid keypair",
-         call. = FALSE)
-  }
-  public <- .dsvert_normalize_crypto_b64(
-    result$identity_pk, 32L, "Ed25519 identity public key")
-  private <- .dsvert_normalize_crypto_b64(
-    result$identity_sk, 64L, "Ed25519 identity private key")
-  public_raw <- jsonlite::base64_dec(public)
-  private_raw <- jsonlite::base64_dec(private)
-  if (!identical(private_raw[33:64], public_raw)) {
-    stop("The persistent Ed25519 identity keypair is inconsistent",
-         call. = FALSE)
-  }
-  list(identity_pk = public, identity_sk = private)
+  value <- .callMpcTool("service-key", list(root = .dsvert_state_root()))
+  list(identity_pk = value$identity_pk)
 }
 
-#' Sign a transport PK with the identity SK
-#' @return Character. Standard base64 signature.
-#' @keywords internal
-.sign_transport_pk <- function(transport_pk_b64, identity_sk_b64) {
-  result <- .callMpcTool("sign-transport", list(
-    transport_pk = transport_pk_b64, identity_sk = identity_sk_b64))
-  result$signature
+.sign_transport_pk <- function(transport_pk_b64, identity_sk_b64 = NULL) {
+  .callMpcTool("service-key", list(root = .dsvert_state_root(),
+    message = transport_pk_b64))$signature
 }
 
 #' Verify a peer's transport PK signature

@@ -92,6 +92,8 @@
         identical(value$error, "exact-gc multiplication planning failed")) {
       stop("exact-gc multiplication planning failed", call. = FALSE)
     }
+    if (command %in% c("service-key", "trust", "federation", "alignment") && is.character(value$error))
+      stop(value$error, call. = FALSE)
     stop("Runtime command failed", call. = FALSE)
   }
   success <- TRUE

@@ -45,6 +45,8 @@ func main() {
 
 func dispatchCommand(cmd string) {
 	switch cmd {
+	case "service-key":
+		handleServiceKey()
 	case "session-share":
 		handleSessionShare()
 	// Transport encryption (X25519 + AES-256-GCM)

@@ -9,6 +9,42 @@ import (
 	xsum "github.com/isglobal-brge/dsVert/dsvert-mpc/internal/cross"
 )
 
+func TestCrossNormAcrossBlocks(t *testing.T) {
+	fs, hs, p, trust := federationFixture(t, 2)
+	for _, f := range fs {
+		if err := f.bind(hs, p, trust); err != nil {
+			t.Fatal(err)
+		}
+		f.ready = true
+	}
+	spec := crossSpec{Name: "norm", Owner: fs[0].self.Body.Key, Evaluator: fs[1].self.Body.Key,
+		Rows: 9000, Inputs: []string{"v"}, Totals: []crossTotal{{"vw", []string{"w"}}}, Maximum: "2", Norm: "9000"}
+	admission := crossAdmission{Rows: 9000, Columns: 2, Subset: 3, Tab: 3, GLM: .33, Variables: map[string]bool{"v": true, "w": true}}
+	s, err := newCrossSession(fs[0], spec, admission)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.bound.Cmp(big.NewInt(9000)) != 0 {
+		t.Fatal("wrong Cauchy bound")
+	}
+	values := make([]*big.Int, 8192)
+	for i := range values {
+		values[i] = big.NewInt(1)
+	}
+	if err = s.checkValues(values, "v"); err != nil {
+		t.Fatal(err)
+	}
+	s.count = 1
+	tail := make([]*big.Int, 808)
+	for i := range tail {
+		tail[i] = big.NewInt(1)
+	}
+	tail[0] = big.NewInt(2)
+	if err = s.checkValues(tail, "v"); err == nil {
+		t.Fatal("a block escaped the whole-vector norm check")
+	}
+}
+
 func TestCrossAuthenticatedPrimitive(t *testing.T) {
 	fs, hs, alignment, trust := federationFixture(t, 2)
 	for _, f := range fs {

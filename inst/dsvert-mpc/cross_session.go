@@ -34,6 +34,7 @@ type crossSpec struct {
 	Totals                  []crossTotal
 	Maximum                 string
 	Direct                  bool
+	Norm                    string
 }
 type crossAdmission struct {
 	Rows, Columns, Subset, Tab int
@@ -57,6 +58,8 @@ type crossSession struct {
 	plan           xsum.ReleasePlan
 	keyCount       int
 	keyParts       xsum.Keys
+	norm           *big.Int
+	norms          map[string]*big.Int
 }
 
 func incidentPath(f *federation, peer string) string {
@@ -113,6 +116,25 @@ func newCrossSession(f *federation, p crossSpec, a crossAdmission) (*crossSessio
 	}
 	bound := new(big.Int).Mul(maximum, maximum)
 	bound.Mul(bound, big.NewInt(int64(p.Rows))).Mul(bound, big.NewInt(int64(len(p.Inputs))))
+	var norm *big.Int
+	if p.Norm != "" {
+		var valid bool
+		norm, valid = new(big.Int).SetString(p.Norm, 10)
+		if !valid || norm.Sign() <= 0 || norm.String() != p.Norm {
+			return nil, errors.New("Invalid vector norm bound")
+		}
+		terms := 1
+		for _, out := range p.Totals {
+			count := 0
+			for _, w := range out.Weights {
+				if w != "" {
+					count++
+				}
+			}
+			terms = max(terms, count)
+		}
+		bound.Mul(norm, big.NewInt(int64(terms)))
+	}
 	profile, err := xsum.NewProfile(bound)
 	if err != nil {
 		return nil, err
@@ -130,7 +152,7 @@ func newCrossSession(f *federation, p crossSpec, a crossAdmission) (*crossSessio
 		return nil, errors.New("A previous cross-sum check is pending; wait for its completion or have an administrator review the interrupted check")
 	}
 	digest := sha256.Sum256(append(append([]byte("dsVert cross plan v1\x00"), f.context...), canonical(p)...))
-	return &crossSession{f: f, spec: p, digest: digest, peer: peer, phase: "agreement", profile: profile, maximum: maximum, bound: bound}, nil
+	return &crossSession{f: f, spec: p, digest: digest, peer: peer, phase: "agreement", profile: profile, maximum: maximum, bound: bound, norm: norm, norms: map[string]*big.Int{}}, nil
 }
 
 func (s *crossSession) step(name string) string {
@@ -228,7 +250,7 @@ func (s *crossSession) expectedLength() int {
 	remaining := s.spec.Rows - block*s.profile.Params[0].N()
 	return min(remaining, s.profile.Params[0].N())
 }
-func (s *crossSession) checkValues(values []*big.Int) error {
+func (s *crossSession) checkValues(values []*big.Int, label string) error {
 	if len(values) != s.expectedLength() {
 		return errors.New("Local vector does not match the planned aligned rows")
 	}
@@ -237,13 +259,29 @@ func (s *crossSession) checkValues(values []*big.Int) error {
 			return errors.New("Local vector exceeds the committed integer bound")
 		}
 	}
+	if s.norm != nil {
+		total := s.norms[label]
+		if total == nil {
+			total = new(big.Int)
+		}
+		for _, v := range values {
+			total.Add(total, new(big.Int).Mul(v, v))
+		}
+		if total.Cmp(s.norm) > 0 {
+			return errors.New("Local vector exceeds the committed squared-norm bound")
+		}
+		s.norms[label] = total
+		if s.count%s.blocks() == s.blocks()-1 {
+			delete(s.norms, label)
+		}
+	}
 	return nil
 }
 func (s *crossSession) upload(values []*big.Int) (string, error) {
 	if s.phase != "inputs" || s.owner == nil || s.count >= len(s.spec.Inputs)*s.blocks() {
 		return "", errors.New("Unexpected cross-sum upload")
 	}
-	if err := s.checkValues(values); err != nil {
+	if err := s.checkValues(values, "input"); err != nil {
 		return "", err
 	}
 	u, err := s.owner.Encrypt(uint64(s.count), values)
@@ -269,6 +307,7 @@ func (s *crossSession) add(message string, weights map[string][]*big.Int) error 
 	}
 	input := s.count / s.blocks()
 	w := make([][]*big.Int, len(s.spec.Totals))
+	checked := map[string]bool{}
 	for i, out := range s.spec.Totals {
 		name := out.Weights[input]
 		if name == "" {
@@ -278,8 +317,11 @@ func (s *crossSession) add(message string, weights map[string][]*big.Int) error 
 			}
 		} else {
 			w[i] = weights[name]
-			if err := s.checkValues(w[i]); err != nil {
-				return err
+			if !checked[name] {
+				if err := s.checkValues(w[i], name); err != nil {
+					return err
+				}
+				checked[name] = true
 			}
 		}
 	}

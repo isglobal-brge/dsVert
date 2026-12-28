@@ -52,7 +52,7 @@ vertAlignDS <- function(session, mode="run", value="", number=1L) {
     .dsvert_guard_subset(length(source$rows))
     # Conservative admission budget for the current in-memory matching kernel.
     # It is a byte budget, independent of identifier range or a row bucket.
-    estimate<-as.numeric(object.size(source$ids))+512*length(source$ids)
+    estimate<-as.numeric(utils::object.size(source$ids))+512*length(source$ids)
     if (estimate>512*1024^2) stop("This alignment needs more than the worker's 512 MiB matching budget; a streaming core is required",call.=FALSE)
     request$IDs<-source$ids;request$Rows<-source$rows
     request$Minimum<-.dsvert_disclosure_settings()$nfilter.subset

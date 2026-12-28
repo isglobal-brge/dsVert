@@ -184,3 +184,7 @@ export(exactGCPublicShiftCommitDS)
 
 export(vertKeyDS)
 export(vertTrustedDS)
+export(vertHelloDS)
+export(vertBindDS)
+export(vertConfirmDS)
+export(vertCloseDS)

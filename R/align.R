@@ -1,0 +1,73 @@
+.alignment_source <- function(state, env) {
+  data <- tryCatch(get(state$data, envir=env),error=function(e)NULL)
+  if (!is.data.frame(data) || !state$id %in% names(data))
+    stop("The alignment table or identifier column is unavailable",call.=FALSE)
+  ids <- data[[state$id]]
+  if (!is.atomic(ids) || is.list(ids)) stop("Identifiers must be an atomic column",call.=FALSE)
+  text <- enc2utf8(as.character(ids))
+  eligible <- which(!is.na(ids))
+  # Include missing positions and order in the private snapshot, with disjoint
+  # encodings for missing and present values. Covariates are deliberately absent.
+  text[is.na(ids)] <- ""
+  encoded <- paste0("v",nchar(text,type="bytes"),":",text)
+  encoded[is.na(ids)] <- "missing"
+  list(data=data, ids=unname(as.list(encoded)), rows=as.list(eligible))
+}
+
+# Fixed conservative transport blocks; no dummy messages or size probes.
+vertAlignDS <- function(session, mode="run", value="", number=1L) {
+  .validate_session_id(session)
+  owner <- .session_storage()
+  state <- owner$.align[[session]]
+  if (!is.list(state)) stop("The alignment session was lost; send the saved object to ds.vert.align()",call.=FALSE)
+  if (mode=="put") {
+    if (!is.character(value) || length(value)!=1L || nchar(value,type="bytes")>131072L ||
+        number!=length(state$input)+1L) stop("Invalid alignment transfer block",call.=FALSE)
+    state$input <- c(state$input,value);owner$.align[[session]]<-state
+    return(list(received=number))
+  }
+  if (mode=="get") {
+    if (!is.numeric(number) || length(number)!=1L || number<1 || number!=floor(number) ||
+        number>ceiling(nchar(state$output,type="bytes")/131072)) stop("Invalid alignment output block",call.=FALSE)
+    return(list(value=substr(state$output,(number-1)*131072+1,number*131072)))
+  }
+  if (mode!="run") stop("Unknown alignment transfer step",call.=FALSE)
+  if (!nzchar(value)) value<-paste0(state$input,collapse="")
+  state$input<-NULL;state$output<-NULL;owner$.align[[session]]<-state
+  request<-.vert_decode(value)
+  allowed<-c("Action","Message","Owner","Ticket","Step","Hop","Messages")
+  if (!is.list(request) || any(!names(request)%in%allowed) ||
+      !request$Action%in%c("prepare","mask","forward","finish","collect","select","receipt","ack","ticket"))
+    stop("Unknown alignment operation",call.=FALSE)
+  request$Session<-session
+  if (request$Action=="prepare") {
+    source<-.alignment_source(state,parent.frame())
+    .dsvert_guard_subset(length(source$rows))
+    # Conservative admission budget for the current in-memory matching kernel.
+    # It is a byte budget, independent of identifier range or a row bucket.
+    estimate<-as.numeric(object.size(source$ids))+512*length(source$ids)
+    if (estimate>512*1024^2) stop("This alignment needs more than the worker's 512 MiB matching budget; a streaming core is required",call.=FALSE)
+    request$IDs<-source$ids;request$Rows<-source$rows
+    request$Minimum<-.dsvert_disclosure_settings()$nfilter.subset
+  }
+  result<-.callMpcTool("alignment",request)
+  encoded<-base64_to_base64url(gsub("[\r\n]","",jsonlite::base64_enc(charToRaw(
+    as.character(jsonlite::toJSON(result,auto_unbox=TRUE,null="null"))))))
+  if(nchar(encoded,type="bytes")<=131072L) return(list(value=encoded))
+  state$output<-encoded;owner$.align[[session]]<-state
+  list(blocks=ceiling(nchar(encoded,type="bytes")/131072))
+}
+
+vertAlignedDS <- function(session) {
+  owner<-.session_storage();state<-owner$.align[[session]]
+  if (!is.list(state)) stop("The alignment session was lost; send the saved object again",call.=FALSE)
+  source<-.alignment_source(state,parent.frame())
+  result<-.callMpcTool("alignment",list(Action="rows",Session=session,IDs=source$ids))
+  rows<-as.integer(unlist(result$rows));.dsvert_guard_subset(length(rows))
+  data<-source$data[rows,,drop=FALSE];rownames(data)<-NULL
+  attr(data,"dsvert.alignment")<-list(id=result$alignment,n=length(rows))
+  if (is.null(owner$.aligned_views)) owner$.aligned_views<-new.env(parent=emptyenv())
+  owner$.aligned_views[[state$data]]<-list(data=data,id=state$id,
+    fingerprint=digest::digest(source$ids,algo="sha256"))
+  data
+}

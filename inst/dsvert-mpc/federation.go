@@ -50,6 +50,7 @@ type packet struct {
 	Data      []byte `json:"data"`
 }
 type federation struct {
+	match    *alignment
 	root     string
 	self     hello
 	secret   *ecdh.PrivateKey

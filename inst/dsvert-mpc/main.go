@@ -45,6 +45,8 @@ func main() {
 
 func dispatchCommand(cmd string) {
 	switch cmd {
+	case "alignment":
+		handleAlignment()
 	case "federation":
 		handleFederation()
 	case "trust":

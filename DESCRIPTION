@@ -35,7 +35,7 @@ Suggests:
     withr,
     codetools
 Roxygen: list(markdown = TRUE)
-AggregateMethods: vertHelloDS, vertBindDS, vertConfirmDS, vertCloseDS, vertKeyDS, vertTrustedDS,
+AggregateMethods: vertAlignDS, vertHelloDS, vertBindDS, vertConfirmDS, vertCloseDS, vertKeyDS, vertTrustedDS,
     exactGCPublicShiftStartDS,
     exactGCPublicShiftCommitDS,
     dsvertGLMMOffsetDS,
@@ -207,7 +207,7 @@ AggregateMethods: vertHelloDS, vertBindDS, vertConfirmDS, vertCloseDS, vertKeyDS
     psiPaddedRelayExchangeDS,
     psiPaddedTargetMatchDS,
     psiPaddedTargetProcessDS
-AssignMethods:
+AssignMethods: vertAlignedDS,
     dsvertLiteralAssignDS,
     dsvertImputeDatasetDS,
     psiPaddedFilterDS

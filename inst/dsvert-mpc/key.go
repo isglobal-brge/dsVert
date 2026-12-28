@@ -85,6 +85,7 @@ func serviceKey(root string) (ed25519.PrivateKey, bool, error) {
 	if _, err := privateStat(root, true); err != nil {
 		return nil, false, err
 	}
+	_, priorLock := os.Stat(filepath.Join(root, "key.lock"))
 	lock, err := os.OpenFile(filepath.Join(root, "key.lock"), os.O_CREATE|os.O_RDWR|syscall.O_NOFOLLOW, 0600)
 	if err != nil {
 		return nil, false, errors.New("Cannot lock the service key")
@@ -95,7 +96,7 @@ func serviceKey(root string) (ed25519.PrivateKey, bool, error) {
 	}
 	defer syscall.Flock(int(lock.Fd()), syscall.LOCK_UN)
 	path := filepath.Join(root, "key")
-	replaced := false
+	replaced := priorLock == nil
 	if _, err := os.Lstat(path); err == nil {
 		s, err := privateStat(path, false)
 		if err != nil {

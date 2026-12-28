@@ -1,3 +1,13 @@
+# dsVert 2 step 1 (development)
+
+- Service-native lazy keys; only public keys reach R and the analyst.
+- `dsvert.trusted` is a decoded, session-pinned local list. Every server decides for itself.
+- Signed fresh hellos and plan-bound authenticated messages precede unpadded matching.
+- `ds.vert.align(data, id)` returns sealed row orders for saveRDS/readRDS reuse.
+- Padded matching, its journal, source-registration policy and size probes are removed.
+- Old fitting transport is unavailable pending the new core. Descriptive and same-owner table statistics use the new alignment.
+- Client export migration: see NEWS-step1-migration.md in dsVertClient.
+
 # dsVert 1.4.2.9002 (development; migration in progress)
 
 - Use a versioned binary value codec on the local persistent runtime channel,

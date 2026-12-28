@@ -43,7 +43,7 @@ dsvertLocalMomentsDS <- function(data_name, variable,
   }
 
   .validate_data_name(data_name)
-  data <- get(data_name, envir = parent.frame())
+  data <- .aligned_data(data_name, parent.frame())
 
   if (!is.data.frame(data)) {
     stop("Object '", data_name, "' is not a data frame", call. = FALSE)

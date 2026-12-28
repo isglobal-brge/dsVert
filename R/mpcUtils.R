@@ -1,5 +1,5 @@
 .DSVERT_MPC_RUNTIME_VERSION <- "1.4.2.9002"
-.DSVERT_MPC_API_VERSION <- "2.0.0"
+.DSVERT_MPC_API_VERSION <- "3.0.0"
 .DSVERT_MPC_RUNTIME_PROTOCOL <- "dsvert-mpc-runtime-v1"
 .DSVERT_MPC_RUNTIME_SCHEMA <- 1L
 .DSVERT_MPC_PACKAGED_PATHS <- c(
@@ -61,18 +61,11 @@
       !identical(value$api_version, .DSVERT_MPC_API_VERSION)) {
     .dsvert_mpc_runtime_error("unsupported manifest schema or API version")
   }
-  capabilities <- value$capabilities
-  operations <- c("compare-signed", "truncate-floor", "mul-truncate-checked",
-    "categorical-product-ring128", "count-guard", "clamp-count", "alignment-mask-ring128")
-  if (!.dsvert_mpc_runtime_exact_names(capabilities, c("exact_gc", "typed_source_stream")) ||
-      !.dsvert_mpc_validate_feature(capabilities$exact_gc,
-        "exact_gc_v1", "dsvert-exact-gc-worker-v4",
-        c("exact-gc-derive-master", "exact-gc-capability", "exact-gc-plan-mul", "exact-gc-worker"),
-        operations, operations) ||
-      !.dsvert_mpc_validate_feature(capabilities$typed_source_stream,
-        "typed_source_stream_probe_v1", "dsvert-typed-source-stream-v1",
-        "typed-source-stream-probe", "data-free-random-source-probe")) {
-    .dsvert_mpc_runtime_error("required capability contract is absent")
+  feature <- value$capabilities$alignment
+  if (!.dsvert_mpc_validate_feature(feature, "alignment_v2", "dsvert-alignment-v2",
+      c("service-key","trust","federation","alignment"),
+      c("public-key","trusted-list","signed-session","match","restore"))) {
+    .dsvert_mpc_runtime_error("required alignment capability is absent")
   }
 
   value
@@ -149,7 +142,7 @@
 #' @return The validated manifest.
 #' @keywords internal
 .dsvert_mpc_require_capabilities <- function(capabilities) {
-  known <- c("exact_gc", "typed_source_stream")
+  known <- c("alignment", "exact_gc", "typed_source_stream")
   if (!is.character(capabilities) || !length(capabilities) ||
       anyNA(capabilities) || anyDuplicated(capabilities) ||
       length(setdiff(capabilities, known))) {
@@ -170,8 +163,7 @@
   if (!is.null(cached)) {
     return(invisible(cached))
   }
-  manifest <- .dsvert_mpc_require_capabilities(c(
-    "exact_gc"))
+  manifest <- .dsvert_mpc_require_capabilities("alignment")
   cached <- .dsvert_mpc_cached_manifest(identity)
   if (is.null(cached) || !identical(cached, manifest)) {
     .dsvert_mpc_runtime_error(
@@ -448,21 +440,10 @@ base64_to_base64url <- function(x) {
   packaged_root <- NULL
   relative_path <- file.path(subdir, binary_name)
 
-  # Development and validation runs may need to exercise a repo-local binary
-  # even when an installed dsVert package is also present.
-  opt_path <- getOption("dsvert.mpc_binary")
-  if (is.null(opt_path)) opt_path <- getOption("default.dsvert.mpc_binary")
-  if (!is.null(opt_path) &&
-      (!is.character(opt_path) || length(opt_path) != 1L || is.na(opt_path))) {
-    stop("dsvert.mpc_binary must be one non-missing path", call. = FALSE)
-  }
-  if (!is.null(opt_path) && nzchar(opt_path)) {
-    if (!file.exists(opt_path) || isTRUE(file.info(opt_path)$isdir)) {
-      stop("Configured dsvert.mpc_binary is not a regular file",
-           call. = FALSE)
-    }
-    bin_path <- opt_path
-  }
+  # Development harnesses can supply an executable path outside R options.
+  bin_path <- Sys.getenv("DSVERT_MPC_BINARY", unset = "")
+  if (nzchar(bin_path) && (!file.exists(bin_path) || isTRUE(file.info(bin_path)$isdir)))
+    stop("The native worker executable is unavailable", call. = FALSE)
 
   # Look for binary in package installation (platform-specific)
   if (bin_path == "" || !file.exists(bin_path)) {
@@ -499,7 +480,7 @@ base64_to_base64url <- function(x) {
       "dsvert-mpc binary not found. ",
       "The MPC functionality requires the compiled Go binary.\n",
       "Expected location: inst/bin/", subdir, "/", binary_name, "\n",
-      "Or set the dsvert.mpc_binary R option in the DataSHIELD profile.",
+      "Reinstall the server package with its native runtime.",
       call. = FALSE
     )
   }
@@ -625,113 +606,7 @@ base64_to_base64url <- function(x) {
     .dsvert_mpc_require_compatible_binary(bin_path)
   }
 
-  if (!identical(getOption("dsvert.mpc.worker", TRUE), FALSE)) {
-    return(.dsvert_mpc_worker_call(bin_path, command, input_data, simplify_output))
-  }
-
-  # Requests and responses can contain private shares and ephemeral key
-  # material. Keep each invocation below the validated Rock root, not in the
-  # system temporary directory, and create the files before any secret is
-  # written so their modes are fixed first.
-  invocation_root <- .dsvert_mpc_invocation_root()
-  temp_dir <- .dsvert_mpc_private_invocation_dir(invocation_root)
-  input_file <- file.path(temp_dir, "input.json")
-  output_file <- file.path(temp_dir, "output.json")
-  stderr_file <- file.path(temp_dir, "stderr.txt")
-  paths <- c(input_file, output_file, stderr_file)
-  if (!all(vapply(paths, file.create, logical(1L)))) {
-    unlink(paths, force = TRUE)
-    .dsvert_mpc_remove_private_invocation_dir(temp_dir, invocation_root)
-    stop("Could not create private dsvert-mpc temporary files",
-         call. = FALSE)
-  }
-  Sys.chmod(paths, mode = "0600")
-  if (!all(vapply(paths, .dsvert_mpc_private_file, logical(1L)))) {
-    unlink(paths, force = TRUE)
-    .dsvert_mpc_remove_private_invocation_dir(temp_dir, invocation_root)
-    stop("Could not create private dsvert-mpc files", call. = FALSE)
-  }
-
-  .secure_unlink <- function(path) {
-    if (!file.exists(path) || isTRUE(file.info(path)$isdir) ||
-        nzchar(Sys.readlink(path)) || !.dsvert_mpc_private_file(path)) {
-      return(invisible(NULL))
-    }
-    # Best effort only: private permissions are the primary local protection;
-    # flash media and journalled filesystems cannot promise physical erasure.
-    wipe <- function() {
-      size <- as.numeric(file.info(path)$size)
-      if (is.finite(size) && size > 0) {
-        connection <- file(path, "r+b")
-        on.exit(close(connection), add = TRUE)
-        block_size <- 1024L * 1024L
-        block <- raw(block_size)
-        remaining <- size
-        while (remaining > 0) {
-          count <- as.integer(min(remaining, block_size))
-          writeBin(block[seq_len(count)], connection, useBytes = TRUE)
-          remaining <- remaining - count
-        }
-        flush(connection)
-      }
-      invisible(NULL)
-    }
-    tryCatch(wipe(), error = function(e) NULL)
-    unlink(path, force = TRUE)
-    invisible(NULL)
-  }
-
-  on.exit({
-    for (path in paths) .secure_unlink(path)
-    .dsvert_mpc_remove_private_invocation_dir(temp_dir, invocation_root)
-  })
-
-  # Write input JSON to file using writeLines to avoid jsonlite::write_json
-
-  # encoding quirks that can corrupt base64 strings in multi-round chains
-  # Seventeen significant digits are sufficient for an IEEE-754 double to
-  # round-trip exactly.  The jsonlite default (four digits) can otherwise
-  # change a public numeric parameter in transit.
-  json_str <- .dsvert_mpc_encode_json(input_data)
-  writeLines(json_str, input_file, useBytes = TRUE)
-  Sys.chmod(input_file, mode = "0600")
-
-  # Call dsvert-mpc with file-based I/O (avoids C stack overflow on large output)
-  status <- system2(
-    command = bin_path,
-    args = command,
-    stdin = input_file,
-    stdout = output_file,
-    stderr = stderr_file
-  )
-
-  # Check for errors
-  if (status != 0) {
-    err_msg <- if (file.exists(output_file)) readLines(output_file, warn = FALSE) else ""
-    stderr_msg <- if (file.exists(stderr_file)) readLines(stderr_file, warn = FALSE) else ""
-    stop("dsvert-mpc failed with status ", status, ": ",
-         paste(c(err_msg, stderr_msg), collapse = "\n"), call. = FALSE)
-  }
-
-  # Parse output from file (avoids loading huge string into R)
-  output <- jsonlite::read_json(
-    output_file, simplifyVector = simplify_output)
-
-  # Normalize base64 strings: strip whitespace/encoding artifacts that
-  # accumulate across chained Beaver rounds (round k output -> round k+1 input)
-  for (nm in names(output)) {
-    if (is.character(output[[nm]]) && length(output[[nm]]) == 1) {
-      output[[nm]] <- trimws(output[[nm]])
-      Encoding(output[[nm]]) <- "unknown"
-    }
-  }
-
-  # Check for error in output
-  if (!is.null(output$error) && nchar(output$error) > 0) {
-    stop("dsvert-mpc error: ", output$error, call. = FALSE)
-  }
-
-  return(output)
+  .dsvert_mpc_worker_call(bin_path, command, input_data, simplify_output)
 }
 
 #' Check if a compatible MPC runtime is available
@@ -745,8 +620,7 @@ base64_to_base64url <- function(x) {
 #' @export
 mpcAvailable <- function() {
   tryCatch({
-    .dsvert_mpc_require_capabilities(c(
-      "exact_gc"))
+    .dsvert_mpc_require_capabilities("alignment")
     TRUE
   }, error = function(e) {
     FALSE
@@ -776,7 +650,7 @@ mpcVersion <- function() {
 #' @export
 dsvertColNamesDS <- function(data_name) {
   .validate_data_name(data_name)
-  data <- get(data_name, envir = parent.frame(), inherits = TRUE)
+  data <- .aligned_data(data_name, parent.frame())
   if (!is.data.frame(data)) stop("Expected a data frame", call. = FALSE)
   list(columns = names(data))
 }
@@ -869,36 +743,6 @@ dsvertNaOmitDS <- function(data_name, vars = NULL) {
 }
 
 # Read the custodian-configured local logical peer name, when present.
-.dsvert_configured_local_peer_name <- function() {
-  name <- getOption("dsvert.peer_name")
-  if (is.null(name)) name <- getOption("default.dsvert.peer_name")
-  if (is.null(name)) return(NULL)
-  # An empty default means that no custodian role name was configured.
-  if (is.character(name) && length(name) == 1L && !is.na(name) &&
-      !nzchar(name)) return(NULL)
-  .dsvert_validate_logical_peer_name(name)
-}
-
-# Authenticated protocol roles must be anchored in server configuration.  An
-# analyst/relay may discover public identities, but it must never be able to
-# choose the logical name under which this server signs or accepts a peer map.
-.dsvert_require_configured_local_peer_name <- function() {
-  name <- .dsvert_configured_local_peer_name()
-  if (is.null(name)) {
-    stop(
-      "Authenticated peer binding requires a server-authoritative logical ",
-      "site name. Server administrator: persist one unique dsvert.peer_name ",
-      "for this site in the DataSHIELD service package profile and restart ",
-      "the service. Public identity discovery with ds.getIdentityPks() ",
-      "remains available before configuration; never accept a logical site ",
-      "name supplied only by the analyst/relay.",
-      call. = FALSE)
-  }
-  name
-}
-
-#' Decode and canonicalise a fixed-size cryptographic Base64 field
-#' @keywords internal
 .dsvert_normalize_crypto_b64 <- function(value, expected_bytes, what) {
   if (!is.character(value) || length(value) != 1L || is.na(value) ||
       !nzchar(value) || grepl("[[:space:]]", value)) {
@@ -937,295 +781,6 @@ dsvertNaOmitDS <- function(data_name, vars = NULL) {
     jsonlite::base64_dec(canonical), algo = "sha256", serialize = FALSE)
 }
 
-.dsvert_peer_not_recognized_condition <- function(
-    peer_name, observed_identity_pk, expected_identity_pk = NULL,
-    reason = "Pinned identity mismatch") {
-  peer_name <- .dsvert_validate_logical_peer_name(peer_name)
-  observed <- .dsvert_identity_fingerprint(observed_identity_pk)
-  expected <- if (is.null(expected_identity_pk)) {
-    "unconfigured"
-  } else {
-    .dsvert_identity_fingerprint(expected_identity_pk)
-  }
-  token <- paste0(
-    .DSVERT_PEER_NOT_RECOGNIZED_VERSION,
-    "|peer=", peer_name,
-    "|expected=", expected,
-    "|observed=", observed)
-  mismatch <- if (identical(expected, "unconfigured")) {
-    paste0("logical peer '", peer_name,
-           "' has no name-bound Ed25519 pin. Observed SHA-256 ", observed)
-  } else {
-    paste0("logical peer '", peer_name,
-           "' does not match its name-bound Ed25519 pin. Expected SHA-256 ",
-           expected, "; observed ", observed)
-  }
-  message <- paste0(
-    token, " peer_not_recognized: ", reason,
-    ". ", mismatch, ". Server administrator: from a trusted administrative ",
-    "dsVertClient session, call ds.getIdentityPks(), then verify the observed ",
-    "fingerprint out of band directly at the affected site's console. On each ",
-    "other participating server that pins '", peer_name, "', persist the new ",
-    "name-bound dsvert.trusted_peers (or dsvert.trusted_peer_", peer_name,
-    ") value; the affected server must not pin its own identity. Restart or ",
-    "reconnect the affected DataSHIELD services and sessions, then retry. ",
-    "Never approve a replacement key solely from the analyst/relay.")
-  structure(list(
-    message = message, call = NULL, code = "peer_not_recognized",
-    protocol = .DSVERT_PEER_NOT_RECOGNIZED_VERSION,
-    peer_name = peer_name,
-    expected_fingerprint_sha256 = expected,
-    observed_fingerprint_sha256 = observed,
-    admin_action = paste0(
-      "verify_out_of_band_then_update_name_bound_pin_and_restart")),
-    class = c("dsvert_peer_not_recognized", "error", "condition"))
-}
-
-.dsvert_stop_peer_not_recognized <- function(...) {
-  stop(.dsvert_peer_not_recognized_condition(...))
-}
-
-#' Get the name-bound map of trusted peer identity PKs
-#' @return Named character vector mapping logical peer names to base64 PKs.
-#' @keywords internal
-.get_trusted_peers <- function() {
-  peers <- character(0)
-
-  # Source 1: named vector/list logical peer name -> Ed25519 identity PK.
-  # Historical comma-separated values have no name/role binding, so a relay
-  # could swap two legitimate peers. That format is never accepted.
-  tp <- getOption("dsvert.trusted_peers")
-  if (is.null(tp)) tp <- getOption("default.dsvert.trusted_peers")
-  if (!is.null(tp) && length(tp)) {
-    if (is.list(tp)) tp <- unlist(tp, use.names = TRUE)
-    if (!is.atomic(tp) || anyNA(tp))
-      stop("Trusted peer keys must be non-missing character strings.",
-           call. = FALSE)
-    tp_names <- names(tp)
-    tp <- as.character(tp)
-    if (!is.null(tp_names)) names(tp) <- tp_names
-    if (length(tp) == 1L && grepl(",", tp, fixed = TRUE) &&
-        (is.null(names(tp)) || !nzchar(names(tp)[1L]))) {
-      tp <- trimws(strsplit(tp, ",", fixed = TRUE)[[1L]])
-    }
-    tp <- tp[nzchar(trimws(tp))]
-    tp <- trimws(tp)
-    is_bound <- length(tp) == 0L ||
-      (!is.null(names(tp)) && all(nzchar(names(tp))))
-    if (!is_bound) {
-      stop(
-        "Trusted peer configuration must be name-bound: provide a named ",
-        "vector/list logical_peer_name -> Ed25519 identity PK (or individual ",
-        "dsvert.trusted_peer_<name> options). Flat or unnamed pin lists are ",
-        "ambiguous and are not supported.", call. = FALSE)
-    }
-    if (is_bound && length(tp)) {
-      if (anyDuplicated(names(tp)))
-        stop("Trusted logical peer names must be unique.", call. = FALSE)
-      names(tp) <- vapply(names(tp), .dsvert_validate_logical_peer_name,
-                          character(1L), USE.NAMES = FALSE)
-    }
-    peers <- tp
-  }
-
-  # Source 2: dsvert.trusted_peer_<logical-name> individual options.
-  all_opts <- names(options())
-  peer_opts <- all_opts[grepl(
-    "^(default\\.)?dsvert\\.trusted_peer_", all_opts)]
-  peer_opts <- peer_opts[order(!startsWith(peer_opts, "default."))]
-  for (opt in peer_opts) {
-    val <- getOption(opt)
-    peer_name <- sub("^(default\\.)?dsvert\\.trusted_peer_", "", opt)
-    peer_name <- .dsvert_validate_logical_peer_name(peer_name)
-    if (is.null(val)) next
-    if (!is.character(val) || length(val) != 1L || is.na(val) ||
-        !nzchar(trimws(val))) {
-      stop("Trusted peer keys must be non-missing character strings.",
-           call. = FALSE)
-    }
-    peers[peer_name] <- trimws(val)
-  }
-
-  peers <- peers[nzchar(peers)]
-  if (length(peers) == 0)
-    stop("peer_not_recognized: no name-bound trusted peers are configured. ",
-         "Server administrator: obtain identities with ds.getIdentityPks(), ",
-         "verify every fingerprint out of band at the corresponding site's ",
-         "console, then configure dsvert.trusted_peers or ",
-         "dsvert.trusted_peer_<name> and restart the service. Never approve a ",
-         "peer key solely from the analyst/relay.",
-         call. = FALSE)
-  # Normalize to standard base64 (admin may paste base64url from
-  # ds.getIdentityPks). One identity cannot occupy two logical roles.
-  normalized <- vapply(
-    peers, .dsvert_normalize_crypto_b64, character(1L),
-    expected_bytes = 32L, what = "Ed25519 identity public key",
-    USE.NAMES = TRUE)
-  if (anyDuplicated(unname(normalized))) {
-    stop("Each trusted logical peer must have a distinct pinned identity",
-         call. = FALSE)
-  }
-  normalized
-}
-
-#' Verify all peer identities (signatures + trusted list)
-#'
-#' D-INV-5 enforcement. The Ed25519-signature + `trusted_peers`
-#' pinned-config check protects against three distinct adversaries
-#' that mTLS alone does NOT cover:
-#'
-#'   (a) Transport-key substitution. An active relay cannot replace a
-#'       server's ephemeral X25519 key without forging its Ed25519 signature.
-#'       Payload integrity is then provided by the authenticated encryption
-#'       under that verified key. The legacy primitive path does not provide
-#'       per-message non-repudiation; the typed relay substrate adds signed,
-#'       context-bound envelopes before it can be promoted.
-#'
-#'   (b) Rogue server injection. A compromised study admin or
-#'       attacker with a valid TLS certificate can attempt to add
-#'       a server to the connection pool. Without `trusted_peers`,
-#'       the MPC protocol has no way to distinguish "the legitimate
-#'       study server" from "any server with a valid TLS cert" --
-#'       the rogue server would either receive legitimate shares or
-#'       inject replay/malformed-computation traces designed to
-#'       leak structure, and its TLS certificate alone would NOT
-#'       trip the standard mutual-TLS check. The pinned-public-key
-#'       allow-list in `trusted_peers` prevents this: only servers
-#'       whose identity PK appears in the pre-distributed config can
-#'       sit in the pool.
-#'
-#'   (c) Logical-role binding. A name-bound pin prevents two legitimate peers
-#'       from being swapped into one another's protocol roles. Flat allow-lists
-#'       do not provide this property and are not accepted. The local role is
-#'       read exclusively from persistent server configuration through
-#'       `dsvert.peer_name`, never inferred from a relay-supplied map.
-#'
-#' @param identity_info Named list: server -> list(identity_pk, signature) (base64url).
-#' @param transport_keys Named list: server -> transport_pk (base64url).
-#' @param own_identity_pk Character. This server's identity PK (standard base64).
-#' @keywords internal
-.verify_all_peer_identities <- function(identity_info, transport_keys,
-                                         own_identity_pk) {
-  configured_own_name <- .dsvert_require_configured_local_peer_name()
-  trusted_peers <- .get_trusted_peers()
-  if (!is.list(identity_info) || !length(identity_info) ||
-      is.null(names(identity_info)) || any(!nzchar(names(identity_info))) ||
-      anyDuplicated(names(identity_info))) {
-    stop("Identity handshake must be a uniquely name-bound map.",
-         call. = FALSE)
-  }
-  if (!is.list(transport_keys) || !length(transport_keys) ||
-      is.null(names(transport_keys)) || any(!nzchar(names(transport_keys))) ||
-      anyDuplicated(names(transport_keys)) ||
-      !setequal(names(identity_info), names(transport_keys))) {
-    stop("Transport and identity handshakes must name exactly the same peers.",
-         call. = FALSE)
-  }
-  peer_names <- vapply(names(identity_info),
-                       .dsvert_validate_logical_peer_name, character(1L),
-                       USE.NAMES = FALSE)
-  if (!identical(peer_names, names(identity_info)))
-    stop("Invalid logical peer name in identity handshake.", call. = FALSE)
-  own_identity_pk <- .dsvert_normalize_crypto_b64(
-    own_identity_pk, 32L, "own Ed25519 identity public key")
-  verified <- character(0)
-  identity_owners <- character(0)
-  own_bindings <- 0L
-  own_binding_name <- NULL
-  for (srv in names(identity_info)) {
-    info <- identity_info[[srv]]
-    tk <- transport_keys[[srv]]
-    if (!is.list(info) || !all(c("identity_pk", "signature") %in% names(info)) ||
-        length(info$identity_pk) != 1L || length(info$signature) != 1L ||
-        is.null(tk)) {
-      stop("Malformed signed identity entry for '", srv, "'.", call. = FALSE)
-    }
-
-    id_pk <- .dsvert_normalize_crypto_b64(
-      info$identity_pk, 32L, paste0("identity public key for '", srv, "'"))
-    sig <- .dsvert_normalize_crypto_b64(
-      info$signature, 64L, paste0("transport signature for '", srv, "'"))
-    tk_b64 <- .dsvert_normalize_crypto_b64(
-      tk, 32L, paste0("transport public key for '", srv, "'"))
-
-    prior_owner <- names(identity_owners)[match(id_pk, identity_owners)]
-    if (length(prior_owner) && !is.na(prior_owner) &&
-        !identical(prior_owner, srv)) {
-      stop("Identity key reused under multiple logical peer names ('",
-           prior_owner, "' and '", srv, "').", call. = FALSE)
-    }
-    identity_owners[[srv]] <- id_pk
-
-    # Every entry, including self, must authenticate its advertised transport
-    # key. Skipping self here would let the relay substitute that key silently.
-    if (!.verify_peer_identity(tk_b64, id_pk, sig))
-      stop("Identity verification failed for '", srv,
-           "': invalid signature on transport PK.", call. = FALSE)
-
-    if (id_pk == own_identity_pk) {
-      own_bindings <- own_bindings + 1L
-      own_binding_name <- srv
-      next
-    }
-
-    # Every non-self identity must match its exact logical-name pin.
-    if (!srv %in% names(trusted_peers)) {
-      .dsvert_stop_peer_not_recognized(
-        srv, id_pk, reason = "Untrusted logical peer name")
-    }
-    if (!identical(id_pk, unname(trusted_peers[[srv]]))) {
-      .dsvert_stop_peer_not_recognized(
-        srv, id_pk, unname(trusted_peers[[srv]]),
-        reason = "Pinned identity mismatch")
-    }
-
-    # This transport key passed signature + trusted-list verification.
-    verified[[srv]] <- tk_b64
-  }
-  if (own_bindings != 1L) {
-    stop("Identity handshake must bind this server exactly once.",
-         call. = FALSE)
-  }
-  if (!identical(own_binding_name, configured_own_name)) {
-    stop("Identity handshake relabels this server: the own identity must be ",
-         "bound to configured dsvert.peer_name '", configured_own_name, "'.",
-         call. = FALSE)
-  }
-  if (!setequal(names(verified), names(trusted_peers))) {
-    stop("Pinned peer set mismatch: the handshake must contain exactly the ",
-         "configured logical peers", call. = FALSE)
-  }
-  # The transport public keys (standard base64) that passed verification, so the
-  # caller can pin exactly this set and never an extra unverified key that may
-  # ride along in transport_keys.
-  invisible(verified)
-}
-
-#' Enforce K-arity at server side (defense-in-depth)
-#'
-#' Refuses calls into a K-specific MPC primitive when the calling
-#' deployment's K does not match `expected_K`. The K value is derived
-#' from `ss$peer_transport_pks`, populated by `mpcStoreTransportKeysDS`
-#' AFTER Ed25519 signature verification + trusted-peers list check
-#' performed by `.verify_all_peer_identities` (mpcUtils.R:530-556).
-#' `length(peer_transport_pks) + 1L` therefore equals the
-#' cryptographically verified party count (this server + verified
-#' peers); a malicious or misconfigured client cannot forge it.
-#'
-#' Pattern: each K-specific *DS function calls
-#' `.k2_enforce_K(ss, expected_K = 2L, "fnName")` immediately after
-#' resolving its session state. The check is silent when
-#' `peer_transport_pks` is unset (e.g., the function is invoked before
-#' the transport-key handshake -- that path is already guarded by
-#' `mpcStoreTransportKeysDS` and mandatory name-bound peer pinning; this helper
-#' is defense-in-depth, not the first line).
-#'
-#' @param ss MPC session state (output of `.S(session_id)`).
-#' @param expected_K Integer expected K (e.g. 2L for K=2-only paths).
-#' @param fn_name Optional function name embedded in the error message
-#'   to aid log-trace attribution.
-#' @return `TRUE` invisibly on success; `stop(...)` on K mismatch.
-#' @keywords internal
 .k2_enforce_K <- function(ss, expected_K, fn_name = NULL) {
   if (!is.null(ss$peer_transport_pks) &&
       length(ss$peer_transport_pks) + 1L != as.integer(expected_K)) {
@@ -1236,18 +791,4 @@ dsvertNaOmitDS <- function(data_name, vars = NULL) {
          call. = FALSE)
   }
   invisible(TRUE)
-}
-
-#' Query this server's identity public key
-#'
-#' Returns the Ed25519 identity PK. Used by admins to discover PKs
-#' for configuring trusted_peers lists across a consortium.
-#' This provisioning endpoint remains available before `dsvert.peer_name` is
-#' configured; authenticated binds do not.
-#'
-#' @return List with identity_pk (base64url).
-#' @export
-dsvertIdentityPkDS <- function() {
-  identity <- .get_identity_keypair()
-  list(identity_pk = base64_to_base64url(identity$identity_pk))
 }

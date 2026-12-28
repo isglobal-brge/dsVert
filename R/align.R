@@ -68,6 +68,26 @@ vertAlignedDS <- function(session) {
   attr(data,"dsvert.alignment")<-list(id=result$alignment,n=length(rows))
   if (is.null(owner$.aligned_views)) owner$.aligned_views<-new.env(parent=emptyenv())
   owner$.aligned_views[[state$data]]<-list(data=data,id=state$id,
-    fingerprint=digest::digest(source$ids,algo="sha256"))
+    rows=rows,fingerprint=digest::digest(source$ids,algo="sha256"))
   data
+}
+
+.aligned_data <- function(name, env) {
+  owner<-.session_storage()
+  view<-if(is.environment(owner$.aligned_views))owner$.aligned_views[[name]] else NULL
+  if(is.null(view))return(get(name,envir=env))
+  source<-.alignment_source(list(data=name,id=view$id),env)
+  if(!identical(digest::digest(source$ids,algo="sha256"),view$fingerprint))
+    stop("The identifier column changed; call ds.vert.align() again",call.=FALSE)
+  out<-source$data[view$rows,,drop=FALSE]
+  attr(out,"dsvert.alignment")<-attr(view$data,"dsvert.alignment")
+  out
+}
+
+vertStatusDS <- function(data) {
+  value<-.aligned_data(data,parent.frame())
+  info<-attr(value,"dsvert.alignment",exact=TRUE)
+  if(is.null(info))return(list(aligned=FALSE,n=NA_integer_,alignment=""))
+  .dsvert_guard_subset(nrow(value))
+  list(aligned=TRUE,n=nrow(value),alignment=info$id)
 }

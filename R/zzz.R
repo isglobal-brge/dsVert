@@ -1,12 +1,8 @@
 .dsvert_state_root <- function(
-    configured = getOption(
-      "dsvert.state_dir", getOption("default.dsvert.state_dir")),
     environment = Sys.getenv("DSVERT_STATE_DIR", unset = ""),
     rock_home = Sys.getenv("ROCK_HOME", unset = ""),
     home = Sys.getenv("HOME", unset = "")) {
-  value <- if (!is.null(configured)) {
-    configured
-  } else if (nzchar(environment)) {
+  value <- if (nzchar(environment)) {
     environment
   } else if (nzchar(rock_home)) {
     file.path(rock_home, ".dsvert")
@@ -48,7 +44,6 @@
 .dsvert_initialize_service_state <- function() invisible(NULL)
 
 .onLoad <- function(libname, pkgname) {
-  .dsvert_remove_retired_state()
   description_path <- system.file("DESCRIPTION", package = pkgname, lib.loc = libname)
   if (!nzchar(description_path)) stop("Cannot locate the remote-method registry", call. = FALSE)
   .dsvert_guard_remote_entrypoints(asNamespace(pkgname), description_path)

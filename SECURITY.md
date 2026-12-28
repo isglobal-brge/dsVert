@@ -1,0 +1,39 @@
+# dsVert 2, step 1: identity and alignment boundary
+
+This branch implements keys, local recognition lists, people matching and sealed row-order reuse. It is an intermediate release: federated model fitting waits for the new computation core. The previous computation transport is not registered and its native commands are unavailable. Existing arithmetic sources remain for migration; they are not a supported computation route.
+
+## Service identities and configuration
+
+`ds.vert.key()` reads each running service's public Ed25519 key. The native worker creates it on first use, in an owner-only `key` file under the private service folder; installation and package loading do not create it. R receives public bytes or signatures, never a private seed or private key. The default folder is `$ROCK_HOME/.dsvert`, otherwise `$HOME/.dsvert`. Infrastructure may supply `DSVERT_STATE_DIR`; this is not an R option. Run discovery through DataSHIELD as the service user. An unconfigured root console is refused.
+
+A lock serializes creation, including concurrent sessions. The key records its file's device and inode; an ordinary copied file is replaced. This is a local copy check, not proof of container identity. Device changes, shared filesystems, replicas, image copying and volume persistence need real deployment validation. Discovery returns a public storage note; it does not pretend to establish whether a Docker volume is named. Keep a persistent service volume and verify keys after upgrades. Key loss or replacement requires registering the new public key and starting new logins. The option-based private-key fallback is not implemented: private material is never accepted in R options. Armadillo profiles that discard their filesystem therefore still need a persistent-volume solution.
+
+Administrators configure only `dsvert.trusted`, containing public keys: one key, character vectors, comma/space/newline lists, and quoted lists work. Displayed keys are 45 ASCII letters; standard and URL-safe base64 public-key encodings are also decoded. Comparisons and deduplication use the 32 public bytes. A server's own key is harmless. The first dsVert call pins the list in the native worker for that login; a changed list takes effect in a new login. `ds.vert.trusted()` displays connections and unknown registered keys.
+
+Each hospital must independently confirm the keys it registers. Software cannot detect an administrator deliberately registering a rogue key.
+
+## Protections retained
+
+- Native-only private keys and owner-only files prevent dsVert returns and saved R workspaces from carrying service signing secrets.
+- Every server independently approves every other key; no authority or transmitted list can substitute for local approval.
+- Signed hellos bind a fresh X25519 public key, random nonce, session identifier and local source routing to an Ed25519 identity.
+- A hash of all hellos and the complete alignment plan enters every HKDF message-key derivation. AES-GCM authenticates sender, recipient, step and sequence number. Key confirmation precedes identifier processing.
+- Session keys bind once. A duplicate public identity cannot occupy two slots. Fresh sessions draw fresh key agreement secrets and matching masks.
+- Unique eligible identifiers, current-source validation and nfilter.subset prevent ambiguous row alignment and undersized common-cohort materialization.
+- Saved row orders use authenticated encryption derived from the service private key, binding owner, all participants, source names, identifier snapshot and alignment identifier. Every server confirms the same alignment and count before reuse/materialization.
+
+The alignment plan opens only the common count. It is not a model plan: model variables and aggregate-release rules belong to the forthcoming core. The old model transports cannot bypass this distinction.
+
+## What matching reveals and retains
+
+The existing P-256 hash-to-curve implementation masks shuffled identifier sets. Each set traverses every participant; a collector, selected by public-key order solely for routing, intersects fully masked sets. It has no admission authority. Each hospital learns its own matched people and the common count. Participants observe set lengths they process. The collector can compare the blinded sets, including overlaps between other hospitals. The analyst sees counts, source names, public keys, ciphertext lengths and sealed objects; no identifiers or row positions are returned in plaintext. This implementation has not received an independent protocol review and makes no constant-time claim for the existing hash-to-curve code.
+
+Missing identifiers are excluded; repeated eligible identifiers are refused. Covariate missingness is left for each estimator. There is no padding, membership circuit, table-registration digest policy or disk journal. Removing the source-registration policy removes its explicit snapshot/purpose restriction: any table assigned to the session can be aligned, under the platform's normal access controls and dsVert's disclosure checks. The 512 MiB estimated matching-work budget is checked before masking; exceeding it currently asks for a streaming core. Source matrices and buffered relay copies require additional memory. Thus this step does not yet satisfy arbitrary-size streaming.
+
+The saved object contains encrypted deterministic row metadata only. It never contains a matching scalar, ephemeral private key, message key or consumable random mask. Its encryption nonce is ordinary ciphertext metadata, not reusable computation randomness. All participating saved parts must identify the same alignment; each login reauthenticates current peers and checks current identifiers. Changed covariates are allowed. Changed identifiers, membership or keys trigger rematching. Closing alignment removes native session state; only the service key and its lock remain on disk.
+
+`datashield.workspace_save()` asks repositories to retain an R workspace. A saved alignment object is instead held by the analyst and contains only sealed row orders plus public routing metadata. Restoring it does not restore native processes, randomness, source tables or credentials. Start a fresh login after session loss and call `ds.vert.align(readRDS("alignment.rds"))`.
+
+## Validation and release limits
+
+Native functional tests and strict DSLite with independent service roots cover public discovery, list formats/pinning, authenticated delivery, recognised subsets, merge parity, restoration and supported aggregate statistics. The supplied exploit-reproduction harnesses were not run or ported. Actual Opal/Rock, Armadillo and Docker boundaries, workspace serialization, profile/replica sharing, malicious-peer behavior and image/volume semantics remain unvalidated. Do not treat this step as a production security certification.

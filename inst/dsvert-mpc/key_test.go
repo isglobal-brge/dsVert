@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"crypto/ed25519"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -38,5 +39,26 @@ func TestServiceKeyLifecycle(t *testing.T) {
 	d, changed, err := serviceKey(copyRoot)
 	if err != nil || !changed || bytes.Equal(a, d) {
 		t.Fatal("copied identity was not replaced")
+	}
+}
+
+func TestServiceKeyPublicResponse(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "service")
+	frame, _ := json.Marshal(map[string]interface{}{"command": "service-key", "data": map[string]interface{}{"root": root}})
+	out, failed := executeSessionRequest(frame)
+	if failed {
+		t.Fatal("public discovery failed")
+	}
+	var response map[string]interface{}
+	if json.Unmarshal(out, &response) != nil || len(response) != 3 || response["key"] == nil || response["identity_pk"] == nil || response["replaced"] != false {
+		t.Fatal("unexpected public response fields")
+	}
+	old := response["key"]
+	if err := os.Remove(filepath.Join(root, "key")); err != nil {
+		t.Fatal(err)
+	}
+	out, failed = executeSessionRequest(frame)
+	if failed || json.Unmarshal(out, &response) != nil || response["key"] == old || response["replaced"] != true {
+		t.Fatal("lost key recovery was not reported")
 	}
 }

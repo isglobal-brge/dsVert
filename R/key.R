@@ -6,10 +6,13 @@ vertKeyDS <- function() {
 }
 
 .pin_trusted <- function() {
-  value <- getOption("dsvert.trusted", character())
+  owner <- .session_storage()
+  value <- if(isTRUE(owner$.trust_pinned)) character() else getOption("dsvert.trusted", character())
   if (!is.character(value) || anyNA(value))
     stop("dsvert.trusted must contain public keys as text or a character vector", call. = FALSE)
-  .callMpcTool("trust", list(values = unname(as.list(value))))
+  result <- .callMpcTool("trust", list(values = unname(as.list(value))))
+  owner$.trust_pinned <- TRUE
+  result
 }
 
 vertTrustedDS <- function() .pin_trusted()$keys

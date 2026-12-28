@@ -65,7 +65,7 @@
     }
     worker <- .dsvert_mpc_worker_start(owner, binary)
   }
-  if (identical(command, "session-share")) worker$resident_seen <- TRUE
+  if (command %in% c("session-share", "trust", "federation", "alignment")) worker$resident_seen <- TRUE
   success <- FALSE
   on.exit(if (!success) {
     if (isTRUE(worker$resident_seen)) owner$.runtime_failed <- TRUE

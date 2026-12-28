@@ -183,3 +183,4 @@ export(exactGCPublicShiftStartDS)
 export(exactGCPublicShiftCommitDS)
 
 export(vertKeyDS)
+export(vertTrustedDS)

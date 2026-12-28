@@ -4,24 +4,7 @@
 .dsvert_service_bootstrap_state <- new.env(parent = emptyenv())
 
 .dsvert_ensure_service_state <- function() {
-  if (isTRUE(.dsvert_identity_test_mode())) return(invisible(NULL))
-  if (isTRUE(.dsvert_service_bootstrap_state$ready)) {
-    return(invisible(NULL))
-  }
-  if (isTRUE(.dsvert_service_bootstrap_state$initializing)) {
-    stop("Recursive dsVert service-state initialization was detected",
-         call. = FALSE)
-  }
-  .dsvert_service_bootstrap_state$initializing <- TRUE
-  on.exit({
-    if (exists("initializing", envir = .dsvert_service_bootstrap_state,
-               inherits = FALSE)) {
-      rm("initializing", envir = .dsvert_service_bootstrap_state)
-    }
-  }, add = TRUE)
-  .dsvert_initialize_service_state()
-  .dsvert_service_bootstrap_state$ready <- TRUE
-  invisible(NULL)
+  invisible(.pin_trusted())
 }
 
 .dsvert_security_gate_state <- new.env(parent = emptyenv())

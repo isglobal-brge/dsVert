@@ -73,6 +73,8 @@ func dispatchCommand(cmd string) {
 		handleFederation()
 	case "alignment":
 		handleAlignment()
+	case "cross":
+		handleCross()
 	case "runtime-capabilities":
 		handleRuntimeCapabilities()
 	default:

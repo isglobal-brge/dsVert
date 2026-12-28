@@ -84,17 +84,32 @@ func crs(context [32]byte, name, purpose string, lane int, id uint64) (*sampling
 }
 
 func (o *Owner) Keys(packing bool) (Keys, error) {
-	if o.used == nil || o.used["keys"] {
-		return nil, errors.New("keys already supplied or owner closed")
+	keys := make(Keys, len(o.profile.Params))
+	for lane := range keys {
+		key, err := o.Key(lane, packing)
+		if err != nil {
+			return nil, err
+		}
+		keys[lane] = key
 	}
-	o.used["keys"] = true
+	return keys, nil
+}
+
+// Key streams a single lane; secret/error sampling is unchanged.
+func (o *Owner) Key(lane int, packing bool) (KeyLane, error) {
+	id := fmt.Sprintf("keys/%d", lane)
+	if o.used == nil || o.used[id] || lane < 0 || lane >= len(o.profile.Params) {
+		return KeyLane{}, errors.New("keys already supplied or owner closed")
+	}
+	o.used[id] = true
 	keys := make(Keys, len(o.profile.Params))
 	base := 20
-	for lane, par := range o.profile.Params {
+	par := o.profile.Params[lane]
+	{
 		gen := multiparty.NewPublicKeyGenProtocol(par)
 		prng, err := crs(o.context, o.name, "public", lane, 0)
 		if err != nil {
-			return nil, err
+			return KeyLane{}, err
 		}
 		a := gen.SampleCRP(prng)
 		share := gen.AllocateShare()
@@ -106,12 +121,12 @@ func (o *Owner) Keys(packing bool) (Keys, error) {
 			for _, el := range rlwe.GaloisElementsForPack(par, par.LogN()) {
 				prng, err := crs(o.context, o.name, "packing", lane, el)
 				if err != nil {
-					return nil, err
+					return KeyLane{}, err
 				}
 				a := g.SampleCRP(prng, option)
 				share := g.AllocateShare(option)
 				if err = g.GenShare(o.secret[lane], el, a, &share); err != nil {
-					return nil, err
+					return KeyLane{}, err
 				}
 				polys := [][]byte{}
 				for _, row := range share.Value {
@@ -123,7 +138,7 @@ func (o *Owner) Keys(packing bool) (Keys, error) {
 			}
 		}
 	}
-	return keys, nil
+	return keys[lane], nil
 }
 
 type evalLane struct {

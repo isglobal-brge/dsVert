@@ -64,12 +64,15 @@ func TestCrossAuthenticatedPrimitive(t *testing.T) {
 	if err = e.confirm(km); err != nil {
 		t.Fatal(err)
 	}
-	message, err := k.keys()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err = e.acceptKeys(message); err != nil {
-		t.Fatal(err)
+	var message string
+	for lane := range k.profile.Params {
+		message, err = k.keyPart(lane)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = e.acceptKeyPart(lane, message); err != nil {
+			t.Fatal(err)
+		}
 	}
 	v, w, x := make([]*big.Int, 129), make([]*big.Int, 129), make([]*big.Int, 129)
 	want := []*big.Int{new(big.Int), new(big.Int)}

@@ -1,0 +1,218 @@
+package main
+
+// Only the R model endpoint can supply local vectors/admission. All remote
+// packets still pass through the authenticated cross-session state machine.
+import (
+	"errors"
+	"math/big"
+	"strconv"
+	"strings"
+
+	xsum "github.com/isglobal-brge/dsVert/dsvert-mpc/internal/cross"
+)
+
+type crossJob struct {
+	session *crossSession
+	input   []string
+	output  string
+	block   int
+}
+
+var crossJobs = map[string]*crossJob{}
+
+const crossBlock = 131072
+
+func crossPublicParts(p xsum.Parts) map[string][][]string {
+	convert := func(v [][]*big.Int) [][]string {
+		out := make([][]string, len(v))
+		for i := range v {
+			for _, x := range v[i] {
+				out[i] = append(out[i], x.String())
+			}
+		}
+		return out
+	}
+	return map[string][][]string{"main": convert(p.Main), "check": convert(p.Check)}
+}
+func crossPublicProfile(s *crossSession) map[string]interface{} {
+	q, t, scale := []string{}, []string{}, []string{}
+	for _, p := range s.profile.Params {
+		q = append(q, p.RingQ().ModulusAtLevel[p.MaxLevel()].String())
+		t = append(t, strconv.FormatUint(p.PlaintextModulus(), 10))
+		scale = append(scale, strconv.FormatUint(p.DefaultScale().Uint64(), 10))
+	}
+	return map[string]interface{}{"q": q, "t": t, "scale": scale, "bound": s.bound.String(), "fraction": s.spec.Fraction, "outputs": len(s.spec.Totals), "n": 8192}
+}
+func (s *crossSession) keyPart(lane int) (string, error) {
+	if s.phase != "keys" || s.f.self.Body.Key != s.spec.Owner || lane != s.keyCount {
+		return "", errors.New("Unexpected key lane")
+	}
+	if s.owner == nil {
+		o, err := xsum.NewOwner(s.profile, s.digest, s.spec.Owner)
+		if err != nil {
+			return "", err
+		}
+		s.owner = o
+	}
+	k, err := s.owner.Key(lane, true)
+	if err != nil {
+		return "", err
+	}
+	message, err := s.seal("key/"+strconv.Itoa(lane), k)
+	if err == nil {
+		s.keyCount++
+		if s.keyCount == len(s.profile.Params) {
+			s.phase = "inputs"
+		}
+	}
+	return message, err
+}
+func (s *crossSession) acceptKeyPart(lane int, message string) error {
+	if s.phase != "keys" || s.f.self.Body.Key != s.spec.Evaluator || lane != s.keyCount {
+		return errors.New("Unexpected key lane")
+	}
+	var k xsum.KeyLane
+	if err := s.open("key/"+strconv.Itoa(lane), message, &k); err != nil {
+		return err
+	}
+	s.keyParts = append(s.keyParts, k)
+	s.keyCount++
+	if s.keyCount == len(s.profile.Params) {
+		e, err := xsum.NewEvaluator(s.profile, s.digest, s.spec.Owner, s.keyParts)
+		if err != nil {
+			return err
+		}
+		s.keyParts = nil
+		s.evaluator = e
+		s.batch, err = e.Begin(len(s.spec.Totals))
+		if err != nil {
+			return err
+		}
+		s.phase = "inputs"
+	}
+	return nil
+}
+func handleCross() {
+	if !commandSessionActive {
+		mpcFatalError("Cross sums require a private worker session")
+	}
+	var in struct {
+		Action, Session, Job, Message, Value string
+		Spec                                 crossSpec
+		Admission                            crossAdmission
+		Number                               int
+		Block                                int
+		Values                               []float64
+		Weights                              map[string][]float64
+		Valid                                bool
+	}
+	mpcReadInput(&in)
+	j := crossJobs[in.Job]
+	if in.Action == "begin" {
+		if j != nil {
+			mpcFatalError("Use a fresh cross-sum job")
+		}
+		s, err := newCrossSession(federations[in.Session], in.Spec, in.Admission)
+		if err != nil {
+			mpcFatalError(err.Error())
+		}
+		block := crossBlock
+		if in.Block == 8*crossBlock {
+			block = in.Block
+		}
+		j = &crossJob{session: s, block: block}
+		crossJobs[in.Job] = j
+	} else if j == nil {
+		mpcFatalError("The model worker state was lost; restart the fit")
+	}
+	s := j.session
+	out := map[string]interface{}{"ok": true}
+	var err error
+	message := ""
+	if in.Action != "put" && in.Action != "get" {
+		message = in.Message
+		if message == "" && len(j.input) > 0 {
+			message = strings.Join(j.input, "")
+		}
+		j.input = nil
+		j.output = ""
+	}
+	quantize := func(v []float64) []*big.Int {
+		r := make([]*big.Int, len(v))
+		for i, x := range v {
+			var e error
+			r[i], e = xsum.Quantize(x, s.spec.Fraction)
+			if e != nil {
+				mpcFatalError(e.Error())
+			}
+		}
+		return r
+	}
+	switch in.Action {
+	case "begin":
+		message, err = s.agreement()
+		out["profile"] = crossPublicProfile(s)
+	case "put":
+		if in.Number != len(j.input)+1 || len(in.Value) > 8*crossBlock {
+			mpcFatalError("Invalid cross-sum transfer block")
+		}
+		j.input = append(j.input, in.Value)
+	case "get":
+		start := (in.Number - 1) * j.block
+		if start < 0 || start >= len(j.output) {
+			mpcFatalError("Invalid cross-sum output block")
+		}
+		out["value"] = j.output[start:min(start+j.block, len(j.output))]
+	case "confirm":
+		err = s.confirm(message)
+		message = ""
+	case "keys":
+		message, err = s.keyPart(in.Number)
+	case "accept-keys":
+		err = s.acceptKeyPart(in.Number, message)
+		message = ""
+	case "upload":
+		message, err = s.upload(quantize(in.Values))
+	case "add":
+		w := map[string][]*big.Int{}
+		for k, v := range in.Weights {
+			w[k] = quantize(v)
+		}
+		err = s.add(message, w)
+		message = ""
+	case "finish":
+		var p xsum.Parts
+		message, p, err = s.finish()
+		out["parts"] = crossPublicParts(p)
+	case "share":
+		var p xsum.Parts
+		var a []uint64
+		p, a, err = s.share(message)
+		message = ""
+		out["parts"] = crossPublicParts(p)
+		out["alpha"] = a
+	case "checked":
+		message, err = s.checked(in.Valid)
+	case "ack":
+		err = s.acknowledge(message)
+		message = ""
+	case "close":
+		s.close()
+		delete(crossJobs, in.Job)
+		message = ""
+	default:
+		err = errors.New("Unknown cross-sum operation")
+	}
+	if err != nil {
+		mpcFatalError(err.Error())
+	}
+	if message != "" {
+		if len(message) <= j.block {
+			out["message"] = message
+		} else {
+			j.output = message
+			out["blocks"] = (len(message)-1)/j.block + 1
+		}
+	}
+	mpcWriteOutput(out)
+}

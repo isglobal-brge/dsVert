@@ -26,12 +26,13 @@ type crossTotal struct {
 	Weights []string
 }
 type crossSpec struct {
-	Name, Owner, Evaluator string
-	Rows                   int
-	Fraction               int
-	Inputs                 []string
-	Totals                 []crossTotal
-	Maximum                string
+	Name, Owner, Evaluator  string
+	Alignment, Model, Stage string
+	Rows                    int
+	Fraction                int
+	Inputs                  []string
+	Totals                  []crossTotal
+	Maximum                 string
 }
 type crossAdmission struct {
 	Rows, Columns, Subset, Tab int
@@ -53,6 +54,8 @@ type crossSession struct {
 	count          int
 	left           *xsum.Parts
 	plan           xsum.ReleasePlan
+	keyCount       int
+	keyParts       xsum.Keys
 }
 
 func incidentPath(f *federation, peer string) string {

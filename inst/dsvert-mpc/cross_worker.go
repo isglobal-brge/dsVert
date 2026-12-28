@@ -44,7 +44,7 @@ func crossPublicProfile(s *crossSession) map[string]interface{} {
 	for _, r := range s.plan.Radius {
 		radius = append(radius, r.String())
 	}
-	return map[string]interface{}{"q": q, "t": t, "scale": scale, "bound": s.bound.String(), "fraction": s.spec.Fraction, "outputs": len(s.spec.Totals), "n": 8192, "inputs": len(s.spec.Inputs), "blocks": s.blocks(), "direct": s.spec.Direct, "noise_radius": radius}
+	return map[string]interface{}{"q": q, "t": t, "scale": scale, "bound": s.bound.String(), "fraction": s.spec.Fraction, "outputs": len(s.spec.Totals), "n": 8192, "inputs": len(s.spec.Inputs), "blocks": s.blocks(), "uploads": s.uploads(), "admission": s.spec.Admission, "direct": s.spec.Direct, "noise_radius": radius}
 }
 func (s *crossSession) keyPart(lane int) (string, error) {
 	if s.phase != "keys" || s.f.self.Body.Key != s.spec.Owner || lane != s.keyCount {
@@ -100,14 +100,15 @@ func handleCross() {
 		mpcFatalError("Cross sums require a private worker session")
 	}
 	var in struct {
-		Action, Session, Job, Message, Value string
-		Spec                                 crossSpec
-		Admission                            crossAdmission
-		Number                               int
-		Block                                int
-		Values                               []float64
-		Weights                              map[string][]float64
-		Valid                                bool
+		Action, Session, Job, Message, Value, OtherJob string
+		Spec                                           crossSpec
+		Admission                                      crossAdmission
+		Number                                         int
+		Block                                          int
+		Values                                         []float64
+		Weights                                        map[string][]float64
+		Valid                                          bool
+		Residues                                       [][]uint64
 	}
 	mpcReadInput(&in)
 	j := crossJobs[in.Job]
@@ -203,6 +204,34 @@ func handleCross() {
 	case "ack":
 		err = s.acknowledge(message)
 		message = ""
+	case "verify-counts":
+		message, err = s.verifyAdmission(in.Residues)
+	case "reveal-counts":
+		message, err = s.revealAdmission(message)
+	case "unmask-counts":
+		message, err = s.unmaskAdmission(message)
+		out["counts"] = s.counts // private worker-to-R result, stripped by the endpoint
+	case "receive-counts":
+		err = s.receiveAdmission(message)
+		message = ""
+		out["counts"] = s.counts
+	case "finish-counts":
+		message, err = s.finishAdmission()
+	case "ack-counts":
+		err = s.acknowledgeAdmission(message)
+		message = ""
+	case "admit":
+		var other *crossSession
+		if job := crossJobs[in.OtherJob]; job != nil {
+			other = job.session
+		}
+		message, err = s.decideAdmission(other, in.Admission)
+	case "confirm-admission":
+		var rule string
+		rule, err = s.confirmAdmission(message)
+		message = ""
+		out["rule"] = rule
+		out["admitted"] = s.admitted
 	case "close":
 		s.close()
 		delete(crossJobs, in.Job)

@@ -26,6 +26,7 @@ type Owner struct {
 	name    string
 	secret  []*rlwe.SecretKey
 	alpha   []uint64
+	beta    []uint64
 	used    map[string]bool
 }
 
@@ -58,7 +59,9 @@ func (o *Owner) Close() {
 		}
 	}
 	clear(o.alpha)
+	clear(o.beta)
 	o.alpha = nil
+	o.beta = nil
 	o.secret = nil
 	o.used = nil
 }
@@ -233,9 +236,31 @@ type Upload struct {
 }
 
 func (o *Owner) Encrypt(id uint64, values []*big.Int) (Upload, error) {
+	return o.encrypt(id, values, false)
+}
+
+// EncryptAdmission retains the ordinary alpha copy while multiplying the
+// plaintext by the separate native-only admission multiplier.
+func (o *Owner) EncryptAdmission(id uint64, values []*big.Int) (Upload, error) {
+	return o.encrypt(id, values, true)
+}
+
+func (o *Owner) encrypt(id uint64, values []*big.Int, admission bool) (Upload, error) {
 	key := fmt.Sprintf("input/%d", id)
 	if o.used == nil || o.used[key] || len(values) > o.profile.Params[0].N() {
 		return Upload{}, errors.New("invalid or repeated upload")
+	}
+	if admission && o.beta == nil {
+		o.beta = make([]uint64, len(o.profile.Params))
+		for lane, par := range o.profile.Params {
+			x, err := uniform(new(big.Int).SetUint64(par.PlaintextModulus() - 1))
+			if err != nil {
+				clear(o.beta)
+				o.beta = nil
+				return Upload{}, err
+			}
+			o.beta[lane] = x.Uint64() + 1
+		}
 	}
 	o.used[key] = true
 	u := Upload{ID: id, Main: make([][]byte, len(o.profile.Params)), Check: make([][]byte, len(o.profile.Params))}
@@ -247,6 +272,9 @@ func (o *Owner) Encrypt(id uint64, values []*big.Int) (Upload, error) {
 					return Upload{}, errors.New("missing input integer")
 				}
 				v[i] = residue(x, par.PlaintextModulus())
+				if admission {
+					v[i] = v[i] * o.beta[lane] % par.PlaintextModulus()
+				}
 				if check == 1 {
 					v[i] = v[i] * o.alpha[lane] % par.PlaintextModulus()
 				}
@@ -275,6 +303,25 @@ func (o *Owner) Encrypt(id uint64, values []*big.Int) (Upload, error) {
 		}
 	}
 	return u, nil
+}
+
+// VerifyAdmission accepts only canonical field residues. It never returns beta.
+func (o *Owner) VerifyAdmission(values, tags [][]uint64) error {
+	if len(values) == 0 || len(values) != len(tags) || len(o.beta) != len(o.profile.Params) {
+		return errors.New("invalid admission return")
+	}
+	for i := range values {
+		if len(values[i]) != len(o.profile.Params) || len(tags[i]) != len(o.profile.Params) {
+			return errors.New("invalid admission lane count")
+		}
+		for lane, par := range o.profile.Params {
+			t := par.PlaintextModulus()
+			if values[i][lane] >= t || tags[i][lane] >= t || tags[i][lane] != values[i][lane]*o.beta[lane]%t {
+				return errors.New("admission consistency check failed")
+			}
+		}
+	}
+	return nil
 }
 
 type Batch struct {
@@ -666,14 +713,34 @@ func (o *Owner) Share(request Request, plan ReleasePlan) (Parts, []uint64, error
 // Open is all-or-nothing. The last coefficient is the probe and is never
 // returned as a statistical total. No caller receives partial decoded totals.
 func Open(p Profile, plan ReleasePlan, a, b Parts, alpha []uint64, bounds []*big.Int) ([]*big.Int, error) {
+	if len(bounds)+1 != len(plan.Targets) {
+		return nil, errors.New("invalid release bounds")
+	}
+	residues, err := OpenResidues(p, plan, a, b, alpha)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*big.Int, len(bounds))
+	for i, bound := range bounds {
+		out[i], err = Reconstruct(p, residues[i], bound)
+		if err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+// OpenResidues verifies every ordinary check and the probe before returning
+// unsigned plaintext fields. Masked admission values have no signed bound.
+func OpenResidues(p Profile, plan ReleasePlan, a, b Parts, alpha []uint64) ([][]uint64, error) {
 	if err := validatePlan(p, plan); err != nil {
 		return nil, err
 	}
 	lanes := len(p.Params)
-	if len(alpha) != lanes || len(a.Main) != lanes || len(a.Check) != lanes || len(b.Main) != lanes || len(b.Check) != lanes || len(bounds)+1 != len(plan.Targets) {
+	if len(alpha) != lanes || len(a.Main) != lanes || len(a.Check) != lanes || len(b.Main) != lanes || len(b.Check) != lanes {
 		return nil, errors.New("invalid complete release")
 	}
-	residues := make([][]uint64, len(bounds))
+	residues := make([][]uint64, len(plan.Targets)-1)
 	for i := range residues {
 		residues[i] = make([]uint64, lanes)
 	}
@@ -696,18 +763,10 @@ func Open(p Profile, plan ReleasePlan, a, b Parts, alpha []uint64, bounds []*big
 			if check != m*alpha[lane]%par.PlaintextModulus() {
 				return nil, errors.New("cross-sum consistency check failed")
 			}
-			if i < len(bounds) {
+			if i < len(residues) {
 				residues[i][lane] = m
 			}
 		}
 	}
-	out := make([]*big.Int, len(bounds))
-	for i, bound := range bounds {
-		var err error
-		out[i], err = Reconstruct(p, residues[i], bound)
-		if err != nil {
-			return nil, err
-		}
-	}
-	return out, nil
+	return residues, nil
 }

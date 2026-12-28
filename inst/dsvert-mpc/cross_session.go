@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"math"
 	"math/big"
@@ -35,9 +36,14 @@ type crossSpec struct {
 	Maximum                 string
 	Direct                  bool
 	Norm                    string
+	Admission               bool
+	Counts                  []string
+	Root                    string
 }
 type crossAdmission struct {
 	Rows, Columns, Subset, Tab int
+	Eligible                   int
+	Grant                      string
 	GLM                        float64
 	Variables                  map[string]bool
 	BinaryCounts               [][2]int
@@ -62,6 +68,12 @@ type crossSession struct {
 	keyParts       xsum.Keys
 	norm           *big.Int
 	norms          map[string]*big.Int
+	admission      crossAdmission
+	masks          []*big.Int
+	masked         [][]uint64
+	counts         []int
+	decision       *crossDecision
+	admitted       bool
 }
 
 func incidentPath(f *federation, peer string) string {
@@ -82,8 +94,29 @@ func newCrossSession(f *federation, p crossSpec, a crossAdmission) (*crossSessio
 	if p.Owner == p.Evaluator || p.Owner == "" || p.Evaluator == "" || f.peers[p.Owner].Body.Key == "" || f.peers[p.Evaluator].Body.Key == "" {
 		return nil, errors.New("Cross-sum roles do not match the federation")
 	}
-	if p.Name == "" || p.Fraction < 0 || p.Rows != a.Rows || a.Subset < 1 || a.Tab < 0 || math.IsNaN(a.GLM) || a.GLM <= 0 || a.GLM >= 1 || p.Rows < a.Subset || a.Columns < 1 || float64(a.Columns) > a.GLM*float64(p.Rows) {
+	eligible := p.Rows
+	if p.Stage == "joint-admitted" {
+		eligible = a.Eligible
+		grant := crossJobs[a.Grant]
+		if grant == nil || !grant.session.admitted || grant.session.f != f || grant.session.spec.Root != p.Root ||
+			grant.session.spec.Alignment != p.Alignment || grant.session.spec.Rows != p.Rows ||
+			len(grant.session.counts) == 0 || grant.session.counts[0] != eligible ||
+			grant.session.decision.Columns != fmt.Sprintf("%020d", a.Columns) {
+			return nil, errors.New("Joint model work requires both owners' completed admission")
+		}
+	}
+	if p.Name == "" || p.Fraction < 0 || p.Rows != a.Rows || p.Rows < 1 || a.Subset < 1 || a.Tab < 0 || math.IsNaN(a.GLM) || a.GLM <= 0 || a.GLM >= 1 || a.Columns < 1 {
 		return nil, errors.New("Cross-sum request does not meet the local subset or model disclosure rules")
+	}
+	if !p.Admission && (eligible < a.Subset || eligible > p.Rows || float64(a.Columns) > a.GLM*float64(eligible)) {
+		return nil, errors.New("Cross-sum request does not meet the local subset or model disclosure rules")
+	}
+	if p.Admission {
+		if err := validateAdmissionSpec(p); err != nil {
+			return nil, err
+		}
+	} else if len(p.Counts) > 0 {
+		return nil, errors.New("Unexpected admission count labels")
 	}
 	for _, c := range a.BinaryCounts {
 		if c[0] < a.Tab || c[1] < a.Tab {
@@ -154,7 +187,7 @@ func newCrossSession(f *federation, p crossSpec, a crossAdmission) (*crossSessio
 		return nil, errCrossPending
 	}
 	digest := sha256.Sum256(append(append([]byte("dsVert cross plan v1\x00"), f.context...), canonical(p)...))
-	s := &crossSession{f: f, spec: p, digest: digest, peer: peer, phase: "agreement", profile: profile, maximum: maximum, bound: bound, norm: norm, norms: map[string]*big.Int{}}
+	s := &crossSession{f: f, spec: p, digest: digest, peer: peer, phase: "agreement", profile: profile, maximum: maximum, bound: bound, norm: norm, norms: map[string]*big.Int{}, admission: a}
 	s.plan, err = s.releasePlan()
 	if err != nil {
 		return nil, err
@@ -252,6 +285,13 @@ func (s *crossSession) acceptKeys(message string) error {
 	return err
 }
 func (s *crossSession) blocks() int { return (s.spec.Rows-1)/s.profile.Params[0].N() + 1 }
+func (s *crossSession) uploads() int {
+	n := len(s.spec.Inputs) * s.blocks()
+	if s.spec.Admission {
+		n += 2
+	}
+	return n
+}
 func (s *crossSession) expectedLength() int {
 	block := s.count % s.blocks()
 	remaining := s.spec.Rows - block*s.profile.Params[0].N()
@@ -264,6 +304,9 @@ func (s *crossSession) checkValues(values []*big.Int, label string) error {
 	for _, v := range values {
 		if v == nil || new(big.Int).Abs(new(big.Int).Set(v)).Cmp(s.maximum) > 0 {
 			return errors.New("Local vector exceeds the committed integer bound")
+		}
+		if s.spec.Admission && v.Sign() < 0 {
+			return errors.New("Eligibility must be zero or one")
 		}
 	}
 	if s.norm != nil {
@@ -285,13 +328,26 @@ func (s *crossSession) checkValues(values []*big.Int, label string) error {
 	return nil
 }
 func (s *crossSession) upload(values []*big.Int) (string, error) {
-	if s.phase != "inputs" || s.owner == nil || s.count >= len(s.spec.Inputs)*s.blocks() {
+	if s.phase != "inputs" || s.owner == nil || s.count >= s.uploads() {
 		return "", errors.New("Unexpected cross-sum upload")
 	}
-	if err := s.checkValues(values, "input"); err != nil {
+	unit := s.count >= len(s.spec.Inputs)*s.blocks()
+	if unit {
+		if len(values) != 0 {
+			return "", errors.New("Admission units are native-only")
+		}
+		values = []*big.Int{big.NewInt(1)}
+	} else if err := s.checkValues(values, "input"); err != nil {
 		return "", err
 	}
-	u, err := s.owner.Encrypt(uint64(s.count), values)
+	var u xsum.Upload
+	var err error
+	tag := s.spec.Admission && ((!unit && (s.count/s.blocks())%2 == 1) || (unit && s.count == s.uploads()-1))
+	if tag {
+		u, err = s.owner.EncryptAdmission(uint64(s.count), values)
+	} else {
+		u, err = s.owner.Encrypt(uint64(s.count), values)
+	}
 	if err != nil {
 		return "", err
 	}
@@ -302,7 +358,7 @@ func (s *crossSession) upload(values []*big.Int) (string, error) {
 	return message, err
 }
 func (s *crossSession) add(message string, weights map[string][]*big.Int) error {
-	if s.phase != "inputs" || s.batch == nil || s.count >= len(s.spec.Inputs)*s.blocks() {
+	if s.phase != "inputs" || s.batch == nil || s.count >= s.uploads() {
 		return errors.New("Unexpected cross-sum input")
 	}
 	var u xsum.Upload
@@ -311,6 +367,9 @@ func (s *crossSession) add(message string, weights map[string][]*big.Int) error 
 	}
 	if u.ID != uint64(s.count) {
 		return errors.New("Upload does not match the planned input sequence")
+	}
+	if s.count >= len(s.spec.Inputs)*s.blocks() {
+		return s.addAdmissionUnit(u)
 	}
 	input := s.count / s.blocks()
 	w := make([][]*big.Int, len(s.spec.Totals))
@@ -344,7 +403,7 @@ func (s *crossSession) releasePlan() (xsum.ReleasePlan, error) {
 		p.Targets[i] = i
 	}
 	for _, par := range s.profile.Params {
-		radius, err := xsum.NoiseRadius(par, len(s.spec.Inputs)*s.blocks(), len(p.Targets))
+		radius, err := xsum.NoiseRadius(par, s.uploads(), len(p.Targets))
 		if err != nil {
 			return p, err
 		}
@@ -354,7 +413,7 @@ func (s *crossSession) releasePlan() (xsum.ReleasePlan, error) {
 	return p, nil
 }
 func (s *crossSession) finish() (string, xsum.Parts, error) {
-	if s.phase != "inputs" || s.batch == nil || s.count != len(s.spec.Inputs)*s.blocks() {
+	if s.phase != "inputs" || s.batch == nil || s.count != s.uploads() {
 		return "", xsum.Parts{}, errors.New("Cross-sum upload batch is incomplete")
 	}
 	request, left, plan, err := s.batch.Finish()
@@ -380,7 +439,7 @@ func (s *crossSession) finish() (string, xsum.Parts, error) {
 	return message, left, nil
 }
 func (s *crossSession) share(message string) (xsum.Parts, []uint64, error) {
-	if s.phase != "inputs" || s.owner == nil || s.count != len(s.spec.Inputs)*s.blocks() {
+	if s.phase != "inputs" || s.owner == nil || s.count != s.uploads() {
 		return xsum.Parts{}, nil, errors.New("Cross-sum upload batch is incomplete")
 	}
 	// This authentication must precede any polynomial multiplication by s_K.
@@ -484,6 +543,14 @@ func (s *crossSession) acknowledge(message string) error {
 		}
 		return errors.New("The peer reported a failed cross-sum check")
 	}
+	if s.spec.Admission {
+		s.phase = "admission"
+		return nil
+	}
+	return s.complete()
+}
+
+func (s *crossSession) complete() error {
 	if err := os.Remove(s.pendingPath()); err != nil {
 		return errors.New("Cannot clear the completed cross-sum pending record")
 	}
@@ -559,5 +626,14 @@ func (s *crossSession) close() {
 	s.evaluator = nil
 	s.batch = nil
 	s.left = nil
+	for _, r := range s.masks {
+		clear(r.Bits())
+		r.SetInt64(0)
+	}
+	s.masks = nil
+	for _, r := range s.masked {
+		clear(r)
+	}
+	s.masked = nil
 	s.phase = "closed"
 }

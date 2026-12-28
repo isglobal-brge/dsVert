@@ -5,6 +5,13 @@
   ids <- data[[state$id]]
   if (!is.atomic(ids) || is.list(ids)) stop("Identifiers must be an atomic column",call.=FALSE)
   text <- enc2utf8(as.character(ids))
+  if (is.double(ids) && !is.object(ids)) {
+    # as.character rounds doubles to fewer digits than their stored precision.
+    # Preserve distinct numeric identifiers and normalise signed zero.
+    exact <- ids
+    exact[!is.na(exact) & exact == 0] <- 0
+    text <- sprintf("%.17g", exact)
+  }
   eligible <- which(!is.na(ids))
   # Include missing positions and order in the private snapshot, with disjoint
   # encodings for missing and present values. Covariates are deliberately absent.

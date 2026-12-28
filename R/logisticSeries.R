@@ -1,0 +1,63 @@
+# Tensor Chebyshev interpolation with an analytic remainder, followed by a
+# coefficient-residual certificate for any low-rank factorization. A sampled
+# SVD rank is never used as a uniform approximation guarantee.
+.model_logistic_series <- function(radius,kind=c("mean","information","softplus"),tolerance=1e-12,factors=NULL,cache=NULL) {
+  kind<-match.arg(kind)
+  if(length(radius)!=2L||any(!is.finite(radius)|radius<0)||!is.finite(tolerance)||tolerance<=0)
+    stop("Invalid logistic approximation rectangle",call.=FALSE)
+  log_rho<-ifelse(radius==0,Inf,asinh(pi/(8*radius)))
+  # The chosen ellipses lie inside |Im(a+b)| < pi/2. In that strip both
+  # sigmoid and its information function have modulus at most one.
+  magnitude<-if(kind=="softplus")sum(sqrt(radius^2+(pi/8)^2)*(radius>0))+log(2)+pi/2 else 1
+  degree<-ifelse(radius==0,0,ceiling(log(32*magnitude/tolerance)/log_rho))
+  bound<-function().Call("dsvert_series_bound",as.double(radius),as.integer(degree),
+    match(kind,c("mean","information","softplus"))-1L,PACKAGE="dsVert")
+  certified<-bound()
+  while(certified[1]>tolerance/4) {degree[radius>0]<-degree[radius>0]+4L;certified<-bound()}
+  remainder<-function()certified[1]
+  magnitude<-certified[2]
+  count<-prod(degree+1)
+  operations<-1024*(sum(degree)+1)^3*(1+sum(radius))*magnitude*count
+  precision<-max(128L,ceiling(log2(operations/tolerance))+32L)
+  signature<-digest::digest(list(radius,kind,degree,precision),algo="sha256")
+  saved<-if(is.null(cache))NULL else cache[[kind]]
+  computed<-if(!is.null(saved)&&identical(saved$signature,signature))saved$computed else
+    .Call("dsvert_chebyshev",as.double(radius),as.integer(degree),
+      match(kind,c("mean","information","softplus"))-1L,as.integer(precision),PACKAGE="dsVert")
+  if(!is.null(cache))cache[[kind]]<-list(signature=signature,computed=computed)
+  matrix_double<-computed[[1]]
+  if(is.null(factors))decomposition<-svd(matrix_double)
+  budget<-tolerance-remainder()-operations*2^(-precision)
+  rank<-1L
+  repeat {
+    if(is.null(factors)) {
+      a<-sweep(decomposition$u[,seq_len(rank),drop=FALSE],2,sqrt(decomposition$d[seq_len(rank)]),"*")
+      b<-sweep(decomposition$v[,seq_len(rank),drop=FALSE],2,sqrt(decomposition$d[seq_len(rank)]),"*")
+    } else {
+      a<-factors$a;b<-factors$b;rank<-ncol(a)
+      if(!is.matrix(a)||!is.matrix(b)||nrow(a)!=degree[1]+1L||nrow(b)!=degree[2]+1L||
+         !length(rank)||rank<1L||ncol(b)!=rank||any(!is.finite(a))||any(!is.finite(b)))
+        stop("Invalid logistic approximation factors",call.=FALSE)
+    }
+    residual<-.Call("dsvert_series_residual",matrix_double,a,b,as.integer(precision),PACKAGE="dsVert")+computed[[2]]
+    # MPFR rounding in the residual sum/product is included separately.
+    residual<-residual+operations*2^(-precision)
+    if(residual<=budget)break
+    if(!is.null(factors))stop("The supplied logistic factors exceed the uniform error budget",call.=FALSE)
+    rank<-rank+1L
+    if(rank>length(decomposition$d))stop("Increase logistic coefficient arithmetic precision",call.=FALSE)
+  }
+  list(a=a,b=b,radius=radius,kind=kind,degree=degree,rank=rank,
+    error=remainder()+residual,interpolation=remainder(),coefficient_error=residual,
+    arithmetic_precision=precision)
+}
+
+.model_series_value <- function(x,coefficients) {
+  n<-length(coefficients)-1L
+  if(n==0L)return(rep(coefficients[1],length(x)))
+  next1<-next2<-rep(0,length(x))
+  for(j in seq.int(n+1L,2L)) {
+    current<-2*x*next1-next2+coefficients[j];next2<-next1;next1<-current
+  }
+  x*next1-next2+coefficients[1]
+}

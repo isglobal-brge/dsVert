@@ -1,0 +1,160 @@
+#include <R.h>
+#include <Rinternals.h>
+#include <R_ext/Rdynload.h>
+#include <R_ext/Utils.h>
+#include <mpfr.h>
+#include <stdint.h>
+
+static mpfr_t *values(size_t n, mpfr_prec_t p) {
+  mpfr_t *v = R_Calloc(n, mpfr_t);
+  for (size_t i=0;i<n;i++) mpfr_init2(v[i],p);
+  return v;
+}
+static void release(mpfr_t *v,size_t n) {
+  for(size_t i=0;i<n;i++)mpfr_clear(v[i]);
+  R_Free(v);
+}
+static void transform(mpfr_t *d,int n,mpfr_t pi,mpfr_t tmp) {
+  if(n==1){mpfr_set_ui(d[0],1,MPFR_RNDN);return;}
+  for(int j=0;j<n;j++)for(int i=0;i<n;i++) {
+    mpfr_mul_ui(tmp,pi,(unsigned long)i*j,MPFR_RNDN);
+    mpfr_div_ui(tmp,tmp,n-1,MPFR_RNDN);
+    mpfr_cos(d[j+(size_t)i*n],tmp,MPFR_RNDN);
+    mpfr_mul_ui(d[j+(size_t)i*n],d[j+(size_t)i*n],2,MPFR_RNDN);
+    mpfr_div_ui(d[j+(size_t)i*n],d[j+(size_t)i*n],n-1,MPFR_RNDN);
+    if(i==0||i==n-1)mpfr_div_2ui(d[j+(size_t)i*n],d[j+(size_t)i*n],1,MPFR_RNDN);
+    if(j==0||j==n-1)mpfr_div_2ui(d[j+(size_t)i*n],d[j+(size_t)i*n],1,MPFR_RNDN);
+  }
+}
+typedef struct {
+  SEXP radii;
+  int na,nb,kind,precision,initialized;
+  mpfr_t scalar[6];
+  mpfr_t *a,*b,*da,*db,*z,*middle;
+} series_context;
+static void clean_series(void *data,Rboolean jump) {
+  series_context *c=data;
+  if(c->a)release(c->a,c->na);if(c->b)release(c->b,c->nb);
+  if(c->da)release(c->da,(size_t)c->na*c->na);if(c->db)release(c->db,(size_t)c->nb*c->nb);
+  if(c->z)release(c->z,(size_t)c->na*c->nb);if(c->middle)release(c->middle,(size_t)c->na*c->nb);
+  if(c->initialized)for(int i=0;i<6;i++)mpfr_clear(c->scalar[i]);
+}
+static SEXP compute_series(void *data) {
+  series_context *context=data;SEXP radii=context->radii;
+  int na=context->na,nb=context->nb,kind=context->kind,precision=context->precision;
+  size_t count=(size_t)na*nb;
+  mpfr_ptr pi=context->scalar[0],tmp=context->scalar[1],other=context->scalar[2],sum=context->scalar[3],product=context->scalar[4],rounding=context->scalar[5];
+  mpfr_inits2(precision,pi,tmp,other,sum,product,rounding,(mpfr_ptr)0);
+  context->initialized=1;
+  mpfr_const_pi(pi,MPFR_RNDN);mpfr_set_zero(rounding,0);
+  mpfr_t *a=context->a=values(na,precision),*b=context->b=values(nb,precision);
+  mpfr_t *da=context->da=values((size_t)na*na,precision),*db=context->db=values((size_t)nb*nb,precision);
+  mpfr_t *z=context->z=values(count,precision),*middle=context->middle=values(count,precision);
+  for(int side=0;side<2;side++) {
+    int n=side==0?na:nb;mpfr_t *node=side==0?a:b;
+    for(int i=0;i<n;i++) {
+      if(n==1)mpfr_set_zero(node[i],0);else {
+        mpfr_mul_ui(tmp,pi,i,MPFR_RNDN);mpfr_div_ui(tmp,tmp,n-1,MPFR_RNDN);
+        mpfr_cos(node[i],tmp,MPFR_RNDN);mpfr_mul_d(node[i],node[i],REAL(radii)[side],MPFR_RNDN);
+      }
+    }
+  }
+  transform(da,na,pi,tmp);transform(db,nb,pi,tmp);
+  for(int j=0;j<nb;j++)for(int i=0;i<na;i++) {
+    if(((size_t)j*na+i)%4096==0)R_CheckUserInterrupt();
+    mpfr_add(tmp,a[i],b[j],MPFR_RNDN);
+    mpfr_abs(other,tmp,MPFR_RNDN);mpfr_neg(other,other,MPFR_RNDN);mpfr_exp(other,other,MPFR_RNDN);
+    mpfr_t *value=&z[i+(size_t)j*na];
+    if(kind==2) {
+      mpfr_log1p(*value,other,MPFR_RNDN);
+      if(mpfr_sgn(tmp)>0)mpfr_add(*value,*value,tmp,MPFR_RNDN);
+    } else if(kind==1) {
+      mpfr_add_ui(sum,other,1,MPFR_RNDN);mpfr_sqr(sum,sum,MPFR_RNDN);mpfr_div(*value,other,sum,MPFR_RNDN);
+    } else {
+      mpfr_add_ui(sum,other,1,MPFR_RNDN);
+      if(mpfr_sgn(tmp)<0)mpfr_div(*value,other,sum,MPFR_RNDN);else mpfr_ui_div(*value,1,sum,MPFR_RNDN);
+    }
+  }
+  for(int j=0;j<nb;j++)for(int i=0;i<na;i++) {
+    if(((size_t)j*na+i)%4096==0)R_CheckUserInterrupt();
+    mpfr_set_zero(sum,0);
+    for(int k=0;k<na;k++) {mpfr_mul(product,da[i+(size_t)k*na],z[k+(size_t)j*na],MPFR_RNDN);mpfr_add(sum,sum,product,MPFR_RNDN);}
+    mpfr_set(middle[i+(size_t)j*na],sum,MPFR_RNDN);
+  }
+  SEXP result=PROTECT(allocVector(VECSXP,2));SEXP matrix=PROTECT(allocMatrix(REALSXP,na,nb));
+  for(int j=0;j<nb;j++)for(int i=0;i<na;i++) {
+    if(((size_t)j*na+i)%4096==0)R_CheckUserInterrupt();
+    mpfr_set_zero(sum,0);
+    for(int k=0;k<nb;k++){mpfr_mul(product,middle[i+(size_t)k*na],db[j+(size_t)k*nb],MPFR_RNDN);mpfr_add(sum,sum,product,MPFR_RNDN);}
+    double value=mpfr_get_d(sum,MPFR_RNDN);REAL(matrix)[i+(size_t)j*na]=value;
+    mpfr_set_d(tmp,value,MPFR_RNDN);mpfr_sub(tmp,sum,tmp,MPFR_RNDA);mpfr_abs(tmp,tmp,MPFR_RNDN);mpfr_add(rounding,rounding,tmp,MPFR_RNDU);
+  }
+  SET_VECTOR_ELT(result,0,matrix);SET_VECTOR_ELT(result,1,ScalarReal(mpfr_get_d(rounding,MPFR_RNDU)));
+  UNPROTECT(2);return result;
+}
+SEXP dsvert_chebyshev(SEXP radii,SEXP degrees,SEXP kind_,SEXP precision_) {
+  if(TYPEOF(radii)!=REALSXP||XLENGTH(radii)!=2||TYPEOF(degrees)!=INTSXP||XLENGTH(degrees)!=2)
+    error("Invalid series dimensions");
+  int na=INTEGER(degrees)[0]+1,nb=INTEGER(degrees)[1]+1,kind=asInteger(kind_);
+  int precision=asInteger(precision_);
+  if(na<1||nb<1||precision<64||kind<0||kind>2||!R_FINITE(REAL(radii)[0])||!R_FINITE(REAL(radii)[1]))error("Invalid series arguments");
+  size_t count=(size_t)na*nb;
+  if(count>R_XLEN_T_MAX/sizeof(mpfr_t))error("Series allocation exceeds the address space");
+  series_context context={0};context.radii=radii;context.na=na;context.nb=nb;context.kind=kind;context.precision=precision;
+  return R_UnwindProtect(compute_series,&context,clean_series,&context,NULL);
+}
+SEXP dsvert_series_residual(SEXP coefficients,SEXP a,SEXP b,SEXP precision_) {
+  if(TYPEOF(coefficients)!=REALSXP||TYPEOF(a)!=REALSXP||TYPEOF(b)!=REALSXP||!isMatrix(coefficients)||!isMatrix(a)||!isMatrix(b))error("Invalid series matrices");
+  int na=nrows(coefficients),nb=ncols(coefficients),rank=ncols(a),precision=asInteger(precision_);
+  if(nrows(a)!=na||nrows(b)!=nb||ncols(b)!=rank||precision<128)error("Invalid series factor dimensions");
+  mpfr_t lo,hi,x,y,product,total,entry;
+  mpfr_inits2(precision,lo,hi,x,y,product,total,entry,(mpfr_ptr)0);mpfr_set_zero(total,0);
+  for(int j=0;j<nb;j++)for(int i=0;i<na;i++) {
+    mpfr_set_d(lo,REAL(coefficients)[i+(size_t)j*na],MPFR_RNDN);mpfr_set(hi,lo,MPFR_RNDN);
+    for(int k=0;k<rank;k++) {
+      mpfr_set_d(x,REAL(a)[i+(size_t)k*na],MPFR_RNDN);mpfr_set_d(y,REAL(b)[j+(size_t)k*nb],MPFR_RNDN);
+      mpfr_mul(product,x,y,MPFR_RNDN); /* exact: at most 106 significand bits */
+      mpfr_sub(lo,lo,product,MPFR_RNDD);mpfr_sub(hi,hi,product,MPFR_RNDU);
+    }
+    mpfr_abs(lo,lo,MPFR_RNDN);mpfr_abs(hi,hi,MPFR_RNDN);mpfr_max(entry,lo,hi,MPFR_RNDN);mpfr_add(total,total,entry,MPFR_RNDU);
+  }
+  double value=mpfr_get_d(total,MPFR_RNDU);mpfr_clears(lo,hi,x,y,product,total,entry,(mpfr_ptr)0);return ScalarReal(value);
+}
+/* Directed upper bound for the full tensor interpolation rectangle. */
+SEXP dsvert_series_bound(SEXP radii,SEXP degrees,SEXP kind_) {
+  int kind=asInteger(kind_);
+  if(TYPEOF(radii)!=REALSXP||XLENGTH(radii)!=2||TYPEOF(degrees)!=INTSXP||XLENGTH(degrees)!=2)error("Invalid interpolation bound");
+  mpfr_t pi,upper_pi,r,lr,tmp,magnitude,tail,total,denom;
+  mpfr_inits2(192,pi,upper_pi,r,lr,tmp,magnitude,tail,total,denom,(mpfr_ptr)0);
+  mpfr_const_pi(pi,MPFR_RNDD);mpfr_const_pi(upper_pi,MPFR_RNDU);
+  mpfr_set_ui(magnitude,1,MPFR_RNDN);
+  if(kind==2) {
+    mpfr_set_ui(magnitude,2,MPFR_RNDN);mpfr_log(magnitude,magnitude,MPFR_RNDU);
+    mpfr_div_2ui(tmp,upper_pi,1,MPFR_RNDU);mpfr_add(magnitude,magnitude,tmp,MPFR_RNDU);
+    for(int i=0;i<2;i++)if(REAL(radii)[i]>0) {
+      mpfr_set_d(r,REAL(radii)[i],MPFR_RNDN);mpfr_sqr(r,r,MPFR_RNDU);
+      mpfr_div_ui(tmp,upper_pi,8,MPFR_RNDU);mpfr_sqr(tmp,tmp,MPFR_RNDU);mpfr_add(tmp,tmp,r,MPFR_RNDU);
+      mpfr_sqrt(tmp,tmp,MPFR_RNDU);mpfr_add(magnitude,magnitude,tmp,MPFR_RNDU);
+    }
+  }
+  mpfr_set_zero(total,0);
+  for(int i=0;i<2;i++)if(REAL(radii)[i]>0) {
+    mpfr_set_d(r,REAL(radii)[i],MPFR_RNDN);mpfr_mul_ui(r,r,8,MPFR_RNDN);
+    mpfr_div(lr,pi,r,MPFR_RNDD);mpfr_asinh(lr,lr,MPFR_RNDD);
+    mpfr_mul_si(tmp,lr,-INTEGER(degrees)[i],MPFR_RNDU);mpfr_exp(tail,tmp,MPFR_RNDU);
+    mpfr_mul(tail,tail,magnitude,MPFR_RNDU);mpfr_mul_ui(tail,tail,4,MPFR_RNDU);
+    mpfr_expm1(denom,lr,MPFR_RNDD);mpfr_div(tail,tail,denom,MPFR_RNDU);
+    if(i==1&&INTEGER(degrees)[0]>0)mpfr_mul_ui(tail,tail,2*((unsigned long)INTEGER(degrees)[0]+1),MPFR_RNDU);
+    mpfr_add(total,total,tail,MPFR_RNDU);
+  }
+  double bound=mpfr_get_d(total,MPFR_RNDU),m=mpfr_get_d(magnitude,MPFR_RNDU);
+  mpfr_clears(pi,upper_pi,r,lr,tmp,magnitude,tail,total,denom,(mpfr_ptr)0);
+  SEXP result=PROTECT(allocVector(REALSXP,2));REAL(result)[0]=bound;REAL(result)[1]=m;UNPROTECT(1);return result;
+}
+static const R_CallMethodDef methods[] = {
+  {"dsvert_chebyshev",(DL_FUNC)&dsvert_chebyshev,4},
+  {"dsvert_series_bound",(DL_FUNC)&dsvert_series_bound,3},
+  {"dsvert_series_residual",(DL_FUNC)&dsvert_series_residual,4},
+  {NULL,NULL,0}
+};
+void R_init_dsVert(DllInfo *dll) {R_registerRoutines(dll,NULL,methods,NULL,NULL);R_useDynamicSymbols(dll,FALSE);}

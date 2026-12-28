@@ -114,6 +114,10 @@ func handleCross() {
 		}
 		s, err := newCrossSession(federations[in.Session], in.Spec, in.Admission)
 		if err != nil {
+			if errors.Is(err, errCrossPending) {
+				mpcWriteOutput(map[string]bool{"pending": true})
+				return
+			}
 			mpcFatalError(err.Error())
 		}
 		block := crossBlock

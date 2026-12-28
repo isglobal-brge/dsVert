@@ -43,6 +43,8 @@ type crossAdmission struct {
 	BinaryCounts               [][2]int
 }
 
+var errCrossPending = errors.New("A previous cross-sum check is pending; wait for its completion or have an administrator review the interrupted check")
+
 type crossSession struct {
 	f              *federation
 	spec           crossSpec
@@ -149,7 +151,7 @@ func newCrossSession(f *federation, p crossSpec, a crossAdmission) (*crossSessio
 		return nil, errors.New("Cannot check the server-pair incident record")
 	}
 	if pending, err := filepath.Glob(incidentPath(f, peer) + ".*.pending"); err != nil || len(pending) > 0 {
-		return nil, errors.New("A previous cross-sum check is pending; wait for its completion or have an administrator review the interrupted check")
+		return nil, errCrossPending
 	}
 	digest := sha256.Sum256(append(append([]byte("dsVert cross plan v1\x00"), f.context...), canonical(p)...))
 	return &crossSession{f: f, spec: p, digest: digest, peer: peer, phase: "agreement", profile: profile, maximum: maximum, bound: bound, norm: norm, norms: map[string]*big.Int{}}, nil

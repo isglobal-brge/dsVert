@@ -1,3 +1,10 @@
+# dsVert 2 step 2c (staged)
+
+- Add the complete-aligned-cohort model producer and authenticated native cross-sum bridge.
+- Stream keys by lane, choose direct or packed replies by cold-transfer cost, and enforce integer vector norms across blocks.
+- Gaussian, correlation, PCA and Gaussian penalty clients can use these moments; missingness and subsets still require joint admission.
+- The cryptographic profile and numerical-bound scope remain subject to the recorded outside review.
+
 # dsVert 2 step 1 (development)
 
 - Service-native lazy keys; only public keys reach R and the analyst.

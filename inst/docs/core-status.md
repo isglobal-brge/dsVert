@@ -1,9 +1,11 @@
-# Step 2b: native cross-sum candidate; model integration pending
+# Step 2c: staged complete-cohort model integration
 
-The package now contains a draft-2 native cross-sum candidate and functional
-Go tests. It is not connected to a DataSHIELD computation endpoint. Public
-model methods remain stopped, and other families retain their existing state.
-No protected model fit or production privacy guarantee is claimed.
+The draft-3 step-17 path connects Gaussian GLM, correlation, PCA, ridge and
+Gaussian lasso to the protected cross sums through DataSHIELD. Both owners
+check complete aligned inputs and their local category counts, and bind the
+expanded model to the federation. Factors, local transforms, cross-owner
+interactions, positive weights and offsets are supported. Missing values and
+subsets remain refused until joint admission is implemented and tested.
 
 `inst/dsvert-mpc/internal/cross` implements per-owner/per-plaintext-lane keys,
 CRS-derived public polynomials with private error sampling, seeded coefficient
@@ -47,25 +49,22 @@ F=2^40 B and B is the implementation's conservative circuit-bound calculation.
 That calculation, sampler composition, key/ciphertext acceptance conditions and
 all security claims still require outside review. No lattice estimator,
 hardness assessment or cryptanalytic testing was performed. The profile is not
-approved for real data. Larger circuits and efficient streaming/key transfer
-have not been qualified.
+approved for real data. Key messages are streamed one plaintext lane at a time. Installed-package
+fixtures and benchmark cases record actual traffic and process-tree memory.
 
-## Unresolved model admission
+## Joint admission and numerical scope
 
-Requirements include private missing-value and subset handling and categorical
-support checks on the final joint cohort. Draft 2 section 9 requires each owner
-to apply nfilters before any contribution; its reconstruction is client-only.
-The supplied protocol does not specify how owners evaluate joint eligible-count
-and category-support predicates when each knows only its own row mask. The
-alignment count and local eligible counts do not establish these predicates.
+Draft 3 steps 12–16 now specify masked joint admission. That phase is not yet
+implemented; step 17 is a staged route, not complete support for all R options.
+The client never treats local eligible counts as joint counts.
 
-A protected joint-admission operation is needed for complete model integration.
-Do not replace it by sending row masks to a peer, releasing an unguarded count
-to the client, or treating local counts as joint counts. The owner has been
-asked to clarify this protocol boundary. No restricted model implementation is
-advertised as satisfying all R options while this remains unresolved.
+Immutable released moments can serve later column subsets after local checks
+and source-revision validation. Direct replies are selected when their cost
+is below cold packing keys; they release only the planned coefficient.
+Native exact norm checks across row blocks determine plaintext CRT capacity.
+The client rounds the verified CRT integer to binary64 with ties to even.
 
-The client Gram solvers remain numerical consumers of already released moments.
-There are no new protected-fit timing, byte, call, coefficient, standard-error
-or deviance measurements. The earlier plaintext and prototype benchmarks cannot
-be relabelled as results of this candidate.
+Reported Gram perturbation bounds cover protected quantization, not all local
+floating-point operations or a theorem comparing against R QR. Numerical
+parity tests are separate from that certificate and from outside cryptographic
+review. The profile remains unapproved for real data.

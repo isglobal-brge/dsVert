@@ -3,7 +3,7 @@
 # vectors, admission facts and a deterministic plan.
 .model_encode <- function(x) base64_to_base64url(gsub("[\r\n]", "",
   jsonlite::base64_enc(charToRaw(as.character(jsonlite::toJSON(x,
-    auto_unbox=TRUE, null="null", digits=NA))))))
+    auto_unbox=TRUE, null="null", digits=17))))))
 
 .model_expression <- function(text, data) {
   e <- tryCatch(parse(text=text, keep.source=FALSE), error=function(e)NULL)
@@ -35,7 +35,8 @@
   if(isTRUE(state$generic))return(.model_product_spec(state,direction,fraction))
   pairs<-list()
   for(i in seq_along(cols))for(j in seq_len(i-1L))
-    if(cols[[i]]$site!=cols[[j]]$site)pairs[[length(pairs)+1L]]<-c(j,i)
+    if(cols[[i]]$site!=cols[[j]]$site&&(!identical(plan$mode,"score-base")||j==1L))
+      pairs[[length(pairs)+1L]]<-c(j,i)
   selected<-pairs[seq_along(pairs)%%2L==direction%%2L]
   owner<-names(keys)[direction];evaluator<-setdiff(names(keys),owner)
   if(!length(selected)) {
@@ -74,14 +75,21 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
     if(is.null(a))stop("Call ds.vert.align() before fitting a model",call.=FALSE)
     if(!is.null(request$subset))stop("Subsets require joint admission; this is the complete aligned-cohort stage",call.=FALSE)
     state<-new.env(parent=emptyenv());state$id<-model;state$n<-nrow(d);state$alignment<-a$id
-    state$expressions<-list();meta<-list();guard<-list()
+    state$family<-request$family
+    state$expressions<-list();state$roles<-list();meta<-list();guard<-list()
     for(i in seq_along(request$expressions)) {
       z<-request$expressions[[i]]
       x<-.model_expression(z$text,d);guard[[z$id]]<-x
       if(identical(z$role,"response")&&identical(request$family,"poisson")&&
          (!is.numeric(x)||any(x<0|x!=floor(x))))stop("Poisson responses must be nonnegative integer counts",call.=FALSE)
+      if(identical(z$role,"response")&&identical(request$family,"binomial")) {
+        if(is.factor(x))x<-as.numeric(as.integer(x)!=1L)
+        if(!is.numeric(x)||NCOL(x)!=1L||any(!x%in%c(0,1)))stop("This binomial producer requires a binary response; grouped outcomes need their normalization producer",call.=FALSE)
+      }
       if(identical(z$role,"weight")&&(!is.numeric(x)||any(x<=0)))
         stop("The staged model requires positive complete weights; zero weights require joint admission",call.=FALSE)
+      if(identical(z$role,"weight")&&identical(request$family,"binomial")&&any(x!=floor(x)))
+        stop("Noninteger binomial weights require their likelihood normalization producer",call.=FALSE)
       if(is.factor(x)) {
         if(nlevels(x)<2)stop("A factor needs at least two levels",call.=FALSE)
         a1<-stats::contrasts(x,contrasts=TRUE);a2<-stats::contrasts(x,contrasts=FALSE)
@@ -92,6 +100,7 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
         if(is.null(names1))names1<-names2<-as.character(seq_len(ncol(b1)))
       }
       state$expressions[[z$id]]<-list(one=b1,two=b2)
+      state$roles[[z$id]]<-z$role %||% "predictor"
       meta[[z$id]]<-list(factor=is.factor(x),one=as.list(names1),two=as.list(names2),
         contrasts=if(is.factor(x))unname(a1) else NULL)
     }
@@ -106,10 +115,22 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
     return(list(expressions=meta,n=state$n,alignment=state$alignment,revision=state$revision))
   }
   if(is.null(state))stop("Model state was lost; restart the fit",call.=FALSE)
+  if(action=="argument") {
+    if(number==1L)state$argument<-character()
+    if(number!=length(state$argument)+1L||nchar(value,type="bytes")>131072L)stop("Invalid model argument frame",call.=FALSE)
+    state$argument<-c(state$argument,value);return(list(ready=TRUE))
+  }
+  if(action%in%c("pass","bands","series")) {
+    if(!nzchar(value)){value<-paste0(state$argument,collapse="");state$argument<-NULL}
+    request<-.vert_decode(value)
+    if(action=="pass")return(.model_score_pass(state,request,storage))
+    if(action=="bands")return(.model_score_bands(state,request))
+    return(.model_score_series(state,request))
+  }
   if(action=="plan") {
     if(length(state$jobs))stop("The model plan is already bound to protected work",call.=FALSE)
     p<-.vert_decode(value);state$plan<-p
-    if(!identical(p$alignment,state$alignment)||p$n!=state$n||length(p$keys)!=2L)
+    if(!identical(p$alignment,state$alignment)||p$n!=state$n||length(p$keys)!=2L||!identical(p$family,state$family))
       stop("The model does not match the aligned cohort",call.=FALSE)
     own<-.callMpcTool("service-key",list(root=.dsvert_state_root()))$key
     site<-names(p$keys)[vapply(p$keys,identical,logical(1),y=own)]
@@ -152,7 +173,8 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
       log_weights<-if(!is.null(w)&&w$site==state$site)sum(log(state$expressions[[w$id]]$one[,1])) else 0
       weight_min<-if(!is.null(w)&&w$site==state$site)2^floor(log2(min(state$expressions[[w$id]]$one[,1]))) else 1
       return(list(generic=TRUE,means=as.list(state$means),scales=as.list(state$scales),log_weights=log_weights,
-        weight_min=weight_min))
+        weight_min=weight_min,function_error=state$function_error,function_amplitude=state$function_amplitude,
+        approximation=as.list(state$approximation)))
     }
     x<-do.call(cbind,state$values[paste0("v",state$local)])
     return(list(index=as.list(state$local),means=as.list(unname(state$means)),
@@ -235,7 +257,8 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
   }
   add("mass",integer())
   for(i in seq_along(cols))add(paste0("mean:",i),i)
-  if(!identical(plan$mode,"totals"))for(i in seq_along(cols))for(j in seq_len(i))add(paste(i,j,sep=":"),c(i,j))
+  if(!identical(plan$mode,"totals"))for(i in seq_along(cols))for(j in seq_len(i))
+    if(!identical(plan$mode,"score-base")||i==j||j==1L)add(paste(i,j,sep=":"),c(i,j))
   layout
 }
 
@@ -262,10 +285,17 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
 
 .model_product_spec <- function(state,direction,fraction) {
   plan<-state$plan;keys<-unlist(plan$keys);owner<-names(keys)[direction];evaluator<-setdiff(names(keys),owner)
-  totals<-state$layout[seq_along(state$layout)%%2L==direction%%2L]
-  inputs<-unique(vapply(totals,function(t)t$parts[[owner]]$id,character(1)))
+  totals<-if(!is.null(state$layout[[1]]$direction))Filter(function(t)t$direction==direction,state$layout) else
+    state$layout[seq_along(state$layout)%%2L==direction%%2L]
+  components<-function(t)if(is.null(t$components))list(t$parts) else t$components
+  inputs<-unique(unlist(lapply(totals,function(t)vapply(components(t),function(c)c[[owner]]$id,character(1)))))
   outputs<-lapply(totals,function(t) {
-    weights<-rep("",length(inputs));weights[match(t$parts[[owner]]$id,inputs)]<-t$parts[[evaluator]]$id
+    weights<-rep("",length(inputs))
+    for(c in components(t)) {
+      index<-match(c[[owner]]$id,inputs)
+      if(nzchar(weights[index]))stop("Repeated input in a score total",call.=FALSE)
+      weights[index]<-c[[evaluator]]$id
+    }
     list(Name=t$name,Weights=as.list(weights))
   })
   list(Name=paste0(state$id,"/",direction,"/",fraction),Owner=keys[[owner]],Evaluator=keys[[evaluator]],

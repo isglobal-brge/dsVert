@@ -1,0 +1,151 @@
+# Covariate bases stay resident for an optimizer. Every score/information pass
+# is derived from the admitted design and an agreed coefficient vector.
+.model_predictor <- function(parent,coefficients) {
+  if(!setequal(parent$done,1:2))stop("Finish model admission and preparation before requesting a score",call.=FALSE)
+  p<-parent$plan;sites<-names(p$keys);site<-parent$site
+  terms<-stats::terms(stats::as.formula(p$formula,env=baseenv()));intercept<-attr(terms,"intercept")==1L
+  cols<-p$columns[-1L]
+  if(any(vapply(cols,function(x)x$site=="joint",logical(1))))
+    stop("This score producer requires locally held design columns",call.=FALSE)
+  if(intercept)cols<-c(list(list(name="(Intercept)",site=sites[1],factors=list())),cols)
+  beta<-as.numeric(unlist(coefficients))
+  if(length(beta)!=length(cols)||any(!is.finite(beta)))stop("Invalid model coefficients",call.=FALSE)
+  signature<-.model_encode(as.list(beta))
+  if(!is.null(parent$predictor)&&identical(parent$predictor$signature,signature))return(parent$predictor)
+  basis<-function(factors) {
+    out<-rep(1,parent$n)
+    for(f in factors)if(f$site==site) {
+      b<-parent$expressions[[f$id]][[if(f$code==1L)"one" else "two"]]
+      if(is.null(b)||f$column<1L||f$column>ncol(b))stop("Invalid score basis",call.=FALSE)
+      out<-out*b[,f$column]
+    }
+    out
+  }
+  x<-lapply(cols,function(col)basis(col$factors));eta<-magnitude<-rep(0,parent$n)
+  for(i in seq_along(cols))if(cols[[i]]$site==site) {
+    term<-beta[i]*x[[i]];eta<-eta+term;magnitude<-magnitude+abs(term)
+  }
+  offsets<-names(parent$roles)[unlist(parent$roles)=="offset"]
+  for(id in offsets) {
+    term<-parent$expressions[[id]]$one[,1];eta<-eta+term;magnitude<-magnitude+abs(term)
+  }
+  operations<-2*length(cols)+length(offsets)+2
+  gamma<-operations*.Machine$double.eps/(1-operations*.Machine$double.eps)
+  error<-gamma*max(magnitude)+operations*2^-1074
+  bound<-max(abs(eta))+error
+  radius<-if(bound==0)0 else 2^ceiling(log2(bound))
+  if(!is.finite(radius))stop("The local linear predictor exceeds numerical range",call.=FALSE)
+  weight<-if(!is.null(p$weight)&&p$weight$site==site)basis(list(p$weight)) else rep(1,parent$n)
+  parent$predictor<-list(signature=signature,cols=cols,x=x,eta=eta,error=error,radius=radius,
+    beta=beta,weight=weight,site=site,sites=sites)
+  parent$predictor
+}
+
+.model_score_bands <- function(parent,request) {
+  if(!identical(parent$family,"binomial"))stop("Approximation bands require a binomial model",call.=FALSE)
+  v<-.model_predictor(parent,request$coefficients)
+  list(radius=v$radius)
+}
+
+.model_score_series <- function(parent,request) {
+  if(!identical(parent$family,"binomial"))stop("Series require a binomial model",call.=FALSE)
+  v<-.model_predictor(parent,request$coefficients);radius<-as.numeric(unlist(request$radius))
+  if(length(radius)!=2L||any(!is.finite(radius))||radius[match(v$site,v$sites)]<v$radius)
+    stop("The approximation rectangle does not contain the local predictor",call.=FALSE)
+  if(is.null(parent$series_cache))parent$series_cache<-new.env(parent=emptyenv())
+  kinds<-if(identical(request$kind,"information"))"information" else c("mean","softplus")
+  out<-lapply(kinds,function(kind) {
+    z<-.model_logistic_series(radius,kind,as.numeric(request$tolerance),cache=parent$series_cache)
+    list(a=lapply(seq_len(z$rank),function(k)as.list(z$a[,k])),
+      b=lapply(seq_len(z$rank),function(k)as.list(z$b[,k])),error=z$error)
+  });names(out)<-kinds
+  list(series=out)
+}
+
+.model_series_error <- function(coefficients,input_error) {
+  degree<-length(coefficients)-1L;k<-0:degree;eps<-.Machine$double.eps
+  gamma<-5*eps/(1-5*eps);denominator<-1-gamma*(degree+1)^2
+  if(denominator<=0)return(Inf)
+  # A local Clenshaw rounding error at stage k enters the final polynomial
+  # multiplied by T_k(x), whose magnitude is <=1 on the whole interval.
+  gamma*sum((2*k^2+2*k+1)*abs(coefficients))/denominator+
+    sum(k^2*abs(coefficients))*input_error
+}
+
+.model_score_pass <- function(parent,request,storage) {
+  if(!parent$family%in%c("poisson","binomial"))stop("The requested score does not match the admitted family",call.=FALSE)
+  .validate_session_id(request$model)
+  if(!is.null(storage$.models[[request$model]]))stop("Use a fresh score pass",call.=FALSE)
+  kind<-request$kind
+  if(!kind%in%c("score","information"))stop("Unknown model pass",call.=FALSE)
+  v<-.model_predictor(parent,request$coefficients)
+  p<-parent$plan;sites<-v$sites;site<-v$site;cols<-v$cols;x<-v$x
+  functions<-errors<-amplitudes<-list();approximation<-numeric()
+  if(parent$family=="poisson") {
+    functions$poisson<-list(exp(v$eta)*v$weight)
+    if(any(!is.finite(functions$poisson[[1]])))stop("The local exponential exceeds numerical range",call.=FALSE)
+  } else {
+    radius<-as.numeric(unlist(request$radius));own<-match(site,sites)
+    if(length(radius)!=2L||any(!is.finite(radius))||radius[own]<v$radius)
+      stop("The approximation rectangle does not contain the local predictor",call.=FALSE)
+    if(is.null(parent$series_cache))parent$series_cache<-new.env(parent=emptyenv())
+    kinds<-if(kind=="information")"information" else c("mean","softplus")
+    for(fun in kinds) {
+      proposed<-request$series[[fun]]
+      factors<-lapply(proposed[c("a","b")],function(cols)do.call(cbind,lapply(cols,unlist)))
+      z<-.model_logistic_series(radius,fun,as.numeric(request$tolerance),factors,parent$series_cache)
+      approximation[fun]<-z$error
+      coefficients<-if(own==1L)z$a else z$b
+      input<-if(radius[own]==0)rep(0,parent$n) else v$eta/radius[own]
+      input_error<-if(radius[own]==0)0 else v$error/radius[own]
+      functions[[fun]]<-lapply(seq_len(z$rank),function(k).model_series_value(input,coefficients[,k])*v$weight)
+      errors[[fun]]<-vapply(seq_len(z$rank),function(k).model_series_error(coefficients[,k],input_error),numeric(1))
+      amplitudes[[fun]]<-colSums(abs(coefficients))*(1+4*nrow(coefficients)*.Machine$double.eps)
+    }
+  }
+  indices<-if(kind=="score")c(list(integer()),lapply(seq_along(cols),identity)) else
+    unlist(lapply(seq_along(cols),function(i)lapply(seq_len(i),function(j)c(i,j))),recursive=FALSE)
+  state<-new.env(parent=emptyenv());state$id<-request$model;state$n<-parent$n;state$alignment<-parent$alignment
+  state$site<-site;state$generic<-TRUE;state$done<-integer();state$values<-list();state$layout<-list()
+  state$expressions<-parent$expressions;state$plan<-p
+  state$plan$pass<-request;state$plan$pass$parent<-parent$id
+  state$function_error<-errors;state$function_amplitude<-amplitudes;state$approximation<-approximation
+  for(k in seq_along(indices)) {
+    index<-indices[[k]]
+    active<-unique(vapply(cols[index],`[[`,character(1),"site"))
+    owner<-if(length(active)==1L)setdiff(sites,active) else sites[2]
+    if(!length(active))owner<-sites[2]
+    fun<-if(parent$family=="poisson")"poisson" else if(kind=="information")"information" else if(k==1L)"softplus" else "mean"
+    components<-lapply(seq_along(functions[[fun]]),function(rank) {
+      parts<-setNames(lapply(sites,function(s) {
+        own<-index[vapply(cols[index],function(col)length(col$factors)>0L&&col$site==s,logical(1))]
+        list(id=paste0("v",digest::digest(list(fun,rank,sort(own)),algo="sha256")),indices=own)
+      }),sites)
+      id<-parts[[site]]$id
+      if(!id%in%names(state$values)) {
+        value<-functions[[fun]][[rank]]
+        for(i in parts[[site]]$indices)value<-value*x[[i]]
+        if(any(!is.finite(value)))stop("An information product exceeds numerical range",call.=FALSE)
+        state$values[[id]]<-value
+      }
+      parts
+    })
+    state$layout[[k]]<-list(name=paste0(k,"#1"),components=components,direction=match(owner,sites))
+  }
+  for(direction in 1:2)if(!any(vapply(state$layout,function(z)z$direction==direction,logical(1)))) {
+    id<-"one";state$values[[id]]<-rep(1,state$n)
+    parts<-setNames(rep(list(list(id=id)),2),sites)
+    state$layout[[length(state$layout)+1L]]<-list(name="count#1",components=list(parts),direction=direction)
+  }
+  norm<-max(vapply(state$values,function(value) {
+    top<-max(abs(value));if(top==0)0 else top*sqrt(mean((value/top)^2))
+  },numeric(1)))
+  scale<-if(norm==0)1 else 2^ceiling(log2(norm))
+  if(!is.finite(scale)||scale==0)stop("The score normalization exceeds numerical range",call.=FALSE)
+  state$means<-setNames(rep(0,length(state$values)),names(state$values))
+  state$scales<-setNames(rep(scale,length(state$values)),names(state$values))
+  state$values<-lapply(state$values,function(value)value/scale)
+  .dsvert_guard_matrix_release(state$n,p$parameters)
+  storage$.models[[state$id]]<-state
+  list(ready=TRUE)
+}

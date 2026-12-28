@@ -1,49 +1,71 @@
-# Step 2 implementation prerequisite
+# Step 2b: native cross-sum candidate; model integration pending
 
-The new protected cross-sum protocol is not implemented. Step 1's public
-computation stops remain in place. There is no new runtime command, aggregate
-method or fallback that sends rows to the client or another owner.
+The package now contains a draft-2 native cross-sum candidate and functional
+Go tests. It is not connected to a DataSHIELD computation endpoint. Public
+model methods remain stopped, and other families retain their existing state.
+No protected model fit or production privacy guarantee is claimed.
 
-The prototype in `scratch/core` established arithmetic parity only. It samples
-masks modulo the BGV **plaintext** modulus and rerandomizes by adding an
-encryption of zero. It does not implement the requested uniform mask over the
-whole **ciphertext** modulus. Its joint-seed test is separate from key and
-ciphertext generation. It has no secret-multiplier check lane. Its traffic
-and timing results cannot price the requested complete protection.
+`inst/dsvert-mpc/internal/cross` implements per-owner/per-plaintext-lane keys,
+CRS-derived public polynomials with private error sampling, seeded coefficient
+uploads, independent nonzero check multipliers, full-polynomial probes,
+independent zero encryptions, Lattigo reply packing, flooded coefficient
+contributions, exact BGV scalar conversion and signed CRT reconstruction.
+All polynomial arithmetic uses Lattigo 6.2.0. Scalar and serialization code does
+not implement lattice arithmetic. Reconstruction returns no partial totals
+when any check, probe, shape or integer-bound check fails.
 
-Fable section 3 supplies design suggestions, then explicitly leaves the
-composition of its two protections open. Lattigo v6.2.0's `SECURITY.md`, section
-“Circuit Privacy,” states that circuit privacy is not automatic. Installing
-Lattigo, authenticating the peer and passing arithmetic tests do not supply a
-complete active-input protocol specification.
+`cross_session.go` binds this arithmetic to the existing native federation.
+Both owners agree on a plan; roles, variables, upload order and target
+coefficients are fixed by that plan. A share requires an authenticated message
+from its evaluator. The local admission interface checks subset/model/category
+thresholds. It expects admission information from a trusted server producer;
+it does not establish a privately filtered joint cohort on its own.
 
-For each requested piece:
+Actual failed checks create a persistent pair incident record and audit entry.
+Fresh federations reject that pair. Each in-progress verification also has a
+separate pending record, so concurrent jobs cannot remove each other's records.
+New cross-sum work waits for pending verification to be resolved; an interrupted
+check requires administrative review. Successful verification requires both
+owners' authenticated acknowledgements. These completion rules are conservative
+additions requiring outside review, particularly for concurrent jobs and
+transport interruptions. Secrets are never in these records.
 
-- **Whole-modulus masks, fresh rerandomization and joint public seeds:** the
-  intended guarantee is that a key owner learns only the permitted masked
-  output; it is not established by this implementation. An outside
-  cryptographer must specify and review the accepted key/ciphertext relation,
-  mask and reconstruction domains, randomness derivation, rerandomization or
-  flooding construction, and their whole-session privacy/correctness proof.
-- **Secret-multiplier lane and fresh session keys:** the intended guarantee is
-  that an inconsistent reply cannot authorize any release; it is not
-  implemented. An outside cryptographer must specify and review the check
-  equation, modulus/precision compatibility, soundness target over the
-  session, and its composition with masked replies before implementation.
+The local administrator clears an incident or interrupted check with:
 
-A concrete specification must also say which party verifies each check,
-which messages it uses, and how both owners authorize the complete release
-before any portion is returned. The implementation then needs functional
-tests for fresh keys/seeds/masks, agreement, mismatches, session termination
-and local abort logging. These are integration and correctness tests, not
-cryptanalytic key-recovery tests.
+```sh
+/path/to/dsvert-mpc clear-cross-incident /path/to/private-service-folder PEER_PUBLIC_KEY 'documented review reason'
+```
 
-Do not derive the packed/seeded wire format from the unprotected prototype
-and call it compliant. The 74 bytes/value target remains unmeasured until
-the complete protocol, parameter profile and reply-packing specification
-are implemented. No parameter-hardness assessment is included here.
+This command is absent from the session-worker dispatch and DataSHIELD method
+registry. Clearance retains an audit entry. The administrator must coordinate
+clearance with service operation; this is not an analyst configuration option.
 
-The client contains preparatory, internal consumers of already released
-centered moments. Their synthetic tests do not exercise nfilter, a protected
-release or server-side reuse. Poisson and logistic remain deferred until the
-first family group passes through the protected federation.
+The functional profile uses N=8192, four nominal 50-bit Q primes, no auxiliary
+P modulus, base-2^20 packing decomposition and adaptive plaintext CRT lanes
+below 2^31. Integer-uniform flooding is independently sampled on [-F,F], where
+F=2^40 B and B is the implementation's conservative circuit-bound calculation.
+That calculation, sampler composition, key/ciphertext acceptance conditions and
+all security claims still require outside review. No lattice estimator,
+hardness assessment or cryptanalytic testing was performed. The profile is not
+approved for real data. Larger circuits and efficient streaming/key transfer
+have not been qualified.
+
+## Unresolved model admission
+
+Requirements include private missing-value and subset handling and categorical
+support checks on the final joint cohort. Draft 2 section 9 requires each owner
+to apply nfilters before any contribution; its reconstruction is client-only.
+The supplied protocol does not specify how owners evaluate joint eligible-count
+and category-support predicates when each knows only its own row mask. The
+alignment count and local eligible counts do not establish these predicates.
+
+A protected joint-admission operation is needed for complete model integration.
+Do not replace it by sending row masks to a peer, releasing an unguarded count
+to the client, or treating local counts as joint counts. The owner has been
+asked to clarify this protocol boundary. No restricted model implementation is
+advertised as satisfying all R options while this remains unresolved.
+
+The client Gram solvers remain numerical consumers of already released moments.
+There are no new protected-fit timing, byte, call, coefficient, standard-error
+or deviance measurements. The earlier plaintext and prototype benchmarks cannot
+be relabelled as results of this candidate.

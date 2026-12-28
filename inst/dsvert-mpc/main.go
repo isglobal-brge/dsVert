@@ -44,6 +44,16 @@ func main() {
 	if len(os.Args) < 2 {
 		mpcFatalError("usage: dsvert-mpc command")
 	}
+	if os.Args[1] == "clear-cross-incident" {
+		if len(os.Args) != 5 {
+			mpcFatalError("usage: dsvert-mpc clear-cross-incident SERVICE_FOLDER PEER_PUBLIC_KEY REASON")
+		}
+		if err := clearCrossIncident(os.Args[2], os.Args[3], os.Args[4]); err != nil {
+			mpcFatalError(err.Error())
+		}
+		output(map[string]bool{"cleared": true})
+		return
+	}
 	if os.Args[1] == "session-worker" {
 		if err := serveSessionWorker(); err != nil {
 			mpcFatalError(err.Error())

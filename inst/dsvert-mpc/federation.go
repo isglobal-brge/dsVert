@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"sort"
 
 	"golang.org/x/crypto/hkdf"
@@ -127,6 +128,13 @@ func (f *federation) bind(hellos []hello, plan alignmentPlan, trusted map[string
 		}
 		if h.Body.Key != f.self.Body.Key && !trusted[string(key)] {
 			return fmt.Errorf("Public key %s is not recognised by this server; its administrator must register it in dsvert.trusted and start a new login", h.Body.Key)
+		}
+		if h.Body.Key != f.self.Body.Key {
+			if _, err := os.Lstat(incidentPath(f, h.Body.Key)); err == nil {
+				return errors.New("This server pair is locked after a consistency incident; its administrator must clear it")
+			} else if !os.IsNotExist(err) {
+				return errors.New("Cannot inspect the server-pair incident record")
+			}
 		}
 		peers[h.Body.Key] = h
 	}

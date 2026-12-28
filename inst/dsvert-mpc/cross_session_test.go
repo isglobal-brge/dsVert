@@ -1,0 +1,229 @@
+package main
+
+import (
+	"math/big"
+	"os"
+	"strings"
+	"testing"
+
+	xsum "github.com/isglobal-brge/dsVert/dsvert-mpc/internal/cross"
+)
+
+func TestCrossAuthenticatedPrimitive(t *testing.T) {
+	fs, hs, alignment, trust := federationFixture(t, 2)
+	for _, f := range fs {
+		if err := f.bind(hs, alignment, trust); err != nil {
+			t.Fatal(err)
+		}
+		f.ready = true
+	}
+	spec := crossSpec{Name: "gram", Owner: fs[0].self.Body.Key, Evaluator: fs[1].self.Body.Key,
+		Rows: 129, Inputs: []string{"v"}, Totals: []crossTotal{{"vw", []string{"w"}}, {"vx", []string{"x"}}}, Maximum: "100"}
+	admission := crossAdmission{Rows: 129, Columns: 3, Subset: 3, Tab: 3, GLM: .33, Variables: map[string]bool{"v": true, "w": true, "x": true}}
+	bad := admission
+	bad.Subset = 130
+	if _, err := newCrossSession(fs[0], spec, bad); err == nil {
+		t.Fatal("nfilter.subset was ignored")
+	}
+	bad = admission
+	bad.Columns = 50
+	if _, err := newCrossSession(fs[0], spec, bad); err == nil {
+		t.Fatal("nfilter.glm was ignored")
+	}
+	bad = admission
+	bad.BinaryCounts = [][2]int{{1, 128}}
+	if _, err := newCrossSession(fs[0], spec, bad); err == nil {
+		t.Fatal("nfilter.tab was ignored")
+	}
+	bad = admission
+	bad.Variables = map[string]bool{}
+	if _, err := newCrossSession(fs[0], spec, bad); err == nil {
+		t.Fatal("unapproved input was accepted")
+	}
+	k, err := newCrossSession(fs[0], spec, admission)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer k.close()
+	e, err := newCrossSession(fs[1], spec, admission)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer e.close()
+	km, err := k.agreement()
+	if err != nil {
+		t.Fatal(err)
+	}
+	em, err := e.agreement()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = k.confirm(em); err != nil {
+		t.Fatal(err)
+	}
+	if err = e.confirm(km); err != nil {
+		t.Fatal(err)
+	}
+	message, err := k.keys()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = e.acceptKeys(message); err != nil {
+		t.Fatal(err)
+	}
+	v, w, x := make([]*big.Int, 129), make([]*big.Int, 129), make([]*big.Int, 129)
+	want := []*big.Int{new(big.Int), new(big.Int)}
+	for i := range v {
+		v[i] = big.NewInt(int64(i%13 - 6))
+		w[i] = big.NewInt(int64(i%5 - 2))
+		x[i] = big.NewInt(int64(i%7 - 3))
+		want[0].Add(want[0], new(big.Int).Mul(v[i], w[i]))
+		want[1].Add(want[1], new(big.Int).Mul(v[i], x[i]))
+	}
+	message, err = k.upload(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = e.add(message, map[string][]*big.Int{"w": w, "x": x}); err != nil {
+		t.Fatal(err)
+	}
+	message, left, err := e.finish()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err = k.share("client supplied c1"); err == nil {
+		t.Fatal("unauthenticated share request accepted")
+	}
+	right, alpha, err := k.share(message)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err = k.share(message); err == nil {
+		t.Fatal("duplicate share request accepted")
+	}
+	got, err := xsum.Open(k.profile, k.plan, left, right, alpha, []*big.Int{k.bound, k.bound})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range got {
+		if got[i].Cmp(want[i]) != 0 {
+			t.Fatal(got, want)
+		}
+	}
+	if _, err = k.checked(false); err == nil {
+		t.Fatal("failed client verification accepted")
+	}
+	if _, err = e.checked(false); err == nil {
+		t.Fatal("failed client verification accepted")
+	}
+	newA, err := newFederation(fs[0].root, "after-failure", "D", "id")
+	if err != nil {
+		t.Fatal(err)
+	}
+	newB, err := newFederation(fs[1].root, "after-failure", "D", "id")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, fresh := range []*federation{newA, newB} {
+		if err = fresh.bind([]hello{newA.self, newB.self}, alignment, trust); err == nil || !strings.Contains(err.Error(), "locked") {
+			t.Fatal("fresh federation ignored incident", err)
+		}
+	}
+	for _, f := range fs {
+		if _, err = newCrossSession(f, spec, admission); err == nil {
+			t.Fatal("incident lockout ignored")
+		}
+		peer := spec.Owner
+		if peer == f.self.Body.Key {
+			peer = spec.Evaluator
+		}
+		b, err := os.ReadFile(incidentPath(f, peer))
+		if err != nil || len(b) == 0 {
+			t.Fatal("missing incident log", err)
+		}
+		if err = clearCrossIncident(f.root, peer, ""); err == nil {
+			t.Fatal("undocumented administrative clearance")
+		}
+		if err = clearCrossIncident(f.root, peer, "synthetic functional test reviewed"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err = newCrossSession(f, spec, admission); err != nil {
+			t.Fatal("documented clearance did not unlock pair", err)
+		}
+	}
+}
+
+func TestCrossCompletionNeedsBothAcknowledgements(t *testing.T) {
+	fs, hs, p, trust := federationFixture(t, 2)
+	for _, f := range fs {
+		if err := f.bind(hs, p, trust); err != nil {
+			t.Fatal(err)
+		}
+		f.ready = true
+	}
+	spec := crossSpec{Name: "completion", Owner: fs[0].self.Body.Key, Evaluator: fs[1].self.Body.Key, Rows: 40, Inputs: []string{"v"}, Totals: []crossTotal{{"vw", []string{"w"}}}, Maximum: "100"}
+	admission := crossAdmission{Rows: 40, Columns: 2, Subset: 3, Tab: 3, GLM: .33, Variables: map[string]bool{"v": true, "w": true}}
+	k, err := newCrossSession(fs[0], spec, admission)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, err := newCrossSession(fs[1], spec, admission)
+	if err != nil {
+		t.Fatal(err)
+	}
+	otherSpec := spec
+	otherSpec.Name = "concurrent-completion"
+	k2, err := newCrossSession(fs[0], otherSpec, admission)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e2, err := newCrossSession(fs[1], otherSpec, admission)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range []*crossSession{k, e, k2, e2} {
+		if err = s.record("verification pending"); err != nil {
+			t.Fatal(err)
+		}
+		s.phase = "check"
+	}
+	km, err := k.checked(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = newCrossSession(fs[0], spec, admission); err == nil {
+		t.Fatal("pending check unlocked before peer acknowledgement")
+	}
+	em, err := e.checked(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = k.acknowledge(em); err != nil {
+		t.Fatal(err)
+	}
+	if err = e.acknowledge(km); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = newCrossSession(fs[0], spec, admission); err == nil {
+		t.Fatal("one job cleared another job's pending check")
+	}
+	km, err = k2.checked(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	em, err = e2.checked(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = k2.acknowledge(em); err != nil {
+		t.Fatal(err)
+	}
+	if err = e2.acknowledge(km); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range fs {
+		if _, err = newCrossSession(f, spec, admission); err != nil {
+			t.Fatal("completed check remained locked", err)
+		}
+	}
+}

@@ -13,3 +13,12 @@ test_that("analytic logistic series bounds interpolation and factorization separ
   s<-.model_logistic_series(c(0,0),"mean")
   expect_equal(drop(s$a%*%t(s$b)),.5,tolerance=1e-14)
 })
+
+test_that("coefficient arithmetic can exceed binary64 SVD precision", {
+  s<-.model_logistic_series(c(.5,.75),'mean',1e-18)
+  expect_lte(s$error,1e-18)
+  checked<-.model_logistic_series(c(.5,.75),'mean',1e-18,list(a=s$a,b=s$b))
+  expect_equal(checked$error,s$error)
+  expect_error(.model_logistic_series(c(.5,.75),'mean',1e-18,list(a=0*s$a,b=s$b)),
+    'exceed the uniform error budget')
+})

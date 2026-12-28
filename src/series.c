@@ -81,15 +81,20 @@ static SEXP compute_series(void *data) {
     for(int k=0;k<na;k++) {mpfr_mul(product,da[i+(size_t)k*na],z[k+(size_t)j*na],MPFR_RNDN);mpfr_add(sum,sum,product,MPFR_RNDN);}
     mpfr_set(middle[i+(size_t)j*na],sum,MPFR_RNDN);
   }
-  SEXP result=PROTECT(allocVector(VECSXP,2));SEXP matrix=PROTECT(allocMatrix(REALSXP,na,nb));
+  int chunks=(precision+52)/53;
+  SEXP result=PROTECT(allocVector(VECSXP,2));SEXP parts=PROTECT(allocVector(VECSXP,chunks));
+  for(int k=0;k<chunks;k++)SET_VECTOR_ELT(parts,k,allocMatrix(REALSXP,na,nb));
   for(int j=0;j<nb;j++)for(int i=0;i<na;i++) {
     if(((size_t)j*na+i)%4096==0)R_CheckUserInterrupt();
     mpfr_set_zero(sum,0);
     for(int k=0;k<nb;k++){mpfr_mul(product,middle[i+(size_t)k*na],db[j+(size_t)k*nb],MPFR_RNDN);mpfr_add(sum,sum,product,MPFR_RNDN);}
-    double value=mpfr_get_d(sum,MPFR_RNDN);REAL(matrix)[i+(size_t)j*na]=value;
-    mpfr_set_d(tmp,value,MPFR_RNDN);mpfr_sub(tmp,sum,tmp,MPFR_RNDA);mpfr_abs(tmp,tmp,MPFR_RNDN);mpfr_add(rounding,rounding,tmp,MPFR_RNDU);
+    for(int k=0;k<chunks;k++) {
+      double value=mpfr_get_d(sum,MPFR_RNDN);REAL(VECTOR_ELT(parts,k))[i+(size_t)j*na]=value;
+      mpfr_set_d(tmp,value,MPFR_RNDN);mpfr_sub(sum,sum,tmp,MPFR_RNDN);
+    }
+    mpfr_abs(tmp,sum,MPFR_RNDN);mpfr_add(rounding,rounding,tmp,MPFR_RNDU);
   }
-  SET_VECTOR_ELT(result,0,matrix);SET_VECTOR_ELT(result,1,ScalarReal(mpfr_get_d(rounding,MPFR_RNDU)));
+  SET_VECTOR_ELT(result,0,parts);SET_VECTOR_ELT(result,1,ScalarReal(mpfr_get_d(rounding,MPFR_RNDU)));
   UNPROTECT(2);return result;
 }
 SEXP dsvert_chebyshev(SEXP radii,SEXP degrees,SEXP kind_,SEXP precision_) {
@@ -104,13 +109,23 @@ SEXP dsvert_chebyshev(SEXP radii,SEXP degrees,SEXP kind_,SEXP precision_) {
   return R_UnwindProtect(compute_series,&context,clean_series,&context,NULL);
 }
 SEXP dsvert_series_residual(SEXP coefficients,SEXP a,SEXP b,SEXP precision_) {
-  if(TYPEOF(coefficients)!=REALSXP||TYPEOF(a)!=REALSXP||TYPEOF(b)!=REALSXP||!isMatrix(coefficients)||!isMatrix(a)||!isMatrix(b))error("Invalid series matrices");
-  int na=nrows(coefficients),nb=ncols(coefficients),rank=ncols(a),precision=asInteger(precision_);
+  if(TYPEOF(coefficients)!=VECSXP||XLENGTH(coefficients)<1||TYPEOF(a)!=REALSXP||TYPEOF(b)!=REALSXP||!isMatrix(a)||!isMatrix(b))error("Invalid series matrices");
+  SEXP first=VECTOR_ELT(coefficients,0);
+  if(TYPEOF(first)!=REALSXP||!isMatrix(first))error("Invalid coefficient matrix");
+  int na=nrows(first),nb=ncols(first),rank=ncols(a),precision=asInteger(precision_);
+  for(R_xlen_t part=0;part<XLENGTH(coefficients);part++) {
+    SEXP c=VECTOR_ELT(coefficients,part);
+    if(TYPEOF(c)!=REALSXP||!isMatrix(c)||nrows(c)!=na||ncols(c)!=nb)error("Invalid coefficient matrix dimensions");
+  }
   if(nrows(a)!=na||nrows(b)!=nb||ncols(b)!=rank||precision<128)error("Invalid series factor dimensions");
   mpfr_t lo,hi,x,y,product,total,entry;
   mpfr_inits2(precision,lo,hi,x,y,product,total,entry,(mpfr_ptr)0);mpfr_set_zero(total,0);
   for(int j=0;j<nb;j++)for(int i=0;i<na;i++) {
-    mpfr_set_d(lo,REAL(coefficients)[i+(size_t)j*na],MPFR_RNDN);mpfr_set(hi,lo,MPFR_RNDN);
+    mpfr_set_zero(lo,0);mpfr_set_zero(hi,0);
+    for(R_xlen_t part=0;part<XLENGTH(coefficients);part++) {
+      mpfr_set_d(x,REAL(VECTOR_ELT(coefficients,part))[i+(size_t)j*na],MPFR_RNDN);
+      mpfr_add(lo,lo,x,MPFR_RNDD);mpfr_add(hi,hi,x,MPFR_RNDU);
+    }
     for(int k=0;k<rank;k++) {
       mpfr_set_d(x,REAL(a)[i+(size_t)k*na],MPFR_RNDN);mpfr_set_d(y,REAL(b)[j+(size_t)k*nb],MPFR_RNDN);
       mpfr_mul(product,x,y,MPFR_RNDN); /* exact: at most 106 significand bits */

@@ -25,7 +25,7 @@
     .Call("dsvert_chebyshev",as.double(radius),as.integer(degree),
       match(kind,c("mean","information","softplus"))-1L,as.integer(precision),PACKAGE="dsVert")
   if(!is.null(cache))cache[[kind]]<-list(signature=signature,computed=computed)
-  matrix_double<-computed[[1]]
+  matrix_double<-computed[[1]][[1]]
   if(is.null(factors))decomposition<-svd(matrix_double)
   budget<-tolerance-remainder()-operations*2^(-precision)
   rank<-1L
@@ -39,13 +39,22 @@
          !length(rank)||rank<1L||ncol(b)!=rank||any(!is.finite(a))||any(!is.finite(b)))
         stop("Invalid logistic approximation factors",call.=FALSE)
     }
-    residual<-.Call("dsvert_series_residual",matrix_double,a,b,as.integer(precision),PACKAGE="dsVert")+computed[[2]]
+    residual<-.Call("dsvert_series_residual",computed[[1]],a,b,as.integer(precision),PACKAGE="dsVert")+computed[[2]]
     # MPFR rounding in the residual sum/product is included separately.
     residual<-residual+operations*2^(-precision)
     if(residual<=budget)break
     if(!is.null(factors))stop("The supplied logistic factors exceed the uniform error budget",call.=FALSE)
     rank<-rank+1L
-    if(rank>length(decomposition$d))stop("Increase logistic coefficient arithmetic precision",call.=FALSE)
+    if(rank>length(decomposition$d)) {
+      parts<-computed[[1]]
+      if(nrow(matrix_double)>=ncol(matrix_double)) {
+        a<-do.call(cbind,parts);b<-do.call(cbind,rep(list(diag(ncol(matrix_double))),length(parts)))
+      } else {
+        a<-do.call(cbind,rep(list(diag(nrow(matrix_double))),length(parts)))
+        b<-do.call(cbind,lapply(parts,t))
+      }
+      factors<-list(a=a,b=b)
+    }
   }
   list(a=a,b=b,radius=radius,kind=kind,degree=degree,rank=rank,
     error=remainder()+residual,interpolation=remainder(),coefficient_error=residual,

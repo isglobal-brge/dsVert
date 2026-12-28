@@ -1,0 +1,599 @@
+package cross
+
+import (
+	"crypto/sha256"
+	"encoding/binary"
+	"errors"
+	"fmt"
+	"math/big"
+
+	"github.com/tuneinsight/lattigo/v6/core/rlwe"
+	"github.com/tuneinsight/lattigo/v6/multiparty"
+	"github.com/tuneinsight/lattigo/v6/schemes/bgv"
+	"github.com/tuneinsight/lattigo/v6/utils/sampling"
+)
+
+type KeyLane struct {
+	Public  []byte
+	Packing [][][]byte
+}
+type Keys []KeyLane
+
+// Owner is private worker state. It must never be serialized into R or a ticket.
+type Owner struct {
+	profile Profile
+	context [32]byte
+	name    string
+	secret  []*rlwe.SecretKey
+	alpha   []uint64
+	used    map[string]bool
+}
+
+func NewOwner(p Profile, context [32]byte, name string) (*Owner, error) {
+	if name == "" || len(p.Params) == 0 {
+		return nil, errors.New("missing cross-sum context")
+	}
+	o := &Owner{profile: p, context: context, name: name, used: map[string]bool{}}
+	for _, par := range p.Params {
+		o.secret = append(o.secret, rlwe.NewKeyGenerator(par).GenSecretKeyNew())
+		x, err := uniform(new(big.Int).SetUint64(par.PlaintextModulus() - 1))
+		if err != nil {
+			o.Close()
+			return nil, err
+		}
+		o.alpha = append(o.alpha, x.Uint64()+1)
+	}
+	return o, nil
+}
+
+func (o *Owner) Close() {
+	for _, sk := range o.secret {
+		if sk != nil {
+			for _, c := range sk.Value.Q.Coeffs {
+				clear(c)
+			}
+			for _, c := range sk.Value.P.Coeffs {
+				clear(c)
+			}
+		}
+	}
+	clear(o.alpha)
+	o.alpha = nil
+	o.secret = nil
+	o.used = nil
+}
+
+func crs(context [32]byte, name, purpose string, lane int, id uint64) (*sampling.KeyedPRNG, error) {
+	h := sha256.New()
+	h.Write([]byte("dsVert crs v1"))
+	h.Write(context[:])
+	root := h.Sum(nil)
+	h.Reset()
+	h.Write(root)
+	for _, s := range []string{name, purpose} {
+		var b [8]byte
+		binary.BigEndian.PutUint64(b[:], uint64(len(s)))
+		h.Write(b[:])
+		h.Write([]byte(s))
+	}
+	var b [16]byte
+	binary.BigEndian.PutUint64(b[:8], uint64(lane))
+	binary.BigEndian.PutUint64(b[8:], id)
+	h.Write(b[:])
+	return sampling.NewKeyedPRNG(h.Sum(nil))
+}
+
+func (o *Owner) Keys(packing bool) (Keys, error) {
+	if o.used == nil || o.used["keys"] {
+		return nil, errors.New("keys already supplied or owner closed")
+	}
+	o.used["keys"] = true
+	keys := make(Keys, len(o.profile.Params))
+	base := 20
+	for lane, par := range o.profile.Params {
+		gen := multiparty.NewPublicKeyGenProtocol(par)
+		prng, err := crs(o.context, o.name, "public", lane, 0)
+		if err != nil {
+			return nil, err
+		}
+		a := gen.SampleCRP(prng)
+		share := gen.AllocateShare()
+		gen.GenShare(o.secret[lane], a, &share)
+		keys[lane].Public = pack(par, share.Value.Q)
+		if packing {
+			g := multiparty.NewGaloisKeyGenProtocol(par)
+			option := rlwe.EvaluationKeyParameters{BaseTwoDecomposition: &base}
+			for _, el := range rlwe.GaloisElementsForPack(par, par.LogN()) {
+				prng, err := crs(o.context, o.name, "packing", lane, el)
+				if err != nil {
+					return nil, err
+				}
+				a := g.SampleCRP(prng, option)
+				share := g.AllocateShare(option)
+				if err = g.GenShare(o.secret[lane], el, a, &share); err != nil {
+					return nil, err
+				}
+				polys := [][]byte{}
+				for _, row := range share.Value {
+					for _, cell := range row {
+						polys = append(polys, pack(par, cell[0].Q))
+					}
+				}
+				keys[lane].Packing = append(keys[lane].Packing, polys)
+			}
+		}
+	}
+	return keys, nil
+}
+
+type evalLane struct {
+	par     bgv.Parameters
+	codec   *bgv.Encoder
+	eval    *bgv.Evaluator
+	zero    *rlwe.Encryptor
+	packing *rlwe.RingPackingEvaluator
+}
+type Evaluator struct {
+	profile Profile
+	context [32]byte
+	name    string
+	lanes   []evalLane
+}
+
+func NewEvaluator(p Profile, context [32]byte, name string, keys Keys) (*Evaluator, error) {
+	if len(keys) != len(p.Params) {
+		return nil, errors.New("incorrect key lane count")
+	}
+	e := &Evaluator{profile: p, context: context, name: name}
+	base := 20
+	for lane, par := range p.Params {
+		gen := multiparty.NewPublicKeyGenProtocol(par)
+		prng, err := crs(context, name, "public", lane, 0)
+		if err != nil {
+			return nil, err
+		}
+		a := gen.SampleCRP(prng)
+		s := gen.AllocateShare()
+		s.Value.Q, err = unpack(par, keys[lane].Public)
+		if err != nil {
+			return nil, err
+		}
+		pk := rlwe.NewPublicKey(par)
+		gen.GenPublicKey(s, a, pk)
+		l := evalLane{par: par, codec: bgv.NewEncoder(par), eval: bgv.NewEvaluator(par, nil), zero: rlwe.NewEncryptor(par, pk)}
+		if len(keys[lane].Packing) > 0 {
+			elements := rlwe.GaloisElementsForPack(par, par.LogN())
+			if len(keys[lane].Packing) != len(elements) {
+				return nil, errors.New("incorrect packing key count")
+			}
+			g := multiparty.NewGaloisKeyGenProtocol(par)
+			option := rlwe.EvaluationKeyParameters{BaseTwoDecomposition: &base}
+			gks := make([]*rlwe.GaloisKey, len(elements))
+			for k, el := range elements {
+				prng, err := crs(context, name, "packing", lane, el)
+				if err != nil {
+					return nil, err
+				}
+				a := g.SampleCRP(prng, option)
+				share := g.AllocateShare(option)
+				share.GaloisElement = el
+				count := 0
+				for _, row := range share.Value {
+					count += len(row)
+				}
+				if len(keys[lane].Packing[k]) != count {
+					return nil, errors.New("incorrect packing key dimensions")
+				}
+				index := 0
+				for i, row := range share.Value {
+					for j := range row {
+						share.Value[i][j][0].Q, err = unpack(par, keys[lane].Packing[k][index])
+						if err != nil {
+							return nil, err
+						}
+						index++
+					}
+				}
+				gks[k] = rlwe.NewGaloisKey(par, option)
+				if err = g.GenGaloisKey(share, a, gks[k]); err != nil {
+					return nil, err
+				}
+			}
+			keyset := rlwe.NewMemEvaluationKeySet(nil, gks...)
+			l.packing = rlwe.NewRingPackingEvaluator(&rlwe.RingPackingEvaluationKey{
+				Parameters: map[int]rlwe.ParameterProvider{par.LogN(): par},
+				RepackKeys: map[int]rlwe.EvaluationKeySet{par.LogN(): keyset},
+			})
+		}
+		e.lanes = append(e.lanes, l)
+	}
+	return e, nil
+}
+
+// Upload holds only seeded c0 components. The integer vector is supplied solely
+// by the owning worker. ID must be unique within its session, including retries.
+type Upload struct {
+	ID          uint64
+	Main, Check [][]byte
+}
+
+func (o *Owner) Encrypt(id uint64, values []*big.Int) (Upload, error) {
+	key := fmt.Sprintf("input/%d", id)
+	if o.used == nil || o.used[key] || len(values) > o.profile.Params[0].N() {
+		return Upload{}, errors.New("invalid or repeated upload")
+	}
+	o.used[key] = true
+	u := Upload{ID: id, Main: make([][]byte, len(o.profile.Params)), Check: make([][]byte, len(o.profile.Params))}
+	for lane, par := range o.profile.Params {
+		for check := 0; check < 2; check++ {
+			v := make([]uint64, par.N())
+			for i, x := range values {
+				if x == nil {
+					return Upload{}, errors.New("missing input integer")
+				}
+				v[i] = residue(x, par.PlaintextModulus())
+				if check == 1 {
+					v[i] = v[i] * o.alpha[lane] % par.PlaintextModulus()
+				}
+			}
+			pt := bgv.NewPlaintext(par, par.MaxLevel())
+			pt.IsBatched = false
+			if err := bgv.NewEncoder(par).Encode(v, pt); err != nil {
+				return Upload{}, err
+			}
+			g := multiparty.NewPublicKeyGenProtocol(par)
+			prng, err := crs(o.context, o.name, fmt.Sprintf("upload/%d", check), lane, id)
+			if err != nil {
+				return Upload{}, err
+			}
+			a := g.SampleCRP(prng)
+			s := g.AllocateShare()
+			g.GenShare(o.secret[lane], a, &s)
+			// The key-generation API uses Montgomery form; BGV ciphertexts do not.
+			par.RingQ().IMForm(s.Value.Q, s.Value.Q)
+			par.RingQ().Add(s.Value.Q, pt.Value, s.Value.Q)
+			if check == 0 {
+				u.Main[lane] = pack(par, s.Value.Q)
+			} else {
+				u.Check[lane] = pack(par, s.Value.Q)
+			}
+		}
+	}
+	return u, nil
+}
+
+type Batch struct {
+	e       *Evaluator
+	outputs int
+	acc     [][][]*rlwe.Ciphertext
+	seen    map[uint64]bool
+	closed  bool
+}
+
+func (e *Evaluator) Begin(outputs int) (*Batch, error) {
+	if outputs < 1 || outputs >= e.profile.Params[0].N() {
+		return nil, errors.New("invalid output tile")
+	}
+	b := &Batch{e: e, outputs: outputs, seen: map[uint64]bool{}}
+	for range e.lanes {
+		b.acc = append(b.acc, [][]*rlwe.Ciphertext{make([]*rlwe.Ciphertext, outputs+1), make([]*rlwe.Ciphertext, outputs+1)})
+	}
+	return b, nil
+}
+
+func (b *Batch) Add(u Upload, weights [][]*big.Int) error {
+	if b.closed || b.seen[u.ID] || len(weights) != b.outputs || len(u.Main) != len(b.e.lanes) || len(u.Check) != len(b.e.lanes) {
+		return errors.New("unexpected cross-sum upload")
+	}
+	b.seen[u.ID] = true
+	for lane, l := range b.e.lanes {
+		n, t := l.par.N(), l.par.PlaintextModulus()
+		plain := make([]*rlwe.Plaintext, b.outputs+1)
+		for out := range plain {
+			v := make([]uint64, n)
+			if out == b.outputs {
+				// Include padding coefficients: this is a full-polynomial probe.
+				for i := range v {
+					x, err := uniform(new(big.Int).SetUint64(t))
+					if err != nil {
+						return err
+					}
+					v[i] = x.Uint64()
+				}
+			} else {
+				if len(weights[out]) > n {
+					return errors.New("invalid multiplier length")
+				}
+				for i, x := range weights[out] {
+					if x == nil {
+						return errors.New("missing multiplier integer")
+					}
+					z := residue(x, t)
+					if i == 0 {
+						v[0] = z
+					} else if z != 0 {
+						v[n-i] = t - z
+					}
+				}
+			}
+			plain[out] = bgv.NewPlaintext(l.par, l.par.MaxLevel())
+			plain[out].IsBatched = false
+			if err := l.codec.Encode(v, plain[out]); err != nil {
+				return err
+			}
+		}
+		for check := 0; check < 2; check++ {
+			encoded := u.Main[lane]
+			if check == 1 {
+				encoded = u.Check[lane]
+			}
+			ct := bgv.NewCiphertext(l.par, 1, l.par.MaxLevel())
+			ct.IsBatched = false
+			var err error
+			ct.Value[0], err = unpack(l.par, encoded)
+			if err != nil {
+				return err
+			}
+			prng, err := crs(b.e.context, b.e.name, fmt.Sprintf("upload/%d", check), lane, u.ID)
+			if err != nil {
+				return err
+			}
+			g := multiparty.NewPublicKeyGenProtocol(l.par)
+			a := g.SampleCRP(prng)
+			l.par.RingQ().IMForm(a.Value.Q, ct.Value[1])
+			for out, p := range plain {
+				prod, err := l.eval.MulNew(ct, p)
+				if err != nil {
+					return err
+				}
+				if b.acc[lane][check][out] == nil {
+					b.acc[lane][check][out] = prod
+				} else {
+					if err = l.eval.Add(b.acc[lane][check][out], prod, b.acc[lane][check][out]); err != nil {
+						return err
+					}
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// Request contains only c1; it travels on the authenticated owner-to-owner
+// channel. Targets, scale and flooding radius come from the committed plan.
+type Request struct{ Main, Check [][]byte }
+type Parts struct{ Main, Check [][]*big.Int }
+type ReleasePlan struct {
+	Targets []int
+	Scale   []uint64
+	Radius  []*big.Int
+}
+
+// NoiseRadius is a deliberately loose *functional* bound for this circuit:
+// bounded library errors, full-modulus plaintext multipliers, zero encryptions,
+// and base-2^20, no-P packing. It does not certify circuit privacy or hardness.
+func NoiseRadius(par bgv.Parameters, uploads, outputs int) (*big.Int, error) {
+	if uploads < 1 || outputs < 1 {
+		return nil, errors.New("empty cross-sum batch")
+	}
+	n, t := big.NewInt(int64(par.N())), new(big.Int).SetUint64(par.PlaintextModulus())
+	// 20 bounds the library's default truncated Gaussian support (sigma 3.2,
+	// bound 19.2); ternary secret and ephemeral coefficients have magnitude <=1.
+	// Include plaintext-product carries as well as ciphertext noise.
+	input := new(big.Int).Mul(t, t)
+	input.Add(input, new(big.Int).Mul(big.NewInt(20), t))
+	input.Mul(input, n).Mul(input, big.NewInt(int64(uploads)))
+	zero := new(big.Int).Mul(big.NewInt(20), new(big.Int).Add(new(big.Int).Lsh(n, 1), big.NewInt(1)))
+	input.Add(input, zero).Mul(input, big.NewInt(int64(outputs)))
+	// Each decomposed digit polynomial has at most N coefficients <2^20;
+	// four RNS limbs, three base-two digits per limb. Bound every packing
+	// automorphism and conservatively every later doubling by N.
+	keySwitch := new(big.Int).Mul(big.NewInt(20*12*(1<<20)), n)
+	keySwitch.Mul(keySwitch, big.NewInt(int64(outputs*(par.LogN()+1))))
+	bound := new(big.Int).Add(input, keySwitch)
+	bound.Mul(bound, n)
+	radius := new(big.Int).Lsh(bound, 40)
+	// Both independent floods must fit the centered BGV conversion.
+	maximum := new(big.Int).Add(new(big.Int).Lsh(radius, 1), bound)
+	maximum.Mul(maximum, t).Add(maximum, t)
+	q := par.RingQ().ModulusAtLevel[par.MaxLevel()]
+	if new(big.Int).Lsh(maximum, 1).Cmp(q) >= 0 {
+		return nil, errors.New("cross-sum tile exceeds ciphertext correctness budget")
+	}
+	return radius, nil
+}
+
+func coefficient(par bgv.Parameters, poly []uint64) *big.Int {
+	x, m := new(big.Int), big.NewInt(1)
+	for i, qi := range par.Q() {
+		q := new(big.Int).SetUint64(qi)
+		d := new(big.Int).Sub(new(big.Int).SetUint64(poly[i]), new(big.Int).Mod(x, q))
+		d.Mul(d, new(big.Int).ModInverse(m, q)).Mod(d, q)
+		x.Add(x, new(big.Int).Mul(d, m))
+		m.Mul(m, q)
+	}
+	return x
+}
+
+func (b *Batch) Finish() (Request, Parts, ReleasePlan, error) {
+	if b.closed || len(b.seen) == 0 {
+		return Request{}, Parts{}, ReleasePlan{}, errors.New("batch is empty or finished")
+	}
+	b.closed = true
+	request := Request{Main: make([][]byte, len(b.e.lanes)), Check: make([][]byte, len(b.e.lanes))}
+	parts := Parts{Main: make([][]*big.Int, len(b.e.lanes)), Check: make([][]*big.Int, len(b.e.lanes))}
+	plan := ReleasePlan{Targets: make([]int, b.outputs+1)}
+	for i := range plan.Targets {
+		plan.Targets[i] = i
+	}
+	for lane, l := range b.e.lanes {
+		radius, err := NoiseRadius(l.par, len(b.seen), len(plan.Targets))
+		if err != nil {
+			return Request{}, Parts{}, ReleasePlan{}, err
+		}
+		plan.Radius = append(plan.Radius, radius)
+		plan.Scale = append(plan.Scale, b.acc[lane][0][0].Scale.Uint64())
+		for check := 0; check < 2; check++ {
+			inputs := map[int]*rlwe.Ciphertext{}
+			for out, ct := range b.acc[lane][check] {
+				zero := bgv.NewCiphertext(l.par, 1, l.par.MaxLevel())
+				*zero.MetaData = *ct.MetaData
+				if err = l.zero.EncryptZero(zero); err != nil {
+					return Request{}, Parts{}, ReleasePlan{}, err
+				}
+				if err = l.eval.Add(ct, zero, ct); err != nil {
+					return Request{}, Parts{}, ReleasePlan{}, err
+				}
+				inputs[out] = ct
+			}
+			if l.packing == nil {
+				return Request{}, Parts{}, ReleasePlan{}, errors.New("reply packing keys missing")
+			}
+			ct, err := l.packing.Repack(inputs)
+			if err != nil {
+				return Request{}, Parts{}, ReleasePlan{}, err
+			}
+			// c1 is kept in NTT form for the owner. c0 is converted locally;
+			// only the authorized target coefficients leave this evaluator.
+			c1 := pack(l.par, ct.Value[1])
+			l.par.RingQ().INTT(ct.Value[0], ct.Value[0])
+			values := make([]*big.Int, len(plan.Targets))
+			res := make([]uint64, len(l.par.Q()))
+			for i, target := range plan.Targets {
+				for j := range res {
+					res[j] = ct.Value[0].Coeffs[j][target]
+				}
+				values[i], err = flood(coefficient(l.par, res), l.par.RingQ().ModulusAtLevel[l.par.MaxLevel()], radius)
+				if err != nil {
+					return Request{}, Parts{}, ReleasePlan{}, err
+				}
+			}
+			if check == 0 {
+				request.Main[lane] = c1
+				parts.Main[lane] = values
+			} else {
+				request.Check[lane] = c1
+				parts.Check[lane] = values
+			}
+		}
+	}
+	b.acc = nil
+	return request, parts, plan, nil
+}
+
+func validatePlan(p Profile, plan ReleasePlan) error {
+	if len(plan.Scale) != len(p.Params) || len(plan.Radius) != len(p.Params) || len(plan.Targets) < 2 {
+		return errors.New("invalid release plan")
+	}
+	seen := map[int]bool{}
+	for _, i := range plan.Targets {
+		if i < 0 || i >= p.Params[0].N() || seen[i] {
+			return errors.New("invalid target coefficient")
+		}
+		seen[i] = true
+	}
+	for lane, par := range p.Params {
+		if plan.Scale[lane] == 0 || plan.Scale[lane] >= par.PlaintextModulus() || plan.Radius[lane] == nil || plan.Radius[lane].Sign() <= 0 {
+			return errors.New("invalid release arithmetic")
+		}
+	}
+	return nil
+}
+
+// Share must only be invoked after the native federation authenticates the
+// evaluator and obtains plan from its own committed state, never from a caller.
+func (o *Owner) Share(request Request, plan ReleasePlan) (Parts, []uint64, error) {
+	if o.used == nil {
+		return Parts{}, nil, errors.New("owner closed")
+	}
+	if err := validatePlan(o.profile, plan); err != nil {
+		return Parts{}, nil, err
+	}
+	if len(request.Main) != len(o.secret) || len(request.Check) != len(o.secret) {
+		return Parts{}, nil, errors.New("invalid share request")
+	}
+	parts := Parts{Main: make([][]*big.Int, len(o.secret)), Check: make([][]*big.Int, len(o.secret))}
+	for lane, par := range o.profile.Params {
+		for check := 0; check < 2; check++ {
+			encoded := request.Main[lane]
+			if check == 1 {
+				encoded = request.Check[lane]
+			}
+			c1, err := unpack(par, encoded)
+			if err != nil {
+				return Parts{}, nil, err
+			}
+			ct := bgv.NewCiphertext(par, 1, par.MaxLevel())
+			ct.Value[1] = c1
+			ct.IsBatched = false
+			pt := rlwe.NewDecryptor(par, o.secret[lane]).DecryptNew(ct)
+			par.RingQ().INTT(pt.Value, pt.Value)
+			values := make([]*big.Int, len(plan.Targets))
+			res := make([]uint64, len(par.Q()))
+			for i, target := range plan.Targets {
+				for j := range res {
+					res[j] = pt.Value.Coeffs[j][target]
+				}
+				values[i], err = flood(coefficient(par, res), par.RingQ().ModulusAtLevel[par.MaxLevel()], plan.Radius[lane])
+				if err != nil {
+					return Parts{}, nil, err
+				}
+			}
+			if check == 0 {
+				parts.Main[lane] = values
+			} else {
+				parts.Check[lane] = values
+			}
+		}
+	}
+	return parts, append([]uint64(nil), o.alpha...), nil
+}
+
+// Open is all-or-nothing. The last coefficient is the probe and is never
+// returned as a statistical total. No caller receives partial decoded totals.
+func Open(p Profile, plan ReleasePlan, a, b Parts, alpha []uint64, bounds []*big.Int) ([]*big.Int, error) {
+	if err := validatePlan(p, plan); err != nil {
+		return nil, err
+	}
+	lanes := len(p.Params)
+	if len(alpha) != lanes || len(a.Main) != lanes || len(a.Check) != lanes || len(b.Main) != lanes || len(b.Check) != lanes || len(bounds)+1 != len(plan.Targets) {
+		return nil, errors.New("invalid complete release")
+	}
+	residues := make([][]uint64, len(bounds))
+	for i := range residues {
+		residues[i] = make([]uint64, lanes)
+	}
+	for lane, par := range p.Params {
+		if alpha[lane] == 0 || alpha[lane] >= par.PlaintextModulus() {
+			return nil, errors.New("invalid check multiplier")
+		}
+		if len(a.Main[lane]) != len(plan.Targets) || len(a.Check[lane]) != len(plan.Targets) || len(b.Main[lane]) != len(plan.Targets) || len(b.Check[lane]) != len(plan.Targets) {
+			return nil, errors.New("incomplete release")
+		}
+		for i := range plan.Targets {
+			m, err := DecodeScalar(par, a.Main[lane][i], b.Main[lane][i], plan.Scale[lane])
+			if err != nil {
+				return nil, err
+			}
+			check, err := DecodeScalar(par, a.Check[lane][i], b.Check[lane][i], plan.Scale[lane])
+			if err != nil {
+				return nil, err
+			}
+			if check != m*alpha[lane]%par.PlaintextModulus() {
+				return nil, errors.New("cross-sum consistency check failed")
+			}
+			if i < len(bounds) {
+				residues[i][lane] = m
+			}
+		}
+	}
+	out := make([]*big.Int, len(bounds))
+	for i, bound := range bounds {
+		var err error
+		out[i], err = Reconstruct(p, residues[i], bound)
+		if err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}

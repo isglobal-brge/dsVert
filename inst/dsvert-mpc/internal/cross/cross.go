@@ -305,6 +305,21 @@ func (b *Batch) Add(u Upload, weights [][]*big.Int) error {
 		n, t := l.par.N(), l.par.PlaintextModulus()
 		plain := make([]*rlwe.Plaintext, b.outputs+1)
 		for out := range plain {
+			if out < b.outputs {
+				if len(weights[out]) > n {
+					return errors.New("invalid multiplier length")
+				}
+				active := false
+				for _, x := range weights[out] {
+					if x == nil {
+						return errors.New("missing multiplier integer")
+					}
+					active = active || x.Sign() != 0
+				}
+				if !active {
+					continue
+				}
+			}
 			v := make([]uint64, n)
 			if out == b.outputs {
 				// Include padding coefficients: this is a full-polynomial probe.
@@ -357,6 +372,9 @@ func (b *Batch) Add(u Upload, weights [][]*big.Int) error {
 			a := g.SampleCRP(prng)
 			l.par.RingQ().IMForm(a.Value.Q, ct.Value[1])
 			for out, p := range plain {
+				if p == nil {
+					continue
+				}
 				prod, err := l.eval.MulNew(ct, p)
 				if err != nil {
 					return err
@@ -376,9 +394,13 @@ func (b *Batch) Add(u Upload, weights [][]*big.Int) error {
 
 // Request contains only c1; it travels on the authenticated owner-to-owner
 // channel. Targets, scale and flooding radius come from the committed plan.
-type Request struct{ Main, Check [][]byte }
+type Request struct {
+	Main, Check             [][]byte
+	DirectMain, DirectCheck [][][]byte
+}
 type Parts struct{ Main, Check [][]*big.Int }
 type ReleasePlan struct {
+	Direct  bool
 	Targets []int
 	Scale   []uint64
 	Radius  []*big.Int
@@ -438,10 +460,26 @@ func (b *Batch) Finish() (Request, Parts, ReleasePlan, error) {
 	request := Request{Main: make([][]byte, len(b.e.lanes)), Check: make([][]byte, len(b.e.lanes))}
 	parts := Parts{Main: make([][]*big.Int, len(b.e.lanes)), Check: make([][]*big.Int, len(b.e.lanes))}
 	plan := ReleasePlan{Targets: make([]int, b.outputs+1)}
+	plan.Direct = b.e.lanes[0].packing == nil
+	if plan.Direct {
+		request.Main = nil
+		request.Check = nil
+		request.DirectMain = make([][][]byte, len(b.e.lanes))
+		request.DirectCheck = make([][][]byte, len(b.e.lanes))
+	}
 	for i := range plan.Targets {
 		plan.Targets[i] = i
 	}
 	for lane, l := range b.e.lanes {
+		for check := 0; check < 2; check++ {
+			for out := range b.acc[lane][check] {
+				if b.acc[lane][check][out] == nil {
+					ct := bgv.NewCiphertext(l.par, 1, l.par.MaxLevel())
+					ct.IsBatched = false
+					b.acc[lane][check][out] = ct
+				}
+			}
+		}
 		radius, err := NoiseRadius(l.par, len(b.seen), len(plan.Targets))
 		if err != nil {
 			return Request{}, Parts{}, ReleasePlan{}, err
@@ -461,8 +499,30 @@ func (b *Batch) Finish() (Request, Parts, ReleasePlan, error) {
 				}
 				inputs[out] = ct
 			}
-			if l.packing == nil {
-				return Request{}, Parts{}, ReleasePlan{}, errors.New("reply packing keys missing")
+			if plan.Direct {
+				components := make([][]byte, len(plan.Targets))
+				values := make([]*big.Int, len(plan.Targets))
+				res := make([]uint64, len(l.par.Q()))
+				for i := range plan.Targets {
+					ct := inputs[i]
+					components[i] = pack(l.par, ct.Value[1])
+					l.par.RingQ().INTT(ct.Value[0], ct.Value[0])
+					for j := range res {
+						res[j] = ct.Value[0].Coeffs[j][0]
+					}
+					values[i], err = flood(coefficient(l.par, res), l.par.RingQ().ModulusAtLevel[l.par.MaxLevel()], radius)
+					if err != nil {
+						return Request{}, Parts{}, ReleasePlan{}, err
+					}
+				}
+				if check == 0 {
+					request.DirectMain[lane] = components
+					parts.Main[lane] = values
+				} else {
+					request.DirectCheck[lane] = components
+					parts.Check[lane] = values
+				}
+				continue
 			}
 			ct, err := l.packing.Repack(inputs)
 			if err != nil {
@@ -524,12 +584,51 @@ func (o *Owner) Share(request Request, plan ReleasePlan) (Parts, []uint64, error
 	if err := validatePlan(o.profile, plan); err != nil {
 		return Parts{}, nil, err
 	}
-	if len(request.Main) != len(o.secret) || len(request.Check) != len(o.secret) {
+	if plan.Direct {
+		if len(request.Main) != 0 || len(request.Check) != 0 || len(request.DirectMain) != len(o.secret) || len(request.DirectCheck) != len(o.secret) {
+			return Parts{}, nil, errors.New("invalid direct share request")
+		}
+	} else if len(request.DirectMain) != 0 || len(request.DirectCheck) != 0 || len(request.Main) != len(o.secret) || len(request.Check) != len(o.secret) {
 		return Parts{}, nil, errors.New("invalid share request")
 	}
 	parts := Parts{Main: make([][]*big.Int, len(o.secret)), Check: make([][]*big.Int, len(o.secret))}
 	for lane, par := range o.profile.Params {
 		for check := 0; check < 2; check++ {
+			if plan.Direct {
+				components := request.DirectMain[lane]
+				if check == 1 {
+					components = request.DirectCheck[lane]
+				}
+				if len(components) != len(plan.Targets) {
+					return Parts{}, nil, errors.New("incomplete direct share request")
+				}
+				values := make([]*big.Int, len(components))
+				res := make([]uint64, len(par.Q()))
+				for i, encoded := range components {
+					c1, err := unpack(par, encoded)
+					if err != nil {
+						return Parts{}, nil, err
+					}
+					ct := bgv.NewCiphertext(par, 1, par.MaxLevel())
+					ct.Value[1] = c1
+					ct.IsBatched = false
+					pt := rlwe.NewDecryptor(par, o.secret[lane]).DecryptNew(ct)
+					par.RingQ().INTT(pt.Value, pt.Value)
+					for j := range res {
+						res[j] = pt.Value.Coeffs[j][0]
+					}
+					values[i], err = flood(coefficient(par, res), par.RingQ().ModulusAtLevel[par.MaxLevel()], plan.Radius[lane])
+					if err != nil {
+						return Parts{}, nil, err
+					}
+				}
+				if check == 0 {
+					parts.Main[lane] = values
+				} else {
+					parts.Check[lane] = values
+				}
+				continue
+			}
 			encoded := request.Main[lane]
 			if check == 1 {
 				encoded = request.Check[lane]

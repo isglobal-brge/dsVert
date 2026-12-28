@@ -33,6 +33,7 @@ type crossSpec struct {
 	Inputs                  []string
 	Totals                  []crossTotal
 	Maximum                 string
+	Direct                  bool
 }
 type crossAdmission struct {
 	Rows, Columns, Subset, Tab int
@@ -191,7 +192,7 @@ func (s *crossSession) keys() (string, error) {
 		return "", err
 	}
 	s.owner = o
-	keys, err := o.Keys(true)
+	keys, err := o.Keys(!s.spec.Direct)
 	if err != nil {
 		s.close()
 		return "", err
@@ -289,7 +290,7 @@ func (s *crossSession) add(message string, weights map[string][]*big.Int) error 
 	return nil
 }
 func (s *crossSession) releasePlan() (xsum.ReleasePlan, error) {
-	p := xsum.ReleasePlan{Targets: make([]int, len(s.spec.Totals)+1)}
+	p := xsum.ReleasePlan{Targets: make([]int, len(s.spec.Totals)+1), Direct: s.spec.Direct}
 	for i := range p.Targets {
 		p.Targets[i] = i
 	}

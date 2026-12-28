@@ -54,7 +54,7 @@ func (s *crossSession) keyPart(lane int) (string, error) {
 		}
 		s.owner = o
 	}
-	k, err := s.owner.Key(lane, true)
+	k, err := s.owner.Key(lane, !s.spec.Direct)
 	if err != nil {
 		return "", err
 	}

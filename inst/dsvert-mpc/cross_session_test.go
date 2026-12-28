@@ -18,7 +18,7 @@ func TestCrossAuthenticatedPrimitive(t *testing.T) {
 		f.ready = true
 	}
 	spec := crossSpec{Name: "gram", Owner: fs[0].self.Body.Key, Evaluator: fs[1].self.Body.Key,
-		Rows: 129, Inputs: []string{"v"}, Totals: []crossTotal{{"vw", []string{"w"}}, {"vx", []string{"x"}}}, Maximum: "100"}
+		Rows: 129, Inputs: []string{"v"}, Totals: []crossTotal{{"vw", []string{"w"}}, {"vx", []string{"x"}}}, Maximum: "100", Direct: true}
 	admission := crossAdmission{Rows: 129, Columns: 3, Subset: 3, Tab: 3, GLM: .33, Variables: map[string]bool{"v": true, "w": true, "x": true}}
 	bad := admission
 	bad.Subset = 130

@@ -23,6 +23,14 @@ test_that("coefficient arithmetic can exceed binary64 SVD precision", {
     'exceed the uniform error budget')
 })
 
+test_that("tight logistic factors stay compact without relaxing their certificate", {
+  s<-.model_logistic_series(c(2,2),'mean',6.25e-14)
+  expect_lte(s$error,6.25e-14)
+  expect_lt(s$rank,min(s$degree+1L))
+  checked<-.model_logistic_series(c(2,2),'mean',6.25e-14,list(a=s$a,b=s$b))
+  expect_equal(checked$error,s$error)
+})
+
 test_that("numeric certificates are cached only for identical arguments", {
   cache<-new.env(parent=emptyenv())
   s<-.model_logistic_series(c(.5,.75),'mean',1e-10,cache=cache)

@@ -108,7 +108,7 @@ SEXP dsvert_chebyshev(SEXP radii,SEXP degrees,SEXP kind_,SEXP precision_) {
   series_context context={0};context.radii=radii;context.na=na;context.nb=nb;context.kind=kind;context.precision=precision;
   return R_UnwindProtect(compute_series,&context,clean_series,&context,NULL);
 }
-SEXP dsvert_series_residual(SEXP coefficients,SEXP a,SEXP b,SEXP precision_) {
+static SEXP series_residual(SEXP coefficients,SEXP a,SEXP b,SEXP precision_,int matrix) {
   if(TYPEOF(coefficients)!=VECSXP||XLENGTH(coefficients)<1||TYPEOF(a)!=REALSXP||TYPEOF(b)!=REALSXP||!isMatrix(a)||!isMatrix(b))error("Invalid series matrices");
   SEXP first=VECTOR_ELT(coefficients,0);
   if(TYPEOF(first)!=REALSXP||!isMatrix(first))error("Invalid coefficient matrix");
@@ -118,6 +118,7 @@ SEXP dsvert_series_residual(SEXP coefficients,SEXP a,SEXP b,SEXP precision_) {
     if(TYPEOF(c)!=REALSXP||!isMatrix(c)||nrows(c)!=na||ncols(c)!=nb)error("Invalid coefficient matrix dimensions");
   }
   if(nrows(a)!=na||nrows(b)!=nb||ncols(b)!=rank||precision<128)error("Invalid series factor dimensions");
+  SEXP result=PROTECT(matrix?allocMatrix(REALSXP,na,nb):allocVector(REALSXP,1));
   mpfr_t lo,hi,x,y,product,total,entry;
   mpfr_inits2(precision,lo,hi,x,y,product,total,entry,(mpfr_ptr)0);mpfr_set_zero(total,0);
   for(int j=0;j<nb;j++)for(int i=0;i<na;i++) {
@@ -131,9 +132,23 @@ SEXP dsvert_series_residual(SEXP coefficients,SEXP a,SEXP b,SEXP precision_) {
       mpfr_mul(product,x,y,MPFR_RNDN); /* exact: at most 106 significand bits */
       mpfr_sub(lo,lo,product,MPFR_RNDD);mpfr_sub(hi,hi,product,MPFR_RNDU);
     }
-    mpfr_abs(lo,lo,MPFR_RNDN);mpfr_abs(hi,hi,MPFR_RNDN);mpfr_max(entry,lo,hi,MPFR_RNDN);mpfr_add(total,total,entry,MPFR_RNDU);
+    if(matrix) {
+      mpfr_add(entry,lo,hi,MPFR_RNDN);mpfr_div_2ui(entry,entry,1,MPFR_RNDN);
+      REAL(result)[i+(size_t)j*na]=mpfr_get_d(entry,MPFR_RNDN);
+    } else {
+      mpfr_abs(lo,lo,MPFR_RNDN);mpfr_abs(hi,hi,MPFR_RNDN);mpfr_max(entry,lo,hi,MPFR_RNDN);mpfr_add(total,total,entry,MPFR_RNDU);
+    }
   }
-  double value=mpfr_get_d(total,MPFR_RNDU);mpfr_clears(lo,hi,x,y,product,total,entry,(mpfr_ptr)0);return ScalarReal(value);
+  if(!matrix)REAL(result)[0]=mpfr_get_d(total,MPFR_RNDU);
+  mpfr_clears(lo,hi,x,y,product,total,entry,(mpfr_ptr)0);UNPROTECT(1);return result;
+}
+SEXP dsvert_series_residual(SEXP coefficients,SEXP a,SEXP b,SEXP precision_) {
+  return series_residual(coefficients,a,b,precision_,0);
+}
+/* A candidate correction only. The original directed scalar check remains the
+   sole acceptance test for the combined factors. */
+SEXP dsvert_series_remainder(SEXP coefficients,SEXP a,SEXP b,SEXP precision_) {
+  return series_residual(coefficients,a,b,precision_,1);
 }
 /* Directed upper bound for the full tensor interpolation rectangle. */
 SEXP dsvert_series_bound(SEXP radii,SEXP degrees,SEXP kind_) {
@@ -170,6 +185,7 @@ static const R_CallMethodDef methods[] = {
   {"dsvert_chebyshev",(DL_FUNC)&dsvert_chebyshev,4},
   {"dsvert_series_bound",(DL_FUNC)&dsvert_series_bound,3},
   {"dsvert_series_residual",(DL_FUNC)&dsvert_series_residual,4},
+  {"dsvert_series_remainder",(DL_FUNC)&dsvert_series_remainder,4},
   {NULL,NULL,0}
 };
 void R_init_dsVert(DllInfo *dll) {R_registerRoutines(dll,NULL,methods,NULL,NULL);R_useDynamicSymbols(dll,FALSE);}

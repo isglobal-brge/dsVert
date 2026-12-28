@@ -33,26 +33,35 @@
   if(is.null(saved))saved<-list(signature=signature,computed=computed)
   candidate<-is.null(factors)
   matrix_double<-computed[[1]][[1]]
-  if(is.null(factors))decomposition<-svd(matrix_double)
   budget<-tolerance-remainder()-operations*2^(-precision)
-  rank<-1L
+  proposal<-function(matrix) {
+    decomposition<-svd(matrix)
+    # Singular values select a proposal; only the directed original-coefficient
+    # residual below decides whether it is accurate enough.
+    singular<-ifelse(decomposition$d>16*.Machine$double.eps*decomposition$d[1],decomposition$d,0)
+    tails<-rev(cumsum(rev(singular)))-singular
+    rank<-which(tails*sqrt(length(matrix))<=budget/4)[1]
+    if(is.na(rank))rank<-length(decomposition$d)
+    list(a=sweep(decomposition$u[,seq_len(rank),drop=FALSE],2,sqrt(decomposition$d[seq_len(rank)]),"*"),
+      b=sweep(decomposition$v[,seq_len(rank),drop=FALSE],2,sqrt(decomposition$d[seq_len(rank)]),"*"))
+  }
+  if(candidate)factors<-proposal(matrix_double)
+  previous<-Inf;expanded<-FALSE
   repeat {
-    if(is.null(factors)) {
-      a<-sweep(decomposition$u[,seq_len(rank),drop=FALSE],2,sqrt(decomposition$d[seq_len(rank)]),"*")
-      b<-sweep(decomposition$v[,seq_len(rank),drop=FALSE],2,sqrt(decomposition$d[seq_len(rank)]),"*")
-    } else {
-      a<-factors$a;b<-factors$b;rank<-ncol(a)
-      if(!is.matrix(a)||!is.matrix(b)||nrow(a)!=degree[1]+1L||nrow(b)!=degree[2]+1L||
-         !length(rank)||rank<1L||ncol(b)!=rank||any(!is.finite(a))||any(!is.finite(b)))
-        stop("Invalid logistic approximation factors",call.=FALSE)
-    }
+    a<-factors$a;b<-factors$b;rank<-ncol(a)
+    if(!is.matrix(a)||!is.matrix(b)||nrow(a)!=degree[1]+1L||nrow(b)!=degree[2]+1L||
+       !length(rank)||rank<1L||ncol(b)!=rank||any(!is.finite(a))||any(!is.finite(b)))
+      stop("Invalid logistic approximation factors",call.=FALSE)
     residual<-.Call("dsvert_series_residual",computed[[1]],a,b,as.integer(precision),PACKAGE="dsVert")+computed[[2]]
     # MPFR rounding in the residual sum/product is included separately.
     residual<-residual+operations*2^(-precision)
     if(residual<=budget)break
-    if(!is.null(factors))stop("The supplied logistic factors exceed the uniform error budget",call.=FALSE)
-    rank<-rank+1L
-    if(rank>length(decomposition$d)) {
+    if(!candidate||expanded)stop("The supplied logistic factors exceed the uniform error budget",call.=FALSE)
+    if(residual<previous/2) {
+      correction<-proposal(.Call("dsvert_series_remainder",computed[[1]],a,b,as.integer(precision),PACKAGE="dsVert"))
+      factors<-list(a=cbind(a,correction$a),b=cbind(b,correction$b))
+      previous<-residual
+    } else {
       parts<-computed[[1]]
       if(nrow(matrix_double)>=ncol(matrix_double)) {
         a<-do.call(cbind,parts);b<-do.call(cbind,rep(list(diag(ncol(matrix_double))),length(parts)))
@@ -61,6 +70,7 @@
         b<-do.call(cbind,lapply(parts,t))
       }
       factors<-list(a=a,b=b)
+      expanded<-TRUE
     }
   }
   result<-list(a=a,b=b,radius=radius,kind=kind,degree=degree,rank=rank,

@@ -29,6 +29,7 @@
   for(id in offsets) {
     term<-parent$expressions[[id]]$one[,1];eta<-eta+term;magnitude<-magnitude+abs(term)
   }
+  if(!is.null(parent$mask)){eta[!parent$mask]<-0;magnitude[!parent$mask]<-0}
   operations<-2*length(cols)+length(offsets)+2
   gamma<-operations*.Machine$double.eps/(1-operations*.Machine$double.eps)
   error<-gamma*max(magnitude)+operations*2^-1074
@@ -77,6 +78,7 @@
   .validate_session_id(request$model)
   if(!is.null(storage$.models[[request$model]]))stop("Use a fresh score pass",call.=FALSE)
   kind<-request$kind
+  if(identical(kind,"constants"))return(.model_constant_pass(parent,request,storage))
   if(!kind%in%c("score","information"))stop("Unknown model pass",call.=FALSE)
   v<-.model_predictor(parent,request$coefficients)
   p<-parent$plan;sites<-v$sites;site<-v$site;cols<-v$cols;x<-v$x
@@ -110,6 +112,7 @@
   state<-new.env(parent=emptyenv());state$id<-request$model;state$n<-parent$n;state$alignment<-parent$alignment
   state$site<-site;state$generic<-TRUE;state$done<-integer();state$values<-list();state$layout<-list()
   state$expressions<-parent$expressions;state$plan<-p
+  .model_inherit_admission(parent,state)
   state$plan$pass<-request;state$plan$pass$parent<-parent$id
   state$function_error<-errors;state$function_amplitude<-amplitudes;state$approximation<-approximation
   for(k in seq_along(indices)) {
@@ -139,6 +142,14 @@
     parts<-setNames(rep(list(list(id=id)),2),sites)
     state$layout[[length(state$layout)+1L]]<-list(name="count#1",components=list(parts),direction=direction)
   }
+  .model_normalize_pass(state)
+  .dsvert_guard_matrix_release(if(is.null(state$eligible))state$n else state$eligible,p$parameters)
+  storage$.models[[state$id]]<-state
+  list(ready=TRUE)
+}
+
+.model_normalize_pass <- function(state) {
+  if(!is.null(state$mask))state$values<-lapply(state$values,function(value){value[!state$mask]<-0;value})
   norm<-max(vapply(state$values,function(value) {
     top<-max(abs(value));if(top==0)0 else top*sqrt(mean((value/top)^2))
   },numeric(1)))
@@ -147,7 +158,45 @@
   state$means<-setNames(rep(0,length(state$values)),names(state$values))
   state$scales<-setNames(rep(scale,length(state$values)),names(state$values))
   state$values<-lapply(state$values,function(value)value/scale)
-  .dsvert_guard_matrix_release(state$n,p$parameters)
+  invisible(state)
+}
+
+# Likelihood constants use the admitted resident rows and the same weights and
+# offsets as every score pass. They never prepare an independent model frame.
+.model_constant_pass <- function(parent,request,storage) {
+  p<-parent$plan;terms<-stats::terms(stats::as.formula(p$formula,env=baseenv()))
+  size<-length(p$columns)-1L+attr(terms,"intercept")
+  v<-.model_predictor(parent,rep(0,size));site<-v$site;sites<-v$sites
+  state<-new.env(parent=emptyenv());state$id<-request$model;state$n<-parent$n;state$alignment<-parent$alignment
+  state$site<-site;state$generic<-TRUE;state$done<-integer();state$values<-list();state$layout<-list()
+  state$expressions<-parent$expressions;state$plan<-p
+  .model_inherit_admission(parent,state)
+  state$plan$pass<-list(kind="constants",parent=parent$id)
+  y<-rep(1,parent$n);response<-p$columns[[1]]
+  if(response$site==site) {
+    y<-rep(1,parent$n)
+    for(f in response$factors)y<-y*parent$expressions[[f$id]][[if(f$code==1L)"one" else "two"]][,f$column]
+  }
+  values<-if(parent$family=="poisson")list(
+    if(response$site==site)ifelse(y==0,0,y*log(y)) else y,
+    if(response$site==site)lgamma(y+1) else y,
+    y*if(site==sites[1])v$eta else 1,
+    y*if(site==sites[2])v$eta else 1,
+    exp(v$eta)) else list(y*if(site==sites[1])v$eta else 1,y*if(site==sites[2])v$eta else 1)
+  for(k in seq_along(values)) {
+    id<-paste0("constant",k);value<-values[[k]]*v$weight
+    if(any(!is.finite(value)))stop("A likelihood constant exceeds numerical range",call.=FALSE)
+    state$values[[id]]<-value
+    parts<-setNames(rep(list(list(id=id)),2),sites)
+    state$layout[[k]]<-list(name=paste0(k,"#1"),components=list(parts),direction=1L+(k%%2L))
+  }
+  .model_normalize_pass(state)
+  .dsvert_guard_matrix_release(if(is.null(state$eligible))state$n else state$eligible,p$parameters)
   storage$.models[[state$id]]<-state
   list(ready=TRUE)
+}
+
+.model_inherit_admission <- function(parent,state) {
+  for(name in c("mask","admitted","admission_plan","eligible","grant","root"))state[[name]]<-parent[[name]]
+  invisible(state)
 }

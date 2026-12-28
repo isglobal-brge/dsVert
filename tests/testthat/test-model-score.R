@@ -67,3 +67,28 @@ test_that("binomial score and information series compose across both owners", {
     for(fun in names(request$series))expect_lte(out[[1]]$approximation[fun],1e-12)
   }
 })
+
+test_that("resident constants use the response, both offsets and original weights", {
+  set.seed(94);n<-64L;y<-rpois(n,2);a<-rnorm(n,sd=.2);b<-rnorm(n,sd=.2);w<-runif(n,.5,2)
+  for(family in c("poisson","binomial")) {
+    out<-lapply(c("A","B"),function(site) {
+      p<-new.env(parent=emptyenv());p$id<-"parent";p$n<-n;p$site<-site;p$done<-1:2;p$alignment<-"aligned";p$family<-family
+      p$plan<-list(formula="y~1",keys=list(A="A",B="B"),parameters=1L,
+        columns=list(list(name="y",site="A",factors=list(list(id="y",site="A",code=1L,column=1L)))),
+        weight=list(id="w",site="B",code=1L,column=1L))
+      values<-if(site=="A")list(y=y,o=a) else list(o=b,w=w)
+      p$expressions<-lapply(values,function(v)list(one=matrix(v,ncol=1),two=matrix(v,ncol=1)))
+      p$roles<-if(site=="A")list(y="response",o="offset") else list(o="offset",w="weight")
+      storage<-new.env(parent=emptyenv());storage$.models<-new.env(parent=emptyenv())
+      .model_score_pass(p,list(model="test-constants",kind="constants"),storage)
+      storage$.models[["test-constants"]]
+    });names(out)<-c("A","B")
+    actual<-vapply(out[[1]]$layout,function(item) {
+      a<-item$components[[1]]$A$id;b<-item$components[[1]]$B$id
+      sum(out$A$values[[a]]*out$B$values[[b]])*out$A$scales[[a]]*out$B$scales[[b]]
+    },numeric(1))
+    expected<-if(family=="poisson")c(sum(w*ifelse(y==0,0,y*log(y))),sum(w*lgamma(y+1)),sum(w*y*a),sum(w*y*b),sum(w*exp(a+b))) else
+      c(sum(w*y*a),sum(w*y*b))
+    expect_equal(unname(actual),expected,tolerance=1e-12)
+  }
+})

@@ -5,11 +5,11 @@
   jsonlite::base64_enc(charToRaw(as.character(jsonlite::toJSON(x,
     auto_unbox=TRUE, null="null", digits=17))))))
 
-.model_expression <- function(text, data) {
+.model_expression <- function(text, data, missing=FALSE, logical=FALSE) {
   e <- tryCatch(parse(text=text, keep.source=FALSE), error=function(e)NULL)
   allowed <- c("I", "+", "-", "*", "/", "^", "(", "log", "log1p", "exp",
     "expm1", "sqrt", "abs", "sin", "cos", "poly", "scale", "factor", "as.factor",
-    "as.numeric", "cbind", "offset", "basis", "one", "==", "ifelse", "lgamma")
+    "as.numeric", "cbind", "offset", "basis", "one", "==", "ifelse", "lgamma", "!=", ">", "<", ">=", "<=", "&", "|", "!", "%in%", "c", "is.na", "is.finite")
   valid <- function(x) {
     if(is.symbol(x)) return(as.character(x)%in%names(data))
     if(is.atomic(x)) return(length(x)==1L)
@@ -22,10 +22,10 @@
   env$one<-function(x)rep(1,NROW(x))
   out<-tryCatch(eval(e[[1]],env),error=function(e)stop("Cannot evaluate a local model expression",call.=FALSE))
   if(is.numeric(out)&&length(out)==1L)out<-rep(out,nrow(data))
-  if(is.character(out)||is.logical(out))out<-factor(out)
-  if(NROW(out)!=nrow(data) || anyNA(out))
+  if(is.character(out)||(is.logical(out)&&!logical))out<-factor(out)
+  if(NROW(out)!=nrow(data) || (!missing&&anyNA(out)))
     stop("The staged model requires complete aligned rows; joint admission is required for missing values",call.=FALSE)
-  if(!is.factor(out)&&(!is.numeric(out)||any(!is.finite(out))))
+  if(!is.factor(out)&&!(logical&&is.logical(out))&&(!is.numeric(out)||any(!is.finite(out)&!is.na(out))))
     stop("Model expressions must be finite numeric columns or factors",call.=FALSE)
   out
 }
@@ -68,6 +68,10 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
     if(is.null(a))stop("Call ds.vert.align() before fitting a model",call.=FALSE)
     return(list(columns=names(d),alignment=a$id,n=nrow(d)))
   }
+  if(action=="prepare-joint") {
+    if(!is.null(state))stop("Use a fresh model identifier",call.=FALSE)
+    return(.model_prepare_joint(data,model,.vert_decode(value),storage,parent.frame()))
+  }
   if(action=="prepare") {
     if(!is.null(state))stop("Use a fresh model identifier",call.=FALSE)
     request<-.vert_decode(value)
@@ -108,13 +112,20 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
     .dsvert_guard_subset(nrow(d))
     # Opaque revision IDs allow cache validation without publishing data hashes.
     if(is.null(storage$.model_versions))storage$.model_versions<-new.env(parent=emptyenv())
-    hash<-digest::digest(d,algo="sha256");old<-storage$.model_versions[[data]]
+    hash<-digest::digest(list(data=d,contrasts=getOption("contrasts")),algo="sha256");old<-storage$.model_versions[[data]]
     if(is.null(old)||!identical(old$hash,hash))old<-list(hash=hash,id=paste(format(openssl::rand_bytes(24)),collapse=""))
     storage$.model_versions[[data]]<-old;state$revision<-old$id
+    counts<-.model_eligibility(state,guard)
+    state$category_counts<-vapply(state$eligibility[-1],sum,numeric(1))
     storage$.models[[model]]<-state
-    return(list(expressions=meta,n=state$n,alignment=state$alignment,revision=state$revision))
+    return(list(expressions=meta,n=state$n,alignment=state$alignment,revision=state$revision,counts=as.list(counts)))
   }
   if(is.null(state))stop("Model state was lost; restart the fit",call.=FALSE)
+  if(action=="admitted") {
+    if(!isTRUE(state$admitted))stop("Complete both owners admission first",call.=FALSE)
+    .model_admission_basis(state)
+    return(list(expressions=state$metadata,n=state$n,alignment=state$alignment,revision=state$revision))
+  }
   if(action=="argument") {
     if(number==1L)state$argument<-character()
     if(number!=length(state$argument)+1L||nchar(value,type="bytes")>131072L)stop("Invalid model argument frame",call.=FALSE)
@@ -128,8 +139,15 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
     return(.model_score_series(state,request))
   }
   if(action=="plan") {
-    if(length(state$jobs))stop("The model plan is already bound to protected work",call.=FALSE)
-    p<-.vert_decode(value);state$plan<-p
+    if(length(setdiff(state$jobs,state$admission_jobs)))stop("The model plan is already bound to protected work",call.=FALSE)
+    state$planned<-FALSE
+    p<-.vert_decode(value)
+    if(!is.null(state$admission_plan)) {
+      fixed<-c("session","alignment","n","keys","formula","mode","family","weight","expressions","subsets","na.action","revisions")
+      if(!identical(.model_encode(p[fixed]),.model_encode(state$admission_plan[fixed])))
+        stop("The statistical plan differs from the admitted model",call.=FALSE)
+    }
+    state$plan<-p
     if(!identical(p$alignment,state$alignment)||p$n!=state$n||length(p$keys)!=2L||!identical(p$family,state$family))
       stop("The model does not match the aligned cohort",call.=FALSE)
     own<-.callMpcTool("service-key",list(root=.dsvert_state_root()))$key
@@ -141,8 +159,8 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
       stop("Invalid expanded model plan",call.=FALSE)
     parameters<-length(p$columns)-attr(terms,"response")+attr(terms,"intercept")
     if(p$parameters!=parameters)stop("The parameter count does not match the expanded design",call.=FALSE)
-    if(identical(p$mode,"totals")||any(vapply(p$columns,function(x)x$site=="joint"||!is.null(x$components),logical(1)))||!is.null(p$weight)) {
-      .model_products(state)
+    if((!is.null(state$mask)&&state$eligible!=state$n)||identical(p$mode,"totals")||any(vapply(p$columns,function(x)x$site=="joint"||!is.null(x$components),logical(1)))||!is.null(p$weight)) {
+      .model_products(state);state$planned<-TRUE
       return(list(ready=TRUE))
     }
     local<-which(vapply(p$columns,function(x)identical(x$site,site),logical(1)))
@@ -162,22 +180,22 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
       state$means[paste0("v",i)]<-m;state$scales[paste0("v",i)]<-scale
     }
     .dsvert_guard_matrix_release(state$n,p$parameters)
-    if(length(raw)).dsvert_guard_model(as.data.frame(raw),p$parameters)
-    state$local<-local;state$done<-integer()
+    if(length(raw)).model_guard_products(state,raw)
+    state$local<-local;state$done<-integer();state$planned<-TRUE
     return(list(ready=TRUE))
   }
   if(action=="local") {
     if(!setequal(state$done,1:2))stop("Complete both protected directions before releasing model moments",call.=FALSE)
     if(isTRUE(state$generic)) {
       w<-state$plan$weight
-      log_weights<-if(!is.null(w)&&w$site==state$site)sum(log(state$expressions[[w$id]]$one[,1])) else 0
-      weight_min<-if(!is.null(w)&&w$site==state$site)2^floor(log2(min(state$expressions[[w$id]]$one[,1]))) else 1
-      return(list(generic=TRUE,means=as.list(state$means),scales=as.list(state$scales),log_weights=log_weights,
+      log_weights<-if(is.null(state$mask)&&!is.null(w)&&w$site==state$site)sum(log(state$expressions[[w$id]]$one[,1])) else 0
+      weight_min<-if(!is.null(w)&&w$site==state$site)2^floor(log2(min(state$expressions[[w$id]]$one[if(is.null(state$mask))rep(TRUE,state$n) else state$mask,1]))) else 1
+      return(list(generic=TRUE,n=if(is.null(state$eligible))state$n else state$eligible,means=as.list(state$means),scales=as.list(state$scales),log_weights=log_weights,
         weight_min=weight_min,function_error=state$function_error,function_amplitude=state$function_amplitude,
         approximation=as.list(state$approximation)))
     }
     x<-do.call(cbind,state$values[paste0("v",state$local)])
-    return(list(index=as.list(state$local),means=as.list(unname(state$means)),
+    return(list(n=if(is.null(state$eligible))state$n else state$eligible,index=as.list(state$local),means=as.list(unname(state$means)),
       scales=as.list(unname(state$scales)),scatter=if(length(state$local))unname(crossprod(x)) else list()))
   }
   if(action=="close") {
@@ -186,6 +204,8 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
     return(list(closed=TRUE))
   }
   request<-if(action%in%c("put","get"))list() else .vert_decode(value)
+  if(action=="admission-plan"||isTRUE(request$admission)||(action%in%c("put","get")&&isTRUE(state$admission_phase)))
+    return(.model_admission(state,action,request,number,value,parent.frame()))
   direction<-if(action%in%c("put","get"))state$direction else as.integer(request$direction)
   if(!direction%in%1:2)stop("Invalid model direction",call.=FALSE)
   state$direction<-direction
@@ -194,27 +214,36 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
   if(action=="put")native$Value<-value
   else if(action!="get")native$Message<-request$message %||% ""
   if(action=="begin") {
-    if(is.null(state$plan))stop("Agree the expanded model first",call.=FALSE)
+    if(is.null(state$plan)||!isTRUE(state$planned))stop("Complete the expanded model checks first",call.=FALSE)
     fraction<-as.integer(request$fraction)
     if(length(fraction)!=1||fraction<0||fraction>1024)stop("Invalid numeric precision",call.=FALSE)
     native$Spec<-.model_spec(state,direction,fraction)
+    if(!is.null(state$admission_plan)) {
+      if(!isTRUE(state$admitted))stop("Complete joint admission before model shares",call.=FALSE)
+      native$Spec$Stage<-"joint-admitted";native$Spec$Root<-state$root
+    }
     # DSLite passes calls in-process. Remote connectors retain the conservative
     # 128 KiB framing already used for alignment.
     name<-attr(parent.frame(),"name",exact=TRUE)
     native$Block<-if(is.character(name)&&startsWith(name,"DSLiteEnv_"))1048576L else 131072L
     settings<-.dsvert_disclosure_settings()
+    level_counts<-c(unlist(lapply(state$private_counts,function(z)z[-1])),state$category_counts,state$derived_counts)
+    if(any(level_counts>0&level_counts<settings$nfilter.tab))stop("Model refused: nfilter.tab",call.=FALSE)
     native$Admission<-list(Rows=state$n,Columns=state$plan$parameters,
       Subset=settings$nfilter.subset,Tab=settings$nfilter.tab,GLM=settings$nfilter.glm,
       Variables=as.list(setNames(rep(TRUE,length(state$values)),names(state$values))))
+    if(isTRUE(state$admitted)) {
+      native$Admission$Grant<-state$grant;native$Admission$Eligible<-state$eligible
+    }
     state$spec<-native$Spec;state$jobs<-unique(c(state$jobs,job));state$count<-0L
   }
   if(action%in%c("upload","add")) {
     blocks<-ceiling(state$n/8192);block<-state$count%%blocks
     rows<-seq.int(block*8192+1,min(state$n,(block+1)*8192))
-    if(action=="upload")native$Values<-state$values[[state$spec$Inputs[[state$count%/%blocks+1L]]]][rows]
+    if(action=="upload")native$Values<-.model_values(state,state$spec$Inputs[[state$count%/%blocks+1L]],rows)[[1]]
     else {
       names<-unique(unlist(lapply(state$spec$Totals,function(x)x$Weights[[state$count%/%blocks+1L]])))
-      names<-names[nzchar(names)];native$Weights<-lapply(state$values[names],`[`,rows)
+      names<-names[nzchar(names)];native$Weights<-.model_values(state,names,rows)
     }
     state$count<-state$count+1L
   }
@@ -264,6 +293,11 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
 
 .model_products <- function(state) {
   state$generic<-TRUE;state$layout<-.model_product_layout(state$plan)
+  if(!is.null(state$mask)&&!is.null(state$plan$weight)) {
+    sites<-names(state$plan$keys);w<-state$plan$weight
+    parts<-setNames(lapply(sites,function(s)list(id="logweights",factors=list(),coef=1,logweight=w$site==s)),sites)
+    state$layout[[length(state$layout)+1L]]<-list(name="logweights#1",parts=parts)
+  }
   raw<-list();state$values<-list();state$means<-state$scales<-numeric()
   for(total in state$layout) {
     part<-total$parts[[state$site]];id<-part$id
@@ -274,12 +308,19 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
       if(is.null(b)||f$column<1||f$column>ncol(b))stop("Invalid local product column",call.=FALSE)
       v<-v*b[,f$column]
     }
+    if(isTRUE(part$logweight)) {
+      w<-state$plan$weight;v<-rep(0,state$n);v[state$mask]<-log(state$expressions[[w$id]]$one[state$mask,1])
+    }
+    if(!is.null(state$mask))v[!state$mask]<-0
     if(any(!is.finite(v)))stop("A model product exceeds numerical range",call.=FALSE)
-    raw[[id]]<-v;m<-mean(v);z<-v-m;scale<-sqrt(sum(z*z)/state$n)
+    raw[[id]]<-v;m<-if(is.null(state$mask))mean(v) else 0;z<-v-m
+    top<-max(abs(z));scale<-if(top==0)1 else top*sqrt(mean((z/top)^2))
+    if(!is.null(state$mask))scale<-2^ceiling(log2(scale))
     if(scale==0)scale<-1
     state$means[id]<-m;state$scales[id]<-scale;state$values[[id]]<-z/scale
   }
-  .dsvert_guard_model(as.data.frame(raw),state$plan$parameters)
+  if(!is.null(state$mask)&&!isTRUE(state$admitted))stop("Complete joint admission before preparing moments",call.=FALSE)
+  .model_guard_products(state,raw)
   state$done<-integer()
 }
 

@@ -12,8 +12,9 @@
   if(length(beta)!=length(cols)||any(!is.finite(beta)))stop("Invalid model coefficients",call.=FALSE)
   signature<-.model_encode(as.list(beta))
   if(!is.null(parent$predictor)&&identical(parent$predictor$signature,signature))return(parent$predictor)
+  ones<-rep(1,parent$n)
   basis<-function(factors) {
-    out<-rep(1,parent$n)
+    out<-ones
     for(f in factors)if(f$site==site) {
       b<-parent$expressions[[f$id]][[if(f$code==1L)"one" else "two"]]
       if(is.null(b)||f$column<1L||f$column>ncol(b))stop("Invalid score basis",call.=FALSE)
@@ -115,6 +116,15 @@
   .model_inherit_admission(parent,state)
   state$plan$pass<-request;state$plan$pass$parent<-parent$id
   state$function_error<-errors;state$function_amplitude<-amplitudes;state$approximation<-approximation
+  state$products<-list()
+  state$value_factory<-function(id,rows) {
+    if(id=="one")return(rep(1,length(rows)))
+    product<-state$products[[id]]
+    value<-functions[[product$fun]][[product$rank]][rows]
+    for(i in product$indices)value<-value*x[[i]][rows]
+    if(any(!is.finite(value)))stop("An information product exceeds numerical range",call.=FALSE)
+    value
+  }
   for(k in seq_along(indices)) {
     index<-indices[[k]]
     active<-unique(vapply(cols[index],`[[`,character(1),"site"))
@@ -128,36 +138,38 @@
       }),sites)
       id<-parts[[site]]$id
       if(!id%in%names(state$values)) {
-        value<-functions[[fun]][[rank]]
-        for(i in parts[[site]]$indices)value<-value*x[[i]]
-        if(any(!is.finite(value)))stop("An information product exceeds numerical range",call.=FALSE)
-        state$values[[id]]<-value
+        state$products[[id]]<-list(fun=fun,rank=rank,indices=parts[[site]]$indices)
+        state$values[[id]]<-numeric()
       }
       parts
     })
     state$layout[[k]]<-list(name=paste0(k,"#1"),components=components,direction=match(owner,sites))
   }
   for(direction in 1:2)if(!any(vapply(state$layout,function(z)z$direction==direction,logical(1)))) {
-    id<-"one";state$values[[id]]<-rep(1,state$n)
+    id<-"one";state$values[[id]]<-numeric()
     parts<-setNames(rep(list(list(id=id)),2),sites)
     state$layout[[length(state$layout)+1L]]<-list(name="count#1",components=list(parts),direction=direction)
   }
   .model_normalize_pass(state)
   .dsvert_guard_matrix_release(if(is.null(state$eligible))state$n else state$eligible,p$parameters)
+  state$planned<-TRUE
   storage$.models[[state$id]]<-state
   list(ready=TRUE)
 }
 
 .model_normalize_pass <- function(state) {
-  if(!is.null(state$mask))state$values<-lapply(state$values,function(value){value[!state$mask]<-0;value})
-  norm<-max(vapply(state$values,function(value) {
+  if(is.null(state$value_factory)&&!is.null(state$mask))
+    state$values<-lapply(state$values,function(value){value[!state$mask]<-0;value})
+  norm<-max(vapply(names(state$values),function(id) {
+    value<-if(is.null(state$value_factory))state$values[[id]] else state$value_factory(id,seq_len(state$n))
+    if(!is.null(state$mask))value[!state$mask]<-0
     top<-max(abs(value));if(top==0)0 else top*sqrt(mean((value/top)^2))
   },numeric(1)))
   scale<-if(norm==0)1 else 2^ceiling(log2(norm))
   if(!is.finite(scale)||scale==0)stop("The score normalization exceeds numerical range",call.=FALSE)
   state$means<-setNames(rep(0,length(state$values)),names(state$values))
   state$scales<-setNames(rep(scale,length(state$values)),names(state$values))
-  state$values<-lapply(state$values,function(value)value/scale)
+  if(is.null(state$value_factory))state$values<-lapply(state$values,function(value)value/scale)
   invisible(state)
 }
 
@@ -192,11 +204,22 @@
   }
   .model_normalize_pass(state)
   .dsvert_guard_matrix_release(if(is.null(state$eligible))state$n else state$eligible,p$parameters)
+  state$planned<-TRUE
   storage$.models[[state$id]]<-state
   list(ready=TRUE)
 }
 
 .model_inherit_admission <- function(parent,state) {
-  for(name in c("mask","admitted","admission_plan","eligible","grant","root"))state[[name]]<-parent[[name]]
+  for(name in c("mask","admitted","admission_plan","eligible","grant","root","private_counts","category_counts","derived_counts"))state[[name]]<-parent[[name]]
   invisible(state)
+}
+
+.model_values <- function(state,ids,rows) {
+  setNames(lapply(ids,function(id) {
+    if(!id%in%names(state$values))stop("A vector is outside the model plan",call.=FALSE)
+    if(is.null(state$value_factory))return(state$values[[id]][rows])
+    value<-state$value_factory(id,rows)
+    if(!is.null(state$mask))value[!state$mask[rows]]<-0
+    value/state$scales[[id]]
+  }),ids)
 }

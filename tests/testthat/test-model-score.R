@@ -18,9 +18,14 @@ test_that("score and final information products reproduce weighted offset Poisso
     });names(out)<-c("A","B")
     actual<-vapply(out[[1]]$layout,function(item) {
       a<-item$components[[1]]$A$id;b<-item$components[[1]]$B$id
-      sum(out$A$values[[a]]*out$B$values[[b]])*out$A$scales[[a]]*out$B$scales[[b]]
+      sum(.model_values(out$A,a,seq_len(n))[[1]]*.model_values(out$B,b,seq_len(n))[[1]])*out$A$scales[[a]]*out$B$scales[[b]]
     },numeric(1))
     actual<-actual[vapply(out[[1]]$layout,function(item)item$name!="count#1",logical(1))]
+    expect_true(all(lengths(out$A$values)==0L));expect_true(all(lengths(out$B$values)==0L))
+    id<-names(out$A$values)[1]
+    blocks<-split(seq_len(n),ceiling(seq_len(n)/13))
+    pieces<-unlist(lapply(blocks,function(rows).model_values(out$A,id,rows)[[1]]),use.names=FALSE)
+    expect_identical(pieces,unname(.model_values(out$A,id,seq_len(n))[[1]]))
     expected<-if(kind=="score")c(sum(mu),drop(crossprod(design,mu))) else {
       h<-crossprod(design*sqrt(mu));unlist(lapply(1:3,function(i)h[i,seq_len(i)]))
     }
@@ -57,7 +62,7 @@ test_that("binomial score and information series compose across both owners", {
     })
     actual<-vapply(out[[1]]$layout,function(item)sum(vapply(item$components,function(parts) {
       a<-parts$A$id;b<-parts$B$id
-      sum(out$A$values[[a]]*out$B$values[[b]])*out$A$scales[[a]]*out$B$scales[[b]]
+      sum(.model_values(out$A,a,seq_len(n))[[1]]*.model_values(out$B,b,seq_len(n))[[1]])*out$A$scales[[a]]*out$B$scales[[b]]
     },numeric(1))),numeric(1))
     actual<-actual[vapply(out[[1]]$layout,function(item)item$name!='count#1',logical(1))]
     expected<-if(kind=='score')c(sum(w*log1p(exp(eta))),drop(crossprod(design,w*mu))) else {
@@ -85,7 +90,7 @@ test_that("resident constants use the response, both offsets and original weight
     });names(out)<-c("A","B")
     actual<-vapply(out[[1]]$layout,function(item) {
       a<-item$components[[1]]$A$id;b<-item$components[[1]]$B$id
-      sum(out$A$values[[a]]*out$B$values[[b]])*out$A$scales[[a]]*out$B$scales[[b]]
+      sum(.model_values(out$A,a,seq_len(n))[[1]]*.model_values(out$B,b,seq_len(n))[[1]])*out$A$scales[[a]]*out$B$scales[[b]]
     },numeric(1))
     expected<-if(family=="poisson")c(sum(w*ifelse(y==0,0,y*log(y))),sum(w*lgamma(y+1)),sum(w*y*a),sum(w*y*b),sum(w*exp(a+b))) else
       c(sum(w*y*a),sum(w*y*b))

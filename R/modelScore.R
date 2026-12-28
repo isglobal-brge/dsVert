@@ -92,7 +92,9 @@
     kinds<-if(kind=="information")"information" else c("mean","softplus")
     for(fun in kinds) {
       proposed<-request$series[[fun]]
-      factors<-lapply(proposed[c("a","b")],function(cols)do.call(cbind,lapply(cols,unlist)))
+      factors<-lapply(proposed[c("a","b")],function(cols) {
+        value<-do.call(cbind,lapply(cols,unlist));storage.mode(value)<-"double";value
+      })
       z<-.model_logistic_series(radius,fun,as.numeric(request$tolerance),factors,parent$series_cache)
       approximation[fun]<-z$error
       coefficients<-if(own==1L)z$a else z$b

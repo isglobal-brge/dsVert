@@ -19,12 +19,19 @@
   count<-prod(degree+1)
   operations<-1024*(sum(degree)+1)^3*(1+sum(radius))*magnitude*count
   precision<-max(128L,ceiling(log2(operations/tolerance))+32L)
-  signature<-digest::digest(list(radius,kind,degree,precision),algo="sha256")
+  signature<-digest::digest(list(radius,kind,degree,precision,tolerance),algo="sha256")
   saved<-if(is.null(cache))NULL else cache[[kind]]
+  if(!is.null(saved)&&!identical(saved$signature,signature))saved<-NULL
+  factor_signature<-if(is.null(factors))NULL else digest::digest(factors,algo="sha256")
+  if(!is.null(saved)) {
+    if(is.null(factors)&&!is.null(saved$candidate))return(saved$candidate)
+    if(!is.null(factors)&&identical(saved$factor_signature,factor_signature))return(saved$verified)
+  }
   computed<-if(!is.null(saved)&&identical(saved$signature,signature))saved$computed else
     .Call("dsvert_chebyshev",as.double(radius),as.integer(degree),
       match(kind,c("mean","information","softplus"))-1L,as.integer(precision),PACKAGE="dsVert")
-  if(!is.null(cache))cache[[kind]]<-list(signature=signature,computed=computed)
+  if(is.null(saved))saved<-list(signature=signature,computed=computed)
+  candidate<-is.null(factors)
   matrix_double<-computed[[1]][[1]]
   if(is.null(factors))decomposition<-svd(matrix_double)
   budget<-tolerance-remainder()-operations*2^(-precision)
@@ -56,9 +63,15 @@
       factors<-list(a=a,b=b)
     }
   }
-  list(a=a,b=b,radius=radius,kind=kind,degree=degree,rank=rank,
+  result<-list(a=a,b=b,radius=radius,kind=kind,degree=degree,rank=rank,
     error=remainder()+residual,interpolation=remainder(),coefficient_error=residual,
     arithmetic_precision=precision)
+  if(!is.null(cache)) {
+    if(candidate)saved$candidate<-result
+    saved$factor_signature<-digest::digest(list(a=a,b=b),algo="sha256")
+    saved$verified<-result;cache[[kind]]<-saved
+  }
+  result
 }
 
 .model_series_value <- function(x,coefficients) {

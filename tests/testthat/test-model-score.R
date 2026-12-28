@@ -50,6 +50,7 @@ test_that("binomial score and information series compose across both owners", {
   for(kind in c('score','information')) {
     request<-list(model='test-pass',kind=kind,coefficients=beta,radius=radius,tolerance=1e-12)
     request$series<-.model_score_series(parents[[1]],request)$series
+    request<-.vert_decode(.model_encode(request))
     out<-lapply(parents,function(p) {
       storage<-new.env(parent=emptyenv());storage$.models<-new.env(parent=emptyenv())
       .model_score_pass(p,request,storage);storage$.models[['test-pass']]

@@ -22,3 +22,18 @@ test_that("coefficient arithmetic can exceed binary64 SVD precision", {
   expect_error(.model_logistic_series(c(.5,.75),'mean',1e-18,list(a=0*s$a,b=s$b)),
     'exceed the uniform error budget')
 })
+
+test_that("numeric certificates are cached only for identical arguments", {
+  cache<-new.env(parent=emptyenv())
+  s<-.model_logistic_series(c(.5,.75),'mean',1e-10,cache=cache)
+  expect_identical(.model_logistic_series(c(.5,.75),'mean',1e-10,cache=cache),s)
+  factors<-list(a=s$a,b=s$b)
+  expect_identical(.model_logistic_series(c(.5,.75),'mean',1e-10,factors,cache),s)
+  factors$a[]<-0
+  expect_error(.model_logistic_series(c(.5,.75),'mean',1e-10,factors,cache),
+               'exceed the uniform error budget')
+  tighter<-.model_logistic_series(c(.5,.75),'mean',1e-12,cache=cache)
+  expect_lte(tighter$error,1e-12)
+  wider<-.model_logistic_series(c(1,.75),'mean',1e-12,cache=cache)
+  expect_gt(wider$degree[1],tighter$degree[1])
+})

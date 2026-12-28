@@ -42,14 +42,6 @@ dsvertHistogramDS <- function(
   if (is.unsorted(edges, strictly = TRUE)) {
     stop("edges must be strictly increasing", call. = FALSE)
   }
-  max_bins <- as.integer(getOption("dsvert.histogram_max_bins", 1000L))
-  if (is.finite(max_bins) && (length(edges) - 1L) > max_bins) {
-    stop("histogram requested ", length(edges) - 1L, " bins > ",
-         "dsvert.histogram_max_bins (", max_bins, "); refusing (F9: limits ",
-         "CDF/order-statistic reconstruction from fine analyst-chosen edges)",
-         call. = FALSE)
-  }
-
   .validate_data_name(data_name)
   data <- .aligned_data(data_name, parent.frame())
 

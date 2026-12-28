@@ -154,7 +154,12 @@ func newCrossSession(f *federation, p crossSpec, a crossAdmission) (*crossSessio
 		return nil, errCrossPending
 	}
 	digest := sha256.Sum256(append(append([]byte("dsVert cross plan v1\x00"), f.context...), canonical(p)...))
-	return &crossSession{f: f, spec: p, digest: digest, peer: peer, phase: "agreement", profile: profile, maximum: maximum, bound: bound, norm: norm, norms: map[string]*big.Int{}}, nil
+	s := &crossSession{f: f, spec: p, digest: digest, peer: peer, phase: "agreement", profile: profile, maximum: maximum, bound: bound, norm: norm, norms: map[string]*big.Int{}}
+	s.plan, err = s.releasePlan()
+	if err != nil {
+		return nil, err
+	}
+	return s, nil
 }
 
 func (s *crossSession) step(name string) string {

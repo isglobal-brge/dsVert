@@ -35,13 +35,16 @@ func crossPublicParts(p xsum.Parts) map[string][][]string {
 	return map[string][][]string{"main": convert(p.Main), "check": convert(p.Check)}
 }
 func crossPublicProfile(s *crossSession) map[string]interface{} {
-	q, t, scale := []string{}, []string{}, []string{}
+	q, t, scale, radius := []string{}, []string{}, []string{}, []string{}
 	for _, p := range s.profile.Params {
 		q = append(q, p.RingQ().ModulusAtLevel[p.MaxLevel()].String())
 		t = append(t, strconv.FormatUint(p.PlaintextModulus(), 10))
 		scale = append(scale, strconv.FormatUint(p.DefaultScale().Uint64(), 10))
 	}
-	return map[string]interface{}{"q": q, "t": t, "scale": scale, "bound": s.bound.String(), "fraction": s.spec.Fraction, "outputs": len(s.spec.Totals), "n": 8192}
+	for _, r := range s.plan.Radius {
+		radius = append(radius, r.String())
+	}
+	return map[string]interface{}{"q": q, "t": t, "scale": scale, "bound": s.bound.String(), "fraction": s.spec.Fraction, "outputs": len(s.spec.Totals), "n": 8192, "inputs": len(s.spec.Inputs), "blocks": s.blocks(), "direct": s.spec.Direct, "noise_radius": radius}
 }
 func (s *crossSession) keyPart(lane int) (string, error) {
 	if s.phase != "keys" || s.f.self.Body.Key != s.spec.Owner || lane != s.keyCount {

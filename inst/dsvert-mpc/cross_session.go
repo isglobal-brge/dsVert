@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"io"
 	"math"
 	"math/big"
 	"os"
@@ -132,9 +133,23 @@ func (s *crossSession) step(name string) string {
 	return "cross/" + hex.EncodeToString(s.digest[:]) + "/" + name
 }
 func (s *crossSession) seal(step string, value interface{}) (string, error) {
+	if err := s.checkIncident(); err != nil {
+		return "", err
+	}
 	return s.f.seal(s.peer, s.step(step), canonical(value))
 }
+func (s *crossSession) checkIncident() error {
+	if _, err := os.Lstat(incidentPath(s.f, s.peer)); err == nil {
+		return errors.New("This server pair is locked after a consistency incident")
+	} else if !os.IsNotExist(err) {
+		return errors.New("Cannot inspect the server-pair incident record")
+	}
+	return nil
+}
 func (s *crossSession) open(step, message string, value interface{}) error {
+	if err := s.checkIncident(); err != nil {
+		return err
+	}
 	b, err := s.f.open(s.peer, s.step(step), message)
 	if err != nil {
 		return err
@@ -143,6 +158,9 @@ func (s *crossSession) open(step, message string, value interface{}) error {
 	d.DisallowUnknownFields()
 	if err = d.Decode(value); err != nil {
 		return errors.New("Invalid authenticated cross-sum message")
+	}
+	if d.Decode(new(interface{})) != io.EOF {
+		return errors.New("Trailing data in authenticated cross-sum message")
 	}
 	return nil
 }

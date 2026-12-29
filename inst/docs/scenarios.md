@@ -55,3 +55,21 @@ logistic run exceeded its 2 GiB watchdog at 2,149,797,888 bytes after
 | Local multiple imputation | Original local numeric/categorical draw procedures; protected analysis fits and Rubin pooling; temporary tables removed after every round. Numeric plain-R parity on two and three owners: `step2d-mi.R`. Non-permissive data creation is refused. This does not claim pooled-data MICE. |
 | Gaussian mixed models | Complete-cohort grouped moments for one grouping term and numeric random slopes; random columns must remain local with more than two owners. ML/REML random-intercept and numeric random-slope parity on two and three owners: `step2d-lmer.R`. Nested/crossed terms, random factor contrasts and other lmer options remain unfinished. |
 | Larger local transfer frames | Strict DSLite requests remain below its one-million-character lexer boundary; final opaque fragments are consumed by their named phase. Native checks are unchanged. `step2d-gram.R`, `step2d-mi.R`, and the repeated joint Gaussian fixture. |
+
+
+Step-2d installed-code measurements cover n=1,000/10,000/100,000, p=5/20,
+and two/three owners for the implemented Gram families, five-group
+random-intercept ML/REML and local MI with m=2. The largest two lmer fixtures
+initially failed against a finite-difference lme4 reference. Independent
+plaintext row-whitening/QR scores resolved its numerical instability; fresh
+protected reruns meet the unchanged 1e-8 thresholds. The original failures
+remain in scratch/step2d/attempts.csv. The maximum measured process-tree RSS
+in the passing grouped grid was 1.896 GB. These checks do not establish a
+general memory bound or whole-fit floating-point certificate.
+
+The native binary64 quantizer is compared with an exact rational oracle.
+Invalid mixed-model controls and exhausted variance searches refuse rather
+than claim convergence (`test-protected-lmer.R`). Five- and ten-owner Gram
+fixtures include owners without selected model columns (`step2d-gram.R`).
+The separate-key row chain, Gaussian GEE, negative binomial and ordinal
+remain unimplemented; their grid entries are marked unavailable, not passed.

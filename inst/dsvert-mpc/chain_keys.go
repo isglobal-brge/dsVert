@@ -52,16 +52,19 @@ func keyBytes(keys xsum.Keys) int {
 
 func (f *federation) trimChainKeys() {
 	for {
-		total := 0
+		total, idle := 0, 0
 		var oldest *chainEpoch
 		var id [32]byte
 		for key, epoch := range f.chainKeys {
 			total += epoch.bytes
+			if epoch.refs == 0 {
+				idle++
+			}
 			if epoch.refs == 0 && (oldest == nil || epoch.stamp < oldest.stamp) {
 				oldest, id = epoch, key
 			}
 		}
-		if total <= chainKeyCacheBytes || oldest == nil {
+		if total <= chainKeyCacheBytes && idle <= 1 || oldest == nil {
 			return
 		}
 		oldest.owner.Close()
@@ -80,6 +83,16 @@ func (f *federation) acquireChainKeys(profile xsum.Profile) (*chainEpoch, error)
 	}
 	epoch := f.chainKeys[id]
 	if epoch == nil {
+		// Parameter tables and encryption workspaces are additional to the
+		// serialized-key byte budget. Retain one compatible idle epoch, never
+		// a collection of inactive profiles while allocating a different one.
+		for key, old := range f.chainKeys {
+			if old.refs == 0 {
+				old.owner.Close()
+				delete(f.chainKeys, key)
+			}
+		}
+		compactCrossHeap()
 		var fresh [32]byte
 		if _, err := rand.Read(fresh[:]); err != nil {
 			return nil, err

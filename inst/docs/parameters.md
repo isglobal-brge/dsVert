@@ -73,8 +73,9 @@ from all participants before deriving upload and forward streams. Closing a job
 clears its rows and counters. Closing the federation clears its private keys;
 a failed or interrupted release also invalidates its live key cache.
 
-The idle epoch cache accounts for at most 128 MiB of serialized public keys and
-private coefficient arrays. Active jobs pin their epochs and retain their own
+The cache retains at most one idle parameter profile and accounts for at most
+128 MiB of serialized public keys and private coefficient arrays. An incompatible
+new profile drops inactive epochs before allocating its keys. Active jobs pin their epochs and retain their own
 working buffers; this cache limit is not a bound for the whole worker. Eviction
 may require a later transfer. The current R fit creates its own federation, so
 this implements reuse across chain passes within a fit, not yet across models

@@ -312,3 +312,44 @@ func TestChainOutputMemoryCheckedBeforeKeys(t *testing.T) {
 		t.Fatal("oversized job allocated private epoch keys")
 	}
 }
+
+func TestChainKeysEvictInactiveProfile(t *testing.T) {
+	previous, _ := chainFixture(t, 3, 129, []int{0, 1, 2})
+	original := previous[0].spec
+	epochs := make([]*chainEpoch, len(previous))
+	for i, s := range previous {
+		epochs[i] = s.epoch
+		s.close()
+	}
+	admission := crossAdmission{Rows: 129, Columns: 2, Subset: 10, Tab: 3, GLM: .33, Variables: map[string]bool{"x": true, "w": true, "v": true}}
+	for pass := 0; pass < 2; pass++ {
+		spec := original
+		if pass == 0 {
+			spec.Name = "changed-profile"
+			spec.Maximum = "1048576"
+		}
+		next := []*chainSession{}
+		byKey := map[string]*chainSession{}
+		for _, old := range previous {
+			s, err := newChainSession(old.f, spec, admission)
+			chainRequire(t, err)
+			next = append(next, s)
+			byKey[s.f.self.Body.Key] = s
+			t.Cleanup(s.close)
+		}
+		messages := chainHandshake(t, next, byKey)
+		for i, s := range next {
+			if len(s.f.chainKeys) != 1 || s.epoch == epochs[i] {
+				t.Fatal("inactive parameter profile remained cached")
+			}
+			for _, message := range messages[s.f.self.Body.Key] {
+				if len(message) < 1500 {
+					t.Fatal("evicted profile did not exchange new keys")
+				}
+			}
+			epochs[i] = s.epoch
+			s.close()
+		}
+		previous = next
+	}
+}

@@ -166,8 +166,14 @@ func handleChain() {
 	// In a longer chain, idle owners otherwise retain the temporary heap from
 	// key decoding and releases until the entire output tile has finished.
 	switch in.Action {
-	case "accept-keys", "receive", "share", "ack", "next-block", "upload", "accumulate":
+	case "keys", "accept-keys", "receive", "release", "share", "ack", "next-block", "upload", "accumulate":
 		compactCrossHeap()
+	case "get":
+		// A large release can span many chunks before its acknowledgements.
+		// Reclaim intermediate encodings while the retained frame is drained.
+		if in.Number%8 == 0 {
+			compactCrossHeap()
+		}
 	}
 	mpcWriteOutput(out)
 }

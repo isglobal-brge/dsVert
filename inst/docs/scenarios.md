@@ -190,3 +190,23 @@ step-2f/2g defaults still report their missing chain rather than inventing fits.
 The whole-fit local floating-point certificate, arbitrary-size memory proof,
 packed chain replies and real Opal/Rock/Armadillo boundary validation remain
 outstanding requirements.
+
+All 30 supported step-2h grid cells pass on their recorded installed snapshots:
+two-/three-owner Gaussian and Poisson, and two-owner logistic, at
+n=1,000/10,000/100,000 and p=5/20. The other 42 cells remain unavailable.
+Three-owner Poisson at n=100,000/p=20 takes 5,475.967 seconds, sends
+33,749,567,601 DSI bytes in 69,448 calls, and peaks at 1,415,528,448 bytes of
+sampled process-tree RSS. Its coefficient/SE errors against tightly converged
+R are below 2.4e-13/2.7e-14. This is measured support for the complete-cohort
+producer, not completion of the other requested families or proof obligations.
+
+The first n=1,000/10,000, p=20 chain attempts exceeded the 2 GiB watchdog.
+Completed output tiles retained their parameter tables until the pass closed.
+Clearing those tables and transfer buffers reduces replacement peaks to
+1.124/1.289 GB; all three replacement wide cases finish below the watchdog.
+Later cleanup also drops completed base cross-sum state, compacts temporary
+chain heaps, and removes unused coefficient-product workspaces from chain keys.
+The idle cache retains one profile and negotiates fresh keys after eviction.
+These later changes have separate native and installed tests; the entire grid
+has not been rebenchmarked after each memory change. Arithmetic and parameter
+selection remain unchanged.

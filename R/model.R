@@ -372,6 +372,17 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
     state$means[id]<-m;state$scales[id]<-scale;state$values[[id]]<-z/scale
   }
   if(!is.null(state$mask)&&!isTRUE(state$admitted))stop("Complete joint admission before preparing moments",call.=FALSE)
+  if(identical(state$family,"negative.binomial")) {
+    # Admission concerns the fitted design. A sufficient-statistic product
+    # such as y times a rare indicator is not an additional model column.
+    # The NB score producer only accepts locally held design columns.
+    raw<-list()
+    for(col in state$plan$columns)if(col$site==state$site) {
+      v<-rep(1,state$n)
+      for(f in col$factors)v<-v*state$expressions[[f$id]][[if(f$code==1L)"one" else "two"]][,f$column]
+      raw[[col$name]]<-v
+    }
+  }
   .model_guard_products(state,raw)
   state$done<-integer()
 }

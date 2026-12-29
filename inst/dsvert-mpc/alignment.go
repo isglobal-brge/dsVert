@@ -194,9 +194,11 @@ func (f *federation) mask() (string, error) {
 	}
 	points := make([]byte, 33*len(m.permutation))
 	for i, row := range m.permutation {
-		x, y := hashToP256PointBytes(psiEncodeComponents("dsVert people v2", hex.EncodeToString(f.context), m.ids[row-1]))
-		x, y = p256Curve.ScalarMult(x, y, m.scalar)
-		copy(points[33*i:], elliptic.MarshalCompressed(p256Curve, x, y))
+		point, err := maskP256PointBytes(psiEncodeComponents("dsVert people v2", hex.EncodeToString(f.context), m.ids[row-1]), m.scalar)
+		if err != nil {
+			return "", err
+		}
+		copy(points[33*i:], point)
 	}
 	keys := f.keys()
 	to := keys[(f.position(f.self.Body.Key)+1)%len(keys)]

@@ -1,17 +1,23 @@
 module github.com/isglobal-brge/dsVert/dsvert-mpc
 
-go 1.25.0
+go 1.26
 
 require (
+	github.com/bytemare/ecc v0.10.0
 	github.com/markkurossi/mpc v0.0.0-20260325113446-c911bbd029d1
 	github.com/tuneinsight/lattigo/v6 v6.2.0
 	golang.org/x/crypto v0.50.0
 )
 
 require (
+	filippo.io/edwards25519 v1.2.0 // indirect
+	filippo.io/nistec v0.0.4 // indirect
 	github.com/ALTree/bigfloat v0.2.0 // indirect
+	github.com/bytemare/hash v0.6.3 // indirect
+	github.com/bytemare/secp256k1 v0.5.0 // indirect
 	github.com/davecgh/go-spew v1.1.1 // indirect
 	github.com/google/go-cmp v0.7.0 // indirect
+	github.com/gtank/ristretto255 v0.2.0 // indirect
 	github.com/kr/text v0.2.0 // indirect
 	github.com/markkurossi/crypto v0.0.0-20240520115340-daed3f9a1082 // indirect
 	github.com/markkurossi/tabulate v0.0.0-20251126123558-a08056f6160f // indirect

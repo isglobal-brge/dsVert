@@ -106,6 +106,11 @@ func newChainSession(f *federation, spec chainSpec, a crossAdmission) (*chainSes
 	work := xsum.ChainWork{Hops: len(spec.Route) - 2, Terms: 1, Blocks: (spec.Rows-1)/8192 + 1}
 	if spec.Row != nil {
 		work.Terms = spec.Row.Inputs
+		// A certified expansion may reuse one uploaded basis factor in several
+		// distinct terms. Budget the terms, without uploading that factor again.
+		for _, branch := range spec.Row.Branches {
+			work.Terms = max(work.Terms, len(branch.Inputs))
+		}
 		work.FinalTerms = 1
 		if spec.Row.Packed {
 			for _, o := range spec.Row.Outputs {

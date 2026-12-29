@@ -63,12 +63,10 @@ func validateRowGraph(f *federation, spec chainSpec, a crossAdmission) error {
 		if len(b.Inputs) < 1 {
 			return errors.New("Empty row combination")
 		}
-		indices := map[int]bool{}
 		for _, i := range b.Inputs {
-			if i < 0 || i >= g.Inputs || indices[i] {
+			if i < 0 || i >= g.Inputs {
 				return errors.New("Invalid row combination input")
 			}
-			indices[i] = true
 		}
 	}
 	for _, o := range g.Outputs {

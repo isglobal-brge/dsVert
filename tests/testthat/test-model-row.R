@@ -33,5 +33,23 @@ test_that("protected logistic rows retain weights, offsets, masks and local info
     expect_equal(actual,unname(expected),tolerance=1e-8)
     expect_identical(states$A$row_graph,states$B$row_graph)
     expect_equal(sum(vapply(states$A$row_branches,`[[`,logical(1),"send")),if(kind=="score")1L else 3L)
+    if(kind=="information") {
+      repeated<-request;repeated$model<-"repeated-row"
+      z<-repeated$series$information
+      half<-as.list(unlist(z$a[[1]])/2)
+      z$a<-c(list(half,half),z$a[-1]);z$b<-c(z$b[1],z$b)
+      repeated$series$information<-z
+      duplicate<-lapply(parents,function(p){storage<-new.env(parent=emptyenv());storage$.models<-new.env(parent=emptyenv());.model_score_pass(p,repeated,storage);storage$.models[["repeated-row"]]})
+      expect_equal(length(duplicate$B$row_inputs),length(states$B$row_inputs))
+      expect_true(anyDuplicated(duplicate$A$row_branches[[1]]$inputs)>0L)
+      actual<-numeric()
+      for(g in duplicate$A$row_groups) {
+        branch<-duplicate$A$row_branches[[g$branch]]
+        left<-duplicate$A$row_combine(g$branch,rows)
+        protected<-Reduce(`+`,Map(function(i,z)duplicate$B$row_factor(i,rows)*z,branch$inputs,left))
+        for(k in g$outputs)actual[k]<-sum(protected*duplicate[[g$owner]]$row_evaluate(k,rows))
+      }
+      expect_equal(actual,unname(expected),tolerance=1e-8)
+    }
   }
 })

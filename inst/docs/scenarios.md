@@ -229,7 +229,7 @@ not limits on supported analyses.
 
 | Scenario | Behaviour | Evidence |
 | --- | --- | --- |
-| Two-owner protected information | Upload each certified factor once per row block; combine at the other owner and return only the planned protected rows. Cross-owner entries use local column branches. | `test-model-row.R` covers weights, offsets and masks; `TestProtectedRowGraph` checks exact totals across two blocks. |
+| Two-owner protected information | Upload each certified factor once per row block; combine at the other owner and return only the planned protected rows. Cross-owner entries use local column branches. Reused basis factors upload once, with every certified term included in the integer and functional budgets. | `test-model-row.R` covers weights, offsets, masks and repeated factors; `TestProtectedRowGraph` checks exact totals and term bounds across two blocks. |
 | Packed replies | Pack the evaluator with more information entries; keep the smaller output set direct and send only required Galois keys. Keep each key part separate. | Direct, packed and mixed `TestProtectedRowGraph` cases; public parameter and functional budgets remain checked. |
 | Bounded accumulator tiles | Keep encrypted tiles in private temporary storage, then pack once after the complete cohort. Retain c0 locally; write no key, decoded row or release share. | Completion checks in `TestProtectedRowGraph`, cancellation in `TestRowSpoolFederationCleanup`; worker shutdown uses the same cleanup. |
 | Model expressions | Call heads remain plain allowed names, evaluated only with data columns and allowed functions. | All 13 installed model-expression checks pass. |

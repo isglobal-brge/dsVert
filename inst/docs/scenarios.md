@@ -163,3 +163,30 @@ assessment; a supplied profile would not by itself complete these engineering
 dependencies. Session-wide protected-column/key reuse and the missing-family
 producers also remain unfinished. These are outstanding requirements, not
 retired features.
+
+
+## Step 2h: published parameters and the separate-key Poisson chain
+
+This section supersedes the step-2g parameter blocker above. The supplied
+2018 published rule is implemented; no estimator assessment is required here.
+The chain composition remains on the outside cryptographer's review list.
+
+| Scenario | Behaviour | Evidence |
+| --- | --- | --- |
+| Published parameter rule | Enforce actual QP, the three listed dimensions, dense uniform ternary secrets and Lattigo default errors. Record the rule and exact public moduli in returned profiles. | `TestPublishedDimensions`, `TestPublishedProfile`, `TestChainBudgetProfiles`; `inst/docs/parameters.md`. |
+| Smaller admissible chain dimension | Size the release modulus beyond coarse 50-bit limbs; the 30-term/123-block three-owner fixture fits N=8192, log2(QP) below 214. | `TestChainBudgetProfiles`; exact integer budget at every release. |
+| Authorized separate-key routes | Bind model, alignment, route, factors, outputs and parameters. Require verification before forwarding; release final totals only after all blocks. Returning to an earlier holder keeps its part separate. | `TestAuthenticatedChain`: three/five owners and repeated earlier holders; exact arithmetic also covers ten owners. |
+| Interrupted release | Persist pending incidents, clear rows and job keys, invalidate cached federation keys, and require a fresh live federation after clearance. | `TestChainInterruptedRelease`; existing incident lifecycle. |
+| Repeated admitted chain jobs | Reuse exact-profile keys within the live federation. Exchange generation references, and combine fresh owner-contributed domains for every job, including repeated job names. | `TestChainKeysReusedAcrossJobs`; cached-key totals equal exact integers. |
+| Large chain messages | Binary polynomial framing; bounded transfer buffers, row blocks and at most eight output columns per R group. | `TestChainWorkerRetainsOutgoingKeyFrame`; installed strict-DSLite fits. This is not a proof of bounded whole-worker memory for every input size. |
+| Poisson with three or more complete-cohort owners and locally held design columns | Local exponentials, weights and plaintext column products feed the keyed chain. Account for quantization after public dyadic normalization; the final certificate controls refinement. | Installed three-owner fits agree with tight R. `test-model-chain.R` checks weighted offsets, score, information and constants with three/five/ten owners. |
+| Protected-row logistic and other families | Logistic row production, multivariate certified link composition, negative binomial, ordinal and Gaussian GEE remain unimplemented in this core. No new producer is selected without a fit measurement. | Availability remains explicit in the coverage table. |
+| Reuse across models | Live chain keys are reused within a fit, subject to bounded-cache eviction. Static encrypted columns and keys across R model federations are not yet reused. | Current lifecycle documented in `inst/docs/parameters.md`. |
+
+Step-2h installed manifests, completed fits, superseded attempts and component
+accounting are retained under `scratch/step2h`. The measurement collector accepts
+an explicit `--chain-families poisson` capability for this snapshot; historical
+step-2f/2g defaults still report their missing chain rather than inventing fits.
+The whole-fit local floating-point certificate, arbitrary-size memory proof,
+packed chain replies and real Opal/Rock/Armadillo boundary validation remain
+outstanding requirements.

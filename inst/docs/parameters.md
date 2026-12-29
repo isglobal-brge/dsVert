@@ -79,3 +79,10 @@ working buffers; this cache limit is not a bound for the whole worker. Eviction
 may require a later transfer. The current R fit creates its own federation, so
 this implements reuse across chain passes within a fit, not yet across models
 in a DataSHIELD login. Static columns are not cached by this implementation.
+
+
+The outside review should retain the selected published profile alongside the
+composition items: separate-key forwards, intermediate and whole-cohort probes,
+flooding across repeated releases, check lanes through modulus switching and
+linear sums, returning to a previous key holder, and live key generations with
+fresh job domains. No functional or timing result is an approval of those items.

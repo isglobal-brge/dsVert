@@ -97,6 +97,41 @@ func newChainSession(f *federation, spec chainSpec, a crossAdmission) (*chainSes
 	if err != nil {
 		return nil, err
 	}
+	// Reject an oversized output working set before key generation or uploads.
+	if _, err = xsum.NewChainTotals(p, nil, len(spec.Totals)); err != nil {
+		return nil, err
+	}
+	// The transport caps an authenticated packet at 128 MiB. Include a
+	// conservative allowance for binary field lengths and packet metadata.
+	fits := func(raw, parts int) bool {
+		overhead := 4096 + 64*len(p.Params)*(parts+2)
+		return uint64(raw+overhead+2)/3*4 <= 128<<20
+	}
+	names := map[string]bool{}
+	for hop := 0; hop <= work.Hops; hop++ {
+		key := spec.Route[hop]
+		seeded := !names[key]
+		names[key] = true
+		level := p.Params[0].MaxLevel() - hop
+		raw, e := xsum.ChainBytes(p, level, len(names), seeded)
+		if e != nil {
+			return nil, e
+		}
+		if !fits(raw, len(names)) {
+			return nil, errors.New("Chain row exceeds the available transfer buffer before work can begin")
+		}
+		outputs := 0
+		if hop == work.Hops {
+			outputs = len(spec.Totals)
+		}
+		raw, e = xsum.ChainBytes(p, level, 1, true)
+		if e != nil {
+			return nil, e
+		}
+		if !fits(raw*(outputs+1), outputs+1) {
+			return nil, errors.New("Chain release exceeds the available transfer buffer before work can begin")
+		}
+	}
 	records := []map[string]interface{}{}
 	for _, par := range p.Params {
 		records = append(records, xsum.StandardRecord(par))

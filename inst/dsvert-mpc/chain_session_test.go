@@ -285,3 +285,25 @@ func TestChainKeysReusedAcrossJobs(t *testing.T) {
 		}
 	}
 }
+
+func TestChainOutputMemoryCheckedBeforeKeys(t *testing.T) {
+	fs, hs, alignment, trust := federationFixture(t, 3)
+	spec := chainSpec{Name: "large-output-tile", Alignment: "aligned", Model: "admitted-model", Rows: 129, Maximum: "4", Factors: []string{"x", "x", "x"}}
+	admission := crossAdmission{Rows: 129, Columns: 2, Subset: 10, Tab: 3, GLM: .33, Variables: map[string]bool{"x": true}}
+	for _, f := range fs {
+		chainRequire(t, f.bind(hs, alignment, trust))
+		f.ready = true
+		spec.Route = append(spec.Route, f.self.Body.Key)
+	}
+	for i := 0; i < 2000; i++ {
+		name := fmt.Sprint("total", i)
+		spec.Totals = append(spec.Totals, name)
+		admission.Variables[name] = true
+	}
+	if _, err := newChainSession(fs[0], spec, admission); err == nil || !strings.Contains(err.Error(), "resident budget") {
+		t.Fatal("output working set was not checked before starting", err)
+	}
+	if len(fs[0].chainKeys) != 0 {
+		t.Fatal("oversized job allocated private epoch keys")
+	}
+}

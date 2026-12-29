@@ -35,6 +35,7 @@ type crossSpec struct {
 	Totals                  []crossTotal
 	Maximum                 string
 	Direct                  bool
+	Packing                 int
 	Norm                    string
 	Admission               bool
 	Counts                  []string
@@ -122,6 +123,9 @@ func newCrossSession(f *federation, p crossSpec, a crossAdmission) (*crossSessio
 		if c[0] < a.Tab || c[1] < a.Tab {
 			return nil, errors.New("A model column does not meet nfilter.tab")
 		}
+	}
+	if p.Packing < 0 || p.Packing > 8192 || (p.Packing > 0 && (p.Packing&(p.Packing-1) != 0 || p.Admission || (p.Packing > 1 && !p.Direct))) {
+		return nil, errors.New("Invalid coefficient packing layout")
 	}
 	if len(p.Inputs) == 0 || len(p.Totals) == 0 || len(p.Totals) >= 8192 {
 		return nil, errors.New("Invalid cross-sum output tile")
@@ -285,7 +289,7 @@ func (s *crossSession) acceptKeys(message string) error {
 		return err
 	}
 	s.evaluator = e
-	s.batch, err = e.Begin(len(s.spec.Totals))
+	s.batch, err = e.BeginPacked(len(s.spec.Totals), max(1, s.spec.Packing))
 	if err == nil {
 		s.phase = "inputs"
 	}
@@ -294,6 +298,9 @@ func (s *crossSession) acceptKeys(message string) error {
 func (s *crossSession) blocks() int { return (s.spec.Rows-1)/s.profile.Params[0].N() + 1 }
 func (s *crossSession) uploads() int {
 	n := len(s.spec.Inputs) * s.blocks()
+	if s.spec.Packing > 0 {
+		n = (s.spec.Rows*len(s.spec.Inputs)-1)/(8192/s.spec.Packing) + 1
+	}
 	if s.spec.Admission {
 		n += 2
 	}
@@ -338,6 +345,9 @@ func (s *crossSession) upload(values []*big.Int) (string, error) {
 	if s.phase != "inputs" || s.owner == nil || s.count >= s.uploads() {
 		return "", errors.New("Unexpected cross-sum upload")
 	}
+	if s.spec.Packing > 0 {
+		return s.uploadPacked(values)
+	}
 	unit := s.count >= len(s.spec.Inputs)*s.blocks()
 	if unit {
 		if len(values) != 0 {
@@ -375,6 +385,9 @@ func (s *crossSession) add(message string, weights map[string][]*big.Int) error 
 	if u.ID != uint64(s.count) {
 		return errors.New("Upload does not match the planned input sequence")
 	}
+	if s.spec.Packing > 0 {
+		return s.addPacked(u, weights)
+	}
 	if s.count >= len(s.spec.Inputs)*s.blocks() {
 		return s.addAdmissionUnit(u)
 	}
@@ -406,6 +419,9 @@ func (s *crossSession) add(message string, weights map[string][]*big.Int) error 
 }
 func (s *crossSession) releasePlan() (xsum.ReleasePlan, error) {
 	p := xsum.ReleasePlan{Targets: make([]int, len(s.spec.Totals)+1), Direct: s.spec.Direct}
+	if s.spec.Packing > 1 {
+		p.Packing = s.spec.Packing
+	}
 	for i := range p.Targets {
 		p.Targets[i] = i
 	}

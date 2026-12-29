@@ -1,7 +1,8 @@
-# Scenarios tracked during steps 2c–2d
+# Scenarios tracked during steps 2c–2e
 
 | Scenario | Current behavior | Evidence |
 | --- | --- | --- |
+| Small input blocks and many totals | Fill ciphertexts with a column-major stream; choose exact strided replies or Galois packing by complete polynomial cost, preserving a full-polynomial probe | Native `TestPackedColumnStream`, `TestPackedNormBoundary`, `TestStridedReplies`, `TestPackingCost`; installed `test-model-packing.R`, three-owner Gram and joint Gaussian fixtures |
 | Complete, aligned Gaussian models | Protected pairwise Gram totals, exact verified CRT, adaptive quantization; arbitrary complete-cohort owner rosters | Client `step2c-stage.R`, `step2c-benchmark.R`, two-/three-owner grid and five-/ten-owner `step2d-gram.R` |
 | Factors, local transforms, cross-owner Gaussian interactions | Expanded local bases; cross-owner interactions currently require two owners | Weighted factor/interaction fixture in `step2c-stage.R`; private-cohort `step2c-joint.R` |
 | Weights and offsets | Two-owner positive-weight joint cohort; resident likelihood constants use that same cohort | `step2c-stage.R`, `step2c-joint.R`, `step2c-joint-poisson.R`, `step2c-joint-logistic.R` |
@@ -17,7 +18,7 @@
 | Logistic and non-convergence | Binary responses and integer weights; analytic link and coefficient-residual bounds; non-convergence refuses | `step2c-logistic.R`, `step2c-logistic-offset.R`, joint fixture |
 | Large resident score products | Generate row-block products from resident basis/link factors instead of storing every information vector | Server `test-model-score.R`; installed federation tests and RSS harness |
 | Process-tree memory budget | Largest Poisson fixture passes a decimal 2 GB watchdog after unused plaintext benchmark objects are released; a general memory guarantee remains unfinished | `step2c-iterative-benchmark.R`; resource records described below |
-| Binary relay and local numeric representation | Versioned fields preserve the authenticated envelope and exact local binary64 values; all servers require runtime API 4.0.0 | Native packet/cross-structure round trips, `test-model-binary.R`, installed `step2c-admission.R` |
+| Binary relay and local numeric representation | Versioned fields preserve the authenticated envelope and exact local binary64 values; all servers require runtime API 4.1.0 | Native packet/cross-structure round trips, `test-model-binary.R`, installed `step2c-admission.R` |
 | Interrupted verification | Persistent pending record; administrator reviews and clears locally | `TestCrossCompletionNeedsBothAcknowledgements` |
 | Concurrent analysts | Two independent analyst processes share the same two service roots and complete on one CPU; step-2d rerun: 657 MB combined peak RSS | Client `step2c-concurrent.R`; scratch `step2d/concurrent/resources.json`; native completion test |
 | Replaced or lost worker | Restart the fit; no cryptographic session secrets are saved | Step-1 worker lifecycle tests |

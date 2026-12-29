@@ -70,10 +70,11 @@
       list(Name=paste(p,collapse=":"),Weights=as.list(w))
     })
   }
+  packing<-.model_packing(state$n,length(inputs),length(totals))
   list(Name=paste0(state$id,"/",direction,"/",fraction),Owner=keys[[owner]],
     Evaluator=keys[[evaluator]],Alignment=state$alignment,Model=.model_encode(plan),
     Stage="complete-aligned",Rows=state$n,Fraction=fraction,Inputs=as.list(inputs),
-    Direct=length(totals)*413696 < 34957312-206848,
+    Direct=packing$direct,Packing=packing$stride,
     Norm=.model_norm(state$n,fraction),
     Totals=totals,Maximum=sprintf("%.0f",2^(fraction+ceiling(log2(max(1,sqrt(state$n)))))))
 }
@@ -268,12 +269,24 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
     state$spec<-native$Spec;state$jobs<-unique(c(state$jobs,job));state$count<-0L
   }
   if(action%in%c("upload","add")) {
-    blocks<-ceiling(state$n/8192);block<-state$count%%blocks
-    rows<-seq.int(block*8192+1,min(state$n,(block+1)*8192))
-    if(action=="upload")native$Values<-.model_values(state,state$spec$Inputs[[state$count%/%blocks+1L]],rows)[[1]]
-    else {
-      names<-unique(unlist(lapply(state$spec$Totals,function(x)x$Weights[[state$count%/%blocks+1L]])))
-      names<-names[nzchar(names)];native$Weights<-.model_values(state,names,rows)
+    capacity<-8192L/state$spec$Packing
+    start<-state$count*capacity
+    end<-min(start+capacity,state$n*length(state$spec$Inputs))
+    if(action=="upload")native$Values<-numeric() else native$Weights<-list()
+    at<-start
+    while(at<end) {
+      input<-at%/%state$n+1L;row<-at%%state$n
+      size<-min(end-at,state$n-row);rows<-seq.int(row+1L,row+size)
+      if(action=="upload")native$Values<-c(native$Values,.model_values(state,state$spec$Inputs[[input]],rows)[[1]])
+      else {
+        ids<-unique(unlist(lapply(state$spec$Totals,function(x)x$Weights[[input]])))
+        ids<-ids[nzchar(ids)];values<-.model_values(state,ids,rows)
+        for(id in ids) {
+          if(is.null(native$Weights[[id]]))native$Weights[[id]]<-numeric(end-start)
+          native$Weights[[id]][seq.int(at-start+1L,at-start+size)]<-values[[id]]
+        }
+      }
+      at<-at+size
     }
     state$count<-state$count+1L
   }
@@ -369,13 +382,27 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
     }
     list(Name=t$name,Weights=as.list(weights))
   })
+  packing<-.model_packing(state$n,length(inputs),length(outputs))
   list(Name=paste0(state$id,"/",direction,"/",fraction),Owner=keys[[owner]],Evaluator=keys[[evaluator]],
     Alignment=state$alignment,Model=.model_encode(plan),Stage="complete-aligned",Rows=state$n,
     Fraction=fraction,Inputs=as.list(inputs),Totals=outputs,
-    Direct=length(outputs)*413696 < 34957312-206848,
+    Direct=packing$direct,Packing=packing$stride,
     Norm=.model_norm(state$n,fraction),
     Maximum=sprintf("%.0f",2^(fraction+ceiling(log2(max(1,sqrt(state$n)))))))
 }
 
 .model_norm <- function(n,fraction) as.character(
   openssl::bignum(sprintf("%.0f",n))*openssl::bignum("2")^(2*fraction+2L))
+
+# Actual seeded key payload: 169 polynomials/lane with packing, 1 without.
+# Each input/reply contributes two polynomials (main and check). The full probe
+# stays separate with a strided layout and is included in Galois packing.
+.model_packing <- function(rows,inputs,outputs) {
+  strides<-2^(0:13)
+  uploads<-ceiling(as.double(rows)*inputs/(8192/strides))
+  costs<-1+2*(uploads+ceiling(outputs/strides)+1)
+  best<-which.min(costs)
+  galois<-169+2*(ceiling(as.double(rows)*inputs/8192)+1)
+  if(galois<costs[best])list(direct=FALSE,stride=1L) else
+    list(direct=TRUE,stride=as.integer(strides[best]))
+}

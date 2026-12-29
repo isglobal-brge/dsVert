@@ -62,7 +62,7 @@ func crossPublicProfile(s *crossSession) map[string]interface{} {
 	for _, r := range s.plan.Radius {
 		radius = append(radius, r.String())
 	}
-	return map[string]interface{}{"q": q, "t": t, "scale": scale, "bound": s.bound.String(), "fraction": s.spec.Fraction, "outputs": len(s.spec.Totals), "n": 8192, "inputs": len(s.spec.Inputs), "blocks": s.blocks(), "uploads": s.uploads(), "admission": s.spec.Admission, "direct": s.spec.Direct, "noise_radius": radius}
+	return map[string]interface{}{"q": q, "t": t, "scale": scale, "bound": s.bound.String(), "fraction": s.spec.Fraction, "outputs": len(s.spec.Totals), "n": 8192, "inputs": len(s.spec.Inputs), "packing": s.spec.Packing, "blocks": s.blocks(), "uploads": s.uploads(), "admission": s.spec.Admission, "direct": s.spec.Direct, "noise_radius": radius}
 }
 func (s *crossSession) keyPart(lane int) (string, error) {
 	if s.phase != "keys" || s.f.self.Body.Key != s.spec.Owner || lane != s.keyCount {
@@ -105,7 +105,7 @@ func (s *crossSession) acceptKeyPart(lane int, message string) error {
 		}
 		s.keyParts = nil
 		s.evaluator = e
-		s.batch, err = e.Begin(len(s.spec.Totals))
+		s.batch, err = e.BeginPacked(len(s.spec.Totals), max(1, s.spec.Packing))
 		if err != nil {
 			return err
 		}

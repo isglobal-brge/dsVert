@@ -327,6 +327,7 @@ func (o *Owner) VerifyAdmission(values, tags [][]uint64) error {
 type Batch struct {
 	e       *Evaluator
 	outputs int
+	packing int
 	acc     [][][]*rlwe.Ciphertext
 	seen    map[uint64]bool
 	closed  bool
@@ -343,11 +344,59 @@ func (e *Evaluator) Begin(outputs int) (*Batch, error) {
 	return b, nil
 }
 
+func (e *Evaluator) BeginPacked(outputs, stride int) (*Batch, error) {
+	if stride < 1 || stride > e.profile.Params[0].N() || stride&(stride-1) != 0 || (stride > 1 && e.lanes[0].packing != nil) {
+		return nil, errors.New("invalid coefficient stride")
+	}
+	b, err := e.Begin(outputs)
+	if err == nil && stride > 1 {
+		b.packing = stride
+	}
+	return b, err
+}
+
+func (o *Owner) EncryptPacked(id uint64, values []*big.Int, stride int) (Upload, error) {
+	v, err := spread(values, stride, o.profile.Params[0].N())
+	if err != nil {
+		return Upload{}, err
+	}
+	return o.Encrypt(id, v)
+}
+
+func spread(values []*big.Int, stride, n int) ([]*big.Int, error) {
+	if stride < 1 || stride > n || stride&(stride-1) != 0 || len(values) > n/stride {
+		return nil, errors.New("invalid packed vector")
+	}
+	if stride == 1 {
+		return values, nil
+	}
+	v := make([]*big.Int, len(values)*stride)
+	zero := new(big.Int)
+	for i := range v {
+		v[i] = zero
+	}
+	for i, x := range values {
+		v[i*stride] = x
+	}
+	return v, nil
+}
+
 func (b *Batch) Add(u Upload, weights [][]*big.Int) error {
 	if b.closed || b.seen[u.ID] || len(weights) != b.outputs || len(u.Main) != len(b.e.lanes) || len(u.Check) != len(b.e.lanes) {
 		return errors.New("unexpected cross-sum upload")
 	}
 	b.seen[u.ID] = true
+	if b.packing > 1 {
+		expanded := make([][]*big.Int, len(weights))
+		for i, w := range weights {
+			var err error
+			expanded[i], err = spread(w, b.packing, b.e.profile.Params[0].N())
+			if err != nil {
+				return err
+			}
+		}
+		weights = expanded
+	}
 	for lane, l := range b.e.lanes {
 		n, t := l.par.N(), l.par.PlaintextModulus()
 		plain := make([]*rlwe.Plaintext, b.outputs+1)
@@ -448,6 +497,7 @@ type Request struct {
 type Parts struct{ Main, Check [][]*big.Int }
 type ReleasePlan struct {
 	Direct  bool
+	Packing int
 	Targets []int
 	Scale   []uint64
 	Radius  []*big.Int
@@ -506,7 +556,7 @@ func (b *Batch) Finish() (Request, Parts, ReleasePlan, error) {
 	b.closed = true
 	request := Request{Main: make([][]byte, len(b.e.lanes)), Check: make([][]byte, len(b.e.lanes))}
 	parts := Parts{Main: make([][]*big.Int, len(b.e.lanes)), Check: make([][]*big.Int, len(b.e.lanes))}
-	plan := ReleasePlan{Targets: make([]int, b.outputs+1)}
+	plan := ReleasePlan{Targets: make([]int, b.outputs+1), Packing: b.packing}
 	plan.Direct = b.e.lanes[0].packing == nil
 	if plan.Direct {
 		request.Main = nil
@@ -547,15 +597,34 @@ func (b *Batch) Finish() (Request, Parts, ReleasePlan, error) {
 				inputs[out] = ct
 			}
 			if plan.Direct {
-				components := make([][]byte, len(plan.Targets))
-				values := make([]*big.Int, len(plan.Targets))
-				res := make([]uint64, len(l.par.Q()))
-				for i := range plan.Targets {
-					ct := inputs[i]
+				grouped := make([]*rlwe.Ciphertext, plan.directCount())
+				for out := 0; out < len(plan.Targets); out++ {
+					group, target := plan.directTarget(out)
+					ct := inputs[out]
+					if target != 0 {
+						for _, poly := range ct.Value {
+							l.par.RingQ().INTT(poly, poly)
+							l.par.RingQ().MultByMonomial(poly, target, poly)
+							l.par.RingQ().NTT(poly, poly)
+						}
+					}
+					if grouped[group] == nil {
+						grouped[group] = ct
+					} else if err = l.eval.Add(grouped[group], ct, grouped[group]); err != nil {
+						return Request{}, Parts{}, ReleasePlan{}, err
+					}
+				}
+				components := make([][]byte, len(grouped))
+				for i, ct := range grouped {
 					components[i] = pack(l.par, ct.Value[1])
 					l.par.RingQ().INTT(ct.Value[0], ct.Value[0])
+				}
+				values := make([]*big.Int, len(plan.Targets))
+				res := make([]uint64, len(l.par.Q()))
+				for i := range values {
+					group, target := plan.directTarget(i)
 					for j := range res {
-						res[j] = ct.Value[0].Coeffs[j][0]
+						res[j] = grouped[group].Value[0].Coeffs[j][target]
 					}
 					values[i], err = flood(coefficient(l.par, res), l.par.RingQ().ModulusAtLevel[l.par.MaxLevel()], radius)
 					if err != nil {
@@ -603,7 +672,27 @@ func (b *Batch) Finish() (Request, Parts, ReleasePlan, error) {
 	return request, parts, plan, nil
 }
 
+// The full-polynomial probe always has a separate direct ciphertext.
+func (p ReleasePlan) directCount() int {
+	if p.Packing < 2 {
+		return len(p.Targets)
+	}
+	return (len(p.Targets)-2)/p.Packing + 2
+}
+func (p ReleasePlan) directTarget(i int) (int, int) {
+	if p.Packing < 2 {
+		return i, 0
+	}
+	if i == len(p.Targets)-1 {
+		return p.directCount() - 1, 0
+	}
+	return i / p.Packing, i % p.Packing
+}
 func validatePlan(p Profile, plan ReleasePlan) error {
+	if plan.Packing < 0 || plan.Packing > p.Params[0].N() || (plan.Packing > 0 && (plan.Packing&(plan.Packing-1) != 0 || !plan.Direct)) {
+		return errors.New("invalid release packing")
+	}
+
 	if len(plan.Scale) != len(p.Params) || len(plan.Radius) != len(p.Params) || len(plan.Targets) < 2 {
 		return errors.New("invalid release plan")
 	}
@@ -646,12 +735,12 @@ func (o *Owner) Share(request Request, plan ReleasePlan) (Parts, []uint64, error
 				if check == 1 {
 					components = request.DirectCheck[lane]
 				}
-				if len(components) != len(plan.Targets) {
+				if len(components) != plan.directCount() {
 					return Parts{}, nil, errors.New("incomplete direct share request")
 				}
-				values := make([]*big.Int, len(components))
+				values := make([]*big.Int, len(plan.Targets))
 				res := make([]uint64, len(par.Q()))
-				for i, encoded := range components {
+				for group, encoded := range components {
 					c1, err := unpack(par, encoded)
 					if err != nil {
 						return Parts{}, nil, err
@@ -661,12 +750,18 @@ func (o *Owner) Share(request Request, plan ReleasePlan) (Parts, []uint64, error
 					ct.IsBatched = false
 					pt := rlwe.NewDecryptor(par, o.secret[lane]).DecryptNew(ct)
 					par.RingQ().INTT(pt.Value, pt.Value)
-					for j := range res {
-						res[j] = pt.Value.Coeffs[j][0]
-					}
-					values[i], err = flood(coefficient(par, res), par.RingQ().ModulusAtLevel[par.MaxLevel()], plan.Radius[lane])
-					if err != nil {
-						return Parts{}, nil, err
+					for i := range values {
+						g, target := plan.directTarget(i)
+						if g != group {
+							continue
+						}
+						for j := range res {
+							res[j] = pt.Value.Coeffs[j][target]
+						}
+						values[i], err = flood(coefficient(par, res), par.RingQ().ModulusAtLevel[par.MaxLevel()], plan.Radius[lane])
+						if err != nil {
+							return Parts{}, nil, err
+						}
 					}
 				}
 				if check == 0 {

@@ -116,8 +116,9 @@
       metadata=list(factor=TRUE,one=list(),two=as.list(levels(x)))))
     if(is.null(attr(x,"contrasts",exact=TRUE)))attr(x,"contrasts")<-contrast_options[1L+is.ordered(x)]
     a<-stats::contrasts(x,TRUE);b<-stats::contrasts(x,FALSE)
+    labels<-function(m)if(is.null(colnames(m)))as.character(seq_len(ncol(m))) else colnames(m)
     list(one=a[as.integer(x),,drop=FALSE],two=b[as.integer(x),,drop=FALSE],
-      metadata=list(factor=TRUE,one=as.list(colnames(a)),two=as.list(colnames(b)),contrasts=unname(a)))
+      metadata=list(factor=TRUE,one=as.list(labels(a)),two=as.list(labels(b)),contrasts=unname(a)))
   } else {
     b<-as.matrix(x);names<-if(ncol(b)==1L)"" else colnames(b)
     if(is.null(names))names<-as.character(seq_len(ncol(b)))

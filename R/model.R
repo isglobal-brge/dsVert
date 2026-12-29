@@ -94,19 +94,10 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
         stop("The staged model requires positive complete weights; zero weights require joint admission",call.=FALSE)
       if(identical(z$role,"weight")&&identical(request$family,"binomial")&&any(x!=floor(x)))
         stop("Noninteger binomial weights require their likelihood normalization producer",call.=FALSE)
-      if(is.factor(x)) {
-        if(nlevels(x)<2)stop("A factor needs at least two levels",call.=FALSE)
-        a1<-stats::contrasts(x,contrasts=TRUE);a2<-stats::contrasts(x,contrasts=FALSE)
-        b1<-a1[as.integer(x),,drop=FALSE];b2<-a2[as.integer(x),,drop=FALSE]
-        names1<-colnames(a1);names2<-colnames(a2)
-      } else {
-        b1<-b2<-as.matrix(x);names1<-names2<-if(ncol(b1)==1L)"" else colnames(b1)
-        if(is.null(names1))names1<-names2<-as.character(seq_len(ncol(b1)))
-      }
-      state$expressions[[z$id]]<-list(one=b1,two=b2)
+      if(is.factor(x)&&nlevels(x)<2L)stop("A factor needs at least two levels",call.=FALSE)
+      basis<-.model_basis(x);meta[[z$id]]<-basis$metadata;basis$metadata<-NULL
+      state$expressions[[z$id]]<-basis
       state$roles[[z$id]]<-z$role %||% "predictor"
-      meta[[z$id]]<-list(factor=is.factor(x),one=as.list(names1),two=as.list(names2),
-        contrasts=if(is.factor(x))unname(a1) else NULL)
     }
     if(length(guard)).dsvert_guard_model(as.data.frame(guard,optional=TRUE),1)
     .dsvert_guard_subset(nrow(d))

@@ -21,6 +21,8 @@ test_that("factor bases preserve custom contrasts and pin default contrast optio
   f<-factor(rep(c("a","b","c"),2));attr(f,"contrasts")<-contr.sum(3)
   b<-.model_basis(f,c("contr.treatment","contr.poly"))
   expect_equal(unname(b$one),unname(model.matrix(~f)[,-1,drop=FALSE]))
+  expect_identical(b$metadata$one,list("1","2"))
+  expect_identical(paste0("f",unlist(b$metadata$one)),colnames(model.matrix(~f))[-1])
   g<-factor(rep(c("a","b","c"),2))
   custom<-.model_basis(g,c("contr.sum","contr.poly"))
   expect_equal(unname(custom$one),unname(b$one))

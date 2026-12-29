@@ -246,3 +246,11 @@ to one CPU, with strict DSLite, the same heap target and a 2 GiB watchdog.
 
 The requested 240-second / 1.5-GB target is not met. Three-owner logistic has
 not been started in this step because the two-owner objective remains incomplete.
+
+Step 2k logistic optimizer: full admitted Gram initialization, gradient-only
+trial passes and final objective/information passes retain the final numerical
+acceptance gate. The correlated 0.7 cross-owner fixture with a 10% outcome is
+covered by the client optimizer test and installed benchmark fixture. Offset
+null models keep their separate likelihood evaluation. See the client
+`inst/docs/logistic-optimizer.md` for the convex slope argument and numerical
+scope; no cryptographic parameters or checks change.

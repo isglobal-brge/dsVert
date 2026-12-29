@@ -1,3 +1,8 @@
+.model_score_functions <- function(kind) {
+  switch(kind, information="information", gradient="mean", objective="softplus",
+    score=c("mean","softplus"), stop("Unknown model pass",call.=FALSE))
+}
+
 # Covariate bases stay resident for an optimizer. Every score/information pass
 # is derived from the admitted design and an agreed coefficient vector.
 .model_predictor <- function(parent,coefficients) {
@@ -66,7 +71,7 @@
   if(length(radius)!=2L||any(!is.finite(radius))||radius[match(v$site,v$sites)]<v$radius)
     stop("The approximation rectangle does not contain the local predictor",call.=FALSE)
   if(is.null(parent$series_cache))parent$series_cache<-new.env(parent=emptyenv())
-  kinds<-if(identical(request$kind,"information"))"information" else c("mean","softplus")
+  kinds<-.model_score_functions(request$kind)
   out<-lapply(kinds,function(kind) {
     z<-.model_logistic_series(radius,kind,as.numeric(request$tolerance),cache=parent$series_cache)
     list(a=lapply(seq_len(z$rank),function(k)as.list(z$a[,k])),
@@ -92,7 +97,7 @@
   kind<-request$kind
   if(length(parent$plan$keys)>2L&&parent$family=="poisson")return(.model_chain_pass(parent,request,storage))
   if(identical(kind,"constants"))return(.model_constant_pass(parent,request,storage))
-  if(!kind%in%c("score","information"))stop("Unknown model pass",call.=FALSE)
+  if(!kind%in%c("score","gradient","objective","information"))stop("Unknown model pass",call.=FALSE)
   v<-.model_predictor(parent,request$coefficients)
   p<-parent$plan;sites<-v$sites;site<-v$site;cols<-v$cols;x<-v$x
   functions<-errors<-amplitudes<-list();approximation<-numeric()
@@ -104,7 +109,7 @@
     if(length(radius)!=2L||any(!is.finite(radius))||radius[own]<v$radius)
       stop("The approximation rectangle does not contain the local predictor",call.=FALSE)
     if(is.null(parent$series_cache))parent$series_cache<-new.env(parent=emptyenv())
-    kinds<-if(kind=="information")"information" else c("mean","softplus")
+    kinds<-.model_score_functions(kind)
     for(fun in kinds) {
       proposed<-request$series[[fun]]
       factors<-lapply(proposed[c("a","b")],function(cols) {
@@ -121,7 +126,8 @@
     }
   }
   if(identical(request$producer,"row"))return(.model_row_pass(parent,request,storage,v,functions,errors,amplitudes,approximation))
-  indices<-if(kind=="score")c(list(integer()),lapply(seq_along(cols),identity)) else
+  indices<-if(kind=="gradient")lapply(seq_along(cols),identity) else if(kind=="objective")list(integer()) else
+    if(kind=="score")c(list(integer()),lapply(seq_along(cols),identity)) else
     unlist(lapply(seq_along(cols),function(i)lapply(seq_len(i),function(j)c(i,j))),recursive=FALSE)
   state<-new.env(parent=emptyenv());state$id<-request$model;state$n<-parent$n;state$alignment<-parent$alignment
   state$site<-site;state$generic<-TRUE;state$done<-integer();state$values<-list();state$layout<-list()
@@ -143,7 +149,7 @@
     active<-unique(vapply(cols[index],`[[`,character(1),"site"))
     owner<-if(length(active)==1L)setdiff(sites,active) else sites[2]
     if(!length(active))owner<-sites[2]
-    fun<-if(parent$family=="poisson")"poisson" else if(kind=="information")"information" else if(k==1L)"softplus" else "mean"
+    fun<-if(parent$family=="poisson")"poisson" else if(kind=="information")"information" else if(kind=="objective"||(kind=="score"&&k==1L))"softplus" else "mean"
     components<-lapply(seq_along(functions[[fun]]),function(rank) {
       parts<-setNames(lapply(sites,function(s) {
         own<-index[vapply(cols[index],function(col)length(col$factors)>0L&&col$site==s,logical(1))]

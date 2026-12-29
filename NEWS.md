@@ -1,9 +1,12 @@
-# dsVert 2 step 2c (staged)
+# dsVert 2 step 2c (development; outside review pending)
 
-- Add the complete-aligned-cohort model producer and authenticated native cross-sum bridge.
-- Stream keys by lane, choose direct or packed replies by cold-transfer cost, and enforce integer vector norms across blocks.
-- Gaussian, correlation, PCA and Gaussian penalty clients can use these moments; missingness and subsets still require joint admission.
-- The cryptographic profile and numerical-bound scope remain subject to the recorded outside review.
+- Connect Gaussian GLM, correlation, PCA, ridge and Gaussian lasso to protected Gram moments; add resident score-only Poisson and binary logistic fits with final information.
+- Add masked native joint counts, bilateral disclosure decisions and grants checked before model shares. Keep counts server-side and bind expressions, roles, weights, subsets and missing-value action to the plan.
+- Support joint complete cases, local subset conjunctions, factor-level dropping and zero weights in the implemented producers. Likelihood constants inherit the resident cohort.
+- Keep immutable released-moment reuse, streamed keys, cost-selected reply packing, exact norm checks, exact CRT decoding and full binary64 coefficient transport.
+- Derive score/information products by row block from resident bases and link factors. Refine logistic factor proposals with MPFR residual corrections under the unchanged uniform acceptance test.
+- Record traffic and installed-code benchmark/reference results. Analytic logistic and protected-arithmetic bounds do not yet constitute a whole-fit floating-point proof.
+- Joint numeric-to-binary classification and base-R Gaussian AIC with zero weights need further protocol specification. Grouped binomial responses, cross-owner iterative interactions, full R option parity and output tiling remain unfinished. See inst/docs/scenarios.md in dsVert and the step-2c report.
 
 # dsVert 2 step 1 (development)
 

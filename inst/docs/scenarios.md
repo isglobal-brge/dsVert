@@ -1,0 +1,30 @@
+# Scenarios tracked during step 2c
+
+| Scenario | Current behavior | Evidence |
+| --- | --- | --- |
+| Complete, aligned Gaussian models | Protected Gram totals, exact verified CRT, adaptive quantization; two owners | Client `step2c-stage.R`, `step2c-benchmark.R` |
+| Factors, local transforms, cross-owner Gaussian interactions | Expanded local bases; products separate across owners | Weighted factor/interaction fixture in `step2c-stage.R`; private-cohort `step2c-joint.R` |
+| Weights and offsets | Positive-weight joint cohort; resident likelihood constants use that same cohort | `step2c-stage.R`, `step2c-joint.R`, `step2c-joint-poisson.R`, `step2c-joint-logistic.R` |
+| Gaussian AIC with filtered weights | Standard AIC unavailable; `cohort.aic` labels the admitted positive-weight result. Base R's pre-weight frame needs another protected operation | `step2c-joint.R`; design-note specification question |
+| Correlation, PCA, ridge and Gaussian lasso | Reuse immutable moments; complete-case cor/PCA support local subsets; no training scores | `step2c-stage.R`, `step2c-joint.R`, `test-core-gram.R` |
+| Saved fit reused after source change | Source revisions invalidate fresh-fit caches; saved released moments remain immutable snapshots | `step2c-cache.R` |
+| Missing values, subsets, zero weights | Joint admission supports na.omit/na.exclude and conjunctions of local predicates; excluded rows contribute zero | `step2c-joint.R` and `step2c-joint-poisson.R`, `step2c-joint-logistic.R` |
+| Numeric or derived columns becoming binary after a private filter | Reuse authorized counts where possible; prove nonbinary from local frequencies where possible; ambiguous cases remain closed pending the specified operation | Server `test-model-admission.R`; design-note specification question |
+| Empty and rare factor levels | Drop absent levels; refuse present levels below either owner's tab threshold before statistical shares | `step2c-joint-factors.R`; native joint admission functional test |
+| Contrasts | Pin local default contrast settings; preserve supplied factor contrasts unless absent levels are dropped | Server `test-model-admission.R`; full public contrasts argument remains unfinished |
+| Aliased or ill-scaled columns | Scale adaptively; singular Gaussian designs are currently refused, unlike R's aliased result. Formula-based ridge inherits this limitation | `test-core-gram.R`; alias parity remains required |
+| Poisson | Resident score-only BFGS; final information; weights, offsets and private cohorts | `step2c-poisson.R`; joint fixture; six-size benchmark |
+| Logistic and non-convergence | Binary responses and integer weights; analytic link and coefficient-residual bounds; non-convergence refuses | `step2c-logistic.R`, `step2c-logistic-offset.R`, joint fixture |
+| Large resident score products | Generate row-block products from resident basis/link factors instead of storing every information vector | Server `test-model-score.R`; installed federation tests and RSS harness |
+| Interrupted verification | Persistent pending record; administrator reviews and clears locally | `TestCrossCompletionNeedsBothAcknowledgements` |
+| Concurrent analysts | Two independent analyst processes share the same two service roots and complete on one CPU; 704 MB combined peak RSS | Client `step2c-concurrent.R`; scratch `concurrent/resources.json`; native completion test |
+| Replaced or lost worker | Restart the fit; no cryptographic session secrets are saved | Step-1 worker lifecycle tests |
+| Partial overlap and duplicate IDs | Retain step-1 alignment behavior | `step1-alignment.R`, `step1-inputs.R` |
+| Other R options | na.fail/pass/custom actions, pairwise correlation, nonseparable cross-owner subsets, grouped binomial outcomes and cross-owner iterative interactions remain unfinished | Explicit producer refusals; not represented as supported |
+| Wider scope | More than two owners, Cox ties/strata/start-stop and mixed/grouped models remain outside this first protected producer | No step-2c parity claim |
+
+Benchmark files identify installed-source snapshots, CPU affinity, peak process-tree
+RSS and all measured traffic. Functional tests do not approve the candidate
+cryptographic profile. Quantization, analytic-link and optimizer certificates
+are not yet a whole-fit floating-point proof. Fixed output-total capacity still
+requires automatic tiling; the unrestricted-size goal is unfinished.

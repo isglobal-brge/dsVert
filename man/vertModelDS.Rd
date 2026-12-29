@@ -1,6 +1,6 @@
 \name{vertModelDS}
 \alias{vertModelDS}
-\title{Protected complete-cohort model producer}
+\title{Protected model and joint admission producer}
 \usage{vertModelDS(data, model, action, value = "", number = 0L)}
 \arguments{
 \item{data}{An aligned table name.}
@@ -12,6 +12,6 @@
 \description{Derives local design columns, checks disclosure rules and passes
 authenticated cross sums through the native worker. Only public metadata,
 encrypted relay blocks and authorized aggregate contributions are returned.
-This is the draft-3 step-17 complete-aligned-cohort stage.}
+Masked joint counts stay in private server state. Statistical passes require both owners' completed admission, or the checked step-17 complete cohort.}
 \value{A phase-specific aggregate reply.}
 \keyword{internal}

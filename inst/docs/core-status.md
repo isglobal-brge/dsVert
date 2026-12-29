@@ -1,11 +1,11 @@
-# Step 2c: staged complete-cohort model integration
+# Step 2c: protected models and joint admission
 
 The draft-3 step-17 path connects Gaussian GLM, correlation, PCA, ridge and
 Gaussian lasso to the protected cross sums through DataSHIELD. Both owners
 check complete aligned inputs and their local category counts, and bind the
 expanded model to the federation. Factors, local transforms, cross-owner
 interactions, positive weights and offsets are supported. Missing values and
-subsets remain refused until joint admission is implemented and tested.
+subsets now use the masked joint-admission phase described below.
 
 `inst/dsvert-mpc/internal/cross` implements per-owner/per-plaintext-lane keys,
 CRS-derived public polynomials with private error sampling, seeded coefficient
@@ -21,7 +21,7 @@ Both owners agree on a plan; roles, variables, upload order and target
 coefficients are fixed by that plan. A share requires an authenticated message
 from its evaluator. The local admission interface checks subset/model/category
 thresholds. It expects admission information from a trusted server producer;
-it does not establish a privately filtered joint cohort on its own.
+joint statistical jobs additionally require a bilateral native admission grant bound to the same federation, root, alignment, physical rows, eligible rows and parameter count.
 
 Actual failed checks create a persistent pair incident record and audit entry.
 Fresh federations reject that pair. Each in-progress verification also has a
@@ -54,9 +54,22 @@ fixtures and benchmark cases record actual traffic and process-tree memory.
 
 ## Joint admission and numerical scope
 
-Draft 3 steps 12–16 now specify masked joint admission. That phase is not yet
-implemented; step 17 is a staged route, not complete support for all R options.
-The client never treats local eligible counts as joint counts.
+Draft 3 steps 12–16 now run through the native worker and DataSHIELD endpoint.
+Eligibility and category indicators remain local. The client verifies ordinary
+check/probe lanes, then returns unsigned masked count/tag residues. Native beta
+verification precedes authenticated mask and count exchange; fixed-width private
+fields avoid decimal-length disclosure. Both owners apply their thresholds and
+authenticate the decision. Counts never enter an aggregate reply. Statistical
+passes inherit the resulting grant and original eligibility mask.
+
+Numeric expressions that become binary only after the peer's filter require an
+operation not specified in the draft; ambiguous cases remain closed. Filtered
+weighted Gaussian standard AIC is unavailable pending a reading of R's zero-weight
+behavior; its separately labelled admitted-cohort AIC is computable. Other missingness
+modes, pairwise correlation, nonlocal subset predicates, grouped binomial outcomes,
+cross-owner iterative interactions and aliased-design parity remain unfinished.
+The current native output tile also needs automatic orchestration for very wide
+models and category sets. These are limitations, not completed versatility.
 
 Immutable released moments can serve later column subsets after local checks
 and source-revision validation. Direct replies are selected when their cost

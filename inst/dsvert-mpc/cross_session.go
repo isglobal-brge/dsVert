@@ -199,13 +199,30 @@ func newCrossSession(f *federation, p crossSpec, a crossAdmission) (*crossSessio
 	if pending, err := filepath.Glob(incidentPath(f, peer) + ".*.pending"); err != nil || len(pending) > 0 {
 		return nil, errCrossPending
 	}
-	digest := sha256.Sum256(append(append([]byte("dsVert cross plan v1\x00"), f.context...), canonical(p)...))
+	digest := crossPlanDigest(f.context, p, profile)
 	s := &crossSession{f: f, spec: p, digest: digest, peer: peer, phase: "agreement", profile: profile, maximum: maximum, bound: bound, norm: norm, norms: map[string]*big.Int{}, admission: a}
 	s.plan, err = s.releasePlan()
 	if err != nil {
 		return nil, err
 	}
 	return s, nil
+}
+
+func crossPlanDigest(context []byte, spec crossSpec, profile xsum.Profile) [32]byte {
+	type parameters struct {
+		N int
+		Q []uint64
+		T uint64
+	}
+	lanes := make([]parameters, len(profile.Params))
+	for i, p := range profile.Params {
+		lanes[i] = parameters{p.N(), p.Q(), p.PlaintextModulus()}
+	}
+	plan := struct {
+		Spec       crossSpec
+		Parameters []parameters
+	}{spec, lanes}
+	return sha256.Sum256(append(append([]byte("dsVert cross plan v2\x00"), context...), canonical(plan)...))
 }
 
 func (s *crossSession) step(name string) string {

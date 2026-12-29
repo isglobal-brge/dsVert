@@ -34,8 +34,8 @@ or the chain composition. All remain on the outside cryptographer's list.
 
 The chain candidate uses 50-bit forward primes. It sizes the release modulus
 one bit at a time, splitting it into primes of at most 60 bits. All primes are
-chosen downstream of their nominal power of two, so their actual product
-stays inside the published allowance. For each listed N in ascending order,
+chosen downstream of their nominal power of two, and their actual product
+is checked against the published allowance. For each listed N in ascending order,
 it searches plaintext widths up to 31 bits, checks the complete signed CRT
 capacity and every intermediate/final budget, and chooses the smallest total
 serialized polynomial size among fitting candidates (then smaller Q on a tie).
@@ -75,9 +75,9 @@ a failed or interrupted release also invalidates its live key cache.
 
 The cache retains at most one idle parameter profile and accounts for at most
 128 MiB of serialized public keys and private coefficient arrays. An incompatible
-new profile drops inactive epochs before allocating its keys. Active jobs pin their epochs and retain their own
-working buffers; this cache limit is not a bound for the whole worker. Eviction
-may require a later transfer. The current R fit creates its own federation, so
+new profile drops inactive epochs before allocating its keys. Active jobs pin
+their epochs and retain their own working buffers; this cache limit is not a
+bound for the whole worker. Eviction may require a later transfer. The current R fit creates its own federation, so
 this implements reuse across chain passes within a fit, not yet across models
 in a DataSHIELD login. Static columns are not cached by this implementation.
 

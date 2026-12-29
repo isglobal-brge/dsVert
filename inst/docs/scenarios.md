@@ -184,7 +184,7 @@ The chain composition remains on the outside cryptographer's review list.
 | Reuse across models | Live chain keys are reused within a fit, subject to bounded-cache eviction. Static encrypted columns and keys across R model federations are not yet reused. | Current lifecycle documented in `inst/docs/parameters.md`. |
 
 Step-2h installed manifests, completed fits, superseded attempts and component
-accounting are retained under `scratch/step2h`. The measurement collector accepts
+accounting accompany the external step-2h report. The measurement collector accepts
 an explicit `--chain-families poisson` capability for this snapshot; historical
 step-2f/2g defaults still report their missing chain rather than inventing fits.
 The whole-fit local floating-point certificate, arbitrary-size memory proof,
@@ -210,3 +210,10 @@ The idle cache retains one profile and negotiates fresh keys after eviction.
 These later changes have separate native and installed tests; the entire grid
 has not been rebenchmarked after each memory change. Arithmetic and parameter
 selection remain unchanged.
+
+Supplementary five-owner n=100/p=5 full-fit attempts exceeded the same
+2 GiB watchdog at 2,167,140,352, 2,150,912,000 and 2,156,593,152 bytes.
+The last reached score evaluation 8. Subsequent cleanup also reclaims
+temporary heaps after key/release operations and during chunk transfer.
+Native arithmetic and installed individual passes do not establish that a
+complete five-owner optimizer fit meets the process-tree memory limit.

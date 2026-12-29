@@ -2,7 +2,7 @@
 
 | Scenario | Current behavior | Evidence |
 | --- | --- | --- |
-| Small input blocks and many totals | Fill ciphertexts with a column-major stream; choose exact strided replies or Galois packing by complete polynomial cost, preserving a full-polynomial probe | Native `TestPackedColumnStream`, `TestPackedNormBoundary`, `TestStridedReplies`, `TestPackingCost`; installed `test-model-packing.R`, three-owner Gram and joint Gaussian fixtures |
+| Small input blocks and many totals | Fill ciphertexts with a column-major stream; choose exact strided replies or Galois packing by complete polynomial cost within a resident-polynomial target, preserving a full-polynomial probe | Native `TestPackedColumnStream`, `TestPackedNormBoundary`, `TestStridedReplies`, `TestPackingCost`; installed `test-model-packing.R`, three-owner Gram and joint Gaussian fixtures |
 | Complete, aligned Gaussian models | Protected pairwise Gram totals, exact verified CRT, adaptive quantization; arbitrary complete-cohort owner rosters | Client `step2c-stage.R`, `step2c-benchmark.R`, two-/three-owner grid and five-/ten-owner `step2d-gram.R` |
 | Factors, local transforms, cross-owner Gaussian interactions | Expanded local bases; cross-owner interactions currently require two owners | Weighted factor/interaction fixture in `step2c-stage.R`; private-cohort `step2c-joint.R` |
 | Weights and offsets | Two-owner positive-weight joint cohort; resident likelihood constants use that same cohort | `step2c-stage.R`, `step2c-joint.R`, `step2c-joint-poisson.R`, `step2c-joint-logistic.R` |

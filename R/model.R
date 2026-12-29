@@ -70,7 +70,7 @@
       list(Name=paste(p,collapse=":"),Weights=as.list(w))
     })
   }
-  packing<-.model_packing(state$n,length(inputs),length(totals))
+  packing<-.model_packing(state$n,length(inputs),length(totals),.model_lanes(state$n,fraction))
   list(Name=paste0(state$id,"/",direction,"/",fraction),Owner=keys[[owner]],
     Evaluator=keys[[evaluator]],Alignment=state$alignment,Model=.model_encode(plan),
     Stage="complete-aligned",Rows=state$n,Fraction=fraction,Inputs=as.list(inputs),
@@ -382,7 +382,8 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
     }
     list(Name=t$name,Weights=as.list(weights))
   })
-  packing<-.model_packing(state$n,length(inputs),length(outputs))
+  terms<-max(vapply(outputs,function(out)sum(nzchar(unlist(out$Weights))),integer(1)))
+  packing<-.model_packing(state$n,length(inputs),length(outputs),.model_lanes(state$n,fraction,terms))
   list(Name=paste0(state$id,"/",direction,"/",fraction),Owner=keys[[owner]],Evaluator=keys[[evaluator]],
     Alignment=state$alignment,Model=.model_encode(plan),Stage="complete-aligned",Rows=state$n,
     Fraction=fraction,Inputs=as.list(inputs),Totals=outputs,
@@ -397,12 +398,29 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
 # Actual seeded key payload: 169 polynomials/lane with packing, 1 without.
 # Each input/reply contributes two polynomials (main and check). The full probe
 # stays separate with a strided layout and is included in Galois packing.
-.model_packing <- function(rows,inputs,outputs) {
+# The current 31-bit CRT primes each exceed 2^30. This conservative lane
+# estimate uses the same n * 2^(2*f+2) * terms norm bound as the native plan.
+.model_lanes <- function(rows,fraction,terms=1L) as.integer(ceiling(
+  (2*fraction+3+ceiling(log2(rows))+ceiling(log2(max(1,terms))))/30))
+
+.model_packing <- function(rows,inputs,outputs,lanes=1L) {
   strides<-2^(0:13)
   uploads<-ceiling(as.double(rows)*inputs/(8192/strides))
   costs<-1+2*(uploads+ceiling(outputs/strides)+1)
-  best<-which.min(costs)
+  # A resident RNS polynomial uses four limbs of N uint64 coefficients.
+  # Count two ciphertext parts and both checks, reconstructed public/Galois
+  # keys, and reserve 64 polynomials/lane for evaluator buffers. Keep this
+  # working-state target below the process-tree limit to leave room for R,
+  # owner workers, transport copies and transient allocations.
+  polynomial<-8192*4*8;budget<-512*1024^2
+  resident<-polynomial*lanes*(4*(ceiling(outputs/strides)+1)+2+64)
+  allowed<-which(resident<=budget)
+  # Very wide CRT profiles still need lane streaming. Prefer the least
+  # resident state if none meets the target; do not introduce a size refusal.
+  if(!length(allowed))allowed<-which(resident==min(resident))
+  best<-allowed[which.min(costs[allowed])]
   galois<-169+2*(ceiling(as.double(rows)*inputs/8192)+1)
-  if(galois<costs[best])list(direct=FALSE,stride=1L) else
+  galois_resident<-polynomial*lanes*(4*(outputs+1)+2*169+64)
+  if(galois_resident<=budget&&galois<costs[best])list(direct=FALSE,stride=1L) else
     list(direct=TRUE,stride=as.integer(strides[best]))
 }

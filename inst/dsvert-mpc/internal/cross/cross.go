@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
+	"runtime/debug"
 
 	"github.com/tuneinsight/lattigo/v6/core/rlwe"
 	"github.com/tuneinsight/lattigo/v6/multiparty"
@@ -439,13 +440,16 @@ func (b *Batch) Add(u Upload, weights [][]*big.Int) error {
 			l.par.RingQ().IMForm(a.Value.Q, ct.Value[1])
 			inputs[check] = ct
 		}
-		// Encode one multiplier at a time and use it in both check lanes.
-		// Working plaintext memory no longer grows with the output count.
+		// Reuse one encoding buffer. Multiplication accumulates through Lattigo
+		// directly after the group's first contribution, without a product copy.
+		v := make([]uint64, n)
+		plain := bgv.NewPlaintext(l.par, l.par.MaxLevel())
+		plain.IsBatched = false
 		for out := 0; out <= b.outputs; out++ {
 			if out < b.outputs && !active[out] {
 				continue
 			}
-			v := make([]uint64, n)
+			clear(v)
 			if out == b.outputs {
 				// The probe covers every coefficient, including sparse padding.
 				for i := range v {
@@ -466,26 +470,36 @@ func (b *Batch) Add(u Upload, weights [][]*big.Int) error {
 					}
 				}
 			}
-			plain := bgv.NewPlaintext(l.par, l.par.MaxLevel())
-			plain.IsBatched = false
 			if err := l.codec.Encode(v, plain); err != nil {
 				return err
 			}
 			group := b.group(out)
 			for check := 0; check < 2; check++ {
-				prod, err := l.eval.MulNew(inputs[check], plain)
-				if err != nil {
-					return err
-				}
 				if b.acc[lane][check][group] == nil {
+					prod, err := l.eval.MulNew(inputs[check], plain)
+					if err != nil {
+						return err
+					}
 					b.acc[lane][check][group] = prod
-				} else if err = l.eval.Add(b.acc[lane][check][group], prod, b.acc[lane][check][group]); err != nil {
+				} else if err := l.eval.MulThenAdd(inputs[check], plain, b.acc[lane][check][group]); err != nil {
 					return err
 				}
 			}
 		}
+		b.compact()
 	}
 	return nil
+}
+
+// Large packed jobs allocate many short-lived products. Collect them between
+// plaintext lanes so the default heap growth does not double the live HE state.
+// This does not impose a dimension limit or change any arithmetic operation.
+func (b *Batch) compact() {
+	par := b.e.profile.Params[0]
+	resident := int64(b.group(b.outputs)+1) * int64(len(b.e.lanes)) * 4 * int64(par.N()) * int64(par.QCount()) * 8
+	if resident >= 128<<20 || b.e.lanes[0].packing != nil {
+		debug.FreeOSMemory()
+	}
 }
 
 // Request contains only c1; it travels on the authenticated owner-to-owner
@@ -635,6 +649,8 @@ func (b *Batch) Finish() (Request, Parts, ReleasePlan, error) {
 					request.DirectCheck[lane] = components
 					parts.Check[lane] = values
 				}
+				b.acc[lane][check] = nil
+				b.compact()
 				continue
 			}
 			ct, err := l.packing.Repack(inputs)
@@ -663,6 +679,8 @@ func (b *Batch) Finish() (Request, Parts, ReleasePlan, error) {
 				request.Check[lane] = c1
 				parts.Check[lane] = values
 			}
+			b.acc[lane][check] = nil
+			b.compact()
 		}
 	}
 	b.acc = nil

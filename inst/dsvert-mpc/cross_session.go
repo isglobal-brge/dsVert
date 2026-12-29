@@ -12,6 +12,8 @@ import (
 	"math/big"
 	"os"
 	"path/filepath"
+	"runtime"
+	"runtime/debug"
 	"sort"
 	"strings"
 	"syscall"
@@ -450,6 +452,11 @@ func (s *crossSession) finish() (string, xsum.Parts, error) {
 	if !bytes.Equal(canonical(plan), canonical(derived)) {
 		return "", xsum.Parts{}, errors.New("Reply metadata does not match the committed plan")
 	}
+	// Arithmetic is finished. Keep the authenticated release/incident state,
+	// but release evaluator buffers before allocating the serialized response.
+	s.batch = nil
+	s.evaluator = nil
+	compactCrossHeap()
 	message, err := s.seal("share", request)
 	if err != nil {
 		return "", xsum.Parts{}, err
@@ -659,4 +666,13 @@ func (s *crossSession) close() {
 	}
 	s.masked = nil
 	s.phase = "closed"
+	compactCrossHeap()
+}
+
+func compactCrossHeap() {
+	var memory runtime.MemStats
+	runtime.ReadMemStats(&memory)
+	if memory.HeapInuse >= 128<<20 {
+		debug.FreeOSMemory()
+	}
 }

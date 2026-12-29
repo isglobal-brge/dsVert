@@ -8,7 +8,7 @@ import (
 
 func TestRuntimeCapabilitiesContract(t *testing.T) {
 	m := runtimeCapabilities()
-	if m.SchemaVersion != 1 || m.RuntimeVersion != runtimeVersion || m.APIVersion != "2.0.0" {
+	if m.SchemaVersion != 1 || m.RuntimeVersion != runtimeVersion || m.APIVersion != "4.1.0" {
 		t.Fatal("incorrect runtime manifest")
 	}
 	b, err := json.Marshal(m)
@@ -23,14 +23,14 @@ func TestRuntimeCapabilitiesContract(t *testing.T) {
 	if err = json.Unmarshal(got["capabilities"], &capabilities); err != nil {
 		t.Fatal(err)
 	}
-	if len(capabilities) != 2 || capabilities["exact_gc"] == nil || capabilities["typed_source_stream"] == nil {
+	if len(capabilities) != 3 || capabilities["alignment"] == nil || capabilities["exact_gc"] == nil || capabilities["typed_source_stream"] == nil {
 		t.Fatalf("unexpected capabilities: %v", capabilities)
 	}
-	want := []string{"exact-gc-derive-master", "exact-gc-capability", "exact-gc-plan-mul", "exact-gc-worker"}
-	if !reflect.DeepEqual(m.Capabilities.ExactGC.Commands, want) {
+	want := []string{"service-key", "trust", "federation", "alignment"}
+	if !reflect.DeepEqual(m.Capabilities.Alignment.Commands, want) {
 		t.Fatal("unexpected command inventory")
 	}
-	if !m.Capabilities.ExactGC.Available || !m.Capabilities.TypedSourceStream.Available {
-		t.Fatal("missing core capability")
+	if !m.Capabilities.Alignment.Available || m.Capabilities.ExactGC.Available || m.Capabilities.TypedSourceStream.Available {
+		t.Fatal("current or retired capability status is incorrect")
 	}
 }

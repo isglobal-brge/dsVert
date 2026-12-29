@@ -130,6 +130,9 @@ func TestCrossAuthenticatedPrimitive(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if e.batch != nil || e.evaluator != nil || e.phase != "check" || k.owner == nil {
+		t.Fatal("finished arithmetic retained or release state discarded")
+	}
 	if _, _, err = k.share("client supplied c1"); err == nil {
 		t.Fatal("unauthenticated share request accepted")
 	}

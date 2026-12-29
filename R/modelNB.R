@@ -25,6 +25,7 @@
 .model_factor_pass <- function(parent,request,storage,v,functions,outputs,errors=list(),amplitudes=list(),approximation=numeric()) {
   .validate_session_id(request$model)
   if(!is.null(storage$.models[[request$model]]))stop("Use a fresh score pass",call.=FALSE)
+  if(identical(request$producer,"row"))return(.model_row_pass(parent,request,storage,v,functions,errors,amplitudes,approximation,outputs))
   state<-new.env(parent=emptyenv());state$id<-request$model;state$n<-parent$n;state$alignment<-parent$alignment
   state$site<-v$site;state$generic<-TRUE;state$done<-integer();state$values<-list();state$layout<-list()
   state$expressions<-parent$expressions;state$plan<-parent$plan
@@ -114,5 +115,6 @@
       lapply(seq_along(v$cols),function(i)list(fun="informationY",indices=i)),
       lapply(c("informationY","mean","trigamma"),function(fun)list(fun=fun,indices=integer())))
   }
+  f<-f[unique(vapply(outputs,`[[`,character(1),"fun"))]
   .model_factor_pass(parent,request,storage,v,f,outputs,z$errors,z$amplitudes,z$approximation)
 }

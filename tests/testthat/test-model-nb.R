@@ -13,19 +13,30 @@ test_that("negative-binomial factors preserve the joint likelihood derivatives",
     p
   });names(parents)<-c('A','B')
   radius<-vapply(parents,function(p).model_score_bands(p,list(coefficients=beta,theta=theta))$radius,numeric(1))
-  for(kind in c('score','information')) {
-    request<-list(model='test-pass',kind=kind,coefficients=beta,theta=theta,radius=radius,tolerance=1e-12)
+  for(kind in c('score','information'))for(producer in c('totals','row')) {
+    request<-list(model='test-pass',kind=kind,producer=producer,coefficients=beta,theta=theta,radius=radius,tolerance=1e-12)
     request$series<-.model_score_series(parents[[1]],request)$series
     request<-.vert_decode(.model_encode(request))
     out<-lapply(parents,function(p) {
       storage<-new.env(parent=emptyenv());storage$.models<-new.env(parent=emptyenv())
       .model_score_pass(p,request,storage);storage$.models[['test-pass']]
     })
+    if(producer=='row') {
+      actual<-numeric();rows<-seq_len(n)
+      for(g in out$A$row_groups) {
+        branch<-out$A$row_branches[[g$branch]]
+        left<-out$A$row_combine(g$branch,rows)
+        protected<-Reduce(`+`,Map(function(i,z)out$B$row_factor(i,rows)*z,branch$inputs,left))
+        for(k in g$outputs)actual[k]<-sum(protected*out[[g$owner]]$row_evaluate(k,rows))
+      }
+      expect_identical(out$A$row_graph,out$B$row_graph)
+    } else {
     actual<-vapply(out[[1]]$layout,function(item)sum(vapply(item$components,function(parts) {
       a<-parts$A$id;b<-parts$B$id
       sum(.model_values(out$A,a,seq_len(n))[[1]]*.model_values(out$B,b,seq_len(n))[[1]])*out$A$scales[[a]]*out$B$scales[[b]]
     },numeric(1))),numeric(1))
     actual<-actual[vapply(out[[1]]$layout,function(item)item$name!='count#1',logical(1))]
+    }
     pack<-function(h)unlist(lapply(1:3,function(i)h[i,seq_len(i)]))
     sp<-log1p(exp(eta)/theta)
     expected<-if(kind=='score')c(sum(w*(y+theta)*sp),drop(crossprod(design,w*(y+theta)*mu)),
@@ -36,6 +47,6 @@ test_that("negative-binomial factors preserve the joint likelihood derivatives",
         drop(crossprod(design,w*mu)),drop(crossprod(design,w*(y+theta)*mu*(1-mu))),
         sum(w*(y+theta)*mu*(1-mu)),sum(w*mu),sum(w*(trigamma(theta)-trigamma(y+theta))))
     expect_equal(unname(actual),unname(expected),tolerance=1e-9)
-    for(fun in names(request$series))expect_lte(out[[1]]$approximation[fun],1e-12)
+    if(producer=="totals")for(fun in names(request$series))expect_lte(out[[1]]$approximation[fun],1e-12)
   }
 })

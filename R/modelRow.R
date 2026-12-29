@@ -1,6 +1,6 @@
 # The two-owner logistic row graph uses the same certified separable functions
 # as the coefficient producer. All multiplying columns stay at their owner.
-.model_row_pass <- function(parent,request,storage,v,functions,errors,amplitudes,approximation) {
+.model_row_pass <- function(parent,request,storage,v,functions,errors,amplitudes,approximation,outputs=NULL) {
   sites<-v$sites;site<-v$site;cols<-v$cols;kind<-request$kind
   if(length(sites)!=2L)stop("The protected-row producer requires two owners",call.=FALSE)
   for(fun in names(functions))if(!is.null(parent$mask))
@@ -9,12 +9,12 @@
   for(fun in names(functions))for(k in seq_along(functions[[fun]])) {
     coefficient<-unlist(request$series[[fun]]$b[[k]])
     last<-max(c(1L,which(coefficient!=0)))
-    id<-digest::digest(coefficient[seq_len(last)],algo="sha256")
+    id<-digest::digest(if(is.null(outputs))coefficient[seq_len(last)] else list(fun,k),algo="sha256")
     index<-match(id,basis_ids)
     if(is.na(index)){inputs[[length(inputs)+1L]]<-list(fun=fun,rank=k);basis_ids<-c(basis_ids,id);index<-length(inputs)}
     input_map[[fun]]<-c(input_map[[fun]],index)
   }
-  branches<-list();outputs<-list()
+  specification<-outputs;branches<-list();outputs<-list()
   branch<-function(fun,pre=integer()) {
     label<-paste(fun,paste(pre,collapse=","),sep="/")
     found<-which(vapply(branches,function(b)identical(b$label,label),logical(1)))
@@ -23,13 +23,13 @@
     branches[[length(branches)+1L]]<<-list(label=label,fun=fun,pre=pre,inputs=indices,send=FALSE)
     length(branches)
   }
-  indices<-if(kind=="score")c(list(integer()),lapply(seq_along(cols),identity)) else
+  indices<-if(!is.null(specification))lapply(specification,`[[`,"indices") else if(kind=="score")c(list(integer()),lapply(seq_along(cols),identity)) else
     unlist(lapply(seq_along(cols),function(i)lapply(seq_len(i),function(j)c(i,j))),recursive=FALSE)
   for(k in seq_along(indices)) {
     index<-indices[[k]]
     # The intercept needs no remote factor and shares the ordinary row.
     index<-index[vapply(cols[index],function(col)length(col$factors)>0L,logical(1))]
-    fun<-if(kind=="information")"information" else if(k==1L)"softplus" else "mean"
+    fun<-if(!is.null(specification))specification[[k]]$fun else if(kind=="information")"information" else if(k==1L)"softplus" else "mean"
     remote<-index[vapply(cols[index],function(col)col$site==sites[2],logical(1))]
     owner<-if(length(remote))sites[2] else sites[1]
     pre<-if(owner==sites[2])setdiff(index,remote) else integer()

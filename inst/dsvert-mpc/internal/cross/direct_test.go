@@ -8,7 +8,7 @@ import (
 
 func TestDirectCoefficientRelease(t *testing.T) {
 	bound := new(big.Int).Lsh(big.NewInt(1), 80)
-	p, err := NewProfile(bound)
+	p, err := NewProfile(bound, 3000, 301)
 	require(t, err)
 	context := sha256.Sum256([]byte("direct coefficient functional fixture"))
 	o, err := NewOwner(p, context, "owner")

@@ -76,3 +76,10 @@ than claim convergence (`test-protected-lmer.R`). Five- and ten-owner Gram
 fixtures include owners without selected model columns (`step2d-gram.R`).
 The separate-key row chain, Gaussian GEE, negative binomial and ordinal
 remain unimplemented; their grid entries are marked unavailable, not passed.
+
+
+| Step-2f addition | Behavior and evidence |
+| --- | --- |
+| Wider plaintext CRT fields | Keep the same ciphertext parameters and flooding inequality; choose a fitting plaintext width per committed tile. Exact signed boundary reconstruction and full-width scalar products: `TestProfileCapacity`, `TestWideScalarProducts`. Installed model measurements remain separate from this functional parameter check. |
+| Polynomial wire encoding | Word encoding is byte-identical to the bit-by-bit oracle; reject noncanonical coefficients. `TestPolynomialWireCompatibility`; unchanged signed totals through direct, strided and Galois releases. |
+| Smaller logistic ranks | Drop a component only after a directed MPFR residual test on the full rectangle. The receiving owner independently verifies the same factors: `test-logistic-series.R`. |

@@ -44,7 +44,10 @@ clearance with service operation; this is not an analyst configuration option.
 
 The functional profile uses N=8192, four nominal 50-bit Q primes, no auxiliary
 P modulus, base-2^20 packing decomposition and adaptive plaintext CRT lanes
-below 2^31. Integer-uniform flooding is independently sampled on [-F,F], where
+chosen between 31 and 49 nominal bits by the unchanged functional noise inequality.
+The planner rejects candidates that do not fit; it does not change N or Q.
+The R resident-memory estimate still assumes only 30 capacity bits per lane,
+so it can overestimate the lane count. Integer-uniform flooding is independently sampled on [-F,F], where
 F=2^40 B and B is the implementation's conservative circuit-bound calculation.
 That calculation, sampler composition, key/ciphertext acceptance conditions and
 all security claims still require outside review. No lattice estimator,

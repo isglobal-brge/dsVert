@@ -7,6 +7,7 @@ import (
 	"errors"
 	"math"
 	"math/big"
+	"math/bits"
 	"strconv"
 	"strings"
 
@@ -54,15 +55,22 @@ func crossPublicParts(p xsum.Parts) map[string][][]string {
 }
 func crossPublicProfile(s *crossSession) map[string]interface{} {
 	q, t, scale, radius := []string{}, []string{}, []string{}, []string{}
+	widths, polynomialBytes := []int{}, []int{}
 	for _, p := range s.profile.Params {
 		q = append(q, p.RingQ().ModulusAtLevel[p.MaxLevel()].String())
 		t = append(t, strconv.FormatUint(p.PlaintextModulus(), 10))
 		scale = append(scale, strconv.FormatUint(p.DefaultScale().Uint64(), 10))
+		widths = append(widths, bits.Len64(p.PlaintextModulus()))
+		size := 0
+		for _, prime := range p.Q() {
+			size += p.N() * bits.Len64(prime-1) / 8
+		}
+		polynomialBytes = append(polynomialBytes, size)
 	}
 	for _, r := range s.plan.Radius {
 		radius = append(radius, r.String())
 	}
-	return map[string]interface{}{"q": q, "t": t, "scale": scale, "bound": s.bound.String(), "fraction": s.spec.Fraction, "outputs": len(s.spec.Totals), "n": 8192, "inputs": len(s.spec.Inputs), "packing": s.spec.Packing, "blocks": s.blocks(), "uploads": s.uploads(), "admission": s.spec.Admission, "direct": s.spec.Direct, "noise_radius": radius}
+	return map[string]interface{}{"q": q, "t": t, "scale": scale, "bound": s.bound.String(), "fraction": s.spec.Fraction, "outputs": len(s.spec.Totals), "n": 8192, "inputs": len(s.spec.Inputs), "packing": s.spec.Packing, "blocks": s.blocks(), "uploads": s.uploads(), "admission": s.spec.Admission, "direct": s.spec.Direct, "noise_radius": radius, "plaintext_bits": widths, "polynomial_bytes": polynomialBytes}
 }
 func (s *crossSession) keyPart(lane int) (string, error) {
 	if s.phase != "keys" || s.f.self.Body.Key != s.spec.Owner || lane != s.keyCount {

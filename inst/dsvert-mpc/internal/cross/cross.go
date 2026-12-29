@@ -274,10 +274,10 @@ func (o *Owner) encrypt(id uint64, values []*big.Int, admission bool) (Upload, e
 				}
 				v[i] = residue(x, par.PlaintextModulus())
 				if admission {
-					v[i] = v[i] * o.beta[lane] % par.PlaintextModulus()
+					v[i] = mulMod(v[i], o.beta[lane], par.PlaintextModulus())
 				}
 				if check == 1 {
-					v[i] = v[i] * o.alpha[lane] % par.PlaintextModulus()
+					v[i] = mulMod(v[i], o.alpha[lane], par.PlaintextModulus())
 				}
 			}
 			pt := bgv.NewPlaintext(par, par.MaxLevel())
@@ -317,7 +317,7 @@ func (o *Owner) VerifyAdmission(values, tags [][]uint64) error {
 		}
 		for lane, par := range o.profile.Params {
 			t := par.PlaintextModulus()
-			if values[i][lane] >= t || tags[i][lane] >= t || tags[i][lane] != values[i][lane]*o.beta[lane]%t {
+			if values[i][lane] >= t || tags[i][lane] >= t || tags[i][lane] != mulMod(values[i][lane], o.beta[lane], t) {
 				return errors.New("admission consistency check failed")
 			}
 		}
@@ -521,10 +521,15 @@ type ReleasePlan struct {
 // bounded library errors, full-modulus plaintext multipliers, zero encryptions,
 // and base-2^20, no-P packing. It does not certify circuit privacy or hardness.
 func NoiseRadius(par bgv.Parameters, uploads, outputs int) (*big.Int, error) {
+	return noiseRadius(par.N(), par.LogN(), par.PlaintextModulus(),
+		par.RingQ().ModulusAtLevel[par.MaxLevel()], uploads, outputs)
+}
+
+func noiseRadius(degree, logDegree int, plaintext uint64, q *big.Int, uploads, outputs int) (*big.Int, error) {
 	if uploads < 1 || outputs < 1 {
 		return nil, errors.New("empty cross-sum batch")
 	}
-	n, t := big.NewInt(int64(par.N())), new(big.Int).SetUint64(par.PlaintextModulus())
+	n, t := big.NewInt(int64(degree)), new(big.Int).SetUint64(plaintext)
 	// 20 bounds the library's default truncated Gaussian support (sigma 3.2,
 	// bound 19.2); ternary secret and ephemeral coefficients have magnitude <=1.
 	// Include plaintext-product carries as well as ciphertext noise.
@@ -537,14 +542,13 @@ func NoiseRadius(par bgv.Parameters, uploads, outputs int) (*big.Int, error) {
 	// four RNS limbs, three base-two digits per limb. Bound every packing
 	// automorphism and conservatively every later doubling by N.
 	keySwitch := new(big.Int).Mul(big.NewInt(20*12*(1<<20)), n)
-	keySwitch.Mul(keySwitch, big.NewInt(int64(outputs*(par.LogN()+1))))
+	keySwitch.Mul(keySwitch, big.NewInt(int64(outputs*(logDegree+1))))
 	bound := new(big.Int).Add(input, keySwitch)
 	bound.Mul(bound, n)
 	radius := new(big.Int).Lsh(bound, 40)
 	// Both independent floods must fit the centered BGV conversion.
 	maximum := new(big.Int).Add(new(big.Int).Lsh(radius, 1), bound)
 	maximum.Mul(maximum, t).Add(maximum, t)
-	q := par.RingQ().ModulusAtLevel[par.MaxLevel()]
 	if new(big.Int).Lsh(maximum, 1).Cmp(q) >= 0 {
 		return nil, errors.New("cross-sum tile exceeds ciphertext correctness budget")
 	}
@@ -870,7 +874,7 @@ func OpenResidues(p Profile, plan ReleasePlan, a, b Parts, alpha []uint64) ([][]
 			if err != nil {
 				return nil, err
 			}
-			if check != m*alpha[lane]%par.PlaintextModulus() {
+			if check != mulMod(m, alpha[lane], par.PlaintextModulus()) {
 				return nil, errors.New("cross-sum consistency check failed")
 			}
 			if i < len(residues) {

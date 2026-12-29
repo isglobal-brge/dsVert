@@ -11,7 +11,7 @@ import (
 func TestStridedReplies(t *testing.T) {
 	for _, stride := range []int{2, 4, 8, 64, 8192} {
 		t.Run(fmt.Sprint(stride), func(t *testing.T) {
-			p, err := NewProfile(big.NewInt(100000000))
+			p, err := NewProfile(big.NewInt(100000000), 3000, 301)
 			require(t, err)
 			context := sha256.Sum256([]byte(fmt.Sprint("stride/", stride)))
 			o, err := NewOwner(p, context, "owner")
@@ -86,7 +86,7 @@ func TestPackingCost(t *testing.T) {
 	for _, outputs := range []int{6, 60, 200} {
 		for _, stride := range []int{0, 1, 2, 4, 8} {
 			start := time.Now()
-			p, err := NewProfile(big.NewInt(100000000))
+			p, err := NewProfile(big.NewInt(100000000), 3000, 301)
 			require(t, err)
 			context := sha256.Sum256([]byte(fmt.Sprint("cost/", outputs, "/", stride)))
 			o, err := NewOwner(p, context, "owner")

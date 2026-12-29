@@ -176,7 +176,14 @@ func newCrossSession(f *federation, p crossSpec, a crossAdmission) (*crossSessio
 		}
 		bound.Mul(norm, big.NewInt(int64(terms)))
 	}
-	profile, err := xsum.NewProfile(bound)
+	uploads := len(p.Inputs) * ((p.Rows-1)/8192 + 1)
+	if p.Packing > 0 {
+		uploads = (p.Rows*len(p.Inputs)-1)/(8192/p.Packing) + 1
+	}
+	if p.Admission {
+		uploads += 2
+	}
+	profile, err := xsum.NewProfile(bound, uploads, len(p.Totals)+1)
 	if err != nil {
 		return nil, err
 	}

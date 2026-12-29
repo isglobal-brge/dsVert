@@ -4,6 +4,7 @@ package cross
 
 import (
 	"crypto/rand"
+	"encoding/binary"
 	"errors"
 	"math"
 	"math/big"
@@ -19,11 +20,55 @@ type Profile struct {
 	Params []bgv.Parameters
 }
 
-func NewProfile(bound *big.Int) (Profile, error) {
+func NewProfile(bound *big.Int, uploads, outputs int) (Profile, error) {
 	if bound == nil || bound.Sign() < 0 {
 		return Profile{}, errors.New("invalid integer bound")
 	}
-	g := ring.NewNTTFriendlyPrimesGenerator(31, 16384)
+	if uploads < 1 || outputs < 1 {
+		return Profile{}, errors.New("empty cross-sum profile")
+	}
+	base, err := profileAtWidth(new(big.Int), 31)
+	if err != nil {
+		return Profile{}, err
+	}
+	par := base.Params[0]
+	// Widen only the plaintext CRT lanes. Q, N, all sampling distributions and
+	// the flooding inequality remain unchanged. The ceiling also keeps public
+	// lane residues exactly representable by the R integer interface.
+	// Stay below the 50-bit Q generators so plaintext and ciphertext primes
+	// cannot coincide. Lattigo's parameter validation remains authoritative.
+	for width := uint64(49); width >= 31; width-- {
+		g := ring.NewNTTFriendlyPrimesGenerator(width, 16384)
+		largest, err := g.NextDownstreamPrime()
+		if err != nil {
+			return Profile{}, err
+		}
+		// Reject widths using scalar arithmetic before allocating their RNS
+		// rings. The actual constructed parameters are checked again below.
+		if _, err := noiseRadius(par.N(), par.LogN(), largest,
+			par.RingQ().ModulusAtLevel[par.MaxLevel()], uploads, outputs); err != nil {
+			continue
+		}
+		p, err := profileAtWidth(bound, width)
+		if err != nil {
+			return Profile{}, err
+		}
+		fits := true
+		for _, par := range p.Params {
+			if _, err := NoiseRadius(par, uploads, outputs); err != nil {
+				fits = false
+				break
+			}
+		}
+		if fits {
+			return p, nil
+		}
+	}
+	return Profile{}, errors.New("cross-sum tile exceeds ciphertext correctness budget")
+}
+
+func profileAtWidth(bound *big.Int, width uint64) (Profile, error) {
+	g := ring.NewNTTFriendlyPrimesGenerator(width, 16384)
 	modulus, need := big.NewInt(1), new(big.Int).Lsh(bound, 1)
 	p := Profile{}
 	for modulus.Cmp(need) <= 0 || len(p.Params) == 0 {
@@ -79,6 +124,14 @@ func Quantize(x float64, fractionalBits int) (*big.Int, error) {
 
 func residue(x *big.Int, t uint64) uint64 {
 	return new(big.Int).Mod(x, new(big.Int).SetUint64(t)).Uint64()
+}
+
+// Operands are canonical residues. Their full product may exceed uint64 when
+// plaintext lanes are wider than 32 bits; the high limb is still below t.
+func mulMod(a, b, t uint64) uint64 {
+	hi, lo := bits.Mul64(a, b)
+	_, r := bits.Div64(hi, lo, t)
+	return r
 }
 
 // DecodeScalar reproduces BGV's coefficient decoder with scalar exact integer
@@ -149,18 +202,24 @@ func pack(par bgv.Parameters, p ring.Poly) []byte {
 	for _, q := range par.Q() {
 		size += par.N() * bits.Len64(q-1) / 8
 	}
-	out := make([]byte, size)
+	// An eight-byte sentinel permits word stores at the final partial word.
+	// Only the original exact-length wire representation is returned.
+	out := make([]byte, size+8)
 	bit := 0
 	for j, q := range par.Q() {
 		w := bits.Len64(q - 1)
 		for _, v := range p.Coeffs[j] {
-			for k := 0; k < w; k++ {
-				out[bit>>3] |= byte((v>>k)&1) << (bit & 7)
-				bit++
+			at, shift := bit>>3, uint(bit&7)
+			v &= ^uint64(0) >> (64 - w)
+			word := binary.LittleEndian.Uint64(out[at:]) | v<<shift
+			binary.LittleEndian.PutUint64(out[at:], word)
+			if w+int(shift) > 64 {
+				out[at+8] |= byte(v >> (64 - shift))
 			}
+			bit += w
 		}
 	}
-	return out
+	return out[:size]
 }
 
 func unpack(par bgv.Parameters, data []byte) (ring.Poly, error) {
@@ -175,11 +234,21 @@ func unpack(par bgv.Parameters, data []byte) (ring.Poly, error) {
 	for j, q := range par.Q() {
 		w := bits.Len64(q - 1)
 		for i := range p.Coeffs[j] {
-			var v uint64
-			for k := 0; k < w; k++ {
-				v |= uint64((data[bit>>3]>>(bit&7))&1) << k
-				bit++
+			at, shift := bit>>3, uint(bit&7)
+			var word uint64
+			if at+8 <= len(data) {
+				word = binary.LittleEndian.Uint64(data[at:])
+			} else {
+				var tail [8]byte
+				copy(tail[:], data[at:])
+				word = binary.LittleEndian.Uint64(tail[:])
 			}
+			v := word >> shift
+			if w+int(shift) > 64 {
+				v |= uint64(data[at+8]) << (64 - shift)
+			}
+			v &= ^uint64(0) >> (64 - w)
+			bit += w
 			if v >= q {
 				return ring.Poly{}, errors.New("noncanonical polynomial coefficient")
 			}

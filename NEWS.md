@@ -1,6 +1,10 @@
 # dsVert 2 step 2f (development; incomplete)
 
 - Trim logistic factor proposals only when the directed MPFR coefficient residual still certifies the full approximation rectangle. Receivers verify the reduced factors independently.
+- Select wider plaintext CRT primes using the unchanged functional noise/flooding inequality; retain N and the four ciphertext-modulus primes. Use full-width scalar products for the wider fields. Both peers must use this profile-selection code.
+- Encode polynomial coefficients with word operations while preserving the previous wire bytes and canonical decoding checks. The measured codec microbenchmark is about 18 times faster; whole-fit timing is reported separately.
+- The default keyed chain and session-wide encrypted-column reuse remain absent. The functional profile still requires outside review.
+
 
 # dsVert 2 step 2e (development; incomplete, outside review pending)
 

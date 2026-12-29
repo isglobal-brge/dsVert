@@ -158,6 +158,11 @@ func TestCrossAuthenticatedPrimitive(t *testing.T) {
 	if _, err = e.checked(false); err == nil {
 		t.Fatal("failed client verification accepted")
 	}
+	for _, s := range []*crossSession{k, e} {
+		if len(s.profile.Params) != 0 || s.keyParts != nil || s.owner != nil || s.evaluator != nil {
+			t.Fatal("closed cross-sum retained parameter or key state")
+		}
+	}
 	newA, err := newFederation(fs[0].root, "after-failure", "D", "id")
 	if err != nil {
 		t.Fatal(err)

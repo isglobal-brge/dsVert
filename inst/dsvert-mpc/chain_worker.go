@@ -162,5 +162,12 @@ func handleChain() {
 		}
 		out["messages"] = framed
 	}
+	// Only the state needed for the next protocol action remains live here.
+	// In a longer chain, idle owners otherwise retain the temporary heap from
+	// key decoding and releases until the entire output tile has finished.
+	switch in.Action {
+	case "accept-keys", "receive", "share", "ack", "next-block", "upload", "accumulate":
+		compactCrossHeap()
+	}
 	mpcWriteOutput(out)
 }

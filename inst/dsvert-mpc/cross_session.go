@@ -675,6 +675,9 @@ func clearCrossIncident(root, peer, reason string) error {
 	return d.Sync()
 }
 func (s *crossSession) close() {
+	if s.phase == "closed" {
+		return
+	}
 	if s.owner != nil {
 		s.owner.Close()
 	}
@@ -691,6 +694,13 @@ func (s *crossSession) close() {
 		clear(r)
 	}
 	s.masked = nil
+	// Admission decisions retain only their counts and model metadata. Closed
+	// statistical jobs need neither parameter tables nor incoming public keys.
+	s.profile = xsum.Profile{}
+	s.keyParts = nil
+	s.maximum, s.bound, s.norm = nil, nil, nil
+	s.norms = nil
+	s.plan = xsum.ReleasePlan{}
 	s.phase = "closed"
 	compactCrossHeap()
 }

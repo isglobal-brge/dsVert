@@ -275,6 +275,9 @@ func handleCross() {
 	if err != nil {
 		mpcFatalError(err.Error())
 	}
+	if s.phase == "closed" {
+		j.input, j.output = nil, ""
+	}
 	if message != "" {
 		if len(message) <= j.block {
 			out["message"] = message

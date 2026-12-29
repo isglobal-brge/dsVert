@@ -266,3 +266,28 @@ func TestCrossCompletionNeedsBothAcknowledgements(t *testing.T) {
 		}
 	}
 }
+
+func TestCrossPairInWiderFederation(t *testing.T) {
+	for _, n := range []int{3, 5, 10} {
+		fs, hs, p, trust := federationFixture(t, n)
+		for _, f := range fs {
+			if err := f.bind(hs, p, trust); err != nil {
+				t.Fatal(err)
+			}
+			f.ready = true
+		}
+		spec := crossSpec{Name: "pair", Owner: fs[1].self.Body.Key, Evaluator: fs[n-1].self.Body.Key,
+			Rows: 100, Inputs: []string{"v"}, Totals: []crossTotal{{"vw", []string{"w"}}}, Maximum: "2", Direct: true}
+		a := crossAdmission{Rows: 100, Columns: 3, Subset: 3, Tab: 3, GLM: .33, Variables: map[string]bool{"v": true, "w": true}}
+		for _, i := range []int{1, n - 1} {
+			s, err := newCrossSession(fs[i], spec, a)
+			if err != nil {
+				t.Fatal(err)
+			}
+			s.close()
+		}
+		if _, err := newCrossSession(fs[0], spec, a); err == nil {
+			t.Fatal("An owner outside the pair was accepted")
+		}
+	}
+}

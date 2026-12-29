@@ -1,8 +1,8 @@
-# Scenarios tracked during step 2c
+# Scenarios tracked during steps 2c–2d
 
 | Scenario | Current behavior | Evidence |
 | --- | --- | --- |
-| Complete, aligned Gaussian models | Protected Gram totals, exact verified CRT, adaptive quantization; two owners | Client `step2c-stage.R`, `step2c-benchmark.R` |
+| Complete, aligned Gaussian models | Protected pairwise Gram totals, exact verified CRT, adaptive quantization; arbitrary complete-cohort owner rosters | Client `step2c-stage.R`, `step2c-benchmark.R`, three-owner `step2d-gram.R` |
 | Factors, local transforms, cross-owner Gaussian interactions | Expanded local bases; products separate across owners | Weighted factor/interaction fixture in `step2c-stage.R`; private-cohort `step2c-joint.R` |
 | Weights and offsets | Positive-weight joint cohort; resident likelihood constants use that same cohort | `step2c-stage.R`, `step2c-joint.R`, `step2c-joint-poisson.R`, `step2c-joint-logistic.R` |
 | Gaussian AIC with filtered weights | Standard AIC unavailable; `cohort.aic` labels the admitted positive-weight result. Base R's pre-weight frame needs another protected operation | `step2c-joint.R`; design-note specification question |
@@ -23,7 +23,8 @@
 | Replaced or lost worker | Restart the fit; no cryptographic session secrets are saved | Step-1 worker lifecycle tests |
 | Partial overlap and duplicate IDs | Retain step-1 alignment behavior | `step1-alignment.R`, `step1-inputs.R` |
 | Other R options | na.fail/pass/custom actions, pairwise correlation, nonseparable cross-owner subsets, grouped binomial outcomes and cross-owner iterative interactions remain unfinished | Explicit producer refusals; not represented as supported |
-| Wider scope | More than two owners, Cox ties/strata/start-stop and mixed/grouped models remain outside this first protected producer | No step-2c parity claim |
+| Three or more owners with filters or joint products | Step 17 requires complete aligned inputs; private admission and joint products await separate-key chain integration | Explicit producer refusal; no joint-cohort parity claim |
+| Wider scope | Multi-owner iterative models, Cox ties/strata/start-stop and mixed/grouped models remain unfinished | No parity claim |
 
 Benchmark files identify installed-source snapshots, CPU affinity, peak process-tree
 RSS and all measured traffic. Functional tests do not approve the candidate

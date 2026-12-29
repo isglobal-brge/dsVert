@@ -30,6 +30,14 @@
   out
 }
 
+# Two-owner ordering is retained for the admission protocol. Wider Gram jobs
+# name one ordered pair each, while their plan still binds the entire roster.
+.model_pairs <- function(keys) {
+  sites<-names(keys)
+  if(length(sites)==2L)return(list(sites,rev(sites)))
+  utils::combn(sites,2L,simplify=FALSE)
+}
+
 .model_spec <- function(state, direction, fraction) {
   plan<-state$plan; cols<-plan$columns; keys<-unlist(plan$keys)
   if(isTRUE(state$generic))return(.model_product_spec(state,direction,fraction))
@@ -37,8 +45,10 @@
   for(i in seq_along(cols))for(j in seq_len(i-1L))
     if(cols[[i]]$site!=cols[[j]]$site&&(!identical(plan$mode,"score-base")||j==1L))
       pairs[[length(pairs)+1L]]<-c(j,i)
-  selected<-pairs[seq_along(pairs)%%2L==direction%%2L]
-  owner<-names(keys)[direction];evaluator<-setdiff(names(keys),owner)
+  pair<-.model_pairs(plan$keys)[[direction]]
+  owner<-pair[1];evaluator<-pair[2]
+  selected<-if(length(keys)==2L)pairs[seq_along(pairs)%%2L==direction%%2L] else
+    Filter(function(p)setequal(vapply(cols[p],`[[`,character(1),"site"),pair),pairs)
   if(!length(selected)) {
     inputs<-"one";totals<-list(list(Name="count",Weights=list("one")))
   } else {
@@ -139,7 +149,7 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
         stop("The statistical plan differs from the admitted model",call.=FALSE)
     }
     state$plan<-p
-    if(!identical(p$alignment,state$alignment)||p$n!=state$n||length(p$keys)!=2L||!identical(p$family,state$family))
+    if(!identical(p$alignment,state$alignment)||p$n!=state$n||length(p$keys)<2L||!identical(p$family,state$family))
       stop("The model does not match the aligned cohort",call.=FALSE)
     own<-.callMpcTool("service-key",list(root=.dsvert_state_root()))$key
     site<-names(p$keys)[vapply(p$keys,identical,logical(1),y=own)]
@@ -151,6 +161,7 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
     parameters<-length(p$columns)-attr(terms,"response")+attr(terms,"intercept")
     if(p$parameters!=parameters)stop("The parameter count does not match the expanded design",call.=FALSE)
     if((!is.null(state$mask)&&state$eligible!=state$n)||identical(p$mode,"totals")||any(vapply(p$columns,function(x)x$site=="joint"||!is.null(x$components),logical(1)))||!is.null(p$weight)) {
+      if(length(p$keys)>2L)stop("This product needs the separate-key chain producer",call.=FALSE)
       .model_products(state);state$planned<-TRUE
       return(list(ready=TRUE))
     }
@@ -176,7 +187,8 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
     return(list(ready=TRUE))
   }
   if(action=="local") {
-    if(!setequal(state$done,1:2))stop("Complete both protected directions before releasing model moments",call.=FALSE)
+    required<-which(vapply(.model_pairs(state$plan$keys),function(pair)state$site%in%pair,logical(1)))
+    if(!setequal(state$done,required))stop("Complete every local owner pair before releasing model moments",call.=FALSE)
     if(isTRUE(state$generic)) {
       w<-state$plan$weight
       log_weights<-if(is.null(state$mask)&&!is.null(w)&&w$site==state$site)sum(log(state$expressions[[w$id]]$one[,1])) else 0
@@ -198,7 +210,9 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
   if(action=="admission-plan"||isTRUE(request$admission)||(action%in%c("put","get")&&isTRUE(state$admission_phase)))
     return(.model_admission(state,action,request,number,value,parent.frame()))
   direction<-if(action%in%c("put","get"))state$direction else as.integer(request$direction)
-  if(!direction%in%1:2)stop("Invalid model direction",call.=FALSE)
+  pairs<-.model_pairs(state$plan$keys)
+  if(length(direction)!=1L||is.na(direction)||!direction%in%seq_along(pairs)||
+     !state$site%in%pairs[[direction]])stop("Invalid model direction",call.=FALSE)
   state$direction<-direction
   job<-paste0(model,"-",direction)
   native<-list(Action=action,Session=state$plan$session,Job=job,Number=number)

@@ -88,10 +88,10 @@ func (s *crossSession) pendingPath() string {
 }
 
 func newCrossSession(f *federation, p crossSpec, a crossAdmission) (*crossSession, error) {
-	if f == nil || !f.ready || len(f.peers) != 2 {
-		return nil, errors.New("Confirm a two-owner federation before computing cross sums")
+	if f == nil || !f.ready || len(f.peers) < 2 {
+		return nil, errors.New("Confirm the federation before computing cross sums")
 	}
-	if p.Owner == p.Evaluator || p.Owner == "" || p.Evaluator == "" || f.peers[p.Owner].Body.Key == "" || f.peers[p.Evaluator].Body.Key == "" {
+	if (f.self.Body.Key != p.Owner && f.self.Body.Key != p.Evaluator) || p.Owner == p.Evaluator || p.Owner == "" || p.Evaluator == "" || f.peers[p.Owner].Body.Key == "" || f.peers[p.Evaluator].Body.Key == "" {
 		return nil, errors.New("Cross-sum roles do not match the federation")
 	}
 	eligible := p.Rows

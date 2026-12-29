@@ -1,3 +1,7 @@
+# dsVert 2 step 2f (development; incomplete)
+
+- Trim logistic factor proposals only when the directed MPFR coefficient residual still certifies the full approximation rectangle. Receivers verify the reduced factors independently.
+
 # dsVert 2 step 2e (development; incomplete, outside review pending)
 
 - Pack column blocks into each input polynomial, including blocks crossing column boundaries. Check integer and norm bounds on each original column.

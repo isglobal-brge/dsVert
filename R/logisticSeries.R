@@ -73,6 +73,16 @@
       expanded<-TRUE
     }
   }
+  # The SVD tail is deliberately conservative. Remove a proposed component
+  # only when the directed coefficient residual still certifies the entire
+  # rectangle. No sampled values or singular-value cutoff authorize removal.
+  if(candidate)while(rank>1L) {
+    keep<-seq_len(rank-1L)
+    smaller<-.Call("dsvert_series_residual",computed[[1]],a[,keep,drop=FALSE],b[,keep,drop=FALSE],
+      as.integer(precision),PACKAGE="dsVert")+computed[[2]]+operations*2^(-precision)
+    if(smaller>budget)break
+    a<-a[,keep,drop=FALSE];b<-b[,keep,drop=FALSE];rank<-rank-1L;residual<-smaller
+  }
   result<-list(a=a,b=b,radius=radius,kind=kind,degree=degree,rank=rank,
     error=remainder()+residual,interpolation=remainder(),coefficient_error=residual,
     arithmetic_precision=precision)

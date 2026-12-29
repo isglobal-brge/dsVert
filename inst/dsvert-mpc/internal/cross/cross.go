@@ -351,8 +351,25 @@ func (e *Evaluator) BeginPacked(outputs, stride int) (*Batch, error) {
 	b, err := e.Begin(outputs)
 	if err == nil && stride > 1 {
 		b.packing = stride
+		for lane := range b.acc {
+			for check := range b.acc[lane] {
+				b.acc[lane][check] = make([]*rlwe.Ciphertext, b.group(outputs)+1)
+			}
+		}
 	}
 	return b, err
+}
+
+// Statistical products are accumulated directly in their final residue class.
+// This retains only ceil(outputs/stride) ciphertexts plus the full probe.
+func (b *Batch) group(out int) int {
+	if b.packing < 2 {
+		return out
+	}
+	if out == b.outputs {
+		return (b.outputs + b.packing - 1) / b.packing
+	}
+	return out / b.packing
 }
 
 func (o *Owner) EncryptPacked(id uint64, values []*big.Int, stride int) (Upload, error) {
@@ -386,68 +403,22 @@ func (b *Batch) Add(u Upload, weights [][]*big.Int) error {
 		return errors.New("unexpected cross-sum upload")
 	}
 	b.seen[u.ID] = true
-	if b.packing > 1 {
-		expanded := make([][]*big.Int, len(weights))
-		for i, w := range weights {
-			var err error
-			expanded[i], err = spread(w, b.packing, b.e.profile.Params[0].N())
-			if err != nil {
-				return err
-			}
+	stride := max(1, b.packing)
+	active := make([]bool, b.outputs)
+	for out, w := range weights {
+		if len(w) > b.e.profile.Params[0].N()/stride {
+			return errors.New("invalid multiplier length")
 		}
-		weights = expanded
+		for _, x := range w {
+			if x == nil {
+				return errors.New("missing multiplier integer")
+			}
+			active[out] = active[out] || x.Sign() != 0
+		}
 	}
 	for lane, l := range b.e.lanes {
 		n, t := l.par.N(), l.par.PlaintextModulus()
-		plain := make([]*rlwe.Plaintext, b.outputs+1)
-		for out := range plain {
-			if out < b.outputs {
-				if len(weights[out]) > n {
-					return errors.New("invalid multiplier length")
-				}
-				active := false
-				for _, x := range weights[out] {
-					if x == nil {
-						return errors.New("missing multiplier integer")
-					}
-					active = active || x.Sign() != 0
-				}
-				if !active {
-					continue
-				}
-			}
-			v := make([]uint64, n)
-			if out == b.outputs {
-				// Include padding coefficients: this is a full-polynomial probe.
-				for i := range v {
-					x, err := uniform(new(big.Int).SetUint64(t))
-					if err != nil {
-						return err
-					}
-					v[i] = x.Uint64()
-				}
-			} else {
-				if len(weights[out]) > n {
-					return errors.New("invalid multiplier length")
-				}
-				for i, x := range weights[out] {
-					if x == nil {
-						return errors.New("missing multiplier integer")
-					}
-					z := residue(x, t)
-					if i == 0 {
-						v[0] = z
-					} else if z != 0 {
-						v[n-i] = t - z
-					}
-				}
-			}
-			plain[out] = bgv.NewPlaintext(l.par, l.par.MaxLevel())
-			plain[out].IsBatched = false
-			if err := l.codec.Encode(v, plain[out]); err != nil {
-				return err
-			}
-		}
+		inputs := make([]*rlwe.Ciphertext, 2)
 		for check := 0; check < 2; check++ {
 			encoded := u.Main[lane]
 			if check == 1 {
@@ -464,23 +435,52 @@ func (b *Batch) Add(u Upload, weights [][]*big.Int) error {
 			if err != nil {
 				return err
 			}
-			g := multiparty.NewPublicKeyGenProtocol(l.par)
-			a := g.SampleCRP(prng)
+			a := multiparty.NewPublicKeyGenProtocol(l.par).SampleCRP(prng)
 			l.par.RingQ().IMForm(a.Value.Q, ct.Value[1])
-			for out, p := range plain {
-				if p == nil {
-					continue
+			inputs[check] = ct
+		}
+		// Encode one multiplier at a time and use it in both check lanes.
+		// Working plaintext memory no longer grows with the output count.
+		for out := 0; out <= b.outputs; out++ {
+			if out < b.outputs && !active[out] {
+				continue
+			}
+			v := make([]uint64, n)
+			if out == b.outputs {
+				// The probe covers every coefficient, including sparse padding.
+				for i := range v {
+					x, err := uniform(new(big.Int).SetUint64(t))
+					if err != nil {
+						return err
+					}
+					v[i] = x.Uint64()
 				}
-				prod, err := l.eval.MulNew(ct, p)
+			} else {
+				target := out % stride
+				for i, x := range weights[out] {
+					z := residue(x, t)
+					if i == 0 {
+						v[target] = z
+					} else if z != 0 {
+						v[n-i*stride+target] = t - z
+					}
+				}
+			}
+			plain := bgv.NewPlaintext(l.par, l.par.MaxLevel())
+			plain.IsBatched = false
+			if err := l.codec.Encode(v, plain); err != nil {
+				return err
+			}
+			group := b.group(out)
+			for check := 0; check < 2; check++ {
+				prod, err := l.eval.MulNew(inputs[check], plain)
 				if err != nil {
 					return err
 				}
-				if b.acc[lane][check][out] == nil {
-					b.acc[lane][check][out] = prod
-				} else {
-					if err = l.eval.Add(b.acc[lane][check][out], prod, b.acc[lane][check][out]); err != nil {
-						return err
-					}
+				if b.acc[lane][check][group] == nil {
+					b.acc[lane][check][group] = prod
+				} else if err = l.eval.Add(b.acc[lane][check][group], prod, b.acc[lane][check][group]); err != nil {
+					return err
 				}
 			}
 		}
@@ -584,36 +584,33 @@ func (b *Batch) Finish() (Request, Parts, ReleasePlan, error) {
 		plan.Radius = append(plan.Radius, radius)
 		plan.Scale = append(plan.Scale, b.acc[lane][0][0].Scale.Uint64())
 		for check := 0; check < 2; check++ {
-			inputs := map[int]*rlwe.Ciphertext{}
-			for out, ct := range b.acc[lane][check] {
+			// Keep one independent zero per original total and lane, even
+			// when its accumulator already shares a polynomial with others.
+			for out := 0; out <= b.outputs; out++ {
+				group := b.group(out)
+				ct := b.acc[lane][check][group]
 				zero := bgv.NewCiphertext(l.par, 1, l.par.MaxLevel())
 				*zero.MetaData = *ct.MetaData
 				if err = l.zero.EncryptZero(zero); err != nil {
 					return Request{}, Parts{}, ReleasePlan{}, err
 				}
+				if b.packing > 1 && out < b.outputs && out%b.packing != 0 {
+					for _, poly := range zero.Value {
+						l.par.RingQ().INTT(poly, poly)
+						l.par.RingQ().MultByMonomial(poly, out%b.packing, poly)
+						l.par.RingQ().NTT(poly, poly)
+					}
+				}
 				if err = l.eval.Add(ct, zero, ct); err != nil {
 					return Request{}, Parts{}, ReleasePlan{}, err
 				}
+			}
+			inputs := map[int]*rlwe.Ciphertext{}
+			for out, ct := range b.acc[lane][check] {
 				inputs[out] = ct
 			}
 			if plan.Direct {
-				grouped := make([]*rlwe.Ciphertext, plan.directCount())
-				for out := 0; out < len(plan.Targets); out++ {
-					group, target := plan.directTarget(out)
-					ct := inputs[out]
-					if target != 0 {
-						for _, poly := range ct.Value {
-							l.par.RingQ().INTT(poly, poly)
-							l.par.RingQ().MultByMonomial(poly, target, poly)
-							l.par.RingQ().NTT(poly, poly)
-						}
-					}
-					if grouped[group] == nil {
-						grouped[group] = ct
-					} else if err = l.eval.Add(grouped[group], ct, grouped[group]); err != nil {
-						return Request{}, Parts{}, ReleasePlan{}, err
-					}
-				}
+				grouped := b.acc[lane][check]
 				components := make([][]byte, len(grouped))
 				for i, ct := range grouped {
 					components[i] = pack(l.par, ct.Value[1])

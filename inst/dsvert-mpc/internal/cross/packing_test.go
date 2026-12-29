@@ -50,6 +50,13 @@ func TestStridedReplies(t *testing.T) {
 				require(t, err)
 				require(t, b.Add(u, w))
 			}
+			for _, lane := range b.acc {
+				for _, check := range lane {
+					if len(check) != (outputs+stride-1)/stride+1 {
+						t.Fatal("unpacked resident accumulators")
+					}
+				}
+			}
 			request, left, plan, err := b.Finish()
 			require(t, err)
 			if len(request.DirectMain[0]) != (outputs+stride-1)/stride+1 {

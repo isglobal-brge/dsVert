@@ -2,6 +2,7 @@
 
 - Pack column blocks into each input polynomial, including blocks crossing column boundaries. Check integer and norm bounds on each original column.
 - Select strided coefficient replies or Galois packing by measured serialized polynomial cost, including keys and both lanes. Keep the full-polynomial probe separate for strided replies and preserve independent zeros and flooding for every original total.
+- Accumulate strided totals directly into their packed positions and encode one multiplier at a time, reducing resident ciphertext and plaintext memory without changing the release or noise bound.
 - Require runtime API 4.1.0 for the committed packing layout. Participating services must upgrade together.
 
 # dsVert 2 step 2d (development; incomplete)

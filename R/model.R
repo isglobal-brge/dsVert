@@ -9,7 +9,7 @@
   e <- tryCatch(parse(text=text, keep.source=FALSE), error=function(e)NULL)
   allowed <- c("I", "+", "-", "*", "/", "^", "(", "log", "log1p", "exp",
     "expm1", "sqrt", "abs", "sin", "cos", "poly", "scale", "factor", "as.factor",
-    "as.numeric", "cbind", "offset", "basis", "one", "==", "ifelse", "lgamma", "!=", ">", "<", ">=", "<=", "&", "|", "!", "%in%", "c", "is.na", "is.finite")
+    "as.numeric", "cbind", "offset", "basis", "one", "groups", "==", "ifelse", "lgamma", "!=", ">", "<", ">=", "<=", "&", "|", "!", "%in%", "c", "is.na", "is.finite")
   valid <- function(x) {
     if(is.symbol(x)) return(as.character(x)%in%names(data))
     if(is.atomic(x)) return(length(x)==1L)
@@ -17,9 +17,19 @@
       all(vapply(as.list(x)[-1L],valid,logical(1)))
   }
   if(length(e)!=1L || !valid(e[[1]])) stop("Unsupported or unavailable model expression",call.=FALSE)
-  env<-list2env(as.list(data),parent=asNamespace("stats"))
-  env$basis<-function(x,i)as.matrix(x)[,i]
-  env$one<-function(x)rep(1,NROW(x))
+  helpers<-new.env(parent=asNamespace("stats"))
+  env<-list2env(as.list(data),parent=helpers)
+  helpers$basis<-function(x,i)as.matrix(x)[,i]
+  helpers$one<-function(x)rep(1,NROW(x))
+  helpers$groups<-function(x) {
+    if(anyNA(x))stop("Grouping columns must be complete",call.=FALSE)
+    f<-factor(x);sizes<-tabulate(as.integer(f),nlevels(f))
+    settings<-.dsvert_disclosure_settings()
+    if(any(sizes<max(settings$nfilter.subset,settings$nfilter.tab)))
+      stop("A random-effect group is below the disclosure threshold",call.=FALSE)
+    out<-matrix(0,length(f),nlevels(f));out[cbind(seq_along(f),as.integer(f))]<-1
+    colnames(out)<-as.character(seq_len(nlevels(f)));out
+  }
   out<-tryCatch(eval(e[[1]],env),error=function(e)stop("Cannot evaluate a local model expression",call.=FALSE))
   if(is.numeric(out)&&length(out)==1L)out<-rep(out,nrow(data))
   if(is.character(out)||(is.logical(out)&&!logical))out<-factor(out)

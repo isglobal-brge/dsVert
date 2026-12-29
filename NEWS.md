@@ -4,9 +4,12 @@
 - Reduce local relay framing calls, fan out common phases and replace rational allocation in the exact binary64 quantizer. These changes do not yet meet the cold-fit speed targets or provide encrypted-column reuse.
 - Restore `ds.vert.mi` with the original local draw procedures, protected analysis fits and Rubin pooling. Its assign-only server operation respects the privacy level and removes temporary tables after each round. It does not implement pooled-data MICE.
 
+- Add `ds.vert.lmer` for complete-cohort ML/REML with one grouping term and numeric random slopes; compare two and three owners with a tightly optimized lme4 reference. Other lmer options remain unfinished.
+
 | Previous function | Current function |
 | --- | --- |
 | `ds.vertMI` | `ds.vert.mi`; model controls use `control` |
+| `ds.vertLMM`, `ds.vertLMM.k3`, `ds.vert.lmm` | `ds.vert.lmer`; random effects use the formula |
 
 # dsVert 2 step 2c (development; outside review pending)
 

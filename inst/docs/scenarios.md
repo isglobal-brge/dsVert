@@ -24,7 +24,7 @@
 | Partial overlap and duplicate IDs | Retain step-1 alignment behavior | `step1-alignment.R`, `step1-inputs.R` |
 | Other R options | na.fail/pass/custom actions, pairwise correlation, nonseparable cross-owner subsets, grouped binomial outcomes and cross-owner iterative interactions remain unfinished | Explicit producer refusals; not represented as supported |
 | Three or more owners with filters or joint products | Step 17 requires complete aligned inputs; private admission and joint products await separate-key chain integration | Explicit producer refusal; no joint-cohort parity claim |
-| Wider scope | Multi-owner iterative models, Cox ties/strata/start-stop and mixed/grouped models remain unfinished | No parity claim |
+| Wider scope | Multi-owner iterative models, Cox ties/strata/start-stop and general grouped designs remain unfinished | No parity claim |
 
 Benchmark files identify installed-source snapshots, CPU affinity, peak process-tree
 RSS and all measured traffic. Functional tests do not approve the candidate
@@ -49,3 +49,9 @@ under `scratch/step2c/measure-physical-*`, with frozen fixtures,
 installed-code hashes, commands and resource records. The original largest
 logistic run exceeded its 2 GiB watchdog at 2,149,797,888 bytes after
 12,913.9 seconds and produced no fit; its resource validation remains open.
+
+| Step-2d addition | Behavior and evidence |
+| --- | --- |
+| Local multiple imputation | Original local numeric/categorical draw procedures; protected analysis fits and Rubin pooling; temporary tables removed after every round. Numeric plain-R parity on two and three owners: `step2d-mi.R`. Non-permissive data creation is refused. This does not claim pooled-data MICE. |
+| Gaussian mixed models | Complete-cohort grouped moments for one grouping term and numeric random slopes; random columns must remain local with more than two owners. ML/REML random-intercept and numeric random-slope parity on two and three owners: `step2d-lmer.R`. Nested/crossed terms, random factor contrasts and other lmer options remain unfinished. |
+| Larger local transfer frames | Strict DSLite requests remain below its one-million-character lexer boundary; final opaque fragments are consumed by their named phase. Native checks are unchanged. `step2d-gram.R`, `step2d-mi.R`, and the repeated joint Gaussian fixture. |

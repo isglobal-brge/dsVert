@@ -9,6 +9,7 @@ import (
 	"math"
 	"math/big"
 	"math/bits"
+	"sync"
 
 	"github.com/tuneinsight/lattigo/v6/ring"
 	"github.com/tuneinsight/lattigo/v6/schemes/bgv"
@@ -20,18 +21,32 @@ type Profile struct {
 	Params []bgv.Parameters
 }
 
-func NewProfile(bound *big.Int, uploads, outputs int) (Profile, error) {
+var capacityReference struct {
+	sync.Once
+	par bgv.Parameters
+	err error
+}
+
+// ProfileCapacity selects only public scalar parameters. Layout planning uses
+// this same function as construction, without allocating a ring per candidate.
+func ProfileCapacity(bound *big.Int, uploads, outputs int) (uint64, int, error) {
 	if bound == nil || bound.Sign() < 0 {
-		return Profile{}, errors.New("invalid integer bound")
+		return 0, 0, errors.New("invalid integer bound")
 	}
 	if uploads < 1 || outputs < 1 {
-		return Profile{}, errors.New("empty cross-sum profile")
+		return 0, 0, errors.New("empty cross-sum profile")
 	}
-	base, err := profileAtWidth(new(big.Int), 31)
-	if err != nil {
-		return Profile{}, err
+	capacityReference.Do(func() {
+		var base Profile
+		base, capacityReference.err = profileAtWidth(new(big.Int), 31)
+		if capacityReference.err == nil {
+			capacityReference.par = base.Params[0]
+		}
+	})
+	if capacityReference.err != nil {
+		return 0, 0, capacityReference.err
 	}
-	par := base.Params[0]
+	par := capacityReference.par
 	// Widen only the plaintext CRT lanes. Q, N, all sampling distributions and
 	// the flooding inequality remain unchanged. The ceiling also keeps public
 	// lane residues exactly representable by the R integer interface.
@@ -41,7 +56,7 @@ func NewProfile(bound *big.Int, uploads, outputs int) (Profile, error) {
 		g := ring.NewNTTFriendlyPrimesGenerator(width, 16384)
 		largest, err := g.NextDownstreamPrime()
 		if err != nil {
-			return Profile{}, err
+			return 0, 0, err
 		}
 		// Reject widths using scalar arithmetic before allocating their RNS
 		// rings. The actual constructed parameters are checked again below.
@@ -49,22 +64,40 @@ func NewProfile(bound *big.Int, uploads, outputs int) (Profile, error) {
 			par.RingQ().ModulusAtLevel[par.MaxLevel()], uploads, outputs); err != nil {
 			continue
 		}
-		p, err := profileAtWidth(bound, width)
-		if err != nil {
+		modulus := new(big.Int).SetUint64(largest)
+		need := new(big.Int).Lsh(bound, 1)
+		lanes := 1
+		for modulus.Cmp(need) <= 0 {
+			next, err := g.NextDownstreamPrime()
+			if err != nil {
+				return 0, 0, err
+			}
+			modulus.Mul(modulus, new(big.Int).SetUint64(next))
+			lanes++
+		}
+		return width, lanes, nil
+	}
+	return 0, 0, errors.New("cross-sum tile exceeds ciphertext correctness budget")
+}
+
+func NewProfile(bound *big.Int, uploads, outputs int) (Profile, error) {
+	width, lanes, err := ProfileCapacity(bound, uploads, outputs)
+	if err != nil {
+		return Profile{}, err
+	}
+	p, err := profileAtWidth(bound, width)
+	if err != nil {
+		return Profile{}, err
+	}
+	if len(p.Params) != lanes {
+		return Profile{}, errors.New("profile capacity does not match construction")
+	}
+	for _, par := range p.Params {
+		if _, err := NoiseRadius(par, uploads, outputs); err != nil {
 			return Profile{}, err
 		}
-		fits := true
-		for _, par := range p.Params {
-			if _, err := NoiseRadius(par, uploads, outputs); err != nil {
-				fits = false
-				break
-			}
-		}
-		if fits {
-			return p, nil
-		}
 	}
-	return Profile{}, errors.New("cross-sum tile exceeds ciphertext correctness budget")
+	return p, nil
 }
 
 func profileAtWidth(bound *big.Int, width uint64) (Profile, error) {

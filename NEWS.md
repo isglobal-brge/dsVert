@@ -8,7 +8,7 @@
 - Encode polynomial coefficients with word operations while preserving the previous wire bytes and canonical decoding checks. The measured codec microbenchmark is about 18 times faster; whole-fit timing is reported separately.
 - The default keyed chain and session-wide encrypted-column reuse remain absent. The functional profile still requires outside review.
 
-- Bind the selected N/Q/plaintext lanes into the native plan hash; runtime API 4.2.0 requires participating services to upgrade together.
+- Bind the selected N/Q/plaintext lanes into the native plan hash. Runtime API 4.3.0 also selects the packing layout from the actual lane capacity and complete polynomial traffic under the existing memory target; participating services must upgrade together.
 
 
 # dsVert 2 step 2e (development; incomplete, outside review pending)

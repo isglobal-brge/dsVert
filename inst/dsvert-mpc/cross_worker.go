@@ -135,8 +135,17 @@ func handleCross() {
 		Weights                                        map[string][]byte
 		Valid                                          bool
 		Residues                                       [][]uint64
+		Rows, Inputs, Outputs, Fraction, Terms         int
 	}
 	mpcReadInput(&in)
+	if in.Action == "layout" {
+		layout, err := chooseCrossPacking(in.Rows, in.Inputs, in.Outputs, in.Fraction, in.Terms)
+		if err != nil {
+			mpcFatalError(err.Error())
+		}
+		mpcWriteOutput(layout)
+		return
+	}
 	j := crossJobs[in.Job]
 	if in.Action == "begin" {
 		if j != nil {

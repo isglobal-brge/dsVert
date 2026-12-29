@@ -46,7 +46,7 @@
   if(action=="begin") {
     native$Spec<-.model_admission_spec(state,direction);state$spec<-native$Spec;state$count<-0L
     name<-attr(frame,"name",exact=TRUE)
-    native$Block<-if(is.character(name)&&startsWith(name,"DSLiteEnv_"))1048576L else 131072L
+    native$Block<-if(is.character(name)&&startsWith(name,"DSLiteEnv_"))8388608L else 131072L
   }
   if(action%in%c("begin","admit")) {
     settings<-.dsvert_disclosure_settings()

@@ -206,7 +206,18 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
     storage$.models[[model]]<-NULL
     return(list(closed=TRUE))
   }
-  request<-if(action%in%c("put","get"))list() else .vert_decode(value)
+  # A final transport fragment accompanies its consuming phase directly. The
+  # worker appends it to prior numbered fragments before authenticating the
+  # complete packet; no payload is interpreted as an R expression.
+  final<-endsWith(action,"-last")
+  if(final) {
+    action<-sub("-last$","",action)
+    if(!action%in%c("confirm","accept-keys","add","share","ack","reveal-counts",
+      "unmask-counts","receive-counts","ack-counts","confirm-admission"))
+      stop("Invalid final-fragment operation",call.=FALSE)
+  }
+  request<-if(final)list(direction=state$direction,admission=isTRUE(state$admission_phase),message=value) else
+    if(action%in%c("put","get"))list() else .vert_decode(value)
   if(action=="admission-plan"||isTRUE(request$admission)||(action%in%c("put","get")&&isTRUE(state$admission_phase)))
     return(.model_admission(state,action,request,number,value,parent.frame()))
   direction<-if(action%in%c("put","get"))state$direction else as.integer(request$direction)
@@ -230,7 +241,7 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
     # DSLite passes calls in-process. Remote connectors retain the conservative
     # 128 KiB framing already used for alignment.
     name<-attr(parent.frame(),"name",exact=TRUE)
-    native$Block<-if(is.character(name)&&startsWith(name,"DSLiteEnv_"))1048576L else 131072L
+    native$Block<-if(is.character(name)&&startsWith(name,"DSLiteEnv_"))8388608L else 131072L
     settings<-.dsvert_disclosure_settings()
     level_counts<-c(unlist(lapply(state$private_counts,function(z)z[-1])),state$category_counts,state$derived_counts)
     if(any(level_counts>0&level_counts<settings$nfilter.tab))stop("Model refused: nfilter.tab",call.=FALSE)

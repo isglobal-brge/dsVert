@@ -143,7 +143,7 @@ func handleCross() {
 			mpcFatalError(err.Error())
 		}
 		block := crossBlock
-		if in.Block == 8*crossBlock {
+		if in.Block == 8*crossBlock || in.Block == 64*crossBlock {
 			block = in.Block
 		}
 		j = &crossJob{session: s, block: block}
@@ -157,8 +157,8 @@ func handleCross() {
 	message := ""
 	if in.Action != "put" && in.Action != "get" {
 		message = in.Message
-		if message == "" && len(j.input) > 0 {
-			message = strings.Join(j.input, "")
+		if len(j.input) > 0 {
+			message = strings.Join(j.input, "") + message
 		}
 		j.input = nil
 		j.output = ""

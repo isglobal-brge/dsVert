@@ -1,6 +1,6 @@
-# dsVert 2, step 1: identity and alignment boundary
+# dsVert 2: identity, alignment and model boundary
 
-This branch implements keys, local recognition lists, people matching and sealed row-order reuse. It is an intermediate release: federated model fitting waits for the new computation core. The previous computation transport is not registered and its native commands are unavailable. Existing arithmetic sources remain for migration; they are not a supported computation route.
+This development branch implements keys, local recognition lists, people matching, sealed row-order reuse and candidate protected model producers. Family coverage and refusals are tracked in `inst/docs/scenarios.md`; step 2d remains incomplete. The previous computation transport is not registered and its native commands are unavailable. Existing arithmetic sources remain for migration; they are not a supported computation route.
 
 ## Service identities and configuration
 
@@ -22,7 +22,7 @@ Each hospital must independently confirm the keys it registers. Software cannot 
 - Unique eligible identifiers, current-source validation and nfilter.subset prevent ambiguous row alignment and undersized common-cohort materialization.
 - Saved row orders use authenticated encryption derived from the service private key, binding owner, all participants, source names, identifier snapshot and alignment identifier. Every server confirms the same alignment and count before reuse/materialization.
 
-The alignment plan opens only the common count. It is not a model plan: model variables and aggregate-release rules belong to the forthcoming core. The old model transports cannot bypass this distinction.
+The alignment plan opens only the common count. Each implemented model has its own federation-bound variable and total plan, native role checks and disclosure checks before release. Three-or-more-owner private joint admission and row products remain unavailable; complete-cohort models use draft-3 step 17. Candidate cross-sum parameters, the complete transcript and whole-fit numerical bounds still need outside review. The old model transports cannot bypass this boundary.
 
 ## What matching reveals and retains
 

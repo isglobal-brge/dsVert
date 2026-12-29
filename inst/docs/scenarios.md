@@ -2,13 +2,13 @@
 
 | Scenario | Current behavior | Evidence |
 | --- | --- | --- |
-| Complete, aligned Gaussian models | Protected pairwise Gram totals, exact verified CRT, adaptive quantization; arbitrary complete-cohort owner rosters | Client `step2c-stage.R`, `step2c-benchmark.R`, three-owner `step2d-gram.R` |
-| Factors, local transforms, cross-owner Gaussian interactions | Expanded local bases; products separate across owners | Weighted factor/interaction fixture in `step2c-stage.R`; private-cohort `step2c-joint.R` |
-| Weights and offsets | Positive-weight joint cohort; resident likelihood constants use that same cohort | `step2c-stage.R`, `step2c-joint.R`, `step2c-joint-poisson.R`, `step2c-joint-logistic.R` |
+| Complete, aligned Gaussian models | Protected pairwise Gram totals, exact verified CRT, adaptive quantization; arbitrary complete-cohort owner rosters | Client `step2c-stage.R`, `step2c-benchmark.R`, two-/three-owner grid and five-/ten-owner `step2d-gram.R` |
+| Factors, local transforms, cross-owner Gaussian interactions | Expanded local bases; cross-owner interactions currently require two owners | Weighted factor/interaction fixture in `step2c-stage.R`; private-cohort `step2c-joint.R` |
+| Weights and offsets | Two-owner positive-weight joint cohort; resident likelihood constants use that same cohort | `step2c-stage.R`, `step2c-joint.R`, `step2c-joint-poisson.R`, `step2c-joint-logistic.R` |
 | Gaussian AIC with filtered weights | Standard AIC unavailable; `cohort.aic` labels the admitted positive-weight result. Base R's pre-weight frame needs another protected operation | `step2c-joint.R`; design-note specification question |
 | Correlation, PCA, ridge and Gaussian lasso | Reuse immutable moments; complete-case cor/PCA support local subsets; no training scores | `step2c-stage.R`, `step2c-joint.R`, `test-core-gram.R` |
 | Saved fit reused after source change | Source revisions invalidate fresh-fit caches; saved released moments remain immutable snapshots | `step2c-cache.R` |
-| Missing values, subsets, zero weights | Joint admission supports na.omit/na.exclude and conjunctions of local predicates; excluded rows contribute zero | `step2c-joint.R` and `step2c-joint-poisson.R`, `step2c-joint-logistic.R` |
+| Missing values, subsets, zero weights | Two-owner joint admission supports na.omit/na.exclude and conjunctions of local predicates; excluded rows contribute zero | `step2c-joint.R` and `step2c-joint-poisson.R`, `step2c-joint-logistic.R` |
 | Numeric or derived columns becoming binary after a private filter | Reuse authorized counts where possible; prove nonbinary from local frequencies where possible; ambiguous cases remain closed pending the specified operation | Server `test-model-admission.R`; design-note specification question |
 | Empty and rare factor levels | Drop absent levels; refuse present levels below either owner's tab threshold before statistical shares | `step2c-joint-factors.R`; native joint admission functional test |
 | Contrasts | Pin local default settings; preserve supplied factor contrasts and unnamed matrix columns unless absent levels are dropped | Server `test-model-admission.R`; protected joint and staged `step2c-contrasts.R`; full public contrasts argument remains unfinished |
@@ -19,7 +19,7 @@
 | Process-tree memory budget | Largest Poisson fixture passes a decimal 2 GB watchdog after unused plaintext benchmark objects are released; a general memory guarantee remains unfinished | `step2c-iterative-benchmark.R`; resource records described below |
 | Binary relay and local numeric representation | Versioned fields preserve the authenticated envelope and exact local binary64 values; all servers require runtime API 4.0.0 | Native packet/cross-structure round trips, `test-model-binary.R`, installed `step2c-admission.R` |
 | Interrupted verification | Persistent pending record; administrator reviews and clears locally | `TestCrossCompletionNeedsBothAcknowledgements` |
-| Concurrent analysts | Two independent analyst processes share the same two service roots and complete on one CPU; 704 MB combined peak RSS | Client `step2c-concurrent.R`; scratch `concurrent/resources.json`; native completion test |
+| Concurrent analysts | Two independent analyst processes share the same two service roots and complete on one CPU; step-2d rerun: 657 MB combined peak RSS | Client `step2c-concurrent.R`; scratch `step2d/concurrent/resources.json`; native completion test |
 | Replaced or lost worker | Restart the fit; no cryptographic session secrets are saved | Step-1 worker lifecycle tests |
 | Partial overlap and duplicate IDs | Retain step-1 alignment behavior | `step1-alignment.R`, `step1-inputs.R` |
 | Other R options | na.fail/pass/custom actions, pairwise correlation, nonseparable cross-owner subsets, grouped binomial outcomes and cross-owner iterative interactions remain unfinished | Explicit producer refusals; not represented as supported |

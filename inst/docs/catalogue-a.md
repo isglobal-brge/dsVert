@@ -2,8 +2,8 @@
 
 ## Plan (30 December 2026)
 
-Build in order: negative binomial, proportional-odds ordinal, discrete-time
-survival, IPW, binomial and Poisson lasso. Each family uses the admitted resident
+Build in the requirements order: negative binomial, proportional-odds ordinal,
+IPW, binomial and Poisson lasso, then discrete-time survival. Each family uses the admitted resident
 model, existing separable links and protected sums or row chain, and releases
 only model aggregates. Reuse the full design Gram matrix to initialize BFGS;
 check the final score and information before returning inference. Preserve
@@ -41,3 +41,26 @@ observed information, as in MASS. MASS::theta.ml has its own default epsilon
 from the preceding Newton iterate. The reference comparison therefore reruns
 plain R's theta.ml with eps=1e-12 at glm.nb's fitted means. The default SE can
 otherwise differ by more than 1e-8 even with tight glm.control.
+
+## Negative-binomial numerical refinement
+
+The dispersion-information error exposed two floors in the first protected
+fixtures. Refinement must recompute XY and the Gram at the new accumulation
+precision, as well as the score. The previous observed information then supplies
+the next BFGS metric. A failed certificate never returns a fit.
+
+Catalogue factors use 128-bit MPFR Clenshaw evaluation before conversion to
+binary64. Its recurrence bound uses gamma = 5u/(1-5u), u=2^-127, with the
+conversion and local multiplications charged separately. Predictor error is
+propagated through the link itself: derivative bounds 1/4 for sigmoid and
+information, and 1 for softplus. This avoids multiplying predictor uncertainty
+by a particular factorization's conditioning. Existing logistic evaluation and
+cryptographic parameters are unchanged.
+
+For NB score columns, Cauchy-Schwarz bounds the approximation error by
+`sqrt(sum(w*x^2)) * (sqrt(sum(w*y^2)) + theta*sqrt(sum(w)))`, rather than the
+maximum row norm times the response mass. Expected information gives beta
+covariance; a scalar error bound covers conditional theta information. Matrix
+inverse residuals are included. The initial 52-bit accumulation and 1e-14 link
+tolerance are proposals; only final coefficient and SE bounds authorize a fit.
+The stated exclusion of other local floating-point arithmetic still applies.

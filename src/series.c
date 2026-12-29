@@ -4,6 +4,7 @@
 #include <R_ext/Utils.h>
 #include <mpfr.h>
 #include <stdint.h>
+#include <math.h>
 
 static mpfr_t *values(size_t n, mpfr_prec_t p) {
   mpfr_t *v = R_Calloc(n, mpfr_t);
@@ -181,11 +182,36 @@ SEXP dsvert_series_bound(SEXP radii,SEXP degrees,SEXP kind_) {
   mpfr_clears(pi,upper_pi,r,lr,tmp,magnitude,tail,total,denom,(mpfr_ptr)0);
   SEXP result=PROTECT(allocVector(REALSXP,2));REAL(result)[0]=bound;REAL(result)[1]=m;UNPROTECT(1);return result;
 }
+/* Local catalogue factors: evaluate Clenshaw at 128 bits, then round once to
+   binary64. The caller budgets that final rounding separately. */
+SEXP dsvert_series_values(SEXP input,SEXP coefficients) {
+  if(TYPEOF(input)!=REALSXP||TYPEOF(coefficients)!=REALSXP||XLENGTH(coefficients)<1)
+    error("Invalid local series arguments");
+  R_xlen_t n=XLENGTH(input),degree=XLENGTH(coefficients)-1;
+  for(R_xlen_t k=0;k<=degree;k++)if(!R_FINITE(REAL(coefficients)[k]))error("Invalid local series coefficients");
+  for(R_xlen_t i=0;i<n;i++)if(!R_FINITE(REAL(input)[i])||fabs(REAL(input)[i])>1)error("Local series input is outside its interval");
+  SEXP result=PROTECT(allocVector(REALSXP,n));
+  mpfr_t x,a,b,c,value;
+  mpfr_inits2(128,x,a,b,c,value,(mpfr_ptr)0);
+  for(R_xlen_t i=0;i<n;i++) {
+    mpfr_set_d(x,REAL(input)[i],MPFR_RNDN);mpfr_set_zero(a,0);mpfr_set_zero(b,0);
+    for(R_xlen_t k=degree;k>0;k--) {
+      mpfr_mul(c,x,a,MPFR_RNDN);mpfr_mul_2ui(c,c,1,MPFR_RNDN);
+      mpfr_sub(c,c,b,MPFR_RNDN);mpfr_add_d(c,c,REAL(coefficients)[k],MPFR_RNDN);
+      mpfr_set(b,a,MPFR_RNDN);mpfr_set(a,c,MPFR_RNDN);
+    }
+    mpfr_mul(value,x,a,MPFR_RNDN);mpfr_sub(value,value,b,MPFR_RNDN);
+    mpfr_add_d(value,value,REAL(coefficients)[0],MPFR_RNDN);
+    REAL(result)[i]=mpfr_get_d(value,MPFR_RNDN);
+  }
+  mpfr_clears(x,a,b,c,value,(mpfr_ptr)0);UNPROTECT(1);return result;
+}
 static const R_CallMethodDef methods[] = {
   {"dsvert_chebyshev",(DL_FUNC)&dsvert_chebyshev,4},
   {"dsvert_series_bound",(DL_FUNC)&dsvert_series_bound,3},
   {"dsvert_series_residual",(DL_FUNC)&dsvert_series_residual,4},
   {"dsvert_series_remainder",(DL_FUNC)&dsvert_series_remainder,4},
+  {"dsvert_series_values",(DL_FUNC)&dsvert_series_values,2},
   {NULL,NULL,0}
 };
 void R_init_dsVert(DllInfo *dll) {R_registerRoutines(dll,NULL,methods,NULL,NULL);R_useDynamicSymbols(dll,FALSE);}

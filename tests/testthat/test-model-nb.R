@@ -64,3 +64,11 @@ test_that("NB admission checks design categories without treating moments as col
   expect_true(state$generic)
   expect_gt(length(state$values),2L)
 })
+
+test_that("catalogue factor evaluation retains small terms at cancellation", {
+  evaluate<-function(x,c).Call("dsvert_series_values",as.double(x),as.double(c),PACKAGE="dsVert")
+  expect_equal(evaluate(1,c(1e16,1,-1e16)),1)
+  expect_equal(evaluate(c(-1,0,1),c(0,0,1)),c(1,-1,1))
+  expect_equal(evaluate(numeric(),1),numeric())
+  expect_error(evaluate(1.1,1),"outside its interval")
+})

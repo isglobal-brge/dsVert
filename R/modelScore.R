@@ -62,7 +62,7 @@
 .model_score_bands <- function(parent,request) {
   if(!parent$family%in%c("binomial","negative.binomial"))stop("Approximation bands require a binomial model",call.=FALSE)
   v<-.model_link_predictor(parent,request)
-  list(radius=v$radius,design_radius=parent$design_radius)
+  list(radius=v$radius,design_radius=parent$design_radius,predictor_error=v$error)
 }
 
 .model_score_series <- function(parent,request) {

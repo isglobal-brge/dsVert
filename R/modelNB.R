@@ -9,6 +9,16 @@
       bound<-max(abs(v$eta))+v$error
       v$radius<-if(bound==0)0 else 2^ceiling(log2(bound));if(v$radius<bound)v$radius<-2*v$radius
     }
+    if(is.null(parent$nb_design_radius)) {
+      owned<-which(vapply(v$cols,function(col)col$site==v$site,logical(1)))
+      top<-if(length(owned))max(vapply(v$x[owned],function(x)max(abs(x)),numeric(1))) else 0
+      norm2<-rep(0,parent$n)
+      if(top>0)for(i in owned)norm2<-norm2+(v$x[[i]]/top)^2
+      maximum<-top*sqrt(max(norm2)/(1-(2*length(owned)+2)*.Machine$double.eps))
+      band<-if(maximum==0)0 else 2^ceiling(log2(maximum));if(band<maximum)band<-2*band
+      parent$nb_design_radius<-band
+    }
+    parent$design_radius<-parent$nb_design_radius
   }
   v
 }
@@ -79,9 +89,14 @@
     z<-.model_logistic_series(radius,fun,as.numeric(request$tolerance),factors,parent$series_cache)
     approximation[fun]<-z$error;coefficients<-if(own==1L)z$a else z$b
     input<-if(radius[own]==0)rep(0,parent$n) else v$eta/radius[own]
-    input_error<-if(radius[own]==0)0 else v$error/radius[own]
-    functions[[fun]]<-lapply(seq_len(z$rank),function(k).model_series_value(input,coefficients[,k])*v$weight)
-    errors[[fun]]<-vapply(seq_len(z$rank),function(k).model_series_error(coefficients[,k],input_error),numeric(1))
+    functions[[fun]]<-lapply(seq_len(z$rank),function(k)
+      .Call("dsvert_series_values",as.double(input),as.double(coefficients[,k]),PACKAGE="dsVert")*v$weight)
+    errors[[fun]]<-vapply(seq_len(z$rank),function(k) {
+      c<-coefficients[,k];degree<-length(c)-1L;j<-0:degree;gamma<-5*2^-127/(1-5*2^-127)
+      # MPFR Clenshaw rounding, conversion to double, and local multiplication.
+      gamma*sum((2*j^2+2*j+1)*abs(c))/(1-gamma*(degree+1)^2)+
+        4*.Machine$double.eps*sum(abs(c))+(degree+4)*2^-1074
+    },numeric(1))
     amplitudes[[fun]]<-colSums(abs(coefficients))*(1+4*nrow(coefficients)*.Machine$double.eps)
   }
   list(functions=functions,errors=errors,amplitudes=amplitudes,approximation=approximation)

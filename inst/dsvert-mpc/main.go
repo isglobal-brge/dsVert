@@ -27,13 +27,11 @@ func output(v interface{}) {
 }
 
 func main() {
-	// Go's initial budget observes the container limit. Keep at most half;
-	// one-core containers and explicitly one-core runs remain at one.
-	budget := runtime.GOMAXPROCS(0) / 2
-	if budget < 1 {
-		budget = 1
-	}
-	runtime.GOMAXPROCS(budget)
+	// An explicit GOMAXPROCS can exceed the container/affinity allowance.
+	// Read Go's default separately and respect a smaller requested budget.
+	requested := runtime.GOMAXPROCS(0)
+	runtime.SetDefaultGOMAXPROCS()
+	runtime.GOMAXPROCS(nativeBudget(runtime.GOMAXPROCS(0), requested))
 	_ = syscall.Setpriority(syscall.PRIO_PROCESS, 0, 10)
 	defer func() {
 		if failure := recover(); failure != nil {
@@ -61,6 +59,10 @@ func main() {
 		return
 	}
 	dispatchCommand(os.Args[1])
+}
+
+func nativeBudget(available, requested int) int {
+	return max(1, min(2, min(available/2, requested)))
 }
 
 func dispatchCommand(cmd string) {

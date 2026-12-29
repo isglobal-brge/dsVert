@@ -26,8 +26,13 @@ func TestSeparateKeyForwardArithmetic(t *testing.T) {
 				defer owners[i].Close()
 				k, err := owners[i].Keys(false)
 				require(t, err)
-				keys[name], err = NewEvaluator(p, context, name, k)
+				keys[name], err = NewChainEvaluator(p, context, name, k)
 				require(t, err)
+				for _, lane := range keys[name].lanes {
+					if lane.eval != nil || lane.codec != nil || lane.packing != nil {
+						t.Fatal("chain key retains coefficient-product workspaces")
+					}
+				}
 			}
 			values := make([][]*big.Int, count)
 			for j := range values {
@@ -154,7 +159,7 @@ func TestChainLinearCombination(t *testing.T) {
 		t.Cleanup(o.Close)
 		k, err := o.Keys(false)
 		require(t, err)
-		keys[name], err = NewEvaluator(p, context, name, k)
+		keys[name], err = NewChainEvaluator(p, context, name, k)
 		require(t, err)
 	}
 	rows := []*KeyedRow{}

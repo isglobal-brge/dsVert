@@ -197,6 +197,20 @@ func (e *Evaluator) ForJob(p Profile, context [32]byte) (*Evaluator, error) {
 }
 
 func NewEvaluator(p Profile, context [32]byte, name string, keys Keys) (*Evaluator, error) {
+	return newEvaluator(p, context, name, keys, false)
+}
+
+// NewChainEvaluator retains the public-key encryptor needed for independent
+// zero encryptions. Chain multiplication creates its own degree-one workspace;
+// retaining a coefficient evaluator and encoder for every peer wastes buffers.
+func NewChainEvaluator(p Profile, context [32]byte, name string, keys Keys) (*Evaluator, error) {
+	if p.Chain == nil {
+		return nil, errors.New("missing chain profile")
+	}
+	return newEvaluator(p, context, name, keys, true)
+}
+
+func newEvaluator(p Profile, context [32]byte, name string, keys Keys, chain bool) (*Evaluator, error) {
 	if len(keys) != len(p.Params) {
 		return nil, errors.New("incorrect key lane count")
 	}
@@ -219,8 +233,14 @@ func NewEvaluator(p Profile, context [32]byte, name string, keys Keys) (*Evaluat
 		}
 		pk := rlwe.NewPublicKey(par)
 		gen.GenPublicKey(s, a, pk)
-		l := evalLane{par: par, codec: bgv.NewEncoder(par), eval: bgv.NewEvaluator(par, nil), zero: rlwe.NewEncryptor(par, pk)}
+		l := evalLane{par: par, zero: rlwe.NewEncryptor(par, pk)}
+		if !chain {
+			l.codec, l.eval = bgv.NewEncoder(par), bgv.NewEvaluator(par, nil)
+		}
 		if len(keys[lane].Packing) > 0 {
+			if chain {
+				return nil, errors.New("packing keys are outside the linear chain plan")
+			}
 			elements := rlwe.GaloisElementsForPack(par, par.LogN())
 			if len(keys[lane].Packing) != len(elements) {
 				return nil, errors.New("incorrect packing key count")
@@ -375,7 +395,7 @@ type Batch struct {
 }
 
 func (e *Evaluator) Begin(outputs int) (*Batch, error) {
-	if outputs < 1 || outputs >= e.profile.Params[0].N() {
+	if len(e.lanes) == 0 || e.lanes[0].eval == nil || outputs < 1 || outputs >= e.profile.Params[0].N() {
 		return nil, errors.New("invalid output tile")
 	}
 	b := &Batch{e: e, outputs: outputs, seen: map[uint64]bool{}}

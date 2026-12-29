@@ -109,7 +109,7 @@ func (f *federation) acquireChainKeys(profile xsum.Profile) (*chainEpoch, error)
 }
 
 func (s *chainSession) evaluatorFromEpoch(peer string, keys xsum.Keys) error {
-	e, err := xsum.NewEvaluator(s.profile, s.epoch.context, peer, keys)
+	e, err := xsum.NewChainEvaluator(s.profile, s.epoch.context, peer, keys)
 	if err != nil {
 		return err
 	}

@@ -58,6 +58,13 @@ hardness assessment or cryptanalytic testing was performed. The profile is not
 approved for real data. Key messages are streamed one plaintext lane at a time. Installed-package
 fixtures and benchmark cases record actual traffic and process-tree memory.
 
+Step 2k review queue: the independent logistic reviews dispute the unit
+conventions in the coefficient noise bound and the chain flooding budget.
+Those claims have not been adjudicated here. External cryptographic review
+must resolve them before any related parameter change. Smaller reply moduli,
+combined batch checks and a single wide plaintext lane also remain external
+review items; step 2k retains the current arithmetic and verification rules.
+
 ## Joint admission and numerical scope
 
 Draft 3 steps 12–16 now run through the native worker and DataSHIELD endpoint.

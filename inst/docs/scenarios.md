@@ -16,6 +16,7 @@
 | Poisson | Resident score-only BFGS; final information; weights, offsets and private cohorts | `step2c-poisson.R`; joint fixture; six-size benchmark |
 | Logistic and non-convergence | Binary responses and integer weights; analytic link and coefficient-residual bounds; non-convergence refuses | `step2c-logistic.R`, `step2c-logistic-offset.R`, joint fixture |
 | Large resident score products | Generate row-block products from resident basis/link factors instead of storing every information vector | Server `test-model-score.R`; installed federation tests and RSS harness |
+| Process-tree memory budget | Largest Poisson fixture passes a 2 GiB watchdog; a strict decimal 2 GB budget remains unmet, including after lower Go/R heap-growth settings | `step2c-iterative-benchmark.R`; resource records described below |
 | Binary relay and local numeric representation | Versioned fields preserve the authenticated envelope and exact local binary64 values; all servers require runtime API 4.0.0 | Native packet/cross-structure round trips, `test-model-binary.R`, installed `step2c-admission.R` |
 | Interrupted verification | Persistent pending record; administrator reviews and clears locally | `TestCrossCompletionNeedsBothAcknowledgements` |
 | Concurrent analysts | Two independent analyst processes share the same two service roots and complete on one CPU; 704 MB combined peak RSS | Client `step2c-concurrent.R`; scratch `concurrent/resources.json`; native completion test |
@@ -29,3 +30,12 @@ RSS and all measured traffic. Functional tests do not approve the candidate
 cryptographic profile. Quantization, analytic-link and optimizer certificates
 are not yet a whole-fit floating-point proof. Fixed output-total capacity still
 requires automatic tiling; the unrestricted-size goal is unfinished.
+
+For `n=100000, p=20`, the current-source Poisson fit peaked at
+2,084,159,488 bytes of process-tree RSS. This includes the analyst and both
+simulated services. Two separate decimal 2 GB watchdog runs were stopped at
+2,009,755,648 and 2,020,274,176 bytes and produced no fit. Both used Go's
+256 MiB soft memory limit; the second also used `R_GC_MEM_GROW=0`. These
+settings do not establish the requested memory bound. The successful run and
+both failed attempts are retained under `scratch/step2c/measure-physical-*`,
+with frozen fixtures, installed-code hashes, commands and resource records.

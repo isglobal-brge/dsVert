@@ -32,9 +32,10 @@ or the chain composition. All remain on the outside cryptographer's list.
 
 ## Linear chain correctness budget
 
-The chain candidate uses 31-bit plaintext primes and nominal 50-bit Q primes.
+The chain candidate uses nominal 50-bit Q primes and searches fitting plaintext widths up to 31 bits.
 For each listed N in ascending order, it tries increasing release-prime counts,
-with one additional prime per forward. It checks every intermediate probe and
+with one additional prime per forward. At each candidate it tries decreasing
+plaintext widths; narrower CRT lanes can avoid increasing N. It checks every intermediate probe and
 final release. This is the smallest fitting member of that candidate family;
 it is not a minimum over all possible limb widths or encodings.
 
@@ -58,3 +59,19 @@ These are honest-circuit functional bounds using the library's bounded
 sampling support. Privacy, check soundness, repeated-release composition and
 malicious-key behavior remain external review items. Functional parity does
 not establish those claims.
+
+## Live chain keys
+
+Chain jobs reuse per-owner keys only in the same live federation and exact
+parameter profile. Agreements name each generation and cached generation;
+a missing cache triggers a fresh key transfer. Each job combines fresh domains
+from all participants before deriving upload and forward streams. Closing a job
+clears its rows and counters. Closing the federation clears its private keys;
+a failed or interrupted release also invalidates its live key cache.
+
+The idle epoch cache accounts for at most 128 MiB of serialized public and
+private polynomial storage. Active jobs pin their epochs and retain their own
+working buffers; this cache limit is not a bound for the whole worker. Eviction
+may require a later transfer. The current R fit creates its own federation, so
+this implements reuse across chain passes within a fit, not yet across models
+in a DataSHIELD login. Static columns are not cached by this implementation.

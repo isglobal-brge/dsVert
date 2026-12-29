@@ -27,12 +27,18 @@ func chainFixture(t *testing.T, n, rows int, route []int) ([]*chainSession, map[
 	for _, f := range fs {
 		chainRequire(t, f.bind(hs, alignment, trust))
 		f.ready = true
+		t.Cleanup(f.closeChainKeys)
 		s, err := newChainSession(f, spec, a)
 		chainRequire(t, err)
 		sessions = append(sessions, s)
 		byKey[f.self.Body.Key] = s
 		t.Cleanup(s.close)
 	}
+	chainHandshake(t, sessions, byKey)
+	return sessions, byKey
+}
+
+func chainHandshake(t *testing.T, sessions []*chainSession, byKey map[string]*chainSession) map[string]map[string]string {
 	agreements := map[string]map[string]string{}
 	for _, s := range sessions {
 		m, err := s.agreements()
@@ -55,7 +61,7 @@ func chainFixture(t *testing.T, n, rows int, route []int) ([]*chainSession, map[
 			chainRequire(t, byKey[to].acceptKeys(from, m))
 		}
 	}
-	return sessions, byKey
+	return keys
 }
 func chainReleaseCheck(t *testing.T, sessions []*chainSession, byKey map[string]*chainSession) []*big.Int {
 	evaluator := byKey[sessions[0].spec.Route[sessions[0].stage]]
@@ -211,5 +217,71 @@ func TestChainWorkerRetainsOutgoingKeyFrame(t *testing.T) {
 	out := invoke(map[string]interface{}{"Action": "get", "Job": job, "Peer": "peer", "Number": 1})
 	if out["value"] != payload[:786432] {
 		t.Fatal("incoming work discarded an outgoing key frame")
+	}
+}
+
+func TestChainKeysReusedAcrossJobs(t *testing.T) {
+	ss, _ := chainFixture(t, 3, 129, []int{0, 1, 2})
+	epochs := []*chainEpoch{}
+	for _, s := range ss {
+		epochs = append(epochs, s.epoch)
+		s.close()
+	}
+	next := []*chainSession{}
+	byKey := map[string]*chainSession{}
+	admission := crossAdmission{Rows: 129, Columns: 2, Subset: 10, Tab: 3, GLM: .33, Variables: map[string]bool{"x": true, "w": true, "v": true}}
+	for i, old := range ss {
+		spec := old.spec
+		spec.Name = old.spec.Name
+		s, err := newChainSession(old.f, spec, admission)
+		chainRequire(t, err)
+		next = append(next, s)
+		byKey[s.f.self.Body.Key] = s
+		t.Cleanup(s.close)
+		if epochs[i].refs != 0 {
+			t.Fatal("closed job pins epoch")
+		}
+	}
+	messages := chainHandshake(t, next, byKey)
+	for i, s := range next {
+		if s.epoch != epochs[i] {
+			t.Fatal("live key epoch not reused")
+		}
+		if s.digest == ss[i].digest {
+			t.Fatal("job seed domain was reused")
+		}
+		for _, message := range messages[s.f.self.Body.Key] {
+			if len(message) > 1500 {
+				t.Fatal("cached public key sent again")
+			}
+		}
+	}
+	values := make([]*big.Int, 129)
+	for i := range values {
+		values[i] = big.NewInt(1)
+	}
+	from, to, last := byKey[next[0].spec.Route[0]], byKey[next[0].spec.Route[1]], byKey[next[0].spec.Route[2]]
+	message, err := from.sendRow(values)
+	chainRequire(t, err)
+	chainRequire(t, to.receiveRow(message))
+	chainReleaseCheck(t, next, byKey)
+	message, err = to.sendRow(values)
+	chainRequire(t, err)
+	chainRequire(t, last.receiveRow(message))
+	chainRequire(t, last.accumulate([][]*big.Int{values, values}))
+	for _, s := range next {
+		chainRequire(t, s.nextBlock())
+	}
+	totals := chainReleaseCheck(t, next, byKey)
+	for _, total := range totals {
+		if total.Int64() != 129 {
+			t.Fatal("cached-key total differs")
+		}
+	}
+	for _, s := range next {
+		s.f.closeChainKeys()
+		if len(s.f.chainKeys) != 0 || s.f.ready {
+			t.Fatal("federation retained epochs")
+		}
 	}
 }

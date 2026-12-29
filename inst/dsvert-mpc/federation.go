@@ -51,16 +51,18 @@ type packet struct {
 	Data      []byte `json:"data"`
 }
 type federation struct {
-	match    *alignment
-	root     string
-	self     hello
-	secret   *ecdh.PrivateKey
-	peers    map[string]hello
-	plan     alignmentPlan
-	context  []byte
-	sent     map[string]uint64
-	received map[string]uint64
-	ready    bool
+	chainKeys  map[[32]byte]*chainEpoch
+	chainClock uint64
+	match      *alignment
+	root       string
+	self       hello
+	secret     *ecdh.PrivateKey
+	peers      map[string]hello
+	plan       alignmentPlan
+	context    []byte
+	sent       map[string]uint64
+	received   map[string]uint64
+	ready      bool
 }
 
 var federations = map[string]*federation{}
@@ -331,6 +333,9 @@ func handleFederation() {
 		f.ready = true
 		out = map[string]interface{}{"ready": true}
 	case "close":
+		if f := federations[in.Session]; f != nil {
+			f.closeChainKeys()
+		}
 		delete(federations, in.Session)
 		out = map[string]interface{}{"closed": true}
 	default:

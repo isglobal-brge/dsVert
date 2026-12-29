@@ -87,7 +87,7 @@ func StandardRecord(par bgv.Parameters) map[string]interface{} {
 	bits := new(big.Int).Sub(product, big.NewInt(1)).BitLen()
 	return map[string]interface{}{
 		"rule": PublishedRule, "n": par.N(), "q_primes": strings(par.Q()), "p_primes": strings(par.P()),
-		"qp": product.String(), "log2_qp": par.LogQP(), "ceil_log2_qp": bits,
+		"plaintext_modulus": new(big.Int).SetUint64(par.PlaintextModulus()).String(), "qp": product.String(), "log2_qp": par.LogQP(), "ceil_log2_qp": bits,
 		"maximum_log2_qp": modulusLimit(par.N()), "secret": "dense-uniform-ternary",
 		"error_sigma": 3.2, "error_bound": 19.2, "composition_review": "pending",
 	}

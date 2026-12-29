@@ -24,6 +24,7 @@ type Keys []KeyLane
 type Owner struct {
 	profile                  Profile
 	context                  [32]byte
+	borrowed                 bool
 	name                     string
 	secret                   []*rlwe.SecretKey
 	alpha                    []uint64
@@ -56,7 +57,7 @@ func NewOwner(p Profile, context [32]byte, name string) (*Owner, error) {
 
 func (o *Owner) Close() {
 	for _, sk := range o.secret {
-		if sk != nil {
+		if sk != nil && !o.borrowed {
 			for _, c := range sk.Value.Q.Coeffs {
 				clear(c)
 			}
@@ -71,6 +72,28 @@ func (o *Owner) Close() {
 	o.beta = nil
 	o.secret = nil
 	o.used = nil
+}
+
+// ForJob reuses a live epoch's key while giving every job independent seeded
+// upload/forward domains and counters. The epoch must outlive its jobs.
+func (o *Owner) ForJob(p Profile, context [32]byte) (*Owner, error) {
+	if o.used == nil || o.borrowed || !sameParameters(o.profile, p) {
+		return nil, errors.New("closed or incompatible chain key epoch")
+	}
+	return &Owner{profile: p, context: context, name: o.name, secret: append([]*rlwe.SecretKey(nil), o.secret...),
+		alpha: append([]uint64(nil), o.alpha...), used: map[string]bool{}, borrowed: true}, nil
+}
+
+func sameParameters(a, b Profile) bool {
+	if len(a.Params) != len(b.Params) {
+		return false
+	}
+	for i := range a.Params {
+		if !a.Params[i].Equal(&b.Params[i]) {
+			return false
+		}
+	}
+	return true
 }
 
 func crs(context [32]byte, name, purpose string, lane int, id uint64) (*sampling.KeyedPRNG, error) {
@@ -108,7 +131,7 @@ func (o *Owner) Keys(packing bool) (Keys, error) {
 // Key streams a single lane; secret/error sampling is unchanged.
 func (o *Owner) Key(lane int, packing bool) (KeyLane, error) {
 	id := fmt.Sprintf("keys/%d", lane)
-	if o.used == nil || o.used[id] || lane < 0 || lane >= len(o.profile.Params) {
+	if o.used == nil || o.borrowed || o.used[id] || lane < 0 || lane >= len(o.profile.Params) {
 		return KeyLane{}, errors.New("keys already supplied or owner closed")
 	}
 	o.used[id] = true
@@ -163,6 +186,14 @@ type Evaluator struct {
 	context [32]byte
 	name    string
 	lanes   []evalLane
+}
+
+// ForJob changes only the upload domain; the caller serializes evaluator use.
+func (e *Evaluator) ForJob(p Profile, context [32]byte) (*Evaluator, error) {
+	if !sameParameters(e.profile, p) {
+		return nil, errors.New("incompatible chain evaluator epoch")
+	}
+	return &Evaluator{profile: p, context: context, name: e.name, lanes: e.lanes}, nil
 }
 
 func NewEvaluator(p Profile, context [32]byte, name string, keys Keys) (*Evaluator, error) {

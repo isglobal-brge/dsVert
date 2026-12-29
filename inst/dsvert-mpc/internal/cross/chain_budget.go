@@ -47,7 +47,8 @@ func chainBudget(par bgv.Parameters, work ChainWork) ([]*big.Int, error) {
 }
 
 // ChainProfile chooses the first functional profile at the smallest listed N.
-// This candidate family uses 50-bit switch primes and 31-bit CRT primes.
+// This candidate family uses 50-bit Q primes and the widest fitting CRT
+// width up to 31 bits; narrower lanes can avoid increasing N.
 // Every actual QP product is checked, including prime-generation rounding.
 func ChainProfile(bound *big.Int, work ChainWork) (Profile, error) {
 	if bound == nil || bound.Sign() < 0 || work.Hops < 0 || work.Terms < 1 || work.Blocks < 1 {
@@ -56,49 +57,49 @@ func ChainProfile(bound *big.Int, work ChainWork) (Profile, error) {
 	for _, logN := range []int{13, 14, 15} {
 		maxLimbs := modulusLimit(1<<logN) / 50
 		for release := 1; release+work.Hops <= maxLimbs; release++ {
-			gen := ring.NewNTTFriendlyPrimesGenerator(31, uint64(2<<logN))
-			t, err := gen.NextDownstreamPrime()
-			if err != nil {
-				return Profile{}, err
-			}
-			logs := make([]int, release+work.Hops)
-			for i := range logs {
-				logs[i] = 50
-			}
-			par, err := bgv.NewParametersFromLiteral(bgv.ParametersLiteral{LogN: logN, LogQ: logs, PlaintextModulus: t, Xs: ring.Ternary{P: 2.0 / 3.0}, Xe: rlwe.DefaultXe})
-			if err != nil {
-				return Profile{}, err
-			}
-			if err = CheckStandard(par); err != nil {
-				continue
-			}
-			if _, err = chainBudget(par, work); err != nil {
-				continue
-			}
-			copyWork := work
-			p := Profile{Params: []bgv.Parameters{par}, Chain: &copyWork}
-			modulus := new(big.Int).SetUint64(t)
-			need := new(big.Int).Lsh(bound, 1)
-			for modulus.Cmp(need) <= 0 {
-				t, err = gen.NextDownstreamPrime()
-				if err != nil {
-					return Profile{}, err
+			for width := 31; width >= logN+2; width-- {
+				p, err := chainProfileAtWidth(bound, work, logN, release, uint64(width))
+				if err == nil {
+					return p, nil
 				}
-				next, err := bgv.NewParametersFromLiteral(bgv.ParametersLiteral{LogN: logN, Q: par.Q(), PlaintextModulus: t, Xs: ring.Ternary{P: 2.0 / 3.0}, Xe: rlwe.DefaultXe})
-				if err != nil {
-					return Profile{}, err
-				}
-				if err = CheckStandard(next); err != nil {
-					return Profile{}, err
-				}
-				if _, err = chainBudget(next, work); err != nil {
-					return Profile{}, err
-				}
-				p.Params = append(p.Params, next)
-				modulus.Mul(modulus, new(big.Int).SetUint64(t))
 			}
-			return p, nil
 		}
 	}
 	return Profile{}, errors.New("chain budget does not fit the published parameter profiles")
+}
+
+func chainProfileAtWidth(bound *big.Int, work ChainWork, logN, release int, width uint64) (Profile, error) {
+	gen := ring.NewNTTFriendlyPrimesGenerator(width, uint64(2<<logN))
+	modulus := big.NewInt(1)
+	need := new(big.Int).Lsh(bound, 1)
+	logs := make([]int, release+work.Hops)
+	for i := range logs {
+		logs[i] = 50
+	}
+	copyWork := work
+	p := Profile{Chain: &copyWork}
+	for modulus.Cmp(need) <= 0 || len(p.Params) == 0 {
+		t, err := gen.NextDownstreamPrime()
+		if err != nil {
+			return Profile{}, err
+		}
+		literal := bgv.ParametersLiteral{LogN: logN, LogQ: logs, PlaintextModulus: t, Xs: ring.Ternary{P: 2.0 / 3.0}, Xe: rlwe.DefaultXe}
+		if len(p.Params) > 0 {
+			literal.LogQ = nil
+			literal.Q = p.Params[0].Q()
+		}
+		par, err := bgv.NewParametersFromLiteral(literal)
+		if err != nil {
+			return Profile{}, err
+		}
+		if err = CheckStandard(par); err != nil {
+			return Profile{}, err
+		}
+		if _, err = chainBudget(par, work); err != nil {
+			return Profile{}, err
+		}
+		p.Params = append(p.Params, par)
+		modulus.Mul(modulus, new(big.Int).SetUint64(t))
+	}
+	return p, nil
 }

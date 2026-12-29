@@ -154,6 +154,11 @@ func readPacket(encoded string, p *packet) error {
 func crossBinary(value interface{}) ([]byte, bool) {
 	w := wireWriter(append([]byte(nil), crossMagic...))
 	switch v := value.(type) {
+	case chainKeyMessage:
+		w.number(6)
+		w.raw([]byte(v.Generation))
+		keys, _ := crossBinary(v.Keys)
+		w.raw(keys)
 	case xsum.KeyLane:
 		w.number(1)
 		w.key(v)
@@ -172,6 +177,22 @@ func crossBinary(value interface{}) ([]byte, bool) {
 		w.number(v.ID)
 		w.grid(v.Main)
 		w.grid(v.Check)
+	case xsum.ChainPacket:
+		w.number(5)
+		names := make([][]byte, len(v.Names))
+		for i, name := range v.Names {
+			names[i] = []byte(name)
+		}
+		w.grid(names)
+		w.number(uint64(v.Level))
+		w.number(uint64(len(v.Scale)) + 1)
+		for _, scale := range v.Scale {
+			w.number(scale)
+		}
+		w.cube(v.Main)
+		w.cube(v.Check)
+		w.raw([]byte(v.SeedOwner))
+		w.number(v.SeedID)
 	case xsum.Request:
 		w.number(4)
 		w.grid(v.Main)
@@ -186,6 +207,8 @@ func crossBinary(value interface{}) ([]byte, bool) {
 func readCrossBinary(data []byte, value interface{}) (bool, error) {
 	kind := uint64(0)
 	switch value.(type) {
+	case *chainKeyMessage:
+		kind = 6
 	case *xsum.KeyLane:
 		kind = 1
 	case *xsum.Keys:
@@ -194,6 +217,8 @@ func readCrossBinary(data []byte, value interface{}) (bool, error) {
 		kind = 3
 	case *xsum.Request:
 		kind = 4
+	case *xsum.ChainPacket:
+		kind = 5
 	default:
 		return false, nil
 	}
@@ -205,6 +230,11 @@ func readCrossBinary(data []byte, value interface{}) (bool, error) {
 		return true, errors.New("Unexpected cross-sum wire type")
 	}
 	switch v := value.(type) {
+	case *chainKeyMessage:
+		v.Generation = string(r.raw())
+		if _, err := readCrossBinary(r.raw(), &v.Keys); err != nil {
+			return true, err
+		}
 	case *xsum.KeyLane:
 		*v = r.key()
 	case *xsum.Keys:
@@ -221,6 +251,28 @@ func readCrossBinary(data []byte, value interface{}) (bool, error) {
 		v.ID = r.number()
 		v.Main = r.grid()
 		v.Check = r.grid()
+	case *xsum.ChainPacket:
+		names := r.grid()
+		v.Names = make([]string, len(names))
+		for i, name := range names {
+			v.Names[i] = string(name)
+			if !utf8.Valid(name) {
+				return true, errors.New("Invalid chain key text")
+			}
+		}
+		v.Level = int(r.number())
+		count, _ := r.count()
+		v.Scale = make([]uint64, count)
+		for i := range v.Scale {
+			v.Scale[i] = r.number()
+		}
+		v.Main = r.cube()
+		v.Check = r.cube()
+		v.SeedOwner = string(r.raw())
+		v.SeedID = r.number()
+		if !utf8.ValidString(v.SeedOwner) {
+			return true, errors.New("Invalid chain seed text")
+		}
 	case *xsum.Request:
 		v.Main = r.grid()
 		v.Check = r.grid()

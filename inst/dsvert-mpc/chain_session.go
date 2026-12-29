@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -34,6 +35,10 @@ type chainSession struct {
 	maximum, bound                *big.Int
 	members                       []string
 	own                           *xsum.Owner
+	epoch                         *chainEpoch
+	generations                   map[string]string
+	peerHasKeys                   map[string]bool
+	domains                       map[string]string
 	keys                          map[string]*xsum.Evaluator
 	agreement, keyReceived, acked map[string]bool
 	phase                         string
@@ -134,7 +139,11 @@ func (s *chainSession) seal(peer, step string, v interface{}) (string, error) {
 	if err := s.checkIncident(); err != nil {
 		return "", err
 	}
-	return s.f.seal(peer, s.tag(step), canonical(v))
+	data, binary := crossBinary(v)
+	if !binary {
+		data = canonical(v)
+	}
+	return s.f.seal(peer, s.tag(step), data)
 }
 func (s *chainSession) open(peer, step, message string, v interface{}) error {
 	if err := s.checkIncident(); err != nil {
@@ -142,6 +151,9 @@ func (s *chainSession) open(peer, step, message string, v interface{}) error {
 	}
 	data, err := s.f.open(peer, s.tag(step), message)
 	if err != nil {
+		return err
+	}
+	if binary, err := readCrossBinary(data, v); binary {
 		return err
 	}
 	d := json.NewDecoder(bytes.NewReader(data))
@@ -169,21 +181,53 @@ func (s *chainSession) agreements() (map[string]string, error) {
 	if s.phase != "agreement" {
 		return nil, errors.New("Unexpected chain agreement")
 	}
-	return s.broadcast("agreement", s.digest)
+	if s.epoch != nil {
+		return nil, errors.New("Chain agreement already supplied")
+	}
+	var err error
+	s.epoch, err = s.f.acquireChainKeys(s.profile)
+	if err != nil {
+		return nil, err
+	}
+	s.generations, s.peerHasKeys = map[string]string{}, map[string]bool{}
+	var fresh [32]byte
+	if _, err = rand.Read(fresh[:]); err != nil {
+		return nil, err
+	}
+	domain := hex.EncodeToString(fresh[:])
+	s.domains = map[string]string{s.f.self.Body.Key: domain}
+	known := map[string]string{}
+	for peer, cached := range s.epoch.peers {
+		known[peer] = cached.Generation
+	}
+	return s.broadcast("agreement", chainAgreement{Digest: s.digest, Generation: s.epoch.generation, Domain: domain, Known: known})
 }
 func (s *chainSession) confirm(peer, message string) error {
 	if s.phase != "agreement" || peer == s.f.self.Body.Key || s.agreement[peer] || !s.contains(peer) {
 		return errors.New("Unexpected chain confirmation")
 	}
-	var digest [32]byte
-	if err := s.open(peer, "agreement", message, &digest); err != nil {
+	if s.epoch == nil {
+		return errors.New("Begin the local chain agreement first")
+	}
+	var agreement chainAgreement
+	if err := s.open(peer, "agreement", message, &agreement); err != nil {
 		return err
 	}
-	if digest != s.digest {
+	if agreement.Digest != s.digest || len(agreement.Generation) != 64 || len(agreement.Domain) != 64 {
 		return errors.New("Owners received different chain plans")
 	}
+	s.generations[peer] = agreement.Generation
+	s.domains[peer] = agreement.Domain
+	s.peerHasKeys[peer] = agreement.Known[s.f.self.Body.Key] == s.epoch.generation
 	s.agreement[peer] = true
 	if len(s.agreement) == len(s.members)-1 {
+		// Fresh owner-contributed domains keep seed streams independent even
+		// when an analyst repeats a job name within the same key epoch.
+		ordered := []string{}
+		for _, key := range s.members {
+			ordered = append(ordered, s.domains[key])
+		}
+		s.digest = sha256.Sum256(append(s.digest[:], canonical(ordered)...))
 		s.phase = "keys"
 	}
 	return nil
@@ -200,20 +244,28 @@ func (s *chainSession) keyMessages() (map[string]string, error) {
 	if s.phase != "keys" || s.own != nil {
 		return nil, errors.New("Unexpected chain key request")
 	}
-	o, err := xsum.NewOwner(s.profile, s.digest, s.f.self.Body.Key)
+	o, err := s.epoch.owner.ForJob(s.profile, s.digest)
 	if err != nil {
 		return nil, err
 	}
 	s.own = o
-	keys, err := o.Keys(false)
-	if err != nil {
+	if err = s.evaluatorFromEpoch(s.f.self.Body.Key, s.epoch.public); err != nil {
 		return nil, err
 	}
-	s.keys[s.f.self.Body.Key], err = xsum.NewEvaluator(s.profile, s.digest, s.f.self.Body.Key, keys)
-	if err != nil {
-		return nil, err
+	out := map[string]string{}
+	for _, peer := range s.members {
+		if peer == s.f.self.Body.Key {
+			continue
+		}
+		message := chainKeyMessage{Generation: s.epoch.generation}
+		if !s.peerHasKeys[peer] {
+			message.Keys = s.epoch.public
+		}
+		out[peer], err = s.seal(peer, "keys", message)
+		if err != nil {
+			return nil, err
+		}
 	}
-	out, err := s.broadcast("keys", keys)
 	s.ready()
 	return out, err
 }
@@ -221,15 +273,13 @@ func (s *chainSession) acceptKeys(peer, message string) error {
 	if s.phase != "keys" || peer == s.f.self.Body.Key || s.keyReceived[peer] || !s.contains(peer) {
 		return errors.New("Unexpected chain keys")
 	}
-	var keys xsum.Keys
+	var keys chainKeyMessage
 	if err := s.open(peer, "keys", message, &keys); err != nil {
 		return err
 	}
-	e, err := xsum.NewEvaluator(s.profile, s.digest, peer, keys)
-	if err != nil {
+	if err := s.acceptEpochKey(peer, keys); err != nil {
 		return err
 	}
-	s.keys[peer] = e
 	s.keyReceived[peer] = true
 	s.ready()
 	return nil
@@ -482,6 +532,7 @@ func (s *chainSession) checked(valid bool) (map[string]string, error) {
 	if !valid {
 		err := s.record("chain consistency check failed")
 		s.close()
+		s.f.closeChainKeys()
 		if err != nil {
 			return nil, err
 		}
@@ -577,11 +628,19 @@ func (s *chainSession) close() {
 		s.own.Close()
 	}
 	s.own = nil
+	if s.epoch != nil {
+		s.epoch.refs--
+		s.epoch = nil
+		s.f.trimChainKeys()
+	}
 	s.ownRequest = nil
 	s.keys = nil
 	s.row = nil
 	s.totals = nil
 	s.phase = "closed"
+	if s.pending && s.f.chainKeys != nil {
+		s.f.closeChainKeys()
+	}
 }
 
 func (s *chainSession) nextBlock() error {

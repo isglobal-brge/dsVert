@@ -71,6 +71,14 @@
     if (isTRUE(worker$resident_seen)) owner$.runtime_failed <- TRUE
     .dsvert_mpc_worker_stop(owner)
   }, add = TRUE)
+  if (command %in% c("federation", "alignment", "cross", "chain")) {
+    level <- .vert_privacy_level()
+    if (!is.null(worker$privacy_level) && !identical(level, worker$privacy_level))
+      stop("datashield.privacyControlLevel changed during this login; start a fresh DataSHIELD login and alignment", call. = FALSE)
+    worker$privacy_level <- level
+    if (identical(command, "federation") && identical(input_data$Action, "hello"))
+      input_data$PrivacyLevel <- level
+  }
   request <- .dsvert_binary_encode(list(command = command, data = input_data))
   if (!length(request) || length(request) > 256 * 1024^2) {
     stop("Runtime request exceeds the frame limit", call. = FALSE)

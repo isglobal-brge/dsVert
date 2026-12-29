@@ -8,7 +8,7 @@ import (
 
 func TestRuntimeCapabilitiesContract(t *testing.T) {
 	m := runtimeCapabilities()
-	if m.SchemaVersion != 1 || m.RuntimeVersion != runtimeVersion || m.APIVersion != "4.9.0" {
+	if m.SchemaVersion != 1 || m.RuntimeVersion != runtimeVersion || m.APIVersion != "4.10.0" {
 		t.Fatal("incorrect runtime manifest")
 	}
 	b, err := json.Marshal(m)

@@ -37,3 +37,16 @@ The saved object contains encrypted deterministic row metadata only. It never co
 ## Validation and release limits
 
 Native functional tests and strict DSLite with independent service roots cover public discovery, list formats/pinning, authenticated delivery, recognised subsets, merge parity, restoration and supported aggregate statistics. The supplied exploit-reproduction harnesses were not run or ported. Actual Opal/Rock, Armadillo and Docker boundaries, workspace serialization, profile/replica sharing, malicious-peer behavior and image/volume semantics remain unvalidated. Do not treat this step as a production security certification.
+# Federation privacy conformance
+
+Each server signs its effective `datashield.privacyControlLevel` in its hello.
+Federation admission requires matching known modes: `permissive`, `avocado`,
+`banana`, `carrot`, or `non-permissive`. These names are not a total ordering
+(banana and avocado restrict different operations); mutual admission therefore
+requires equality. Missing or unknown signed levels are refused. The server
+option takes precedence over `default.datashield.privacyControlLevel`, with
+`banana` as the package fallback. Clients cannot supply a privacy override.
+A change during a resident worker's login destroys its state and requires a
+fresh login and alignment. The runtime API is 4.10.0; older workers fail the
+compatibility check. Admission, policy semantics and the complete protocol
+composition remain on the outside reviewer's list.

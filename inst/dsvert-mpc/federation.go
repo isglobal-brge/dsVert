@@ -20,12 +20,13 @@ import (
 )
 
 type helloBody struct {
-	Session string `json:"session"`
-	Key     string `json:"key"`
-	Temp    []byte `json:"temp"`
-	Nonce   []byte `json:"nonce"`
-	Data    string `json:"data"`
-	ID      string `json:"id"`
+	Session      string `json:"session"`
+	Key          string `json:"key"`
+	Temp         []byte `json:"temp"`
+	Nonce        []byte `json:"nonce"`
+	Data         string `json:"data"`
+	ID           string `json:"id"`
+	PrivacyLevel string `json:"privacy_control_level"`
 }
 type hello struct {
 	Body      helloBody `json:"body"`
@@ -98,7 +99,18 @@ func untoken(s string, v interface{}) error {
 	}
 	return nil
 }
-func newFederation(root, session, data, id string) (*federation, error) {
+func validPrivacyLevel(level string) bool {
+	switch level {
+	case "permissive", "avocado", "banana", "carrot", "non-permissive":
+		return true
+	}
+	return false
+}
+
+func newFederation(root, session, data, id, privacyLevel string) (*federation, error) {
+	if !validPrivacyLevel(privacyLevel) {
+		return nil, errors.New("Invalid or missing datashield.privacyControlLevel; ask the server administrator to configure it")
+	}
 	key, _, err := serviceKey(root)
 	if err != nil {
 		return nil, err
@@ -112,7 +124,7 @@ func newFederation(root, session, data, id string) (*federation, error) {
 	if _, err = rand.Read(nonce); err != nil {
 		return nil, errors.New("Secure randomness is unavailable")
 	}
-	h := hello{Body: helloBody{session, publicText(key.Public().(ed25519.PublicKey)), e.PublicKey().Bytes(), nonce, data, id}}
+	h := hello{Body: helloBody{session, publicText(key.Public().(ed25519.PublicKey)), e.PublicKey().Bytes(), nonce, data, id, privacyLevel}}
 	h.Signature = ed25519.Sign(key, append([]byte("dsVert hello v2\x00"), canonical(h.Body)...))
 	return &federation{root: root, self: h, secret: e, sent: map[string]uint64{}, received: map[string]uint64{}}, nil
 }
@@ -138,6 +150,14 @@ func (f *federation) bind(hellos []hello, plan alignmentPlan, trusted map[string
 		}
 		if h.Body.Key != f.self.Body.Key && !trusted[string(key)] {
 			return fmt.Errorf("Public key %s is not recognised by this server; its administrator must register it in dsvert.trusted and start a new login", h.Body.Key)
+		}
+		if !validPrivacyLevel(h.Body.PrivacyLevel) {
+			return fmt.Errorf("Public key %s has an invalid or missing signed datashield.privacyControlLevel; update and configure that server before starting a fresh alignment", h.Body.Key)
+		}
+		// The named modes are not a total order (banana and avocado allow
+		// different operations). Mutual admission requires aligned modes.
+		if h.Body.PrivacyLevel != f.self.Body.PrivacyLevel {
+			return fmt.Errorf("Public key %s uses datashield.privacyControlLevel %q; this server requires %q. Ask the administrators to align privacy levels and start a fresh alignment", h.Body.Key, h.Body.PrivacyLevel, f.self.Body.PrivacyLevel)
 		}
 		if h.Body.Key != f.self.Body.Key {
 			if _, err := os.Lstat(incidentPath(f, h.Body.Key)); err == nil {
@@ -267,6 +287,7 @@ func handleFederation() {
 	}
 	var in struct {
 		Action, Root, Session, Data, ID, Plan string
+		PrivacyLevel                          string
 		Hellos                                []string
 		Messages                              map[string]string
 	}
@@ -279,7 +300,7 @@ func handleFederation() {
 			mpcFatalError("Start a fresh alignment to obtain a new session key")
 		}
 		var err error
-		f, err = newFederation(in.Root, in.Session, in.Data, in.ID)
+		f, err = newFederation(in.Root, in.Session, in.Data, in.ID, in.PrivacyLevel)
 		if err != nil {
 			mpcFatalError(err.Error())
 		}

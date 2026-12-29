@@ -13,7 +13,7 @@ func federationFixture(t *testing.T, n int) ([]*federation, []hello, alignmentPl
 	plan := alignmentPlan{Purpose: "alignment", Open: "common-count"}
 	trust := map[string]bool{}
 	for i := 0; i < n; i++ {
-		f, err := newFederation(filepath.Join(t.TempDir(), "service"), "test", "D", "id")
+		f, err := newFederation(filepath.Join(t.TempDir(), "service"), "test", "D", "id", "banana")
 		if err != nil {
 			t.Fatal(err)
 		}

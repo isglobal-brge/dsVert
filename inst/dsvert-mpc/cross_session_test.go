@@ -163,11 +163,11 @@ func TestCrossAuthenticatedPrimitive(t *testing.T) {
 			t.Fatal("closed cross-sum retained parameter or key state")
 		}
 	}
-	newA, err := newFederation(fs[0].root, "after-failure", "D", "id")
+	newA, err := newFederation(fs[0].root, "after-failure", "D", "id", "banana")
 	if err != nil {
 		t.Fatal(err)
 	}
-	newB, err := newFederation(fs[1].root, "after-failure", "D", "id")
+	newB, err := newFederation(fs[1].root, "after-failure", "D", "id", "banana")
 	if err != nil {
 		t.Fatal(err)
 	}

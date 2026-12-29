@@ -4,6 +4,15 @@
     error = function(e) stop("Invalid alignment message", call. = FALSE))
 }
 
+.vert_privacy_level <- function() {
+  level <- getOption("datashield.privacyControlLevel",
+    getOption("default.datashield.privacyControlLevel", "banana"))
+  if (!is.character(level) || length(level) != 1L || is.na(level) ||
+      !level %in% c("permissive", "avocado", "banana", "carrot", "non-permissive"))
+    stop("Invalid datashield.privacyControlLevel; ask the server administrator to configure it", call. = FALSE)
+  unname(level)
+}
+
 vertHelloDS <- function(data, id, session) {
   if (!is.character(data) || length(data)!=1L || is.na(data) ||
       !is.character(id) || length(id)!=1L || is.na(id) ||
@@ -12,7 +21,7 @@ vertHelloDS <- function(data, id, session) {
   owner <- .session_storage()
   if (is.null(owner$.align)) owner$.align <- new.env(parent=emptyenv())
   value <- .callMpcTool("federation", list(Action="hello", Root=.dsvert_state_root(),
-    Session=session, Data=data, ID=id))
+    Session=session, Data=data, ID=id, PrivacyLevel=.vert_privacy_level()))
   owner$.align[[session]] <- list(data=data, id=id)
   value
 }

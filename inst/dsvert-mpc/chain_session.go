@@ -659,6 +659,9 @@ func (s *chainSession) accumulate(weights [][]*big.Int) error {
 	return nil
 }
 func (s *chainSession) close() {
+	if s.phase == "closed" {
+		return
+	}
 	if s.own != nil {
 		s.own.Close()
 	}
@@ -672,10 +675,17 @@ func (s *chainSession) close() {
 	s.keys = nil
 	s.row = nil
 	s.totals = nil
+	// Each job constructed its own NTT tables. Keeping these in completed
+	// output tiles retained a full parameter set until the entire pass closed.
+	s.profile = xsum.Profile{}
+	s.maximum, s.bound = nil, nil
+	s.agreement, s.keyReceived, s.acked = nil, nil, nil
+	s.generations, s.domains, s.peerHasKeys = nil, nil, nil
 	s.phase = "closed"
 	if s.pending && s.f.chainKeys != nil {
 		s.f.closeChainKeys()
 	}
+	compactCrossHeap()
 }
 
 func (s *chainSession) nextBlock() error {

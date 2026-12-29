@@ -154,7 +154,7 @@ func TestAuthenticatedChain(t *testing.T) {
 				}
 			}
 			for _, s := range ss {
-				if s.phase != "closed" || s.own != nil || s.row != nil || s.keys != nil {
+				if s.phase != "closed" || s.own != nil || s.row != nil || s.keys != nil || len(s.profile.Params) != 0 {
 					t.Fatal("chain retained secret or row state")
 				}
 			}
@@ -217,6 +217,11 @@ func TestChainWorkerRetainsOutgoingKeyFrame(t *testing.T) {
 	out := invoke(map[string]interface{}{"Action": "get", "Job": job, "Peer": "peer", "Number": 1})
 	if out["value"] != payload[:786432] {
 		t.Fatal("incoming work discarded an outgoing key frame")
+	}
+	jobState := chainJobs[job]
+	invoke(map[string]interface{}{"Action": "close", "Job": job})
+	if jobState.input != nil || jobState.output != nil || len(jobState.session.profile.Params) != 0 {
+		t.Fatal("closed worker retained a transfer or parameter tables")
 	}
 }
 

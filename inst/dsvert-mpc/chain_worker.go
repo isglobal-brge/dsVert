@@ -145,6 +145,10 @@ func handleChain() {
 	if err != nil {
 		mpcFatalError(err.Error())
 	}
+	if s.phase == "closed" {
+		j.input, j.output = nil, nil
+		j.inputBytes = 0
+	}
 	if len(messages) > 0 {
 		framed := map[string]interface{}{}
 		j.output = map[string]string{}

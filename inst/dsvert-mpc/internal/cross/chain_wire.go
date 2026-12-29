@@ -116,7 +116,7 @@ func UnpackChain(p Profile, context [32]byte, in ChainPacket) (*KeyedRow, error)
 
 // PlannedChainRelease is derived from the native graph before authenticating
 // a share request. No caller-supplied radius or scale is authoritative.
-func PlannedChainRelease(p Profile, hop, outputs int, names []string) (ChainRelease, error) {
+func PlannedChainRelease(p Profile, hop, outputs int, names []string, evaluator ...string) (ChainRelease, error) {
 	if p.Chain == nil || hop < 0 || hop > p.Chain.Hops || outputs < 0 || len(names) == 0 || len(names) > hop+1 {
 		return ChainRelease{}, errors.New("invalid chain release schedule")
 	}
@@ -128,6 +128,16 @@ func PlannedChainRelease(p Profile, hop, outputs int, names []string) (ChainRele
 		seen[name] = true
 	}
 	out := ChainRelease{Level: p.Params[0].MaxLevel() - hop, Outputs: outputs, Names: append([]string(nil), names...)}
+	if p.Chain.Packing > 0 && outputs > 0 && len(evaluator) > 0 {
+		if len(evaluator) != 1 || evaluator[0] == "" || outputs+1 > p.Chain.Packing {
+			return ChainRelease{}, errors.New("Missing packed release evaluator")
+		}
+		for _, name := range names {
+			if name != evaluator[0] {
+				out.PackedNames = append(out.PackedNames, name)
+			}
+		}
+	}
 	for _, par := range p.Params {
 		radii, err := chainBudget(par, *p.Chain)
 		if err != nil {

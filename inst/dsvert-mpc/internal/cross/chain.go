@@ -261,12 +261,15 @@ func (o *Owner) ForwardTerms(rows []*KeyedRow, id uint64, weights [][]*big.Int, 
 // ChainTotals keeps c0 local. Its requests contain only separate key parts;
 // the caller sends each request to its authenticated named key holder.
 type ChainTotals struct {
-	profile          Profile
-	keys             map[string]*Evaluator
-	names            []string
-	outputs, uploads int
-	main, check      [][]*rlwe.Ciphertext
-	closed           bool
+	spool                   *chainSpool
+	profile                 Profile
+	keys                    map[string]*Evaluator
+	names                   []string
+	outputs, uploads        int
+	main, check             [][]*rlwe.Ciphertext
+	closed                  bool
+	evaluator               string
+	packedMain, packedCheck []*packedChainLane
 }
 
 func NewChainTotals(p Profile, keys map[string]*Evaluator, outputs int) (*ChainTotals, error) {
@@ -290,14 +293,20 @@ func (b *ChainTotals) Add(row *KeyedRow, weights [][]*big.Int) error {
 	if err := chainShape(b.profile, row); err != nil {
 		return err
 	}
+
+	limit := b.profile.Chain.Terms
+	hop := b.profile.Params[0].MaxLevel() - row.Main[0].Level()
+	if hop == b.profile.Chain.Hops && b.profile.Chain.FinalTerms > 0 {
+		limit = b.profile.Chain.FinalTerms
+	}
+	if b.uploads >= b.profile.Chain.Blocks*limit {
+		return errors.New("chain accumulation exceeds its final term bound")
+	}
+	if err := b.loadSpool(); err != nil {
+		return err
+	}
 	if b.uploads == 0 {
 		b.names = append([]string(nil), row.Names...)
-		b.main = make([][]*rlwe.Ciphertext, len(b.profile.Params))
-		b.check = make([][]*rlwe.Ciphertext, len(b.profile.Params))
-		for lane := range b.main {
-			b.main[lane] = make([]*rlwe.Ciphertext, b.outputs+1)
-			b.check[lane] = make([]*rlwe.Ciphertext, b.outputs+1)
-		}
 	} else {
 		if len(row.Names) != len(b.names) {
 			return errors.New("chain keys changed within a batch")
@@ -307,12 +316,25 @@ func (b *ChainTotals) Add(row *KeyedRow, weights [][]*big.Int) error {
 				return errors.New("chain key order changed")
 			}
 		}
-		for lane := range b.main {
-			if row.Main[lane].Level() != b.main[lane][0].Level() || !row.Main[lane].Scale.Equal(b.main[lane][0].Scale) {
+		for lane := range row.Main {
+			if b.packedMain != nil {
+				if row.Main[lane].Level() != b.packedMain[lane].level || row.Main[lane].Scale.Uint64() != b.packedMain[lane].scale {
+					return errors.New("chain level or scale changed")
+				}
+			} else if row.Main[lane].Level() != b.main[lane][0].Level() || !row.Main[lane].Scale.Equal(b.main[lane][0].Scale) {
 				return errors.New("chain level or scale changed")
 			}
 		}
 	}
+	if b.main == nil {
+		b.main = make([][]*rlwe.Ciphertext, len(b.profile.Params))
+		b.check = make([][]*rlwe.Ciphertext, len(b.profile.Params))
+		for lane := range b.main {
+			b.main[lane] = make([]*rlwe.Ciphertext, b.outputs+1)
+			b.check[lane] = make([]*rlwe.Ciphertext, b.outputs+1)
+		}
+	}
+
 	for lane, par := range b.profile.Params {
 		for out := 0; out <= b.outputs; out++ {
 			pt := bgv.NewPlaintext(par, row.Main[lane].Level())
@@ -361,15 +383,22 @@ func (b *ChainTotals) Add(row *KeyedRow, weights [][]*big.Int) error {
 		}
 	}
 	b.uploads++
+	if b.spool != nil {
+		return b.saveSpool()
+	}
+	if b.profile.Chain.Packing > 0 && b.outputs > 0 && b.evaluator != "" {
+		return b.foldPacked()
+	}
 	return nil
 }
 
 type ChainRelease struct {
-	Level   int
-	Scale   []uint64
-	Radius  []*big.Int
-	Outputs int
-	Names   []string
+	Level       int
+	Scale       []uint64
+	Radius      []*big.Int
+	Outputs     int
+	Names       []string
+	PackedNames []string
 }
 
 func levelProfile(p Profile, level int) (Profile, error) {
@@ -387,7 +416,22 @@ func levelProfile(p Profile, level int) (Profile, error) {
 	return out, nil
 }
 
+func (b *ChainTotals) SetEvaluator(name string) { b.evaluator = name }
 func (b *ChainTotals) Finish() (map[string]Request, Parts, ChainRelease, error) {
+	if err := b.loadSpool(); err != nil {
+		return nil, Parts{}, ChainRelease{}, err
+	}
+	if b.spool != nil {
+		defer b.ClearSpool()
+		if b.profile.Chain.Packing > 0 && b.outputs > 0 && b.evaluator != "" {
+			if err := b.foldPacked(); err != nil {
+				return nil, Parts{}, ChainRelease{}, err
+			}
+		}
+	}
+	if b.profile.Chain != nil && b.profile.Chain.Packing > 0 && b.outputs > 0 && b.evaluator != "" {
+		return b.finishPacked()
+	}
 	if b.closed || b.uploads == 0 {
 		return nil, Parts{}, ChainRelease{}, errors.New("chain totals empty or closed")
 	}
@@ -483,7 +527,15 @@ func (o *Owner) ShareChain(request Request, plan ChainRelease) (Parts, []uint64,
 	if err != nil {
 		return Parts{}, nil, err
 	}
-	if plan.Outputs < 0 || len(plan.Scale) != len(p.Params) || len(plan.Radius) != len(p.Params) || len(request.Main) != 0 || len(request.Check) != 0 || len(request.DirectMain) != len(p.Params) || len(request.DirectCheck) != len(p.Params) {
+	packed := false
+	for _, name := range plan.PackedNames {
+		packed = packed || name == o.name
+	}
+	shape := len(request.Main) == 0 && len(request.Check) == 0 && len(request.DirectMain) == len(p.Params) && len(request.DirectCheck) == len(p.Params)
+	if packed {
+		shape = len(request.Main) == len(p.Params) && len(request.Check) == len(p.Params) && len(request.DirectMain) == 0 && len(request.DirectCheck) == 0
+	}
+	if plan.Outputs < 0 || len(plan.Scale) != len(p.Params) || len(plan.Radius) != len(p.Params) || !shape {
 		return Parts{}, nil, errors.New("invalid chain share plan")
 	}
 	if o.profile.Chain == nil {
@@ -512,14 +564,27 @@ func (o *Owner) ShareChain(request Request, plan ChainRelease) (Parts, []uint64,
 			return Parts{}, nil, errors.New("invalid chain share arithmetic")
 		}
 		for check := 0; check < 2; check++ {
-			components := request.DirectMain[lane]
-			if check == 1 {
-				components = request.DirectCheck[lane]
+			var components [][]byte
+			if packed {
+				if check == 0 {
+					components = [][]byte{request.Main[lane]}
+				} else {
+					components = [][]byte{request.Check[lane]}
+				}
+			} else {
+				components = request.DirectMain[lane]
+				if check == 1 {
+					components = request.DirectCheck[lane]
+				}
 			}
-			if len(components) != plan.Outputs+1 {
+			count := plan.Outputs + 1
+			if packed {
+				count = 1
+			}
+			if len(components) != count {
 				return Parts{}, nil, errors.New("incomplete chain share request")
 			}
-			values := make([]*big.Int, len(components))
+			values := make([]*big.Int, plan.Outputs+1)
 			res := make([]uint64, len(par.Q()))
 			for i, data := range components {
 				part, err := unpack(par, data)
@@ -530,12 +595,22 @@ func (o *Owner) ShareChain(request Request, plan ChainRelease) (Parts, []uint64,
 				ct.Value[1] = part
 				pt := rlwe.NewDecryptor(par, o.secret[lane]).DecryptNew(ct)
 				par.RingQ().INTT(pt.Value, pt.Value)
-				for j := range res {
-					res[j] = pt.Value.Coeffs[j][0]
+				targets := 1
+				if packed {
+					targets = plan.Outputs + 1
 				}
-				values[i], err = flood(coefficient(par, res), par.RingQ().ModulusAtLevel[par.MaxLevel()], plan.Radius[lane])
-				if err != nil {
-					return Parts{}, nil, err
+				for target := 0; target < targets; target++ {
+					for j := range res {
+						res[j] = pt.Value.Coeffs[j][target]
+					}
+					index := i
+					if packed {
+						index = target
+					}
+					values[index], err = flood(coefficient(par, res), par.RingQ().ModulusAtLevel[par.MaxLevel()], plan.Radius[lane])
+					if err != nil {
+						return Parts{}, nil, err
+					}
 				}
 			}
 			if check == 0 {

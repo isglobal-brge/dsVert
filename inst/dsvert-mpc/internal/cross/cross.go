@@ -137,6 +137,9 @@ func (o *Owner) Key(lane int, packing bool) (KeyLane, error) {
 	o.used[id] = true
 	keys := make(Keys, len(o.profile.Params))
 	base := 20
+	if o.profile.Chain != nil && o.profile.Chain.Packing > 0 {
+		base = 32
+	}
 	par := o.profile.Params[lane]
 	{
 		gen := multiparty.NewPublicKeyGenProtocol(par)
@@ -149,6 +152,13 @@ func (o *Owner) Key(lane int, packing bool) (KeyLane, error) {
 		gen.GenShare(o.secret[lane], a, &share)
 		keys[lane].Public = pack(par, share.Value.Q)
 		if packing {
+			if o.profile.Chain != nil {
+				low, e := levelProfile(o.profile, par.MaxLevel()-o.profile.Chain.Hops)
+				if e != nil {
+					return KeyLane{}, e
+				}
+				par = low.Params[lane]
+			}
 			g := multiparty.NewGaloisKeyGenProtocol(par)
 			option := rlwe.EvaluationKeyParameters{BaseTwoDecomposition: &base}
 			for _, el := range rlwe.GaloisElementsForPack(par, par.LogN()) {
@@ -216,6 +226,9 @@ func newEvaluator(p Profile, context [32]byte, name string, keys Keys, chain boo
 	}
 	e := &Evaluator{profile: p, context: context, name: name}
 	base := 20
+	if p.Chain != nil && p.Chain.Packing > 0 {
+		base = 32
+	}
 	for lane, par := range p.Params {
 		if err := CheckStandard(par); err != nil {
 			return nil, err
@@ -239,7 +252,14 @@ func newEvaluator(p Profile, context [32]byte, name string, keys Keys, chain boo
 		}
 		if len(keys[lane].Packing) > 0 {
 			if chain {
-				return nil, errors.New("packing keys are outside the linear chain plan")
+				if p.Chain.Packing == 0 {
+					return nil, errors.New("packing keys are outside the linear chain plan")
+				}
+				low, e := levelProfile(p, par.MaxLevel()-p.Chain.Hops)
+				if e != nil {
+					return nil, e
+				}
+				par = low.Params[lane]
 			}
 			elements := rlwe.GaloisElementsForPack(par, par.LogN())
 			if len(keys[lane].Packing) != len(elements) {

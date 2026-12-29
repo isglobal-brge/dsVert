@@ -10,7 +10,7 @@ import (
 
 // ChainWork is a public upper bound on this linear circuit. Terms bounds the
 // number of inputs summed at any hop. Blocks bounds the final accumulation.
-type ChainWork struct{ Hops, Terms, Blocks int }
+type ChainWork struct{ Hops, Terms, Blocks, Packing, FinalTerms int }
 
 func chainBudget(par bgv.Parameters, work ChainWork) ([]*big.Int, error) {
 	return chainBudgetValues(par.N(), par.PlaintextModulus(), par.Q(), work)
@@ -35,8 +35,31 @@ func chainBudgetValues(dimension int, plaintext uint64, primes []uint64, work Ch
 	for hop := 0; hop <= work.Hops; hop++ {
 		k, level := hop+1, (len(primes)-1)-hop
 		total := new(big.Int).Mul(d, nt)
-		total.Mul(total, big.NewInt(int64(work.Blocks))).Mul(total, big.NewInt(int64(work.Terms)))
-		total.Add(total, new(big.Int).Mul(zero, big.NewInt(int64(k))))
+		terms := work.Terms
+		if hop == work.Hops && work.FinalTerms > 0 {
+			terms = work.FinalTerms
+		}
+		total.Mul(total, big.NewInt(int64(work.Blocks*terms)))
+		zeros := k
+		if work.Packing > 0 && hop == work.Hops {
+			zeros *= work.Blocks * terms
+		}
+		total.Add(total, new(big.Int).Mul(zero, big.NewInt(int64(zeros))))
+
+		if work.Packing > 0 && hop == work.Hops {
+			// Separate-key coefficient packing: one no-P, base-2^32 switch
+			// per part and automorphism. Include every source ciphertext and
+			// conservatively every later doubling through the full ring degree.
+			digits := 0
+			for _, q := range primes[:level+1] {
+				digits += (new(big.Int).SetUint64(q-1).BitLen() + 31) / 32
+			}
+			logN := new(big.Int).SetInt64(int64(dimension)).BitLen() - 1
+			switching := new(big.Int).Lsh(big.NewInt(int64(20*digits)), 32)
+			switching.Mul(switching, n).Mul(switching, t)
+			switching.Mul(switching, big.NewInt(int64(work.Packing*(logN+1)*k*work.Blocks*terms)))
+			total.Mul(total, big.NewInt(int64(work.Packing))).Add(total, switching).Mul(total, n)
+		}
 		radii[hop] = new(big.Int).Lsh(new(big.Int).Add(total, t), 40)
 		flooded := new(big.Int).Mul(radii[hop], big.NewInt(int64(k+1)))
 		flooded.Mul(flooded, t).Add(flooded, total).Lsh(flooded, 1)

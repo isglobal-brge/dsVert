@@ -77,6 +77,8 @@ func dispatchCommand(cmd string) {
 		handleAlignment()
 	case "cross":
 		handleCross()
+	case "chain":
+		handleChain()
 	case "runtime-capabilities":
 		handleRuntimeCapabilities()
 	default:

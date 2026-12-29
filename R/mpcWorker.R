@@ -65,7 +65,7 @@
     }
     worker <- .dsvert_mpc_worker_start(owner, binary)
   }
-  if (command %in% c("session-share", "trust", "federation", "alignment", "cross")) worker$resident_seen <- TRUE
+  if (command %in% c("session-share", "trust", "federation", "alignment", "cross", "chain")) worker$resident_seen <- TRUE
   success <- FALSE
   on.exit(if (!success) {
     if (isTRUE(worker$resident_seen)) owner$.runtime_failed <- TRUE
@@ -92,7 +92,7 @@
         identical(value$error, "exact-gc multiplication planning failed")) {
       stop("exact-gc multiplication planning failed", call. = FALSE)
     }
-    if (command %in% c("service-key", "trust", "federation", "alignment", "cross") && is.character(value$error))
+    if (command %in% c("service-key", "trust", "federation", "alignment", "cross", "chain") && is.character(value$error))
       stop(value$error, call. = FALSE)
     stop("Runtime command failed", call. = FALSE)
   }

@@ -1,0 +1,611 @@
+package main
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"math"
+	"math/big"
+	"os"
+	"path/filepath"
+
+	xsum "github.com/isglobal-brge/dsVert/dsvert-mpc/internal/cross"
+)
+
+// A linear route is an authorized subgraph. An owner may occur again in the
+// route, but its key part is added only on its first forward. Every route,
+// local factor and final total is bound before any upload or secret use.
+type chainSpec struct {
+	Name, Alignment, Model string
+	Route, Factors, Totals []string
+	Rows, Fraction         int
+	Maximum                string
+}
+
+type chainSession struct {
+	f                             *federation
+	spec                          chainSpec
+	digest                        [32]byte
+	profile                       xsum.Profile
+	maximum, bound                *big.Int
+	members                       []string
+	own                           *xsum.Owner
+	keys                          map[string]*xsum.Evaluator
+	agreement, keyReceived, acked map[string]bool
+	phase                         string
+	block, stage                  int
+	final, shared, left, pending  bool
+	row                           *xsum.KeyedRow
+	rowStage, rowBlock            int
+	verifiedRow                   bool
+	ownRequest                    *xsum.Request
+	totals                        *xsum.ChainTotals
+	sentRows                      int
+	accumulated                   int
+}
+
+func newChainSession(f *federation, spec chainSpec, a crossAdmission) (*chainSession, error) {
+	if f == nil || !f.ready || len(spec.Route) < 2 || len(spec.Route) != len(spec.Factors) || spec.Name == "" || spec.Alignment == "" || spec.Model == "" || len(spec.Totals) == 0 || spec.Rows != a.Rows || spec.Rows < a.Subset || a.Subset < 1 || a.Columns < 1 || math.IsNaN(a.GLM) || math.IsInf(a.GLM, 0) || a.GLM <= 0 || a.GLM >= 1 || float64(a.Columns) > a.GLM*float64(spec.Rows) {
+		return nil, errors.New("Chain request does not meet the admitted model or disclosure rules")
+	}
+	for _, counts := range a.BinaryCounts {
+		if counts[0] < a.Tab || counts[1] < a.Tab {
+			return nil, errors.New("A model column does not meet nfilter.tab")
+		}
+	}
+	members := []string{}
+	seen := map[string]bool{}
+	for i, key := range spec.Route {
+		if (i > 0 && key == spec.Route[i-1]) || f.peers[key].Body.Key == "" || spec.Factors[i] == "" {
+			return nil, errors.New("Chain route is outside the federation")
+		}
+		if key == f.self.Body.Key && !a.Variables[spec.Factors[i]] {
+			return nil, errors.New("A chain factor is outside the authorized model")
+		}
+		if !seen[key] {
+			members = append(members, key)
+			seen[key] = true
+		}
+	}
+	if !seen[f.self.Body.Key] || len(members) < 2 {
+		return nil, errors.New("Chain does not include this owner")
+	}
+	seen = map[string]bool{}
+	for _, name := range spec.Totals {
+		if name == "" || seen[name] || (spec.Route[len(spec.Route)-1] == f.self.Body.Key && !a.Variables[name]) {
+			return nil, errors.New("A total is outside the authorized chain")
+		}
+		seen[name] = true
+	}
+	maximum, ok := new(big.Int).SetString(spec.Maximum, 10)
+	if !ok || maximum.Sign() < 0 || maximum.String() != spec.Maximum || spec.Fraction < 0 {
+		return nil, errors.New("Invalid chain integer representation")
+	}
+	bound := new(big.Int).Exp(maximum, big.NewInt(int64(len(spec.Route))), nil)
+	bound.Mul(bound, big.NewInt(int64(spec.Rows)))
+	work := xsum.ChainWork{Hops: len(spec.Route) - 2, Terms: 1, Blocks: (spec.Rows-1)/8192 + 1}
+	p, err := xsum.ChainProfile(bound, work)
+	if err != nil {
+		return nil, err
+	}
+	records := []map[string]interface{}{}
+	for _, par := range p.Params {
+		records = append(records, xsum.StandardRecord(par))
+	}
+	digest := sha256.Sum256(append(append([]byte("dsVert chain plan v1\x00"), f.context...), canonical(struct {
+		Spec       chainSpec
+		Parameters []map[string]interface{}
+	}{spec, records})...))
+	s := &chainSession{f: f, spec: spec, digest: digest, profile: p, maximum: maximum, bound: bound, members: members, keys: map[string]*xsum.Evaluator{}, agreement: map[string]bool{}, keyReceived: map[string]bool{}, phase: "agreement", stage: 1}
+	for _, peer := range members {
+		if peer == f.self.Body.Key {
+			continue
+		}
+		if _, err = os.Lstat(incidentPath(f, peer)); err == nil {
+			return nil, errors.New("This chain has an uncleared consistency incident")
+		} else if !os.IsNotExist(err) {
+			return nil, err
+		}
+		paths, err := filepath.Glob(incidentPath(f, peer) + ".*.pending")
+		if err != nil || len(paths) > 0 {
+			return nil, errCrossPending
+		}
+	}
+	return s, nil
+}
+func (s *chainSession) tag(action string) string {
+	return "chain/" + hex.EncodeToString(s.digest[:]) + "/" + action
+}
+func (s *chainSession) checkIncident() error {
+	for _, peer := range s.members {
+		if peer != s.f.self.Body.Key {
+			if err := s.incidentState(peer).checkIncident(); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+func (s *chainSession) seal(peer, step string, v interface{}) (string, error) {
+	if err := s.checkIncident(); err != nil {
+		return "", err
+	}
+	return s.f.seal(peer, s.tag(step), canonical(v))
+}
+func (s *chainSession) open(peer, step, message string, v interface{}) error {
+	if err := s.checkIncident(); err != nil {
+		return err
+	}
+	data, err := s.f.open(peer, s.tag(step), message)
+	if err != nil {
+		return err
+	}
+	d := json.NewDecoder(bytes.NewReader(data))
+	d.DisallowUnknownFields()
+	if d.Decode(v) != nil || d.Decode(new(interface{})) != io.EOF {
+		return errors.New("Invalid authenticated chain message")
+	}
+	return nil
+}
+func (s *chainSession) broadcast(step string, v interface{}) (map[string]string, error) {
+	out := map[string]string{}
+	for _, peer := range s.members {
+		if peer == s.f.self.Body.Key {
+			continue
+		}
+		m, err := s.seal(peer, step, v)
+		if err != nil {
+			return nil, err
+		}
+		out[peer] = m
+	}
+	return out, nil
+}
+func (s *chainSession) agreements() (map[string]string, error) {
+	if s.phase != "agreement" {
+		return nil, errors.New("Unexpected chain agreement")
+	}
+	return s.broadcast("agreement", s.digest)
+}
+func (s *chainSession) confirm(peer, message string) error {
+	if s.phase != "agreement" || peer == s.f.self.Body.Key || s.agreement[peer] || !s.contains(peer) {
+		return errors.New("Unexpected chain confirmation")
+	}
+	var digest [32]byte
+	if err := s.open(peer, "agreement", message, &digest); err != nil {
+		return err
+	}
+	if digest != s.digest {
+		return errors.New("Owners received different chain plans")
+	}
+	s.agreement[peer] = true
+	if len(s.agreement) == len(s.members)-1 {
+		s.phase = "keys"
+	}
+	return nil
+}
+func (s *chainSession) contains(peer string) bool {
+	for _, key := range s.members {
+		if key == peer {
+			return true
+		}
+	}
+	return false
+}
+func (s *chainSession) keyMessages() (map[string]string, error) {
+	if s.phase != "keys" || s.own != nil {
+		return nil, errors.New("Unexpected chain key request")
+	}
+	o, err := xsum.NewOwner(s.profile, s.digest, s.f.self.Body.Key)
+	if err != nil {
+		return nil, err
+	}
+	s.own = o
+	keys, err := o.Keys(false)
+	if err != nil {
+		return nil, err
+	}
+	s.keys[s.f.self.Body.Key], err = xsum.NewEvaluator(s.profile, s.digest, s.f.self.Body.Key, keys)
+	if err != nil {
+		return nil, err
+	}
+	out, err := s.broadcast("keys", keys)
+	s.ready()
+	return out, err
+}
+func (s *chainSession) acceptKeys(peer, message string) error {
+	if s.phase != "keys" || peer == s.f.self.Body.Key || s.keyReceived[peer] || !s.contains(peer) {
+		return errors.New("Unexpected chain keys")
+	}
+	var keys xsum.Keys
+	if err := s.open(peer, "keys", message, &keys); err != nil {
+		return err
+	}
+	e, err := xsum.NewEvaluator(s.profile, s.digest, peer, keys)
+	if err != nil {
+		return err
+	}
+	s.keys[peer] = e
+	s.keyReceived[peer] = true
+	s.ready()
+	return nil
+}
+func (s *chainSession) ready() {
+	if s.own != nil && len(s.keyReceived) == len(s.members)-1 {
+		s.phase = "run"
+	}
+}
+func (s *chainSession) blocks() int { return (s.spec.Rows-1)/s.profile.Params[0].N() + 1 }
+func (s *chainSession) values(values []*big.Int, block int) error {
+	n := s.profile.Params[0].N()
+	if len(values) != min(n, s.spec.Rows-block*n) {
+		return errors.New("Local factor does not match the aligned block")
+	}
+	for _, v := range values {
+		if v == nil || new(big.Int).Abs(v).Cmp(s.maximum) > 0 {
+			return errors.New("Local factor exceeds the committed integer bound")
+		}
+	}
+	return nil
+}
+func (s *chainSession) sendRow(values []*big.Int) (string, error) {
+	if s.phase != "run" {
+		return "", errors.New("Unexpected chain row send")
+	}
+	if s.stage == 1 && s.f.self.Body.Key == s.spec.Route[0] && s.row == nil {
+		if err := s.values(values, s.block); err != nil {
+			return "", err
+		}
+		u, err := s.own.EncryptSlots(uint64(s.block), values)
+		if err != nil {
+			return "", err
+		}
+		message, err := s.seal(s.spec.Route[1], fmt.Sprintf("row/%d/1", s.block), u)
+		if err == nil {
+			s.sentRows++
+		}
+		return message, err
+	}
+	if s.row == nil || !s.verifiedRow || s.rowStage+1 != s.stage || s.rowBlock != s.block || s.f.self.Body.Key != s.spec.Route[s.rowStage] {
+		return "", errors.New("Verify the received row before forwarding")
+	}
+	if err := s.values(values, s.block); err != nil {
+		return "", err
+	}
+	count, before := 0, 0
+	for i, key := range s.spec.Route[1 : len(s.spec.Route)-1] {
+		if key == s.f.self.Body.Key {
+			count++
+			if i+1 < s.rowStage {
+				before++
+			}
+		}
+	}
+	id := uint64(s.block*count + before)
+	row, err := s.own.Forward(s.row, id, values, s.keys)
+	if err != nil {
+		return "", err
+	}
+	seeded := s.f.self.Body.Key
+	for _, name := range s.row.Names {
+		if name == seeded {
+			seeded = ""
+			break
+		}
+	}
+	packet, err := xsum.PackChain(s.profile, row, seeded, id)
+	if err != nil {
+		return "", err
+	}
+	message, err := s.seal(s.spec.Route[s.stage], fmt.Sprintf("row/%d/%d", s.block, s.stage), packet)
+	if err == nil {
+		s.row = nil
+		s.sentRows++
+		s.verifiedRow = false
+	}
+	return message, err
+}
+func (s *chainSession) names() []string {
+	out := []string{}
+	seen := map[string]bool{}
+	for _, name := range s.spec.Route[:s.stage] {
+		if !seen[name] {
+			out = append(out, name)
+			seen[name] = true
+		}
+	}
+	return out
+}
+func (s *chainSession) receiveRow(message string) error {
+	if s.phase != "run" || s.f.self.Body.Key != s.spec.Route[s.stage] || s.row != nil {
+		return errors.New("Unexpected chain row")
+	}
+	peer := s.spec.Route[s.stage-1]
+	tag := fmt.Sprintf("row/%d/%d", s.block, s.stage)
+	var row *xsum.KeyedRow
+	var err error
+	if s.stage == 1 {
+		var u xsum.Upload
+		if err = s.open(peer, tag, message, &u); err != nil {
+			return err
+		}
+		if u.ID != uint64(s.block) {
+			return errors.New("Unexpected chain block")
+		}
+		row, err = s.keys[peer].Slots(u)
+	} else {
+		var p xsum.ChainPacket
+		if err = s.open(peer, tag, message, &p); err != nil {
+			return err
+		}
+		row, err = xsum.UnpackChain(s.profile, s.digest, p)
+	}
+	if err != nil {
+		return err
+	}
+	if !bytes.Equal(canonical(row.Names), canonical(s.names())) || row.Main[0].Level() != s.profile.Params[0].MaxLevel()-(s.stage-1) {
+		return errors.New("Row differs from the committed chain route")
+	}
+	s.row = row
+	s.rowStage = s.stage
+	s.rowBlock = s.block
+	s.verifiedRow = false
+	return nil
+}
+func (s *chainSession) releaseTag() string {
+	if s.final {
+		return "total"
+	}
+	return fmt.Sprintf("probe/%d/%d", s.block, s.stage)
+}
+func (s *chainSession) releasePlan() (xsum.ChainRelease, error) {
+	outputs := 0
+	if s.final {
+		outputs = len(s.spec.Totals)
+	}
+	return xsum.PlannedChainRelease(s.profile, s.stage-1, outputs, s.names())
+}
+func (s *chainSession) incidentState(peer string) *crossSession {
+	digest := sha256.Sum256(append(s.digest[:], []byte(s.releaseTag())...))
+	return &crossSession{f: s.f, peer: peer, digest: digest}
+}
+func (s *chainSession) record(reason string) error {
+	for _, peer := range s.members {
+		if peer == s.f.self.Body.Key {
+			continue
+		}
+		if err := s.incidentState(peer).record(reason); err != nil {
+			return err
+		}
+	}
+	s.pending = reason == "verification pending"
+	return nil
+}
+func (s *chainSession) release() (map[string]string, xsum.Parts, xsum.ChainRelease, error) {
+	zero := xsum.Parts{}
+	empty := xsum.ChainRelease{}
+	if !s.final && s.stage == len(s.spec.Route)-1 {
+		return nil, zero, empty, errors.New("Final rows are checked with the whole-cohort totals")
+	}
+	if s.left || s.f.self.Body.Key != s.spec.Route[s.stage] || (!s.final && s.phase != "run") || (s.final && s.phase != "total") {
+		return nil, zero, empty, errors.New("Unexpected chain evaluator release")
+	}
+	var batch *xsum.ChainTotals
+	var err error
+	if s.final {
+		if s.row != nil || s.accumulated != s.blocks() {
+			return nil, zero, empty, errors.New("Chain totals are incomplete")
+		}
+		batch = s.totals
+	} else {
+		if s.row == nil {
+			return nil, zero, empty, errors.New("Missing row for chain probe")
+		}
+		batch, err = xsum.NewChainTotals(s.profile, s.keys, 0)
+		if err == nil {
+			err = batch.Add(s.row, nil)
+		}
+		if err != nil {
+			return nil, zero, empty, err
+		}
+	}
+	requests, left, plan, err := batch.Finish()
+	if err != nil {
+		return nil, zero, empty, err
+	}
+	derived, err := s.releasePlan()
+	if err != nil || !bytes.Equal(canonical(plan), canonical(derived)) {
+		return nil, zero, empty, errors.New("Chain release metadata differs from its plan")
+	}
+	if err = s.record("verification pending"); err != nil {
+		return nil, zero, empty, err
+	}
+	messages := map[string]string{}
+	for _, peer := range plan.Names {
+		if peer == s.f.self.Body.Key {
+			request := requests[peer]
+			s.ownRequest = &request
+			messages[peer] = ""
+			continue
+		}
+		messages[peer], err = s.seal(peer, s.releaseTag()+"/share", requests[peer])
+		if err != nil {
+			return nil, zero, empty, err
+		}
+	}
+	s.left = true
+	return messages, left, plan, nil
+}
+func (s *chainSession) share(message string) (xsum.Parts, []uint64, error) {
+	if s.shared || s.phase != "run" && s.phase != "total" {
+		return xsum.Parts{}, nil, errors.New("Unexpected chain share")
+	}
+	holder := false
+	for _, key := range s.names() {
+		holder = holder || key == s.f.self.Body.Key
+	}
+	if !holder {
+		return xsum.Parts{}, nil, errors.New("This owner has no part in this release")
+	}
+	var request xsum.Request
+	if s.spec.Route[s.stage] == s.f.self.Body.Key {
+		if s.ownRequest == nil || message != "" {
+			return xsum.Parts{}, nil, errors.New("Missing local chain contribution")
+		}
+		request = *s.ownRequest
+		s.ownRequest = nil
+	} else if err := s.open(s.spec.Route[s.stage], s.releaseTag()+"/share", message, &request); err != nil {
+		return xsum.Parts{}, nil, err
+	}
+	plan, err := s.releasePlan()
+	if err != nil {
+		return xsum.Parts{}, nil, err
+	}
+	parts, alpha, err := s.own.ShareChain(request, plan)
+	if err != nil {
+		return xsum.Parts{}, nil, err
+	}
+	if err = s.record("verification pending"); err != nil {
+		return xsum.Parts{}, nil, err
+	}
+	s.shared = true
+	return parts, alpha, nil
+}
+func (s *chainSession) checked(valid bool) (map[string]string, error) {
+	if s.phase != "run" && s.phase != "total" {
+		return nil, errors.New("Unexpected chain verification")
+	}
+	if !valid {
+		err := s.record("chain consistency check failed")
+		s.close()
+		if err != nil {
+			return nil, err
+		}
+		return nil, errors.New("Chain verification failed; participating owners are locked")
+	}
+	holder := false
+	for _, key := range s.names() {
+		holder = holder || key == s.f.self.Body.Key
+	}
+	if holder && !s.shared || s.f.self.Body.Key == s.spec.Route[s.stage] && !s.left {
+		return nil, errors.New("Complete every planned chain contribution first")
+	}
+	out, err := s.broadcast(s.releaseTag()+"/verified", true)
+	if err == nil {
+		s.phase = "ack"
+		s.acked = map[string]bool{}
+	}
+	return out, err
+}
+func (s *chainSession) acknowledge(peer, message string) error {
+	if s.phase != "ack" || s.acked[peer] || peer == s.f.self.Body.Key || !s.contains(peer) {
+		return errors.New("Unexpected chain acknowledgement")
+	}
+	var valid bool
+	if err := s.open(peer, s.releaseTag()+"/verified", message, &valid); err != nil {
+		return err
+	}
+	if !valid {
+		return errors.New("Peer did not verify the chain")
+	}
+	s.acked[peer] = true
+	if len(s.acked) < len(s.members)-1 {
+		return nil
+	}
+	if s.pending {
+		for _, peer := range s.members {
+			if peer != s.f.self.Body.Key {
+				if err := s.incidentState(peer).complete(); err != nil {
+					return err
+				}
+			}
+		}
+		s.pending = false
+	}
+	if s.final {
+		s.close()
+		return nil
+	}
+	if s.row != nil {
+		s.verifiedRow = true
+	}
+	s.shared = false
+	s.left = false
+	if s.stage < len(s.spec.Route)-1 {
+		s.stage++
+		s.phase = "run"
+	} else if s.block+1 < s.blocks() {
+		s.block++
+		s.stage = 1
+		s.phase = "run"
+	} else {
+		s.final = true
+		s.phase = "total"
+	}
+	return nil
+}
+func (s *chainSession) accumulate(weights [][]*big.Int) error {
+	if s.row == nil || s.rowStage != len(s.spec.Route)-1 || s.rowBlock != s.accumulated || s.f.self.Body.Key != s.spec.Route[len(s.spec.Route)-1] || len(weights) != len(s.spec.Totals) {
+		return errors.New("Unexpected final chain block")
+	}
+	for _, w := range weights {
+		if err := s.values(w, s.rowBlock); err != nil {
+			return err
+		}
+	}
+	var err error
+	if s.totals == nil {
+		s.totals, err = xsum.NewChainTotals(s.profile, s.keys, len(weights))
+		if err != nil {
+			return err
+		}
+	}
+	if err = s.totals.Add(s.row, weights); err != nil {
+		return err
+	}
+	s.accumulated++
+	s.row = nil
+	s.verifiedRow = false
+	return nil
+}
+func (s *chainSession) close() {
+	if s.own != nil {
+		s.own.Close()
+	}
+	s.own = nil
+	s.ownRequest = nil
+	s.keys = nil
+	s.row = nil
+	s.totals = nil
+	s.phase = "closed"
+}
+
+func (s *chainSession) nextBlock() error {
+	if s.phase != "run" || s.stage != len(s.spec.Route)-1 {
+		return errors.New("Unexpected chain block completion")
+	}
+	roles := 0
+	for _, key := range s.spec.Route[:len(s.spec.Route)-1] {
+		if key == s.f.self.Body.Key {
+			roles++
+		}
+	}
+	if s.sentRows != (s.block+1)*roles {
+		return errors.New("Complete every local row send before advancing the chain")
+	}
+	if s.f.self.Body.Key == s.spec.Route[len(s.spec.Route)-1] && (s.row != nil || s.accumulated != s.block+1) {
+		return errors.New("Accumulate the final row before advancing the chain")
+	}
+	if s.block+1 < s.blocks() {
+		s.block++
+		s.stage = 1
+	} else {
+		s.final = true
+		s.phase = "total"
+	}
+	return nil
+}

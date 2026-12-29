@@ -1,0 +1,215 @@
+package main
+
+import (
+	"fmt"
+	xsum "github.com/isglobal-brge/dsVert/dsvert-mpc/internal/cross"
+	"math/big"
+	"strings"
+	"testing"
+)
+
+func chainRequire(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+func chainFixture(t *testing.T, n, rows int, route []int) ([]*chainSession, map[string]*chainSession) {
+	fs, hs, alignment, trust := federationFixture(t, n)
+	spec := chainSpec{Name: "chain-functional", Alignment: "synthetic-alignment", Model: "complete-admitted-model", Rows: rows, Maximum: "4", Factors: make([]string, len(route)), Totals: []string{"w", "v"}}
+	for i, k := range route {
+		spec.Route = append(spec.Route, fs[k].self.Body.Key)
+		spec.Factors[i] = "x"
+	}
+	sessions := []*chainSession{}
+	byKey := map[string]*chainSession{}
+	a := crossAdmission{Rows: rows, Columns: 2, Subset: 10, Tab: 3, GLM: .33, Variables: map[string]bool{"x": true, "w": true, "v": true}}
+	for _, f := range fs {
+		chainRequire(t, f.bind(hs, alignment, trust))
+		f.ready = true
+		s, err := newChainSession(f, spec, a)
+		chainRequire(t, err)
+		sessions = append(sessions, s)
+		byKey[f.self.Body.Key] = s
+		t.Cleanup(s.close)
+	}
+	agreements := map[string]map[string]string{}
+	for _, s := range sessions {
+		m, err := s.agreements()
+		chainRequire(t, err)
+		agreements[s.f.self.Body.Key] = m
+	}
+	for from, ms := range agreements {
+		for to, m := range ms {
+			chainRequire(t, byKey[to].confirm(from, m))
+		}
+	}
+	keys := map[string]map[string]string{}
+	for _, s := range sessions {
+		m, err := s.keyMessages()
+		chainRequire(t, err)
+		keys[s.f.self.Body.Key] = m
+	}
+	for from, ms := range keys {
+		for to, m := range ms {
+			chainRequire(t, byKey[to].acceptKeys(from, m))
+		}
+	}
+	return sessions, byKey
+}
+func chainReleaseCheck(t *testing.T, sessions []*chainSession, byKey map[string]*chainSession) []*big.Int {
+	evaluator := byKey[sessions[0].spec.Route[sessions[0].stage]]
+	messages, left, plan, err := evaluator.release()
+	chainRequire(t, err)
+	shares := map[string]xsum.Parts{}
+	alphas := map[string][]uint64{}
+	for peer, m := range messages {
+		shares[peer], alphas[peer], err = byKey[peer].share(m)
+		chainRequire(t, err)
+	}
+	bounds := make([]*big.Int, plan.Outputs)
+	for i := range bounds {
+		bounds[i] = evaluator.bound
+	}
+	totals, err := xsum.OpenChain(evaluator.profile, plan, left, shares, alphas, bounds)
+	chainRequire(t, err)
+	checked := map[string]map[string]string{}
+	for _, s := range sessions {
+		m, err := s.checked(true)
+		chainRequire(t, err)
+		checked[s.f.self.Body.Key] = m
+	}
+	for from, ms := range checked {
+		for to, m := range ms {
+			chainRequire(t, byKey[to].acknowledge(from, m))
+		}
+	}
+	return totals
+}
+func TestAuthenticatedChain(t *testing.T) {
+	for _, c := range []struct {
+		owners, rows int
+		route        []int
+	}{{3, 20000, []int{0, 1, 2}}, {5, 129, []int{0, 1, 2, 3, 4}}, {2, 129, []int{0, 1, 0}}, {3, 129, []int{0, 1, 2, 1}}} {
+		t.Run(fmt.Sprint(c.owners, "/", len(c.route)), func(t *testing.T) {
+			ss, byKey := chainFixture(t, c.owners, c.rows, c.route)
+			spec := ss[0].spec
+			values := make([][]*big.Int, len(c.route))
+			for j := range values {
+				values[j] = make([]*big.Int, c.rows)
+				for i := range values[j] {
+					values[j][i] = big.NewInt(int64((i+j)%5 - 2))
+				}
+			}
+			want := []*big.Int{new(big.Int), new(big.Int)}
+			for i := 0; i < c.rows; i++ {
+				v := big.NewInt(1)
+				for j := 0; j < len(values)-1; j++ {
+					v.Mul(v, values[j][i])
+				}
+				want[0].Add(want[0], new(big.Int).Mul(v, values[len(values)-1][i]))
+				want[1].Add(want[1], v)
+			}
+			N := ss[0].profile.Params[0].N()
+			blocks := ss[0].blocks()
+			for block := 0; block < blocks; block++ {
+				lo, hi := block*N, min((block+1)*N, c.rows)
+				for stage := 1; stage < len(c.route); stage++ {
+					from, to := byKey[spec.Route[stage-1]], byKey[spec.Route[stage]]
+					m, err := from.sendRow(values[stage-1][lo:hi])
+					chainRequire(t, err)
+					chainRequire(t, to.receiveRow(m))
+					if stage < len(c.route)-1 {
+						if _, err = to.sendRow(values[stage][lo:hi]); err == nil {
+							t.Fatal("unverified row was forwarded")
+						}
+					}
+					var got []*big.Int
+					if stage < len(c.route)-1 {
+						got = chainReleaseCheck(t, ss, byKey)
+					}
+					if len(got) != 0 {
+						t.Fatal("probe released a statistic")
+					}
+				}
+				ones := make([]*big.Int, hi-lo)
+				for i := range ones {
+					ones[i] = big.NewInt(1)
+				}
+				chainRequire(t, byKey[spec.Route[len(spec.Route)-1]].accumulate([][]*big.Int{values[len(values)-1][lo:hi], ones}))
+				for _, s := range ss {
+					chainRequire(t, s.nextBlock())
+				}
+			}
+			got := chainReleaseCheck(t, ss, byKey)
+			for i := range got {
+				if got[i].Cmp(want[i]) != 0 {
+					t.Fatal("incorrect authorized chain total", i)
+				}
+			}
+			for _, s := range ss {
+				if s.phase != "closed" || s.own != nil || s.row != nil || s.keys != nil {
+					t.Fatal("chain retained secret or row state")
+				}
+			}
+		})
+	}
+}
+
+func TestChainInterruptedRelease(t *testing.T) {
+	ss, byKey := chainFixture(t, 3, 129, []int{0, 1, 2})
+	values := make([]*big.Int, 129)
+	for i := range values {
+		values[i] = big.NewInt(1)
+	}
+	from, to := byKey[ss[0].spec.Route[0]], byKey[ss[0].spec.Route[1]]
+	message, err := from.sendRow(values)
+	chainRequire(t, err)
+	chainRequire(t, to.receiveRow(message))
+	messages, _, _, err := to.release()
+	chainRequire(t, err)
+	_, _, err = from.share(messages[from.f.self.Body.Key])
+	chainRequire(t, err)
+	for _, s := range ss {
+		s.close()
+	}
+	a := crossAdmission{Rows: 129, Columns: 2, Subset: 10, Tab: 3, GLM: .33, Variables: map[string]bool{"x": true, "w": true, "v": true}}
+	for _, s := range []*chainSession{from, to} {
+		spec := s.spec
+		spec.Name = "next-model"
+		if _, err := newChainSession(s.f, spec, a); err == nil {
+			t.Fatal("interrupted release did not keep its participants locked")
+		}
+	}
+}
+
+func TestChainWorkerRetainsOutgoingKeyFrame(t *testing.T) {
+	ss, byKey := chainFixture(t, 3, 129, []int{0, 1, 2})
+	from, to := byKey[ss[0].spec.Route[0]], byKey[ss[0].spec.Route[1]]
+	values := make([]*big.Int, 129)
+	for i := range values {
+		values[i] = big.NewInt(1)
+	}
+	message, err := from.sendRow(values)
+	chainRequire(t, err)
+	payload := strings.Repeat("x", 900000)
+	job := "chain-frame-fixture"
+	chainJobs[job] = &chainJob{session: to, output: map[string]string{"peer": payload}}
+	t.Cleanup(func() { delete(chainJobs, job) })
+	invoke := func(data map[string]interface{}) map[string]interface{} {
+		frame, err := encodeBinaryFrame(map[string]interface{}{"command": "chain", "data": data})
+		chainRequire(t, err)
+		raw, failed := executeSessionRequest(frame)
+		if failed {
+			t.Fatal("worker request failed")
+		}
+		result, err := decodeBinaryFrame(raw)
+		chainRequire(t, err)
+		return result.(map[string]interface{})
+	}
+	invoke(map[string]interface{}{"Action": "receive", "Job": job, "Message": message})
+	out := invoke(map[string]interface{}{"Action": "get", "Job": job, "Peer": "peer", "Number": 1})
+	if out["value"] != payload[:786432] {
+		t.Fatal("incoming work discarded an outgoing key frame")
+	}
+}

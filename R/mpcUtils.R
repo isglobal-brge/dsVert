@@ -1,5 +1,5 @@
 .DSVERT_MPC_RUNTIME_VERSION <- "1.4.2.9002"
-.DSVERT_MPC_API_VERSION <- "4.4.0"
+.DSVERT_MPC_API_VERSION <- "4.5.0"
 .DSVERT_MPC_RUNTIME_PROTOCOL <- "dsvert-mpc-runtime-v1"
 .DSVERT_MPC_RUNTIME_SCHEMA <- 1L
 .DSVERT_MPC_PACKAGED_PATHS <- c(
@@ -606,7 +606,7 @@ base64_to_base64url <- function(x) {
     .dsvert_mpc_require_compatible_binary(bin_path)
   }
 
-  if (identical(command, "cross")) {
+  if (command %in% c("cross","chain")) {
     if (!is.null(input_data$Values)) input_data$Values <- .mpc_binary_values(input_data$Values)
     if (!is.null(input_data$Weights)) input_data$Weights <- lapply(input_data$Weights, .mpc_binary_values)
   }

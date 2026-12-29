@@ -78,6 +78,10 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
     if(is.null(a))stop("Call ds.vert.align() before fitting a model",call.=FALSE)
     return(list(columns=names(d),alignment=a$id,n=nrow(d)))
   }
+  if(action=="imputation") {
+    working<-.aligned_data(data,parent.frame())
+    return(.model_impute_info("working"))
+  }
   if(action=="prepare-joint") {
     if(!is.null(state))stop("Use a fresh model identifier",call.=FALSE)
     return(.model_prepare_joint(data,model,.vert_decode(value),storage,parent.frame()))

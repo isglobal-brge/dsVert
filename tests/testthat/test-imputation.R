@@ -1,7 +1,7 @@
 test_that("numeric intercept imputation draws both parameters and missing observations", {
   D <- data.frame(x = c(1, 2, 3, 4, 5, 6, NA, NA, NA))
 
-  res <- dsvertImputeColumnDS("D", "x", "x_imp", seed = 11L,
+  res <- .model_impute_column("D", "x", "x_imp", seed = 11L,
                               allow_intercept_only = TRUE)
 
   expect_equal(res$n_imputed, 3L)
@@ -15,7 +15,7 @@ test_that("aggregate-only imputation requires explicit opt-in", {
   D <- data.frame(x = c(1, 2, 3, 4, 5, 6, NA, NA, NA))
 
   expect_error(
-    dsvertImputeColumnDS("D", "x", "x_imp", seed = 11L),
+    .model_impute_column("D", "x", "x_imp", seed = 11L),
     "alternative was not requested")
 })
 
@@ -24,7 +24,7 @@ test_that("numeric imputation includes an unpenalized intercept", {
     x = c(10, 11, 12, NA, NA, NA, 15, 16, 17, 18),
     z = rep(0, 10))
 
-  res <- dsvertImputeColumnDS("D", "x", "x_imp", seed = 23L)
+  res <- .model_impute_column("D", "x", "x_imp", seed = 23L)
 
   expect_equal(res$n_imputed, 3L)
   expect_equal(res$method, "bayesian_ridge")
@@ -35,7 +35,7 @@ test_that("numeric imputation includes an unpenalized intercept", {
 test_that("categorical intercept imputation retains the declared domain", {
   D <- data.frame(x = factor(c("a", "b", "b", "a", "b", "a", NA, NA, NA)))
 
-  res <- dsvertImputeColumnDS("D", "x", "x_imp", seed = 33L,
+  res <- .model_impute_column("D", "x", "x_imp", seed = 33L,
                               allow_intercept_only = TRUE)
 
   expect_equal(res$n_imputed, 3L)
@@ -47,7 +47,13 @@ test_that("categorical intercept imputation retains the declared domain", {
 
  test_that("imputation refuses a small missing group", {
   D <- data.frame(x = c(1:10, NA_real_))
-  expect_error(dsvertImputeColumnDS("D", "x", "x_imp", allow_intercept_only = TRUE),
+  expect_error(.model_impute_column("D", "x", "x_imp", allow_intercept_only = TRUE),
     "nfilter")
   expect_false("x_imp" %in% names(D))
+})
+
+
+test_that("the imputation endpoint respects the non-permissive level", {
+  withr::local_options(list(datashield.privacyControlLevel="non-permissive"))
+  expect_error(vertImputedDS("D",""),"does not allow creating imputed data")
 })

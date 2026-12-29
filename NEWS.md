@@ -1,3 +1,13 @@
+# dsVert 2 step 2d (development; incomplete)
+
+- Extend complete-cohort Gram models to any owner roster through protected owner pairs. Joint filters and iterative products with three or more owners still require the separate-key chain.
+- Reduce local relay framing calls, fan out common phases and replace rational allocation in the exact binary64 quantizer. These changes do not yet meet the cold-fit speed targets or provide encrypted-column reuse.
+- Restore `ds.vert.mi` with the original local draw procedures, protected analysis fits and Rubin pooling. Its assign-only server operation respects the privacy level and removes temporary tables after each round. It does not implement pooled-data MICE.
+
+| Previous function | Current function |
+| --- | --- |
+| `ds.vertMI` | `ds.vert.mi`; model controls use `control` |
+
 # dsVert 2 step 2c (development; outside review pending)
 
 - Connect Gaussian GLM, correlation, PCA, ridge and Gaussian lasso to protected Gram moments; add resident score-only Poisson and binary logistic fits with final information.

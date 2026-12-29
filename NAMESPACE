@@ -22,3 +22,5 @@ export(dsvertLiteralDS)
 export(vertAlignedDS)
 export(dsvertContingencyDS)
 useDynLib(dsVert, .registration=TRUE)
+
+export(vertImputedDS)

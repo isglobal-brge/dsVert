@@ -6,17 +6,11 @@
 #'   \code{output_column}. The client never sees the imputed values;
 #'   only an aggregate "n imputed" count.
 #'
-#'   Fits a Bayesian ridge regression with an unpenalized intercept and
-#'   default hyperparameters \eqn{\alpha_0 = 1, \beta_0 = 1}, draws a
-#'   posterior sample \eqn{(\beta^*, \sigma^{2*})}, and imputes each
-#'   missing cell as \eqn{x_\ast^T \beta^* + \sigma^* e},
-#'   \eqn{e \sim N(0, 1)}.
-#'   If the server that owns \code{impute_column} has no other complete
-#'   numeric predictors, the server uses a deterministic aggregate-only
-#'   fallback: the observed mean for numeric columns and the observed
-#'   mode for factors. This preserves missing rows for downstream MI
-#'   without adding noisy intercept-only draws or exposing imputed values
-#'   to the client.
+#'   The numeric conditional draw uses a ridge regression with an
+#'   unpenalized intercept and plug-in residual variance. If explicitly
+#'   permitted, a target without complete local numeric predictors uses
+#'   normal posterior predictive draws or a Dirichlet categorical draw.
+#'   Every imputed value remains at its original owner.
 #'
 #'   For categorical \code{impute_column}: fits a logistic or multinomial
 #'   ridge classifier, then samples from the posterior predictive class
@@ -37,7 +31,7 @@
 #'   imputed), \code{n_observed} (count with non-missing original
 #'   values), \code{method}, \code{n_predictors}, and
 #'   \code{intercept_only}. Imputed values remain server-side.
-dsvertImputeColumnDS <- function(data_name, impute_column,
+.model_impute_column <- function(data_name, impute_column,
                                   output_column = NULL,
                                   seed = 1L,
                                   allow_intercept_only = FALSE,

@@ -48,4 +48,4 @@ AggregateMethods: dsvertContingencyDS, vertKeyDS,
     dsvertLocalMomentsDS,
     dsvertHistogramDS,
     dsvertLiteralDS
-AssignMethods: vertAlignedDS
+AssignMethods: vertAlignedDS, vertImputedDS

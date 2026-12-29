@@ -20,6 +20,7 @@ import (
 // remains subject to outside review. Integer capacity adds plaintext CRT lanes.
 type Profile struct {
 	Params []bgv.Parameters
+	Chain  *ChainWork
 }
 
 var capacityReference struct {

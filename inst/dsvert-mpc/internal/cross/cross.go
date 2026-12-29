@@ -22,13 +22,14 @@ type Keys []KeyLane
 
 // Owner is private worker state. It must never be serialized into R or a ticket.
 type Owner struct {
-	profile Profile
-	context [32]byte
-	name    string
-	secret  []*rlwe.SecretKey
-	alpha   []uint64
-	beta    []uint64
-	used    map[string]bool
+	profile                  Profile
+	context                  [32]byte
+	name                     string
+	secret                   []*rlwe.SecretKey
+	alpha                    []uint64
+	beta                     []uint64
+	used                     map[string]bool
+	chainInput, chainForward uint64
 }
 
 func NewOwner(p Profile, context [32]byte, name string) (*Owner, error) {
@@ -254,7 +255,7 @@ func (o *Owner) EncryptAdmission(id uint64, values []*big.Int) (Upload, error) {
 	return o.encrypt(id, values, true)
 }
 
-func (o *Owner) encrypt(id uint64, values []*big.Int, admission bool) (Upload, error) {
+func (o *Owner) encrypt(id uint64, values []*big.Int, admission bool, slots ...bool) (Upload, error) {
 	key := fmt.Sprintf("input/%d", id)
 	if o.used == nil || o.used[key] || len(values) > o.profile.Params[0].N() {
 		return Upload{}, errors.New("invalid or repeated upload")
@@ -289,7 +290,7 @@ func (o *Owner) encrypt(id uint64, values []*big.Int, admission bool) (Upload, e
 				}
 			}
 			pt := bgv.NewPlaintext(par, par.MaxLevel())
-			pt.IsBatched = false
+			pt.IsBatched = len(slots) > 0 && slots[0]
 			if err := bgv.NewEncoder(par).Encode(v, pt); err != nil {
 				return Upload{}, err
 			}

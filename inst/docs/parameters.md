@@ -29,3 +29,32 @@ operation/noise/flooding budget. The table does not supply that budget, or
 approve the scratch prototype's depth heuristic. Do not equate compliance
 with this table to approval of flooding, check lanes, release authorization
 or the chain composition. All remain on the outside cryptographer's list.
+
+## Linear chain correctness budget
+
+The chain candidate uses 31-bit plaintext primes and nominal 50-bit Q primes.
+For each listed N in ascending order, it tries increasing release-prime counts,
+with one additional prime per forward. It checks every intermediate probe and
+final release. This is the smallest fitting member of that candidate family;
+it is not a minimum over all possible limb widths or encodings.
+
+For a canonical coefficient embedding, let D bound the infinity norm of an
+integer representative of t times the complete decryption polynomial modulo Q.
+It includes the message. An upload has D <= 21t. A plaintext product has bound
+NtD. A sum of at most R such products has bound RNtD. Switching by q with k
+key parts gives ceil(D/q) + t(1+kN): the added term conservatively bounds all
+component rounding through dense ternary secrets. A public zero adds at most
+Z=20t(2N+1); a forward adds kZ and, for a new owner, 20t.
+
+Accumulating B blocks of R products and rerandomizing each part gives
+D_final = BRNtD + kZ. Each of the k+1 contributions uses independent
+integer-uniform flooding on [-F,F], with F=2^40(D_final+t). Require
+2(D_final+t(k+1)F) < Q at that level. Intermediate probes use the same
+full-modulus plaintext bound; they do not depend on the owner's data values.
+The implementation uses integer arithmetic for this calculation. No Galois
+packing, relinearization or ciphertext multiplication is covered by it.
+
+These are honest-circuit functional bounds using the library's bounded
+sampling support. Privacy, check soundness, repeated-release composition and
+malicious-key behavior remain external review items. Functional parity does
+not establish those claims.

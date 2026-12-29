@@ -13,11 +13,17 @@
   valid <- function(x) {
     if(is.symbol(x)) return(as.character(x)%in%names(data))
     if(is.atomic(x)) return(length(x)==1L)
-    is.call(x) && as.character(x[[1]])%in%allowed &&
+    # The function of every call must itself be one plain allowed name, never an expression that returns a function.
+    is.call(x) && is.symbol(x[[1]]) && isTRUE(as.character(x[[1]])%in%allowed) &&
       all(vapply(as.list(x)[-1L],valid,logical(1)))
   }
   if(length(e)!=1L || !valid(e[[1]])) stop("Unsupported or unavailable model expression",call.=FALSE)
-  helpers<-new.env(parent=asNamespace("stats"))
+  # The expression sees only the data columns and the allowed functions: nothing else is reachable by name.
+  helpers<-new.env(parent=emptyenv())
+  for(f in setdiff(allowed,c("basis","one","groups"))) {
+    home<-if(exists(f,envir=asNamespace("stats"),inherits=FALSE))asNamespace("stats") else baseenv()
+    assign(f,get(f,envir=home,mode="function",inherits=FALSE),envir=helpers)
+  }
   env<-list2env(as.list(data),parent=helpers)
   helpers$basis<-function(x,i)as.matrix(x)[,i]
   helpers$one<-function(x)rep(1,NROW(x))

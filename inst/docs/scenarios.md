@@ -1,8 +1,8 @@
-# Scenarios tracked during steps 2c–2e
+# Scenarios tracked during steps 2c–2f
 
 | Scenario | Current behavior | Evidence |
 | --- | --- | --- |
-| Small input blocks and many totals | Fill ciphertexts with a column-major stream; choose exact strided replies or Galois packing by complete polynomial cost within a resident-polynomial target, preserving a full-polynomial probe | Native `TestPackedColumnStream`, `TestPackedNormBoundary`, `TestStridedReplies`, `TestPackingCost`; installed `test-model-packing.R`, three-owner Gram and joint Gaussian fixtures |
+| Small input blocks and many totals | Fill ciphertexts with a column-major stream; choose exact strided replies or Galois packing by complete polynomial cost within a resident-polynomial target, preserving a full-polynomial probe | Native `TestPackedColumnStream`, `TestPackedNormBoundary`, `TestStridedReplies`, `TestPackingCost`; `TestPackingUsesConstructedCapacity`, three-owner Gram and joint Gaussian fixtures |
 | Complete, aligned Gaussian models | Protected pairwise Gram totals, exact verified CRT, adaptive quantization; arbitrary complete-cohort owner rosters | Client `step2c-stage.R`, `step2c-benchmark.R`, two-/three-owner grid and five-/ten-owner `step2d-gram.R` |
 | Factors, local transforms, cross-owner Gaussian interactions | Expanded local bases; cross-owner interactions currently require two owners | Weighted factor/interaction fixture in `step2c-stage.R`; private-cohort `step2c-joint.R` |
 | Weights and offsets | Two-owner positive-weight joint cohort; resident likelihood constants use that same cohort | `step2c-stage.R`, `step2c-joint.R`, `step2c-joint-poisson.R`, `step2c-joint-logistic.R` |
@@ -20,7 +20,7 @@
 | Large resident score products | Generate row-block products from resident basis/link factors instead of storing every information vector | Server `test-model-score.R`; installed federation tests and RSS harness |
 | Process-tree memory budget | Step-2e Gaussian grid passes a 2 GiB watchdog; the 384 MiB policy completes Poisson n=100,000/p=20 at 1.400 GB and logistic n=1,000/p=20 at 1.257 GB on the 384 MiB policy and n=10,000/p=20 at 1.967 GB on the earlier 512 MiB policy. These are separate snapshots, not a general memory guarantee | `scratch/step2e/budget-grid`, `release/poisson-large`, `release/logistic`, `budget/logistic-medium`; manifests and resource records |
 | GLM reference stopping | Completed iterative fixtures agree within 1e-8 with tightly converged R. Default-stopping R's stored SEs differ by up to 8.03e-8 for Poisson and 1.50e-8 for logistic; default-R parity at that tolerance is not claimed | Both reference errors retained in `step2c-iterative-benchmark.R` output and `scratch/step2e/measurements.csv` |
-| Binary relay and local numeric representation | Versioned fields preserve the authenticated envelope and exact local binary64 values; all servers require runtime API 4.1.0 | Native packet/cross-structure round trips, `test-model-binary.R`, installed `step2c-admission.R` |
+| Binary relay and local numeric representation | Versioned fields preserve the authenticated envelope and exact local binary64 values; all servers require runtime API 4.3.0 | Native packet/cross-structure round trips, `test-model-binary.R`, installed `step2c-admission.R` |
 | Interrupted verification | Persistent pending record; administrator reviews and clears locally | `TestCrossCompletionNeedsBothAcknowledgements` |
 | Concurrent analysts | Two independent analyst processes share the same two service roots and complete on one CPU; step-2e memory-aware snapshot: 22.40 seconds and 686 MB combined peak RSS | Client `step2c-concurrent.R`; scratch `step2e/budget-concurrent/summary.json`; native completion test |
 | Replaced or lost worker | Restart the fit; no cryptographic session secrets are saved | Step-1 worker lifecycle tests |
@@ -35,7 +35,7 @@ cryptographic profile. Quantization, analytic-link and optimizer certificates
 are not yet a whole-fit floating-point proof. Fixed output-total capacity still
 requires automatic tiling; the unrestricted-size goal is unfinished.
 
-For `n=100000, p=20`, the original current-source Poisson fit peaked at
+For `n=100000, p=20`, the original step-2c Poisson fit peaked at
 2,084,159,488 bytes of process-tree RSS, including the analyst and both
 simulated services. Its benchmark also retained two full plaintext GLM fits
 and pooled simulation objects. Two decimal 2 GB watchdog runs with these
@@ -51,7 +51,7 @@ protected fitting. With the same installed model code and Go's original
 under `scratch/step2c/measure-physical-*`, with frozen fixtures,
 installed-code hashes, commands and resource records. The original largest
 logistic run exceeded its 2 GiB watchdog at 2,149,797,888 bytes after
-12,913.9 seconds and produced no fit; its resource validation remains open.
+12,913.9 seconds and produced no fit; this historical failure is retained alongside the later step-2f measurements.
 
 | Step-2d addition | Behavior and evidence |
 | --- | --- |
@@ -96,3 +96,36 @@ combined wider-lane/rank candidate measures 1,168.808 seconds, 5.468 GB and
 1.051 GB peak RSS on that fixture. Later installed snapshots have their own
 source hashes and measurements. The keyed chain, session-wide encrypted-column
 reuse, negative binomial, ordinal and Gaussian GEE remain absent.
+
+The final step-2f arithmetic snapshot (`9284714` server, `63fc3d6` client)
+passes all 12 two-/three-owner Gaussian cases and all six two-owner Poisson
+cases at n=1,000/10,000/100,000 and p=5/20. The largest Poisson fit measures
+617.336 seconds and 3.482 GB. Current logistic n=10,000/p=20 measures
+796.315 seconds, 3.933 GB and 1.497 GB peak RSS; n=100,000/p=5 measures
+2,613.469 seconds, 13.026 GB and 0.892 GB peak RSS. The small wide logistic
+case regresses versus the earlier 44-bit candidate because its 40-bit start
+still needs refinement; it measures 597.999 seconds and 2.259 GB. The
+committed client `step2f-breakdown.R` and `step2f-results.py` reconstruct
+accounting and distinguish completed, failed, pending and unavailable cases.
+
+An isolated smaller-modulus byte screen keeps the same functional flooding
+inequality. Three nominal 50-bit Q primes need at least five plaintext CRT
+lanes for the tested information shapes, even when each lane is optimistically
+granted an upper capacity without requiring distinct available primes.
+The resulting raw polynomial byte floor is 24.6% above the four-prime layout.
+This rejected screen changes no installed parameters and is not a security
+assessment or approved smaller-Q profile. Its failed narrow-prime enumeration
+and final capacity relaxation remain in `scratch/step2f/parameter-cost` and
+`scratch/step2f/logs`.
+
+The required logistic n=100,000/p=20 fit completes on that same installed
+snapshot: 5,291.527 seconds, 24,459,201,398 DSI bytes and 29,486 calls. Its
+maximum coefficient/SE errors against tightly converged R are
+6.50e-14/1.29e-12. Final information uses rank 11, 11+121 input vectors,
+three CRT lanes and strides one/two. Peak process-tree RSS is 2,083,454,976
+bytes: below the 2 GiB watchdog, above decimal 2 GB. All 24 supported grid
+cells pass; the 48 cells requiring three-owner iterative models or
+NB/ordinal/Gaussian GEE remain unavailable. This is a complete measurement
+of the existing producer, not completion of step 2f or the performance target.
+The report and exact reconciliation are in `/workspace/astra/dsvert-step2f-report.md`
+and `scratch/step2f/inference-large/binomial-100000-20-2`.

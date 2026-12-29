@@ -31,3 +31,13 @@ comparison passes; the scenario register distinguishes pending work from passes.
 The existing numerical certificate excludes some local floating-point error;
 retain that qualification and do not describe it as a whole-fit proof. No
 cryptographic parameters or security-session files change in this step.
+
+## Negative binomial reference
+
+The score jointly optimizes slopes and log(theta); final coefficient covariance
+uses the expected beta information, while theta's standard error uses conditional
+observed information, as in MASS. MASS::theta.ml has its own default epsilon
+(.Machine$double.eps^0.25), independent of glm.control, and returns information
+from the preceding Newton iterate. The reference comparison therefore reruns
+plain R's theta.ml with eps=1e-12 at glm.nb's fitted means. The default SE can
+otherwise differ by more than 1e-8 even with tight glm.control.

@@ -1,0 +1,118 @@
+# Shift the local predictor for the NB link without changing the resident design.
+.model_link_predictor <- function(parent,request) {
+  v<-.model_predictor(parent,request$coefficients)
+  if(identical(parent$family,"negative.binomial")) {
+    theta<-as.numeric(request$theta)
+    if(length(theta)!=1L||!is.finite(theta)||theta<=0)stop("Supply a positive finite theta",call.=FALSE)
+    if(v$site==v$sites[1L]) {
+      v$eta<-v$eta-log(theta);v$error<-v$error+4*.Machine$double.eps*(abs(log(theta))+max(abs(v$eta)))
+      bound<-max(abs(v$eta))+v$error
+      v$radius<-if(bound==0)0 else 2^ceiling(log2(bound));if(v$radius<bound)v$radius<-2*v$radius
+    }
+  }
+  v
+}
+
+.model_response <- function(parent) {
+  col<-parent$plan$columns[[1L]];y<-rep(1,parent$n)
+  if(col$site==parent$site)for(f in col$factors)
+    y<-y*parent$expressions[[f$id]][[if(f$code==1L)"one" else "two"]][,f$column]
+  y
+}
+
+# Each output is a sum of products of locally evaluated, certified factors.
+# This uses the same protected cross-sum transport as the GLM score.
+.model_factor_pass <- function(parent,request,storage,v,functions,outputs,errors=list(),amplitudes=list(),approximation=numeric()) {
+  .validate_session_id(request$model)
+  if(!is.null(storage$.models[[request$model]]))stop("Use a fresh score pass",call.=FALSE)
+  state<-new.env(parent=emptyenv());state$id<-request$model;state$n<-parent$n;state$alignment<-parent$alignment
+  state$site<-v$site;state$generic<-TRUE;state$done<-integer();state$values<-list();state$layout<-list()
+  state$expressions<-parent$expressions;state$plan<-parent$plan
+  .model_inherit_admission(parent,state)
+  state$plan$pass<-request;state$plan$pass$parent<-parent$id
+  state$function_error<-errors;state$function_amplitude<-amplitudes;state$approximation<-approximation
+  state$products<-list()
+  state$value_factory<-function(id,rows) {
+    if(id=="one")return(rep(1,length(rows)))
+    product<-state$products[[id]];value<-functions[[product$fun]][[product$rank]][rows]
+    for(i in product$indices)value<-value*v$x[[i]][rows]
+    if(any(!is.finite(value)))stop("A model product exceeds numerical range",call.=FALSE)
+    value
+  }
+  for(k in seq_along(outputs)) {
+    index<-outputs[[k]]$indices;fun<-outputs[[k]]$fun
+    active<-unique(vapply(v$cols[index],`[[`,character(1),"site"))
+    owner<-if(length(active)==1L)setdiff(v$sites,active) else v$sites[2]
+    components<-lapply(seq_along(functions[[fun]]),function(rank) {
+      parts<-setNames(lapply(v$sites,function(s) {
+        own<-index[vapply(v$cols[index],function(col)length(col$factors)>0L&&col$site==s,logical(1))]
+        list(id=paste0("v",digest::digest(list(fun,rank,sort(own)),algo="sha256")),indices=own)
+      }),v$sites)
+      id<-parts[[v$site]]$id
+      state$products[[id]]<-list(fun=fun,rank=rank,indices=parts[[v$site]]$indices);state$values[[id]]<-numeric()
+      parts
+    })
+    state$layout[[k]]<-list(name=paste0(k,"#1"),components=components,direction=match(owner,v$sites))
+  }
+  for(direction in 1:2)if(!any(vapply(state$layout,function(z)z$direction==direction,logical(1)))) {
+    state$values$one<-numeric();parts<-setNames(rep(list(list(id="one")),2),v$sites)
+    state$layout[[length(state$layout)+1L]]<-list(name="count#1",components=list(parts),direction=direction)
+  }
+  .model_normalize_pass(state)
+  .dsvert_guard_matrix_release(if(is.null(state$eligible))state$n else state$eligible,state$plan$parameters)
+  state$planned<-TRUE;storage$.models[[state$id]]<-state
+  list(ready=TRUE)
+}
+
+.model_link_factors <- function(parent,request,v,kinds) {
+  radius<-as.numeric(unlist(request$radius));own<-match(v$site,v$sites)
+  if(length(radius)!=2L||any(!is.finite(radius))||radius[own]<v$radius)
+    stop("The approximation rectangle does not contain the local predictor",call.=FALSE)
+  if(is.null(parent$series_cache))parent$series_cache<-new.env(parent=emptyenv())
+  functions<-errors<-amplitudes<-list();approximation<-numeric()
+  for(fun in kinds) {
+    proposed<-request$series[[fun]]
+    factors<-lapply(proposed[c("a","b")],function(cols) {
+      value<-do.call(cbind,lapply(cols,unlist));storage.mode(value)<-"double";value
+    })
+    z<-.model_logistic_series(radius,fun,as.numeric(request$tolerance),factors,parent$series_cache)
+    approximation[fun]<-z$error;coefficients<-if(own==1L)z$a else z$b
+    input<-if(radius[own]==0)rep(0,parent$n) else v$eta/radius[own]
+    input_error<-if(radius[own]==0)0 else v$error/radius[own]
+    functions[[fun]]<-lapply(seq_len(z$rank),function(k).model_series_value(input,coefficients[,k])*v$weight)
+    errors[[fun]]<-vapply(seq_len(z$rank),function(k).model_series_error(coefficients[,k],input_error),numeric(1))
+    amplitudes[[fun]]<-colSums(abs(coefficients))*(1+4*nrow(coefficients)*.Machine$double.eps)
+  }
+  list(functions=functions,errors=errors,amplitudes=amplitudes,approximation=approximation)
+}
+
+.model_nb_pass <- function(parent,request,storage) {
+  v<-.model_link_predictor(parent,request);theta<-request$theta;y<-.model_response(parent)
+  own<-parent$plan$columns[[1]]$site==v$site;kind<-request$kind
+  if(!kind%in%c("score","information"))stop("Unknown negative-binomial pass",call.=FALSE)
+  kinds<-if(kind=="score")c("mean","softplus") else c("mean","information")
+  z<-.model_link_factors(parent,request,v,kinds);f<-z$functions
+  for(fun in kinds)f[[paste0(fun,"Y")]]<-lapply(f[[fun]],function(value)value*if(own)y+theta else 1)
+  local<-function(value)list(v$weight*if(own)value else 1)
+  if(kind=="score") {
+    f$gamma<-local(lgamma(y+theta)-lgamma(theta)-lgamma(y+1))
+    f$digamma<-local(digamma(theta)-digamma(y+theta))
+    f$saturated<-local((y+theta)*log1p(y/theta)-ifelse(y==0,0,y*log(y/theta))-lgamma(y+theta)+lgamma(theta)+lgamma(y+1))
+    # y times the two local offset components; coefficients are handled by XY.
+    eta0<-.model_predictor(parent,rep(0,length(v$cols)))$eta
+    f$offset1<-list(v$weight*y*if(v$site==v$sites[1])eta0 else 1)
+    f$offset2<-list(v$weight*y*if(v$site==v$sites[2])eta0 else 1)
+    outputs<-c(list(list(fun="softplusY",indices=integer())),
+      lapply(seq_along(v$cols),function(i)list(fun="meanY",indices=i)),
+      lapply(c("softplus","meanY","gamma","digamma","offset1","offset2","saturated"),function(fun)list(fun=fun,indices=integer())))
+  } else {
+    f$trigamma<-local(trigamma(theta)-trigamma(y+theta))
+    pairs<-unlist(lapply(seq_along(v$cols),function(i)lapply(seq_len(i),function(j)c(i,j))),recursive=FALSE)
+    outputs<-c(lapply(pairs,function(ij)list(fun="informationY",indices=ij)),
+      lapply(pairs,function(ij)list(fun="mean",indices=ij)),
+      lapply(seq_along(v$cols),function(i)list(fun="mean",indices=i)),
+      lapply(seq_along(v$cols),function(i)list(fun="informationY",indices=i)),
+      lapply(c("informationY","mean","trigamma"),function(fun)list(fun=fun,indices=integer())))
+  }
+  .model_factor_pass(parent,request,storage,v,f,outputs,z$errors,z$amplitudes,z$approximation)
+}

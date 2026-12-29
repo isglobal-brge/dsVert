@@ -157,7 +157,7 @@
   state$eligibility<-list(eligible=as.numeric(state$mask));state$numeric_frequencies<-list();state$metadata<-list()
   for(id in names(state$raw)) {
     x<-state$raw[[id]];role<-state$roles[[id]]
-    if(role=="response"&&state$family=="poisson"&&(!is.numeric(x)||any(x[state$mask]<0|x[state$mask]!=floor(x[state$mask]))))
+    if(role=="response"&&state$family%in%c("poisson","negative.binomial")&&(!is.numeric(x)||any(x[state$mask]<0|x[state$mask]!=floor(x[state$mask]))))
       stop("Poisson responses must be nonnegative integer counts",call.=FALSE)
     if(role=="response"&&state$family=="binomial"&&!is.factor(x)&&(!is.numeric(x)||NCOL(x)!=1L||any(!x[state$mask]%in%c(0,1))))
       stop("This binomial producer requires a binary response",call.=FALSE)

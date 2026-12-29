@@ -60,18 +60,18 @@
 }
 
 .model_score_bands <- function(parent,request) {
-  if(!identical(parent$family,"binomial"))stop("Approximation bands require a binomial model",call.=FALSE)
-  v<-.model_predictor(parent,request$coefficients)
+  if(!parent$family%in%c("binomial","negative.binomial"))stop("Approximation bands require a binomial model",call.=FALSE)
+  v<-.model_link_predictor(parent,request)
   list(radius=v$radius,design_radius=parent$design_radius)
 }
 
 .model_score_series <- function(parent,request) {
-  if(!identical(parent$family,"binomial"))stop("Series require a binomial model",call.=FALSE)
-  v<-.model_predictor(parent,request$coefficients);radius<-as.numeric(unlist(request$radius))
+  if(!parent$family%in%c("binomial","negative.binomial"))stop("Series require a binomial model",call.=FALSE)
+  v<-.model_link_predictor(parent,request);radius<-as.numeric(unlist(request$radius))
   if(length(radius)!=2L||any(!is.finite(radius))||radius[match(v$site,v$sites)]<v$radius)
     stop("The approximation rectangle does not contain the local predictor",call.=FALSE)
   if(is.null(parent$series_cache))parent$series_cache<-new.env(parent=emptyenv())
-  kinds<-.model_score_functions(request$kind)
+  kinds<-if(parent$family=="negative.binomial"&&request$kind=="information")c("mean","information") else .model_score_functions(request$kind)
   out<-lapply(kinds,function(kind) {
     z<-.model_logistic_series(radius,kind,as.numeric(request$tolerance),cache=parent$series_cache)
     list(a=lapply(seq_len(z$rank),function(k)as.list(z$a[,k])),
@@ -91,6 +91,7 @@
 }
 
 .model_score_pass <- function(parent,request,storage) {
+  if(identical(parent$family,"negative.binomial"))return(.model_nb_pass(parent,request,storage))
   if(!parent$family%in%c("poisson","binomial"))stop("The requested score does not match the admitted family",call.=FALSE)
   .validate_session_id(request$model)
   if(!is.null(storage$.models[[request$model]]))stop("Use a fresh score pass",call.=FALSE)

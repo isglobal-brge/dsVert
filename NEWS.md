@@ -1,3 +1,8 @@
+# dsVert 2 step 2g (development; incomplete)
+
+- Cap native runtime scheduling at two workers, half Go's container/affinity-aware default budget, and any smaller explicit worker limit. Keep one worker for one-/two-CPU budgets and low process priority. Arithmetic loops remain serial.
+- The separate-key chain, protected-row logistic, session-wide encrypted-column/key reuse, negative binomial, ordinal and Gaussian GEE remain unavailable. No new cryptographic profile or security assessment is supplied by this change.
+
 # dsVert 2 step 2f (development; incomplete)
 
 - Skip multiplier arrays that the committed information layout declares inactive; retain the full probe and independent final zeros. In the 176-total construction benchmark, allocation falls from 14.8 MB to 0.32 MB per upload.

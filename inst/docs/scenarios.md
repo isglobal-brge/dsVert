@@ -129,3 +129,21 @@ NB/ordinal/Gaussian GEE remain unavailable. This is a complete measurement
 of the existing producer, not completion of step 2f or the performance target.
 The exact reconciliation is produced by `dsVertClient/tests/step2f-breakdown.R`.
 and `scratch/step2f/inference-large/binomial-100000-20-2`.
+
+## Step 2g: client overhead and native scheduling; row producer still pending
+
+| Scenario | Behaviour | Evidence |
+| --- | --- | --- |
+| Large authenticated relay fragments | Quote directly only after a complete safe-ASCII check; use R's own literal encoder for every other string. A final newline is excluded by an absolute end anchor. Server parsing is unchanged. | Client `tests/testthat/test-call-text.R`: 267 installed assertions, including every non-NUL ASCII byte, Unicode, escaping and large fragments. |
+| Small containers or explicit CPU limits | Keep one worker for a one-/two-CPU default budget; otherwise use at most two, at most half Go's default affinity/container budget, and no more than a smaller explicit limit. Keep low process priority. | Native `TestNativeBudget`; installed one-core grid and separate bonus measurements in `scratch/step2g`. |
+| Current medium logistic fit | Coefficient-total arithmetic, accuracy checks and polynomial traffic are unchanged. Client remainder falls from 175.252 to 75.862 seconds; full fit changes from 797.726 to 748.390 seconds on the shared host. Both use 3.933 GB DSI traffic and pass tight-R comparisons. | Current installed `n=10000, p=20` baseline/current fixtures; exact reconciliation from client `tests/step2f-breakdown.R`. |
+| Three-owner Poisson/logistic and missing families | These remain unavailable. No prototype is exposed as a model endpoint, and an unavailable grid cell is never recorded as a passing fit. | Installed client availability checks and explicit grid coverage under `scratch/step2g`. |
+
+No parallel HE evaluator, new chain profile or hardness assessment is included.
+The requested separate-key chain still requires its authenticated release graph,
+streaming implementation, functional scale/noise accounting and multivariate
+numerical certificate. The row specification requests an external parameter
+assessment; a supplied profile would not by itself complete these engineering
+dependencies. Session-wide protected-column/key reuse and the missing-family
+producers also remain unfinished. These are outstanding requirements, not
+retired features.

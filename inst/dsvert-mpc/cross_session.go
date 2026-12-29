@@ -455,7 +455,10 @@ func (s *crossSession) finish() (string, xsum.Parts, error) {
 	// Arithmetic is finished. Keep the authenticated release/incident state,
 	// but release evaluator buffers before allocating the serialized response.
 	s.batch = nil
-	s.evaluator = nil
+	// Admission retains this role state through its subsequent mask/count phases.
+	if !s.spec.Admission {
+		s.evaluator = nil
+	}
 	compactCrossHeap()
 	message, err := s.seal("share", request)
 	if err != nil {

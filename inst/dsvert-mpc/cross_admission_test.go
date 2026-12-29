@@ -76,6 +76,9 @@ func admissionDirection(t *testing.T, fs []*federation, owner int, vectors [][]*
 	if err != nil {
 		t.Fatal(err)
 	}
+	if e.evaluator == nil || e.batch != nil {
+		t.Fatal("admission role state lost or completed accumulator retained")
+	}
 	right, alpha, err := k.share(message)
 	if err != nil {
 		t.Fatal(err)

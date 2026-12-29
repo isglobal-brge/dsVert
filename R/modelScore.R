@@ -1,7 +1,8 @@
 # Covariate bases stay resident for an optimizer. Every score/information pass
 # is derived from the admitted design and an agreed coefficient vector.
 .model_predictor <- function(parent,coefficients) {
-  if(!setequal(parent$done,1:2))stop("Finish model admission and preparation before requesting a score",call.=FALSE)
+  required<-which(vapply(.model_pairs(parent$plan$keys),function(pair)parent$site%in%pair,logical(1)))
+  if(!setequal(parent$done,required))stop("Finish model admission and preparation before requesting a score",call.=FALSE)
   p<-parent$plan;sites<-names(p$keys);site<-parent$site
   terms<-stats::terms(stats::as.formula(p$formula,env=baseenv()));intercept<-attr(terms,"intercept")==1L
   cols<-p$columns[-1L]
@@ -89,6 +90,7 @@
   .validate_session_id(request$model)
   if(!is.null(storage$.models[[request$model]]))stop("Use a fresh score pass",call.=FALSE)
   kind<-request$kind
+  if(length(parent$plan$keys)>2L&&parent$family=="poisson")return(.model_chain_pass(parent,request,storage))
   if(identical(kind,"constants"))return(.model_constant_pass(parent,request,storage))
   if(!kind%in%c("score","information"))stop("Unknown model pass",call.=FALSE)
   v<-.model_predictor(parent,request$coefficients)

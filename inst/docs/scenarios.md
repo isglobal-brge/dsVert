@@ -127,5 +127,5 @@ bytes: below the 2 GiB watchdog, above decimal 2 GB. All 24 supported grid
 cells pass; the 48 cells requiring three-owner iterative models or
 NB/ordinal/Gaussian GEE remain unavailable. This is a complete measurement
 of the existing producer, not completion of step 2f or the performance target.
-The report and exact reconciliation are in `/workspace/astra/dsvert-step2f-report.md`
+The exact reconciliation is produced by `dsVertClient/tests/step2f-breakdown.R`.
 and `scratch/step2f/inference-large/binomial-100000-20-2`.

@@ -210,13 +210,14 @@ func newCrossSession(f *federation, p crossSpec, a crossAdmission) (*crossSessio
 
 func crossPlanDigest(context []byte, spec crossSpec, profile xsum.Profile) [32]byte {
 	type parameters struct {
-		N int
-		Q []uint64
-		T uint64
+		N        int
+		Q, P     []uint64
+		T        uint64
+		Standard map[string]interface{}
 	}
 	lanes := make([]parameters, len(profile.Params))
 	for i, p := range profile.Params {
-		lanes[i] = parameters{p.N(), p.Q(), p.PlaintextModulus()}
+		lanes[i] = parameters{p.N(), p.Q(), p.P(), p.PlaintextModulus(), xsum.StandardRecord(p)}
 	}
 	plan := struct {
 		Spec       crossSpec

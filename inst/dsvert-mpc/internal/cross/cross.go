@@ -37,6 +37,11 @@ func NewOwner(p Profile, context [32]byte, name string) (*Owner, error) {
 	}
 	o := &Owner{profile: p, context: context, name: name, used: map[string]bool{}}
 	for _, par := range p.Params {
+		if err := CheckStandard(par); err != nil {
+			return nil, err
+		}
+	}
+	for _, par := range p.Params {
 		o.secret = append(o.secret, rlwe.NewKeyGenerator(par).GenSecretKeyNew())
 		x, err := uniform(new(big.Int).SetUint64(par.PlaintextModulus() - 1))
 		if err != nil {
@@ -166,6 +171,9 @@ func NewEvaluator(p Profile, context [32]byte, name string, keys Keys) (*Evaluat
 	e := &Evaluator{profile: p, context: context, name: name}
 	base := 20
 	for lane, par := range p.Params {
+		if err := CheckStandard(par); err != nil {
+			return nil, err
+		}
 		gen := multiparty.NewPublicKeyGenProtocol(par)
 		prng, err := crs(context, name, "public", lane, 0)
 		if err != nil {

@@ -11,12 +11,13 @@ import (
 	"math/bits"
 	"sync"
 
+	"github.com/tuneinsight/lattigo/v6/core/rlwe"
 	"github.com/tuneinsight/lattigo/v6/ring"
 	"github.com/tuneinsight/lattigo/v6/schemes/bgv"
 )
 
-// Profile is an explicitly unreviewed functional profile. Increasing integer
-// capacity adds plaintext CRT lanes, never ciphertext modulus bits.
+// Profile follows the published parameter rule. Its use in this composition
+// remains subject to outside review. Integer capacity adds plaintext CRT lanes.
 type Profile struct {
 	Params []bgv.Parameters
 }
@@ -111,11 +112,15 @@ func profileAtWidth(bound *big.Int, width uint64) (Profile, error) {
 		}
 		par, err := bgv.NewParametersFromLiteral(bgv.ParametersLiteral{
 			LogN: 13, LogQ: []int{50, 50, 50, 50}, PlaintextModulus: t,
+			Xs: ring.Ternary{P: 2.0 / 3.0}, Xe: rlwe.DefaultXe,
 		})
 		if err != nil {
 			return Profile{}, err
 		}
 		p.Params = append(p.Params, par)
+		if err := CheckStandard(par); err != nil {
+			return Profile{}, err
+		}
 		modulus.Mul(modulus, new(big.Int).SetUint64(t))
 	}
 	return p, nil

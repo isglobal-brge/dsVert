@@ -32,12 +32,16 @@ or the chain composition. All remain on the outside cryptographer's list.
 
 ## Linear chain correctness budget
 
-The chain candidate uses nominal 50-bit Q primes and searches fitting plaintext widths up to 31 bits.
-For each listed N in ascending order, it tries increasing release-prime counts,
-with one additional prime per forward. At each candidate it tries decreasing
-plaintext widths; narrower CRT lanes can avoid increasing N. It checks every intermediate probe and
-final release. This is the smallest fitting member of that candidate family;
-it is not a minimum over all possible limb widths or encodings.
+The chain candidate uses 50-bit forward primes. It sizes the release modulus
+one bit at a time, splitting it into primes of at most 60 bits. All primes are
+chosen downstream of their nominal power of two, so their actual product
+stays inside the published allowance. For each listed N in ascending order,
+it searches plaintext widths up to 31 bits, checks the complete signed CRT
+capacity and every intermediate/final budget, and chooses the smallest total
+serialized polynomial size among fitting candidates (then smaller Q on a tie).
+This minimizes N within the published candidate family and avoids increasing
+N solely because a release modulus was rounded to 50-bit limbs. It is not a
+minimum over all possible forward-prime widths or encodings.
 
 For a canonical coefficient embedding, let D bound the infinity norm of an
 integer representative of t times the complete decryption polynomial modulo Q.
@@ -69,8 +73,8 @@ from all participants before deriving upload and forward streams. Closing a job
 clears its rows and counters. Closing the federation clears its private keys;
 a failed or interrupted release also invalidates its live key cache.
 
-The idle epoch cache accounts for at most 128 MiB of serialized public and
-private polynomial storage. Active jobs pin their epochs and retain their own
+The idle epoch cache accounts for at most 128 MiB of serialized public keys and
+private coefficient arrays. Active jobs pin their epochs and retain their own
 working buffers; this cache limit is not a bound for the whole worker. Eviction
 may require a later transfer. The current R fit creates its own federation, so
 this implements reuse across chain passes within a fit, not yet across models

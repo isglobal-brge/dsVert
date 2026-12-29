@@ -93,8 +93,12 @@ func (f *federation) acquireChainKeys(profile xsum.Profile) (*chainEpoch, error)
 			owner.Close()
 			return nil, err
 		}
+		privateBytes := 0
+		for _, par := range profile.Params {
+			privateBytes += 8*par.N()*(par.QCount()+par.PCount()) + 8
+		}
 		epoch = &chainEpoch{context: id, generation: hex.EncodeToString(fresh[:]), owner: owner,
-			public: public, peers: map[string]chainPeerKey{}, bytes: 2 * keyBytes(public)}
+			public: public, peers: map[string]chainPeerKey{}, bytes: keyBytes(public) + privateBytes}
 		f.chainKeys[id] = epoch
 	}
 	epoch.refs++

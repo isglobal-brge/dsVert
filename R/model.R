@@ -222,6 +222,7 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
     return(list(n=if(is.null(state$eligible))state$n else state$eligible,index=as.list(state$local),means=as.list(unname(state$means)),
       scales=as.list(unname(state$scales)),scatter=if(length(state$local))unname(crossprod(x)) else list()))
   }
+  if(startsWith(action,"row-"))return(.model_row_action(state,sub("^row-","",action),value,number,attr(parent.frame(),"name",exact=TRUE)))
   if(startsWith(action,"chain-"))return(.model_chain_action(state,sub("^chain-","",action),value,number))
   if(action=="close") {
     if(length(state$chain_jobs))for(j in state$chain_jobs)try(.callMpcTool("chain",list(Action="close",Job=j)),silent=TRUE)

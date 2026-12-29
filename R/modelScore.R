@@ -120,6 +120,7 @@
       amplitudes[[fun]]<-colSums(abs(coefficients))*(1+4*nrow(coefficients)*.Machine$double.eps)
     }
   }
+  if(identical(request$producer,"row"))return(.model_row_pass(parent,request,storage,v,functions,errors,amplitudes,approximation))
   indices<-if(kind=="score")c(list(integer()),lapply(seq_along(cols),identity)) else
     unlist(lapply(seq_along(cols),function(i)lapply(seq_len(i),function(j)c(i,j))),recursive=FALSE)
   state<-new.env(parent=emptyenv());state$id<-request$model;state$n<-parent$n;state$alignment<-parent$alignment

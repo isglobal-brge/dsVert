@@ -217,3 +217,32 @@ The last reached score evaluation 8. Subsequent cleanup also reclaims
 temporary heaps after key/release operations and during chunk transfer.
 Native arithmetic and installed individual passes do not establish that a
 complete five-owner optimizer fit meets the process-tree memory limit.
+
+## Step 2i: two-owner logistic information
+
+The all-row score producer was tested and rejected: the completed n=10,000,
+p=20 fit took 1,069.701 seconds and 4.022 GB. Coefficient score passes remain
+selected. The information pass uses owner-local plaintext columns and the
+separate-key row graph for at least 8,192 rows and 128 information entries;
+smaller passes retain coefficient totals. These are producer-selection rules,
+not limits on supported analyses.
+
+| Scenario | Behaviour | Evidence |
+| --- | --- | --- |
+| Two-owner protected information | Upload each certified factor once per row block; combine at the other owner and return only the planned protected rows. Cross-owner entries use local column branches. | `test-model-row.R` covers weights, offsets and masks; `TestProtectedRowGraph` checks exact totals across two blocks. |
+| Packed replies | Pack the evaluator with more information entries; keep the smaller output set direct and send only required Galois keys. Keep each key part separate. | Direct, packed and mixed `TestProtectedRowGraph` cases; public parameter and functional budgets remain checked. |
+| Bounded accumulator tiles | Keep encrypted tiles in private temporary storage, then pack once after the complete cohort. Retain c0 locally; write no key, decoded row or release share. | Completion checks in `TestProtectedRowGraph`, cancellation in `TestRowSpoolFederationCleanup`; worker shutdown uses the same cleanup. |
+| Model expressions | Call heads remain plain allowed names, evaluated only with data columns and allowed functions. | All 13 installed model-expression checks pass. |
+| Inference accuracy | Preserve the analytic function certificate, quantization accounting, final coefficient/SE acceptance and automatic refinement. | Installed encrypted n=10,000/p=20 fit: coefficient/SE errors below 5.1e-13/2.1e-12 against tightly converged R. The inherited local floating-point limitation remains explicit. |
+
+The selected n=10,000/p=20 fit measures 647.831 seconds, 3,495,519,116 DSI
+bytes and 4,074 calls, with 1,218,465,792 bytes peak process-tree RSS. A fresh
+pre-change control measures 727.514 seconds and 3,932,666,054 bytes. The
+information phase itself changes from 253.788 seconds / 1,565,295,996 bytes
+to 236.692 seconds / 1,128,149,362 bytes. Timing differences in the unchanged
+score phase are run variation, not an arithmetic improvement. Both are pinned
+to one CPU, with strict DSLite, the same heap target and a 2 GiB watchdog.
+`tests/step2i-breakdown.R` reconciles byte categories and elapsed time.
+
+The requested 240-second / 1.5-GB target is not met. Three-owner logistic has
+not been started in this step because the two-owner objective remains incomplete.

@@ -56,13 +56,41 @@ D_final = BRNtD + kZ. Each of the k+1 contributions uses independent
 integer-uniform flooding on [-F,F], with F=2^40(D_final+t). Require
 2(D_final+t(k+1)F) < Q at that level. Intermediate probes use the same
 full-modulus plaintext bound; they do not depend on the owner's data values.
-The implementation uses integer arithmetic for this calculation. No Galois
-packing, relinearization or ciphertext multiplication is covered by it.
+The implementation uses integer arithmetic for this calculation. The separate
+row-packing extension below covers Galois packing. Neither budget covers
+relinearization or ciphertext multiplication.
 
 These are honest-circuit functional bounds using the library's bounded
 sampling support. Privacy, check soundness, repeated-release composition and
 malicious-key behavior remain external review items. Functional parity does
 not establish those claims.
+
+## Packed row replies
+
+A row graph counts the rank in its forwarded combination, then one product per
+row block in each final accumulator. Intermediate probes still count every
+uploaded factor. This avoids counting the rank a second time at the final sum.
+The ordinary linear-chain schedule is unchanged.
+
+The evaluator with more information outputs uses packed remote key parts,
+with that holder's Galois keys and Lattigo's coefficient packing. The smaller
+output set uses direct replies. Only needed packing keys are generated.
+Key switching uses no P primes and base 2^32; each evaluator's own part stays local. The functional budget includes every source output, key part and
+packing automorphism: with W packed coefficients and d decomposition digits,
+it bounds switching by 20 d 2^32 N t W (log2(N)+1) k B R_final, adds W times the
+unpacked bound, and multiplies by N. Rerandomization is conservatively budgeted
+for every block. The same 40-bit flooding factor and published QP test apply.
+The computation uses only the authorized complete-cohort totals and their
+independent probes; packed coefficients are not individual rows.
+
+Packing keys transfer one plaintext lane at a time. Packed epochs are not
+cached; serialized keys are discarded after the handshake. Encrypted output
+tiles use private temporary files so packing occurs once after the complete
+cohort. Only key parts and the constant coefficient of c0 are stored, never
+keys, decoded rows or shares. Normal completion, cancellation, federation
+closure and worker shutdown remove this working storage. It is not a recovery
+journal. The output-tile bound is not a whole-worker memory proof; measured
+fits retain their process-tree memory record.
 
 ## Live chain keys
 

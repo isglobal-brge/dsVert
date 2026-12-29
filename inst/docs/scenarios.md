@@ -141,6 +141,20 @@ and `scratch/step2f/inference-large/binomial-100000-20-2`.
 | Two analysts sharing service roots | Independent simultaneous fits both agree with pooled R; combined peak process-tree RSS is 613,367,808 bytes. | Installed concurrent-analyst fixture and resource record in `scratch/step2g/concurrent`. |
 | Three-owner Poisson/logistic and missing families | These remain unavailable. No prototype is exposed as a model endpoint, and an unavailable grid cell is never recorded as a passing fit. | Installed client availability checks and explicit grid coverage under `scratch/step2g`. |
 
+The installed step-2g runtime (`53ef18f` server, `cc3a91d` client) passes
+all 24 supported one-core grid cases: two-/three-owner Gaussian and
+two-owner Poisson/logistic, at n=1,000/10,000/100,000 and p=5/20. The other
+48 requested grid cells remain unavailable. All completed cases stay below
+decimal 2 GB in sampled process-tree RSS; the watchdog uses 2 GiB.
+
+The largest logistic fit takes 4,561.379 seconds, 24,459,201,490 DSI bytes
+and 29,486 calls. Its maximum coefficient/SE errors against tightly converged
+R are 6.49e-14/1.29e-12, and sampled peak RSS is 1,913,700,352 bytes.
+Its client remainder is 695.256 seconds. Both medium and large logistic
+accounting reconcile every measured byte and elapsed second. The existing
+coefficient-total producer and its conditional traffic floor are unchanged;
+these results establish no protected-row floor or whole-fit error proof.
+
 No parallel HE evaluator, new chain profile or hardness assessment is included.
 The requested separate-key chain still requires its authenticated release graph,
 streaming implementation, functional scale/noise accounting and multivariate

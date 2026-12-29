@@ -23,6 +23,15 @@
     out
   }
   x<-lapply(cols,function(col)basis(col$factors));eta<-magnitude<-rep(0,parent$n)
+  if(is.null(parent$design_radius)) {
+    own<-which(vapply(cols,function(col)col$site==site,logical(1)))
+    maximum<-if(length(own))max(vapply(x[own],function(z)max(abs(z)),numeric(1))) else 0
+    band<-if(maximum==0)0 else 2^ceiling(log2(maximum))
+    # log2 can round a value just above a power of two down to that power.
+    if(band<maximum)band<-2*band
+    parent$design_radius<-if(!length(own))0 else band*2^ceiling(log2(length(own))/2)
+    if(!is.finite(parent$design_radius))stop("The local design exceeds numerical range",call.=FALSE)
+  }
   for(i in seq_along(cols))if(cols[[i]]$site==site) {
     term<-beta[i]*x[[i]];eta<-eta+term;magnitude<-magnitude+abs(term)
   }
@@ -36,6 +45,7 @@
   error<-gamma*max(magnitude)+operations*2^-1074
   bound<-max(abs(eta))+error
   radius<-if(bound==0)0 else 2^ceiling(log2(bound))
+  if(radius<bound)radius<-2*radius
   if(!is.finite(radius))stop("The local linear predictor exceeds numerical range",call.=FALSE)
   weight<-if(!is.null(p$weight)&&p$weight$site==site)basis(list(p$weight)) else rep(1,parent$n)
   parent$predictor<-list(signature=signature,cols=cols,x=x,eta=eta,error=error,radius=radius,
@@ -46,7 +56,7 @@
 .model_score_bands <- function(parent,request) {
   if(!identical(parent$family,"binomial"))stop("Approximation bands require a binomial model",call.=FALSE)
   v<-.model_predictor(parent,request$coefficients)
-  list(radius=v$radius)
+  list(radius=v$radius,design_radius=parent$design_radius)
 }
 
 .model_score_series <- function(parent,request) {

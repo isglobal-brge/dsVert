@@ -1,5 +1,7 @@
 # dsVert 2 step 2f (development; incomplete)
 
+- Return a conservative dyadic bound on each owner's design-row norm beside the predictor range band. It is independent of the number of repeated rows and includes a check for logarithmic rounding at powers of two.
+
 - Trim logistic factor proposals only when the directed MPFR coefficient residual still certifies the full approximation rectangle. Receivers verify the reduced factors independently.
 - Select wider plaintext CRT primes using the unchanged functional noise/flooding inequality; retain N and the four ciphertext-modulus primes. Use full-width scalar products for the wider fields. Both peers must use this profile-selection code.
 - Encode polynomial coefficients with word operations while preserving the previous wire bytes and canonical decoding checks. The measured codec microbenchmark is about 18 times faster; whole-fit timing is reported separately.

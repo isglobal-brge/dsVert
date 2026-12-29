@@ -1,7 +1,7 @@
 # dsVert 2 step 2e (development; outside review pending)
 
 - Pack column blocks into each input polynomial, including blocks crossing column boundaries. Check integer and norm bounds on each original column.
-- Select strided coefficient replies or Galois packing by measured serialized polynomial cost, including keys and both lanes, subject to a 512 MiB resident-polynomial target. Very wide CRT profiles still require streaming to guarantee total memory bounds. Keep the full-polynomial probe separate for strided replies and preserve independent zeros and flooding for every original total.
+- Select strided coefficient replies or Galois packing by measured serialized polynomial cost, including keys and both lanes, subject to a 384 MiB resident-polynomial target. Very wide CRT profiles still require streaming to guarantee total memory bounds. Keep the full-polynomial probe separate for strided replies and preserve independent zeros and flooding for every original total.
 - Accumulate strided totals directly into their packed positions and encode one multiplier at a time, reducing resident ciphertext and plaintext memory without changing the release or noise bound.
 - Reuse the plaintext encoding buffer and Lattigo multiply-add operation; collect large temporary allocations between CRT lanes and discard completed evaluation buffers before reply serialization. Keep verification and incident state until acknowledgement.
 - Require runtime API 4.1.0 for the committed packing layout. Participating services must upgrade together.

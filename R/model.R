@@ -412,7 +412,7 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
   # keys, and reserve 64 polynomials/lane for evaluator buffers. Keep this
   # working-state target below the process-tree limit to leave room for R,
   # owner workers, transport copies and transient allocations.
-  polynomial<-8192*4*8;budget<-512*1024^2
+  polynomial<-8192*4*8;budget<-384*1024^2
   resident<-polynomial*lanes*(4*(ceiling(outputs/strides)+1)+2+64)
   allowed<-which(resident<=budget)
   # Very wide CRT profiles still need lane streaming. Prefer the least

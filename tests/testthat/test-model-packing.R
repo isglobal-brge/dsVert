@@ -15,7 +15,7 @@ test_that("coefficient layout minimizes complete polynomial traffic", {
 test_that("wide information selects packing within its polynomial memory target", {
   expect_equal(dsVert:::.model_lanes(1000,40,21),4L)
   expect_equal(dsVert:::.model_lanes(100000,44),4L)
-  expect_equal(dsVert:::.model_packing(1000,231,176,4),list(direct=TRUE,stride=2L))
+  expect_equal(dsVert:::.model_packing(1000,231,176,4),list(direct=TRUE,stride=4L))
   for(lanes in c(1L,3L,4L,8L))for(outputs in c(20L,176L,500L)) {
     n<-10000L;inputs<-23L;strides<-2^(0:13)
     resident<-8192*4*8*lanes*(4*(ceiling(outputs/strides)+1)+66)
@@ -23,9 +23,9 @@ test_that("wide information selects packing within its polynomial memory target"
     galois_resident<-8192*4*8*lanes*(4*(outputs+1)+402)
     galois<-169+2*(ceiling(n*inputs/8192)+1)
     got<-dsVert:::.model_packing(n,inputs,outputs,lanes)
-    allowed<-resident<=512*1024^2
+    allowed<-resident<=384*1024^2
     actual<-if(got$direct)costs[match(got$stride,strides)] else galois
-    expect_equal(actual,min(costs[allowed],if(galois_resident<=512*1024^2)galois else Inf))
+    expect_equal(actual,min(costs[allowed],if(galois_resident<=384*1024^2)galois else Inf))
   }
   # A profile outside the working-state target is not a new feature limit.
   expect_true(dsVert:::.model_packing(1000,3,200,100)$direct)

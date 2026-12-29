@@ -72,8 +72,16 @@ func canonical(v interface{}) []byte {
 	}
 	return b
 }
-func token(v interface{}) string { return base64.RawURLEncoding.EncodeToString(canonical(v)) }
+func token(v interface{}) string {
+	if p, ok := v.(packet); ok {
+		return packetToken(p)
+	}
+	return base64.RawURLEncoding.EncodeToString(canonical(v))
+}
 func untoken(s string, v interface{}) error {
+	if p, ok := v.(*packet); ok {
+		return readPacket(s, p)
+	}
 	b, err := base64.RawURLEncoding.DecodeString(s)
 	if err != nil {
 		return errors.New("Invalid protocol message")

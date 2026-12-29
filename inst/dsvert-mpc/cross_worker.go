@@ -3,7 +3,9 @@ package main
 // Only the R model endpoint can supply local vectors/admission. All remote
 // packets still pass through the authenticated cross-session state machine.
 import (
+	"encoding/binary"
 	"errors"
+	"math"
 	"math/big"
 	"strconv"
 	"strings"
@@ -21,6 +23,22 @@ type crossJob struct {
 var crossJobs = map[string]*crossJob{}
 
 const crossBlock = 131072
+
+func crossIntegers(data []byte, fraction int) ([]*big.Int, error) {
+	if len(data)%8 != 0 {
+		return nil, errors.New("Invalid local numeric frame")
+	}
+	out := make([]*big.Int, len(data)/8)
+	for i := range out {
+		value := math.Float64frombits(binary.LittleEndian.Uint64(data[8*i : 8*i+8]))
+		var err error
+		out[i], err = xsum.Quantize(value, fraction)
+		if err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
 
 func crossPublicParts(p xsum.Parts) map[string][][]string {
 	convert := func(v [][]*big.Int) [][]string {
@@ -105,8 +123,8 @@ func handleCross() {
 		Admission                                      crossAdmission
 		Number                                         int
 		Block                                          int
-		Values                                         []float64
-		Weights                                        map[string][]float64
+		Values                                         []byte
+		Weights                                        map[string][]byte
 		Valid                                          bool
 		Residues                                       [][]uint64
 	}
@@ -145,14 +163,10 @@ func handleCross() {
 		j.input = nil
 		j.output = ""
 	}
-	quantize := func(v []float64) []*big.Int {
-		r := make([]*big.Int, len(v))
-		for i, x := range v {
-			var e error
-			r[i], e = xsum.Quantize(x, s.spec.Fraction)
-			if e != nil {
-				mpcFatalError(e.Error())
-			}
+	quantize := func(v []byte) []*big.Int {
+		r, err := crossIntegers(v, s.spec.Fraction)
+		if err != nil {
+			mpcFatalError(err.Error())
 		}
 		return r
 	}

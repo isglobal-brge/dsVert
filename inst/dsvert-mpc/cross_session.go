@@ -202,7 +202,11 @@ func (s *crossSession) seal(step string, value interface{}) (string, error) {
 	if err := s.checkIncident(); err != nil {
 		return "", err
 	}
-	return s.f.seal(s.peer, s.step(step), canonical(value))
+	data, binary := crossBinary(value)
+	if !binary {
+		data = canonical(value)
+	}
+	return s.f.seal(s.peer, s.step(step), data)
 }
 func (s *crossSession) checkIncident() error {
 	if _, err := os.Lstat(incidentPath(s.f, s.peer)); err == nil {
@@ -218,6 +222,9 @@ func (s *crossSession) open(step, message string, value interface{}) error {
 	}
 	b, err := s.f.open(s.peer, s.step(step), message)
 	if err != nil {
+		return err
+	}
+	if binary, err := readCrossBinary(b, value); binary {
 		return err
 	}
 	d := json.NewDecoder(bytes.NewReader(b))

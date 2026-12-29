@@ -5,6 +5,7 @@
 - Support joint complete cases, local subset conjunctions, factor-level dropping and zero weights in the implemented producers. Likelihood constants inherit the resident cohort.
 - Keep immutable released-moment reuse, streamed keys, cost-selected reply packing, exact norm checks, exact CRT decoding and full binary64 coefficient transport.
 - Derive score/information products by row block from resident bases and link factors. Refine logistic factor proposals with MPFR residual corrections under the unchanged uniform acceptance test.
+- Remove repeated base64 encoding of large relay payloads and transport local binary64 vectors without decimal conversion. Runtime API 4.0.0 requires upgrading all participating servers together; authenticated fields, numerical inputs and protocol checks are unchanged.
 - Record traffic and installed-code benchmark/reference results. Analytic logistic and protected-arithmetic bounds do not yet constitute a whole-fit floating-point proof.
 - Joint numeric-to-binary classification and base-R Gaussian AIC with zero weights need further protocol specification. Grouped binomial responses, cross-owner iterative interactions, full R option parity and output tiling remain unfinished. See inst/docs/scenarios.md in dsVert and the step-2c report.
 

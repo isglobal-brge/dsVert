@@ -1,5 +1,5 @@
 .DSVERT_MPC_RUNTIME_VERSION <- "1.4.2.9002"
-.DSVERT_MPC_API_VERSION <- "3.0.0"
+.DSVERT_MPC_API_VERSION <- "4.0.0"
 .DSVERT_MPC_RUNTIME_PROTOCOL <- "dsvert-mpc-runtime-v1"
 .DSVERT_MPC_RUNTIME_SCHEMA <- 1L
 .DSVERT_MPC_PACKAGED_PATHS <- c(
@@ -606,7 +606,17 @@ base64_to_base64url <- function(x) {
     .dsvert_mpc_require_compatible_binary(bin_path)
   }
 
+  if (identical(command, "cross")) {
+    if (!is.null(input_data$Values)) input_data$Values <- .mpc_binary_values(input_data$Values)
+    if (!is.null(input_data$Weights)) input_data$Weights <- lapply(input_data$Weights, .mpc_binary_values)
+  }
   .dsvert_mpc_worker_call(bin_path, command, input_data, simplify_output)
+}
+
+.mpc_binary_values <- function(values) {
+  if (!is.numeric(values) || !is.null(dim(values)) || any(!is.finite(values)))
+    stop("Local model vectors must contain finite numeric values", call. = FALSE)
+  jsonlite::base64_enc(writeBin(as.double(values), raw(), size=8L, endian="little"))
 }
 
 #' Check if a compatible MPC runtime is available

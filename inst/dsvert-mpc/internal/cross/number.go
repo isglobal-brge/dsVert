@@ -48,16 +48,30 @@ func Quantize(x float64, fractionalBits int) (*big.Int, error) {
 	if math.IsNaN(x) || math.IsInf(x, 0) || fractionalBits < 0 {
 		return nil, errors.New("non-finite or invalid fixed-point input")
 	}
-	r := new(big.Rat).SetFloat64(x)
-	n := new(big.Int).Lsh(r.Num(), uint(fractionalBits))
-	negative := n.Sign() < 0
-	n.Abs(n)
-	q, rem := new(big.Int), new(big.Int)
-	q.QuoRem(n, r.Denom(), rem)
-	if rem.Lsh(rem, 1).Cmp(r.Denom()) >= 0 {
-		q.Add(q, big.NewInt(1))
+	// Decode the exact IEEE-754 value directly. A binary64 is an integer
+	// significand times a power of two, so no rational allocation or division
+	// is needed, including for subnormals and scales above binary64's range.
+	encoded := math.Float64bits(x)
+	significand := encoded & ((uint64(1) << 52) - 1)
+	exponent := int((encoded >> 52) & 2047)
+	shift := -1074
+	if exponent != 0 {
+		significand |= uint64(1) << 52
+		shift = exponent - 1023 - 52
 	}
-	if negative {
+	shift += fractionalBits
+	q := new(big.Int)
+	if shift >= 0 {
+		q.SetUint64(significand).Lsh(q, uint(shift))
+	} else if shift >= -53 {
+		cut := uint(-shift)
+		rounded := significand >> cut
+		if significand&((uint64(1)<<cut)-1) >= uint64(1)<<(cut-1) {
+			rounded++
+		}
+		q.SetUint64(rounded)
+	}
+	if encoded>>63 != 0 {
 		q.Neg(q)
 	}
 	return q, nil

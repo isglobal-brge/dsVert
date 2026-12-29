@@ -179,6 +179,13 @@ func serveSessionWorker() error {
 		return err
 	}
 	defer listener.Close()
+	defer func() {
+		for _, job := range chainJobs {
+			if job.row != nil {
+				job.row.close()
+			}
+		}
+	}()
 	listener.(*net.TCPListener).SetDeadline(time.Now().Add(30 * time.Second))
 	secret := make([]byte, 32)
 	if _, err = rand.Read(secret); err != nil {

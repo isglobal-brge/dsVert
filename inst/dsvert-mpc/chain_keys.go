@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	xsum "github.com/isglobal-brge/dsVert/dsvert-mpc/internal/cross"
 )
 
@@ -18,6 +19,7 @@ type chainPeerKey struct {
 	Keys       xsum.Keys
 }
 type chainEpoch struct {
+	uncached    bool
 	context     [32]byte
 	generation  string
 	owner       *xsum.Owner
@@ -34,6 +36,12 @@ type chainAgreement struct {
 }
 type chainKeyMessage struct {
 	Generation string
+	Keys       xsum.Keys
+}
+
+type rowKeyLaneMessage struct {
+	Generation string
+	Lane       int
 	Keys       xsum.Keys
 }
 
@@ -72,12 +80,15 @@ func (f *federation) trimChainKeys() {
 	}
 }
 
-func (f *federation) acquireChainKeys(profile xsum.Profile) (*chainEpoch, error) {
+func (f *federation) acquireChainKeys(profile xsum.Profile, packing ...bool) (*chainEpoch, error) {
 	parameters := []map[string]interface{}{}
 	for _, par := range profile.Params {
 		parameters = append(parameters, xsum.StandardRecord(par))
 	}
-	id := sha256.Sum256(append(append([]byte("dsVert chain key epoch v1\x00"), f.context...), canonical(parameters)...))
+	id := sha256.Sum256(append(append([]byte("dsVert chain key epoch v1\x00"), f.context...), canonical(struct {
+		Parameters []map[string]interface{}
+		Packing    bool
+	}{parameters, profile.Chain.Packing > 0})...))
 	if f.chainKeys == nil {
 		f.chainKeys = map[[32]byte]*chainEpoch{}
 	}
@@ -101,7 +112,11 @@ func (f *federation) acquireChainKeys(profile xsum.Profile) (*chainEpoch, error)
 		if err != nil {
 			return nil, err
 		}
-		public, err := owner.Keys(false)
+		wantPacking := profile.Chain.Packing > 0
+		if len(packing) > 0 {
+			wantPacking = packing[0]
+		}
+		public, err := owner.Keys(wantPacking)
 		if err != nil {
 			owner.Close()
 			return nil, err
@@ -112,7 +127,11 @@ func (f *federation) acquireChainKeys(profile xsum.Profile) (*chainEpoch, error)
 		}
 		epoch = &chainEpoch{context: id, generation: hex.EncodeToString(fresh[:]), owner: owner,
 			public: public, peers: map[string]chainPeerKey{}, bytes: keyBytes(public) + privateBytes}
-		f.chainKeys[id] = epoch
+		if profile.Chain.Packing > 0 {
+			epoch.uncached = true
+		} else {
+			f.chainKeys[id] = epoch
+		}
 	}
 	epoch.refs++
 	f.chainClock++
@@ -122,6 +141,13 @@ func (f *federation) acquireChainKeys(profile xsum.Profile) (*chainEpoch, error)
 }
 
 func (s *chainSession) evaluatorFromEpoch(peer string, keys xsum.Keys) error {
+	if peer == s.f.self.Body.Key && s.profile.Chain.Packing > 0 {
+		public := make(xsum.Keys, len(keys))
+		for i, k := range keys {
+			public[i].Public = k.Public
+		}
+		keys = public
+	}
 	e, err := xsum.NewChainEvaluator(s.profile, s.epoch.context, peer, keys)
 	if err != nil {
 		return err
@@ -157,6 +183,9 @@ func (f *federation) closeChainKeys() {
 	f.ready = false
 	for id, job := range chainJobs {
 		if job.session.f == f {
+			if job.row != nil {
+				job.row.close()
+			}
 			job.session.close()
 			delete(chainJobs, id)
 		}
@@ -164,4 +193,71 @@ func (f *federation) closeChainKeys() {
 	for _, epoch := range epochs {
 		epoch.owner.Close()
 	}
+}
+
+func (s *chainSession) rowKeyMessages() (map[string]string, error) {
+	if s.phase != "keys" || s.sentKeyLanes >= len(s.profile.Params) {
+		return nil, errors.New("Unexpected packed-row keys")
+	}
+	if s.own == nil {
+		var err error
+		s.own, err = s.epoch.owner.ForJob(s.profile, s.digest)
+		if err != nil {
+			return nil, err
+		}
+		if err = s.evaluatorFromEpoch(s.f.self.Body.Key, s.epoch.public); err != nil {
+			return nil, err
+		}
+	}
+	lane := s.sentKeyLanes
+	out := map[string]string{}
+	s.sentPublicBytes = 2 * (len(s.members) - 1) * len(s.epoch.public[lane].Public)
+	s.sentPackingBytes = 0
+	for _, group := range s.epoch.public[lane].Packing {
+		for _, poly := range group {
+			s.sentPackingBytes += 2 * (len(s.members) - 1) * len(poly)
+		}
+	}
+	for _, peer := range s.members {
+		if peer == s.f.self.Body.Key {
+			continue
+		}
+		m := rowKeyLaneMessage{Generation: s.epoch.generation, Lane: lane, Keys: xsum.Keys{s.epoch.public[lane]}}
+		var err error
+		out[peer], err = s.seal(peer, fmt.Sprintf("keys/%d", lane), m)
+		if err != nil {
+			return nil, err
+		}
+	}
+	s.sentKeyLanes++
+	s.ready()
+	return out, nil
+}
+func (s *chainSession) acceptRowKeys(peer, message string) error {
+	if s.phase != "keys" || peer == s.f.self.Body.Key || !s.contains(peer) || s.keyReceived[peer] {
+		return errors.New("Unexpected packed-row key lane")
+	}
+	if s.partialKeys == nil {
+		s.partialKeys = map[string]xsum.Keys{}
+		s.partialCount = map[string]int{}
+	}
+	lane := s.partialCount[peer]
+	var m rowKeyLaneMessage
+	if err := s.open(peer, fmt.Sprintf("keys/%d", lane), message, &m); err != nil {
+		return err
+	}
+	if m.Generation != s.generations[peer] || m.Lane != lane || len(m.Keys) != 1 {
+		return errors.New("Packed-row key lane differs from its plan")
+	}
+	s.partialKeys[peer] = append(s.partialKeys[peer], m.Keys[0])
+	s.partialCount[peer]++
+	if s.partialCount[peer] == len(s.profile.Params) {
+		if err := s.acceptEpochKey(peer, chainKeyMessage{Generation: m.Generation, Keys: s.partialKeys[peer]}); err != nil {
+			return err
+		}
+		delete(s.partialKeys, peer)
+		s.keyReceived[peer] = true
+	}
+	s.ready()
+	return nil
 }

@@ -159,6 +159,12 @@ func crossBinary(value interface{}) ([]byte, bool) {
 		w.raw([]byte(v.Generation))
 		keys, _ := crossBinary(v.Keys)
 		w.raw(keys)
+	case rowKeyLaneMessage:
+		w.number(7)
+		w.raw([]byte(v.Generation))
+		w.number(uint64(v.Lane))
+		keys, _ := crossBinary(v.Keys)
+		w.raw(keys)
 	case xsum.KeyLane:
 		w.number(1)
 		w.key(v)
@@ -209,6 +215,8 @@ func readCrossBinary(data []byte, value interface{}) (bool, error) {
 	switch value.(type) {
 	case *chainKeyMessage:
 		kind = 6
+	case *rowKeyLaneMessage:
+		kind = 7
 	case *xsum.KeyLane:
 		kind = 1
 	case *xsum.Keys:
@@ -232,6 +240,12 @@ func readCrossBinary(data []byte, value interface{}) (bool, error) {
 	switch v := value.(type) {
 	case *chainKeyMessage:
 		v.Generation = string(r.raw())
+		if _, err := readCrossBinary(r.raw(), &v.Keys); err != nil {
+			return true, err
+		}
+	case *rowKeyLaneMessage:
+		v.Generation = string(r.raw())
+		v.Lane = int(r.number())
 		if _, err := readCrossBinary(r.raw(), &v.Keys); err != nil {
 			return true, err
 		}

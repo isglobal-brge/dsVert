@@ -9,7 +9,9 @@ import (
 )
 
 type chainJob struct {
+	frame      int
 	session    *chainSession
+	row        *rowSession
 	input      []string
 	inputBytes int
 	output     map[string]string
@@ -35,7 +37,7 @@ func handleChain() {
 	}
 	var in struct {
 		Action, Session, Job, Peer, Message, Value string
-		Number                                     int
+		Number, Block                              int
 		Spec                                       chainSpec
 		Admission                                  crossAdmission
 		Values                                     []byte
@@ -52,10 +54,22 @@ func handleChain() {
 		if err != nil {
 			mpcFatalError(err.Error())
 		}
-		j = &chainJob{session: s}
+		j = &chainJob{session: s, frame: 786432}
+		if s.spec.Row != nil {
+			if in.Block != 131072 && in.Block != 8388608 {
+				mpcFatalError("Invalid protected-row frame size")
+			}
+			j.frame = in.Block
+		}
 		chainJobs[in.Job] = j
+		if s.spec.Row != nil {
+			j.row = newRowSession(s)
+		}
 	} else if j == nil {
 		mpcFatalError("The chain worker was lost; restart the fit")
+	}
+	if j.frame == 0 {
+		j.frame = 786432
 	}
 	s := j.session
 	out := map[string]interface{}{"ok": true}
@@ -67,6 +81,13 @@ func handleChain() {
 		j.input = nil
 		j.inputBytes = 0
 	}
+	if j.row != nil {
+		for _, action := range []string{"upload", "receive", "release", "share", "checked", "ack", "next-block", "accumulate"} {
+			if in.Action == action {
+				mpcFatalError("Use the committed protected-row graph")
+			}
+		}
+	}
 	quantize := func(v []byte) []*big.Int {
 		z, err := crossIntegers(v, s.spec.Fraction)
 		if err != nil {
@@ -74,11 +95,18 @@ func handleChain() {
 		}
 		return z
 	}
+	if strings.HasPrefix(in.Action, "row-") && j.row == nil {
+		mpcFatalError("Missing protected-row graph")
+	}
 	switch in.Action {
 	case "begin":
 		messages, err = s.agreements()
 		out["n"] = s.profile.Params[0].N()
 		out["blocks"] = s.blocks()
+		out["key_lanes"] = 1
+		if s.spec.Row != nil && s.spec.Row.Packed {
+			out["key_lanes"] = len(s.profile.Params)
+		}
 	case "confirm":
 		err = s.confirm(in.Peer, message)
 	case "keys":
@@ -121,6 +149,55 @@ func handleChain() {
 			weights[i] = quantize(w)
 		}
 		err = s.accumulate(weights)
+	case "row-upload":
+		var m string
+		m, err = j.row.upload(quantize(in.Values))
+		if err == nil {
+			messages[s.spec.Route[1]] = m
+		}
+	case "row-input":
+		err = j.row.receiveInput(message)
+	case "row-combine", "row-evaluate":
+		weights := make([][]*big.Int, len(in.Weights))
+		for i, w := range in.Weights {
+			weights[i] = quantize(w)
+		}
+		if in.Action == "row-combine" {
+			err = j.row.combine(weights)
+		} else {
+			err = j.row.evaluate(in.Number, weights)
+		}
+	case "row-forward":
+		var m string
+		m, err = j.row.forward()
+		if err == nil {
+			messages[s.spec.Route[0]] = m
+		}
+	case "row-receive":
+		err = j.row.receiveRow(message)
+	case "row-next":
+		err = j.row.next()
+	case "row-release":
+		var parts xsum.Parts
+		var plan xsum.ChainRelease
+		messages, parts, plan, err = j.row.release()
+		if err == nil {
+			out["parts"] = crossPublicParts(parts)
+			out["profile"] = chainPublicProfile(s, plan)
+		}
+	case "row-share":
+		var parts xsum.Parts
+		var alpha []uint64
+		parts, alpha, err = j.row.share(message)
+		if err == nil {
+			out["parts"] = crossPublicParts(parts)
+			out["alpha"] = alpha
+		}
+	case "row-checked":
+		messages, err = j.row.verify(in.Valid)
+	case "row-ack":
+		err = j.row.ack(in.Peer, message)
+
 	case "put":
 		if in.Number != len(j.input)+1 || len(in.Value) > 786432 || j.inputBytes+len(in.Value) > 128<<20 {
 			err = errors.New("Invalid or oversized chain transfer")
@@ -130,18 +207,80 @@ func handleChain() {
 		}
 	case "get":
 		value := j.output[in.Peer]
-		start := (in.Number - 1) * 786432
+		start := (in.Number - 1) * j.frame
 		if start < 0 || start >= len(value) {
 			err = errors.New("Invalid chain output block")
 		} else {
-			out["value"] = value[start:min(start+786432, len(value))]
+			out["value"] = value[start:min(start+j.frame, len(value))]
+			if j.row != nil && start+j.frame >= len(value) {
+				delete(j.output, in.Peer)
+			}
 		}
 	case "close":
+		if j.row != nil {
+			j.row.close()
+		}
 		s.close()
 		delete(chainJobs, in.Job)
 	default:
 		err = errors.New("Unknown chain operation")
 	}
+	if err == nil && j.row != nil {
+		wire := map[string]int{}
+		switch in.Action {
+		case "keys":
+			if s.spec.Row.Packed {
+				wire["public_key_bytes"] = s.sentPublicBytes
+				wire["galois_key_bytes"] = s.sentPackingBytes
+			} else {
+				for _, peer := range s.members {
+					if peer != s.f.self.Body.Key && !s.peerHasKeys[peer] {
+						wire["public_key_bytes"] += 2 * keyBytes(s.epoch.public)
+					}
+				}
+			}
+		case "row-upload", "row-forward":
+			level, parts := s.profile.Params[0].MaxLevel(), 1
+			if in.Action == "row-forward" {
+				level--
+				parts = 2
+			}
+			raw, e := xsum.ChainBytes(s.profile, level, parts, true)
+			if e != nil {
+				err = e
+			} else {
+				wire["main_upload_bytes"] = raw
+				wire["check_upload_bytes"] = raw
+			}
+		case "row-release":
+			plan, e := j.row.plan()
+			if e != nil {
+				err = e
+			} else {
+				raw, e := xsum.ChainBytes(s.profile, plan.Level, 1, true)
+				if e != nil {
+					err = e
+				} else {
+					remote := 0
+					for _, name := range plan.Names {
+						if name != s.f.self.Body.Key {
+							remote++
+						}
+					}
+					wire["total_reply_bytes"] = 2 * raw * plan.Outputs * remote
+					wire["probe_reply_bytes"] = 2 * raw * remote
+					if len(plan.PackedNames) > 0 {
+						wire["total_reply_bytes"] = 2 * raw * remote
+						wire["probe_reply_bytes"] = 0
+					}
+				}
+			}
+		}
+		if len(wire) > 0 {
+			out["wire"] = wire
+		}
+	}
+
 	if err != nil {
 		mpcFatalError(err.Error())
 	}
@@ -153,11 +292,11 @@ func handleChain() {
 		framed := map[string]interface{}{}
 		j.output = map[string]string{}
 		for peer, m := range messages {
-			if len(m) <= 786432 {
+			if len(m) <= j.frame {
 				framed[peer] = map[string]interface{}{"message": m}
 			} else {
 				j.output[peer] = m
-				framed[peer] = map[string]interface{}{"blocks": (len(m)-1)/786432 + 1}
+				framed[peer] = map[string]interface{}{"blocks": (len(m)-1)/j.frame + 1}
 			}
 		}
 		out["messages"] = framed
@@ -171,7 +310,7 @@ func handleChain() {
 	case "get":
 		// A large release can span many chunks before its acknowledgements.
 		// Reclaim intermediate encodings while the retained frame is drained.
-		if in.Number%8 == 0 {
+		if j.row != nil || in.Number%8 == 0 {
 			compactCrossHeap()
 		}
 	}

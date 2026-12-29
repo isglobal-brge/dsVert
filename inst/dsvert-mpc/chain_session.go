@@ -25,32 +25,38 @@ type chainSpec struct {
 	Route, Factors, Totals []string
 	Rows, Fraction         int
 	Maximum                string
+	Row                    *rowGraph
 }
 
 type chainSession struct {
-	f                             *federation
-	spec                          chainSpec
-	digest                        [32]byte
-	profile                       xsum.Profile
-	maximum, bound                *big.Int
-	members                       []string
-	own                           *xsum.Owner
-	epoch                         *chainEpoch
-	generations                   map[string]string
-	peerHasKeys                   map[string]bool
-	domains                       map[string]string
-	keys                          map[string]*xsum.Evaluator
-	agreement, keyReceived, acked map[string]bool
-	phase                         string
-	block, stage                  int
-	final, shared, left, pending  bool
-	row                           *xsum.KeyedRow
-	rowStage, rowBlock            int
-	verifiedRow                   bool
-	ownRequest                    *xsum.Request
-	totals                        *xsum.ChainTotals
-	sentRows                      int
-	accumulated                   int
+	sentKeyLanes                      int
+	sentPublicBytes, sentPackingBytes int
+	partialKeys                       map[string]xsum.Keys
+	partialCount                      map[string]int
+	f                                 *federation
+	releaseLabel                      string
+	spec                              chainSpec
+	digest                            [32]byte
+	profile                           xsum.Profile
+	maximum, bound                    *big.Int
+	members                           []string
+	own                               *xsum.Owner
+	epoch                             *chainEpoch
+	generations                       map[string]string
+	peerHasKeys                       map[string]bool
+	domains                           map[string]string
+	keys                              map[string]*xsum.Evaluator
+	agreement, keyReceived, acked     map[string]bool
+	phase                             string
+	block, stage                      int
+	final, shared, left, pending      bool
+	row                               *xsum.KeyedRow
+	rowStage, rowBlock                int
+	verifiedRow                       bool
+	ownRequest                        *xsum.Request
+	totals                            *xsum.ChainTotals
+	sentRows                          int
+	accumulated                       int
 }
 
 func newChainSession(f *federation, spec chainSpec, a crossAdmission) (*chainSession, error) {
@@ -90,16 +96,40 @@ func newChainSession(f *federation, spec chainSpec, a crossAdmission) (*chainSes
 	if !ok || maximum.Sign() < 0 || maximum.String() != spec.Maximum || spec.Fraction < 0 {
 		return nil, errors.New("Invalid chain integer representation")
 	}
+	if spec.Row != nil {
+		if err := validateRowGraph(f, spec, a); err != nil {
+			return nil, err
+		}
+	}
 	bound := new(big.Int).Exp(maximum, big.NewInt(int64(len(spec.Route))), nil)
 	bound.Mul(bound, big.NewInt(int64(spec.Rows)))
 	work := xsum.ChainWork{Hops: len(spec.Route) - 2, Terms: 1, Blocks: (spec.Rows-1)/8192 + 1}
+	if spec.Row != nil {
+		work.Terms = spec.Row.Inputs
+		work.FinalTerms = 1
+		if spec.Row.Packed {
+			for _, o := range spec.Row.Outputs {
+				work.Packing = max(work.Packing, len(o.Totals)+1)
+			}
+		}
+		bound.Mul(bound, big.NewInt(int64(work.Terms)))
+	}
 	p, err := xsum.ChainProfile(bound, work)
 	if err != nil {
 		return nil, err
 	}
 	// Reject an oversized output working set before key generation or uploads.
-	if _, err = xsum.NewChainTotals(p, nil, len(spec.Totals)); err != nil {
-		return nil, err
+	sizes := []int{len(spec.Totals)}
+	if spec.Row != nil {
+		sizes = nil
+		for _, o := range spec.Row.Outputs {
+			sizes = append(sizes, len(o.Totals))
+		}
+	}
+	for _, size := range sizes {
+		if _, err = xsum.NewChainTotals(p, nil, size); err != nil {
+			return nil, err
+		}
 	}
 	// The transport caps an authenticated packet at 128 MiB. Include a
 	// conservative allowance for binary field lengths and packet metadata.
@@ -123,6 +153,12 @@ func newChainSession(f *federation, spec chainSpec, a crossAdmission) (*chainSes
 		outputs := 0
 		if hop == work.Hops {
 			outputs = len(spec.Totals)
+			if spec.Row != nil {
+				outputs = 0
+				for _, size := range sizes {
+					outputs = max(outputs, size)
+				}
+			}
 		}
 		raw, e = xsum.ChainBytes(p, level, 1, true)
 		if e != nil {
@@ -220,7 +256,16 @@ func (s *chainSession) agreements() (map[string]string, error) {
 		return nil, errors.New("Chain agreement already supplied")
 	}
 	var err error
-	s.epoch, err = s.f.acquireChainKeys(s.profile)
+	wantPacking := s.profile.Chain.Packing > 0
+	if s.spec.Row != nil {
+		wantPacking = false
+		for _, out := range s.spec.Row.Outputs {
+			if s.spec.Row.packs(out.Owner) && out.Owner != s.f.self.Body.Key {
+				wantPacking = true
+			}
+		}
+	}
+	s.epoch, err = s.f.acquireChainKeys(s.profile, wantPacking)
 	if err != nil {
 		return nil, err
 	}
@@ -276,6 +321,9 @@ func (s *chainSession) contains(peer string) bool {
 	return false
 }
 func (s *chainSession) keyMessages() (map[string]string, error) {
+	if s.spec.Row != nil && s.spec.Row.Packed {
+		return s.rowKeyMessages()
+	}
 	if s.phase != "keys" || s.own != nil {
 		return nil, errors.New("Unexpected chain key request")
 	}
@@ -305,6 +353,9 @@ func (s *chainSession) keyMessages() (map[string]string, error) {
 	return out, err
 }
 func (s *chainSession) acceptKeys(peer, message string) error {
+	if s.spec.Row != nil && s.spec.Row.Packed {
+		return s.acceptRowKeys(peer, message)
+	}
 	if s.phase != "keys" || peer == s.f.self.Body.Key || s.keyReceived[peer] || !s.contains(peer) {
 		return errors.New("Unexpected chain keys")
 	}
@@ -320,8 +371,17 @@ func (s *chainSession) acceptKeys(peer, message string) error {
 	return nil
 }
 func (s *chainSession) ready() {
+	if s.spec.Row != nil && s.spec.Row.Packed && s.sentKeyLanes != len(s.profile.Params) {
+		return
+	}
 	if s.own != nil && len(s.keyReceived) == len(s.members)-1 {
 		s.phase = "run"
+		if s.epoch.uncached {
+			s.epoch.public = nil
+			s.epoch.peers = nil
+			s.partialKeys = nil
+			s.partialCount = nil
+		}
 	}
 }
 func (s *chainSession) blocks() int { return (s.spec.Rows-1)/s.profile.Params[0].N() + 1 }
@@ -442,6 +502,9 @@ func (s *chainSession) receiveRow(message string) error {
 	return nil
 }
 func (s *chainSession) releaseTag() string {
+	if s.releaseLabel != "" {
+		return s.releaseLabel
+	}
 	if s.final {
 		return "total"
 	}
@@ -668,6 +731,9 @@ func (s *chainSession) close() {
 	s.own = nil
 	if s.epoch != nil {
 		s.epoch.refs--
+		if s.epoch.uncached && s.epoch.refs == 0 {
+			s.epoch.owner.Close()
+		}
 		s.epoch = nil
 		s.f.trimChainKeys()
 	}
@@ -681,6 +747,7 @@ func (s *chainSession) close() {
 	s.maximum, s.bound = nil, nil
 	s.agreement, s.keyReceived, s.acked = nil, nil, nil
 	s.generations, s.domains, s.peerHasKeys = nil, nil, nil
+	s.partialKeys, s.partialCount = nil, nil
 	s.phase = "closed"
 	if s.pending && s.f.chainKeys != nil {
 		s.f.closeChainKeys()

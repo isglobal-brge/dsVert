@@ -50,15 +50,22 @@ func chainHandshake(t *testing.T, sessions []*chainSession, byKey map[string]*ch
 			chainRequire(t, byKey[to].confirm(from, m))
 		}
 	}
+
 	keys := map[string]map[string]string{}
-	for _, s := range sessions {
-		m, err := s.keyMessages()
-		chainRequire(t, err)
-		keys[s.f.self.Body.Key] = m
+	lanes := 1
+	if sessions[0].spec.Row != nil && sessions[0].spec.Row.Packed {
+		lanes = len(sessions[0].profile.Params)
 	}
-	for from, ms := range keys {
-		for to, m := range ms {
-			chainRequire(t, byKey[to].acceptKeys(from, m))
+	for lane := 0; lane < lanes; lane++ {
+		for _, s := range sessions {
+			m, err := s.keyMessages()
+			chainRequire(t, err)
+			keys[s.f.self.Body.Key] = m
+		}
+		for from, ms := range keys {
+			for to, m := range ms {
+				chainRequire(t, byKey[to].acceptKeys(from, m))
+			}
 		}
 	}
 	return keys

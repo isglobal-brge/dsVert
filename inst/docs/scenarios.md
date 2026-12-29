@@ -83,3 +83,16 @@ remain unimplemented; their grid entries are marked unavailable, not passed.
 | Wider plaintext CRT fields | Keep the same ciphertext parameters and flooding inequality; choose a fitting plaintext width per committed tile. Exact signed boundary reconstruction and full-width scalar products: `TestProfileCapacity`, `TestWideScalarProducts`. Installed model measurements remain separate from this functional parameter check. |
 | Polynomial wire encoding | Word encoding is byte-identical to the bit-by-bit oracle; reject noncanonical coefficients. `TestPolynomialWireCompatibility`; unchanged signed totals through direct, strided and Galois releases. |
 | Smaller logistic ranks | Drop a component only after a directed MPFR residual test on the full rectangle. The receiving owner independently verifies the same factors: `test-logistic-series.R`. |
+| Actual-capacity layout selection | The 143-input/176-total information shape at n=10,000/fraction=44 uses three lanes and stride two (350 uploads, 331.9 MB working-state estimate), rather than the old conservative stride four. n=100,000/fraction=44 correctly retains four lanes and stride four. `TestPackingUsesConstructedCapacity`; installed step2f manifests and grid results. |
+| Sparse information multipliers | Empty planned multipliers remain zero; every statistical output still receives its independent final zero and the full probe remains active. All-zero outputs and cross-column boundaries: `TestPackedColumnStream`. Construction benchmark: 14.8 MB/38 ms to 0.32 MB/0.96 ms. |
+| Design-row range bands | Dyadic local design bounds include the intercept and guard rounding just above powers of two; repeating rows does not enlarge the bound. `test-design-radius.R` (30 expectations); installed logistic reference fit. |
+| Logistic information perturbation | Complete unweighted local Gram blocks bound a uniform link-error matrix in operator norm; entrywise quantization and generic weighted/joint fallback remain. `test-information-bound.R` (22 expectations), installed reference fit. This does not complete the missing local floating-point certificate. |
+
+Step-2f measurement conventions and all intermediate/superseded snapshots are in
+`scratch/step2f/MEASUREMENTS.md`. The freshly instrumented step-2e n=10,000/p=20
+logistic baseline uses the pushed 384 MiB policy and measures 3,389.164 seconds,
+15.616 GB and 1.343 GB peak RSS; it is not the earlier 512 MiB result. The first
+combined wider-lane/rank candidate measures 1,168.808 seconds, 5.468 GB and
+1.051 GB peak RSS on that fixture. Later installed snapshots have their own
+source hashes and measurements. The keyed chain, session-wide encrypted-column
+reuse, negative binomial, ordinal and Gaussian GEE remain absent.

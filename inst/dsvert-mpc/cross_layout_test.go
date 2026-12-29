@@ -23,7 +23,7 @@ func TestPackedColumnStream(t *testing.T) {
 					f.ready = true
 				}
 				spec := crossSpec{Name: "packed", Owner: fs[0].self.Body.Key, Evaluator: fs[1].self.Body.Key,
-					Rows: rows, Inputs: []string{"v", "x", "z"}, Totals: []crossTotal{{"one", []string{"w", "", "w"}}, {"two", []string{"x", "w", ""}}}, Maximum: "100", Norm: fmt.Sprint(rows * 10000), Direct: true, Packing: stride}
+					Rows: rows, Inputs: []string{"v", "x", "z"}, Totals: []crossTotal{{"one", []string{"w", "", "w"}}, {"two", []string{"x", "w", ""}}, {"zero", []string{"", "", ""}}}, Maximum: "100", Norm: fmt.Sprint(rows * 10000), Direct: true, Packing: stride}
 				a := crossAdmission{Rows: rows, Columns: 3, Subset: 3, Tab: 3, GLM: .33, Variables: map[string]bool{"v": true, "w": true, "x": true, "z": true}}
 				k, err := newCrossSession(fs[0], spec, a)
 				must(err)
@@ -42,7 +42,7 @@ func TestPackedColumnStream(t *testing.T) {
 					must(err)
 					must(e.acceptKeyPart(lane, message))
 				}
-				want := []*big.Int{new(big.Int), new(big.Int)}
+				want := []*big.Int{new(big.Int), new(big.Int), new(big.Int)}
 				for k.count < k.uploads() {
 					spans := k.spans()
 					last := spans[len(spans)-1]
@@ -74,7 +74,7 @@ func TestPackedColumnStream(t *testing.T) {
 				must(err)
 				right, alpha, err := k.share(message)
 				must(err)
-				got, err := xsum.Open(k.profile, k.plan, left, right, alpha, []*big.Int{k.bound, k.bound})
+				got, err := xsum.Open(k.profile, k.plan, left, right, alpha, []*big.Int{k.bound, k.bound, k.bound})
 				must(err)
 				for i := range got {
 					if got[i].Cmp(want[i]) != 0 {

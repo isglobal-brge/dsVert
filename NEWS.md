@@ -1,5 +1,6 @@
 # dsVert 2 step 2f (development; incomplete)
 
+- Skip multiplier arrays that the committed information layout declares inactive; retain the full probe and independent final zeros. In the 176-total construction benchmark, allocation falls from 14.8 MB to 0.32 MB per upload.
 - Return a conservative dyadic bound on each owner's design-row norm beside the predictor range band. It is independent of the number of repeated rows and includes a check for logarithmic rounding at powers of two.
 
 - Trim logistic factor proposals only when the directed MPFR coefficient residual still certifies the full approximation rectangle. Receivers verify the reduced factors independently.

@@ -72,38 +72,51 @@ func (s *crossSession) uploadPacked(values []*big.Int) (string, error) {
 	return message, err
 }
 func (s *crossSession) addPacked(u xsum.Upload, weights map[string][]*big.Int) error {
-	spans := s.spans()
-	length := spans[len(spans)-1].offset + spans[len(spans)-1].length
-	w := make([][]*big.Int, len(s.spec.Totals))
-	checked := map[string]bool{}
-	for i, out := range s.spec.Totals {
-		w[i] = make([]*big.Int, length)
-		for j := range w[i] {
-			w[i][j] = new(big.Int)
-		}
-		for _, span := range spans {
-			name := out.Weights[span.input]
-			if name == "" {
-				continue
-			}
-			v := weights[name]
-			if len(v) != length {
-				return errors.New("Invalid packed multiplier length")
-			}
-			label := fmt.Sprintf("%d/%s", span.input, name)
-			segment := v[span.offset : span.offset+span.length]
-			if !checked[label] {
-				if err := s.checkSpan(segment, span, label); err != nil {
-					return err
-				}
-				checked[label] = true
-			}
-			copy(w[i][span.offset:], segment)
-		}
+	w, err := s.packedWeights(weights)
+	if err != nil {
+		return err
 	}
 	if err := s.batch.Add(u, w); err != nil {
 		return err
 	}
 	s.count++
 	return nil
+}
+
+func (s *crossSession) packedWeights(weights map[string][]*big.Int) ([][]*big.Int, error) {
+	spans := s.spans()
+	length := spans[len(spans)-1].offset + spans[len(spans)-1].length
+	w := make([][]*big.Int, len(s.spec.Totals))
+	checked := map[string]bool{}
+	zero := new(big.Int)
+	for i, out := range s.spec.Totals {
+		for _, span := range spans {
+			name := out.Weights[span.input]
+			if name == "" {
+				continue
+			}
+			// An empty multiplier is already the core's zero polynomial. This
+			// omission depends only on the committed layout, never local values.
+			if w[i] == nil {
+				w[i] = make([]*big.Int, length)
+				for j := range w[i] {
+					w[i][j] = zero
+				}
+			}
+			v := weights[name]
+			if len(v) != length {
+				return nil, errors.New("Invalid packed multiplier length")
+			}
+			label := fmt.Sprintf("%d/%s", span.input, name)
+			segment := v[span.offset : span.offset+span.length]
+			if !checked[label] {
+				if err := s.checkSpan(segment, span, label); err != nil {
+					return nil, err
+				}
+				checked[label] = true
+			}
+			copy(w[i][span.offset:], segment)
+		}
+	}
+	return w, nil
 }

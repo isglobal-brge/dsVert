@@ -423,10 +423,8 @@ func (s *crossSession) add(message string, weights map[string][]*big.Int) error 
 	for i, out := range s.spec.Totals {
 		name := out.Weights[input]
 		if name == "" {
-			w[i] = make([]*big.Int, s.expectedLength())
-			for j := range w[i] {
-				w[i][j] = new(big.Int)
-			}
+			// The core's empty multiplier is zero; its full probe still runs.
+			continue
 		} else {
 			w[i] = weights[name]
 			if !checked[name] {

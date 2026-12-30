@@ -331,6 +331,9 @@ func TestP5OwnerProcess(t *testing.T) {
 						backend = &fixtureDealer{socket: os.Getenv("DSVERT_P5_DEALER_SOCKET"), count: batch}
 					} else {
 						backend = mpc.NewMASCOT(transport, journal)
+						if os.Getenv("DSVERT_P5_BITS") == "edabits" {
+							backend = mpc.NewMASCOTEdaBits(transport, journal)
+						}
 					}
 					backend = &fixtureTimedBackend{Backend: backend, costs: backendCosts}
 					var e error

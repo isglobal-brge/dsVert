@@ -45,6 +45,14 @@ func (s *Session) integerWire(out, op string, a Share) (Wire, value, error) {
 // TruncPr and Catrina–de Hoogh Mod2m/EQZ. This baseline uses authenticated
 // arithmetic bits. It is not labelled or priced as an Escudero edaBit.
 func (s *Session) maskedInteger(label string, a value, k, m uint) (*big.Int, value, []value, error) {
+	if s.edaBackend() != nil {
+		c, low, bits, err := s.maskedBinaryInteger(label, a, k, m)
+		clear(bits)
+		return c, low, nil, err
+	}
+	return s.maskedArithmeticInteger(label, a, k, m)
+}
+func (s *Session) maskedArithmeticInteger(label string, a value, k, m uint) (*big.Int, value, []value, error) {
 	b, ok := s.online.backend.(BitBackend)
 	if !ok {
 		return nil, value{}, nil, s.fail(ErrPreprocessing)
@@ -161,6 +169,13 @@ func (s *Session) LTZ(out string, a Share) (Share, error) {
 		return Share{}, errors.New("comparison requires a bit output")
 	}
 	k, m := w.IntegerBits, w.IntegerBits-1
+	if s.edaBackend() != nil {
+		r, e := s.binaryLTZ(out, v, k)
+		if e != nil {
+			return Share{}, e
+		}
+		return s.store(out, r), nil
+	}
 	c, low, bits, err := s.maskedInteger(out, v, k, m)
 	if err != nil {
 		return Share{}, err
@@ -184,6 +199,13 @@ func (s *Session) EQZ(out string, a Share) (Share, error) {
 		return Share{}, errors.New("equality requires a bit output")
 	}
 	k := w.IntegerBits
+	if s.edaBackend() != nil {
+		r, e := s.binaryEQZ(out, v, k)
+		if e != nil {
+			return Share{}, e
+		}
+		return s.store(out, r), nil
+	}
 	c, _, bits, err := s.maskedInteger(out, v, k, k)
 	if err != nil {
 		return Share{}, err

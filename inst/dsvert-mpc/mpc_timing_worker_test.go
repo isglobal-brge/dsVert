@@ -20,6 +20,8 @@ type fixtureTimedBackend struct {
 	costs map[string]fixtureCost
 }
 
+func (b *fixtureTimedBackend) Unwrap() mpc.Backend { return b.Backend }
+
 func fixtureCPU() float64 {
 	var usage syscall.Rusage
 	if syscall.Getrusage(syscall.RUSAGE_SELF, &usage) != nil {

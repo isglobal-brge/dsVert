@@ -111,3 +111,13 @@ test_that("propensity weights refuse unsupported inputs and the row producer", {
   g<-ipw_fixture("ATE");p<-g$parents$A;p$expressions$e6$one[1,1]<-2
   expect_error(.model_ipw_prepare(p),"binary treatment")
 })
+
+test_that("the weighted Poisson residual pass releases sum(w*y*mu) and sum(w*mu^2)", {
+  f<-ipw_fixture("ATT",NULL,"poisson");n<-f$n;beta<-c(-.1,.3,.2,-.15);design<-cbind(1,f$t,f$x,f$z)
+  mu<-exp(drop(design%*%beta));request<-.vert_decode(.model_encode(list(model="residual-pass",kind="residual",coefficients=beta)))
+  out<-lapply(f$parents,function(p) {
+    storage<-new.env(parent=emptyenv());storage$.models<-new.env(parent=emptyenv())
+    .model_score_pass(p,request,storage);storage$.models[["residual-pass"]]
+  })
+  expect_equal(unname(ipw_totals(out,n)),c(sum(f$w*f$y*mu),sum(f$w*mu^2)),tolerance=1e-11)
+})

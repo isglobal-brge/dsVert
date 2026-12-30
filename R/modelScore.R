@@ -118,6 +118,7 @@
   if(parent$family=="survival")return(.model_survival_pass(parent,request,storage))
   if(identical(parent$family,"negative.binomial"))return(.model_nb_pass(parent,request,storage))
   if(!parent$family%in%c("poisson","binomial"))stop("The requested score does not match the admitted family",call.=FALSE)
+  if(identical(request$kind,"residual")&&parent$family=="poisson")return(.model_poisson_residual_pass(parent,request,storage))
   .validate_session_id(request$model)
   if(!is.null(storage$.models[[request$model]]))stop("Use a fresh score pass",call.=FALSE)
   kind<-request$kind
@@ -277,4 +278,16 @@
     if(!is.null(state$mask))value[!state$mask[rows]]<-0
     value/state$scales[[id]]
   }),ids)
+}
+
+# sum(w*y*mu) and sum(w*mu^2) at public coefficients: with the released
+# sum(w*y^2) they give the weighted Poisson residual sum of squares, which
+# bounds how far exact propensity weights move a weighted Poisson score.
+.model_poisson_residual_pass <- function(parent,request,storage) {
+  v<-.model_predictor(parent,request$coefficients);y<-.model_response(parent)
+  own<-parent$plan$columns[[1]]$site==v$site;mu<-exp(v$eta)
+  functions<-list(cross=list(mu*v$weight*if(own)y else 1),square=list(mu^2*v$weight))
+  if(any(!is.finite(unlist(functions))))stop("The local exponential exceeds numerical range",call.=FALSE)
+  functions<-.model_ipw_multiply(parent,functions)
+  .model_factor_pass(parent,request,storage,v,functions,list(list(fun="cross",indices=integer()),list(fun="square",indices=integer())))
 }

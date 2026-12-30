@@ -265,7 +265,7 @@ func TestDealerColdAndWarmReciprocal(t *testing.T) {
 					{Name: "warm", Op: "newton", Inputs: []string{"d", "cold"}, Bound: outputBound.String(), Fraction: fraction, Steps: 8, ErrorBound: "1/100000000"}}
 				p.Releases = []string{"cold", "warm"}
 				got := numericFixture(t, p, func(i int, s *Session) ([][]byte, error) {
-					if e := s.Begin("reciprocals"); e != nil {
+					if e := s.Begin("cold-pass"); e != nil {
 						return nil, e
 					}
 					var clear []*big.Int
@@ -280,13 +280,29 @@ func TestDealerColdAndWarmReciprocal(t *testing.T) {
 					if e != nil {
 						return nil, e
 					}
+					if e = s.Check("cold-pass"); e != nil {
+						return nil, e
+					}
+					first, e := s.Release([]string{"cold"})
+					if e != nil {
+						return nil, e
+					}
+					// The certified seed survives a checked release, but the next
+					// pass needs its own opening echo and MAC check.
+					if e = s.Begin("warm-pass"); e != nil {
+						return nil, e
+					}
 					if _, e = s.Newton("warm", d[0], cold); e != nil {
 						return nil, e
 					}
-					if e = s.Check("reciprocals"); e != nil {
+					if _, e = s.Release([]string{"warm"}); !errors.Is(e, ErrSchedule) {
+						return nil, errors.New("warm pass reused the previous check")
+					}
+					if e = s.Check("warm-pass"); e != nil {
 						return nil, e
 					}
-					return s.Release(p.Releases)
+					last, e := s.Release([]string{"warm"})
+					return append(first, last...), e
 				})
 				f, _ := NewField(testPrime)
 				want := new(big.Rat).SetFrac(pow2(fraction), value)

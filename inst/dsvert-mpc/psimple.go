@@ -36,10 +36,14 @@ import (
 	"github.com/markkurossi/mpc/ot"
 )
 
+// The leader's live state must stay below psiMemory, and while matching the
+// worker's Go heap is held below psiHeapLimit (never above a stricter limit
+// set for the process), so that a server with 2 GB keeps room for R.
 const (
 	psiPermTile   = 1 << 18
 	psiFilterTile = 1 << 16
-	psiMemory     = 1536 << 20
+	psiMemory     = 1280 << 20
+	psiHeapLimit  = 1536 << 20
 )
 
 // Test hooks: every authenticated plaintext an owner receives, and a leader's
@@ -55,6 +59,7 @@ type psiOut struct {
 }
 
 type psiSession struct {
+	limit    int64
 	f        *federation
 	keys     []string
 	me       int
@@ -136,6 +141,9 @@ func newPSISession(f *federation, items [][]byte) (*psiSession, error) {
 		return nil, errors.New("PSImple matching needs three or more owners")
 	}
 	s := &psiSession{f: f, keys: keys, me: f.position(f.self.Body.Key), items: items, sizes: map[int]int{}, run: -1}
+	if s.limit = debug.SetMemoryLimit(-1); s.limit > psiHeapLimit {
+		debug.SetMemoryLimit(psiHeapLimit)
+	}
 	s.sizes[s.me] = len(items)
 	var size [8]byte
 	binary.LittleEndian.PutUint64(size[:], uint64(len(items)))
@@ -960,6 +968,13 @@ func (s *psiSession) relay(packets []string, budget int) ([]string, []string, er
 }
 
 func (e psiPlain) Unwrap() error { return e.error }
+
+// close restores the worker's memory limit and drops the matching state.
+func (s *psiSession) close() {
+	s.queue, s.cur = nil, nil
+	debug.SetMemoryLimit(s.limit)
+	debug.FreeOSMemory()
+}
 
 // An incident locks this server with the sender (or with every peer when the
 // sender is unknown) until its administrator clears it, as other consistency

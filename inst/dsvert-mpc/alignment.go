@@ -360,12 +360,14 @@ func (f *federation) psiStep(packets []string, budget int) (interface{}, error) 
 	}
 	to, out, err := m.psi.relay(packets, budget)
 	if err != nil {
+		m.psi.close()
 		m.psi = nil
 		return nil, err
 	}
 	status := "running"
 	if m.psi.finished && len(m.psi.queue) == 0 {
 		order, id := m.psi.order()
+		m.psi.close()
 		m.psi = nil
 		if len(order) < m.minimum {
 			return nil, errors.New("Too few people are in common for nfilter.subset")

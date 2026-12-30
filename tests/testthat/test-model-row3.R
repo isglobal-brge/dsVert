@@ -35,6 +35,17 @@ test_that("three-owner node packing preserves every score and information term",
         expect_equal(nodes,seq_len(prepared$A$ranks[[co$fun]][[1]]))
       }
       rows<-seq_len(states$A$row_total);actual<-numeric()
+      inner<-prepared$A$slots/positions
+      node_index<-((rows-1L)%%prepared$A$slots)%/%inner+1L
+      term_index<-(rows-1L)%%inner+1L
+      for(c in seq_along(states$A$row_combos)) {
+        w<-states$A$row_combine2(c,rows)
+        for(j in seq_along(w))expect_true(all(abs(w[[j]]/states$A$row_combo_scales[c])<=
+          unlist(prepared$A$combo_node_bands[[c]][[j]])[node_index]))
+      }
+      for(b in seq_along(states$B$row_branches))expect_true(all(
+        abs(states$B$row_combine(b,rows)[[1]]/states$B$row_branch_scales[b])<=
+          unlist(prepared$B$branch_node_bands[[b]])[(node_index-1L)*inner+term_index]))
       branches<-lapply(seq_along(states$B$row_branches),function(b) {
         br<-states$B$row_branches[[b]]
         Reduce(`+`,Map(function(i,w)states$C$row_factor(i,rows)*w,

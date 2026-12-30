@@ -221,11 +221,11 @@
   band<-function(f,s)min(1,scale(f)/s)
   # Dyadic bands per inner term l (over persons and node positions), so the
   # quantization bound follows the decay of the inner factors.
-  term_bands<-function(f,s) {
-    top<-numeric(S)
+  term_bands<-function(f,s,count=S,index=inner) {
+    top<-numeric(count)
     for(start in seq.int(1L,total,by=8192L)) {
-      rows<-seq.int(start,min(start+8191L,total));v<-abs(f(rows));l<-inner(rows)
-      top<-pmax(top,vapply(seq_len(S),function(t)max(c(0,v[l==t])),numeric(1)))
+      rows<-seq.int(start,min(start+8191L,total));v<-abs(f(rows));l<-index(rows)
+      top<-pmax(top,vapply(seq_len(count),function(t)max(c(0,v[l==t])),numeric(1)))
     }
     z<-ifelse(top==0,0,2^ceiling(log2(top)));z[z<top]<-2*z[z<top];pmin(1,z/s)
   }
@@ -234,6 +234,13 @@
     if(site==sites[2])term_bands(function(rows)branch_weights(b,rows)[[1]],branch_scales[b]) else rep(1,S))
   combo_bands<-lapply(seq_along(combos),function(c)vapply(seq_along(combos[[c]]$branches),function(j)
     if(site==sites[1])band(function(rows)combo_weights(c,rows)[[j]],combo_scales[c]) else 1,numeric(1)))
+  # Packed positions contain different skeleton nodes. Bound each node
+  # separately rather than charging its group's largest band at every slot.
+  branch_node_bands<-lapply(seq_along(branches),function(b)if(site==sites[2])
+    term_bands(function(rows)branch_weights(b,rows)[[1]],branch_scales[b],S*positions,
+      function(rows)(position(rows)-1L)*S+inner(rows)) else rep(1,S*positions))
+  combo_node_bands<-lapply(seq_along(combos),function(c)lapply(seq_along(combos[[c]]$branches),function(j)
+    if(site==sites[1])term_bands(function(rows)combo_weights(c,rows)[[j]],combo_scales[c],positions,position) else rep(1,positions)))
   state<-new.env(parent=emptyenv());state$id<-request$model;state$n<-parent$n;state$alignment<-parent$alignment
   state$plan<-parent$plan;state$plan$pass<-request;state$plan$pass$parent<-parent$id
   state$site<-site;.model_inherit_admission(parent,state)
@@ -253,6 +260,7 @@
     combos=lapply(combos,function(c)list(fun=c$fun,branches=as.list(c$branches),send=as.list(c$send))),inputs=length(inputs),
     input_scale=input_scale,branch_scales=as.list(branch_scales),combo_scales=as.list(combo_scales),output_scales=as.list(output_scales),
     input_bands=lapply(input_bands,as.list),branch_bands=lapply(branch_bands,as.list),combo_bands=lapply(combo_bands,as.list),positions=positions,
+    branch_node_bands=lapply(branch_node_bands,as.list),combo_node_bands=lapply(combo_node_bands,function(x)lapply(x,as.list)),
     function_error=lapply(factors,function(f)as.list(f$error)),function_amplitude=lapply(factors,function(f)as.list(f$amplitude)),
     approximation=as.list(approximation),ranks=lapply(series,function(z)as.list(z$rank)),slots=width)
 }

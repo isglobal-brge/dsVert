@@ -25,6 +25,7 @@ type fixtureMaterial struct {
 type fixtureSetup struct {
 	Owner, Alpha string
 	Primitive    string
+	Prime        string
 	Owners       []string
 	Count        int
 }
@@ -41,7 +42,7 @@ func (d *fixtureDealer) Init(p mpc.Plan, owner string, alpha *big.Int) error {
 	}
 	defer connection.Close()
 	connection.SetDeadline(time.Now().Add(60 * time.Second))
-	if err = json.NewEncoder(connection).Encode(fixtureSetup{Owner: owner, Alpha: alpha.String(), Primitive: os.Getenv("DSVERT_P5_PRIMITIVE"), Owners: p.Owners, Count: d.count}); err != nil {
+	if err = json.NewEncoder(connection).Encode(fixtureSetup{Owner: owner, Alpha: alpha.String(), Primitive: os.Getenv("DSVERT_P5_PRIMITIVE"), Prime: p.Prime, Owners: p.Owners, Count: d.count}); err != nil {
 		return err
 	}
 	d.owner = owner
@@ -130,11 +131,11 @@ func TestP5DealerProcess(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	prime, _ := new(big.Int).SetString(fixturePrime(), 10)
+	prime, _ := new(big.Int).SetString(requests[0].Prime, 10)
 	desk := &mpcDealer{owners: requests[0].Owners, p: prime, alpha: map[string]*big.Int{}, items: map[string]map[string][]mpc.LocalMaterial{}, masks: map[string]*big.Int{}}
 	local := map[string]map[string]fixtureMaterial{}
 	for _, r := range requests {
-		if r.Count != requests[0].Count || len(r.Owners) != count {
+		if r.Prime != requests[0].Prime || r.Count != requests[0].Count || len(r.Owners) != count {
 			t.Fatal("fixture shape mismatch")
 		}
 		a, ok := new(big.Int).SetString(r.Alpha, 10)
@@ -200,6 +201,7 @@ type fixtureReply struct {
 	Rounds                  int
 	BackendCosts            map[string]fixtureCost
 	Prime                   string
+	FieldBits               int
 	Fraction, WarmSteps     uint
 	MemoryBytes             uint64 `json:",omitempty"`
 }
@@ -312,6 +314,12 @@ func TestP5OwnerProcess(t *testing.T) {
 			if primitive != "" && primitive != "product" {
 				fixtureNumericPlan(&plan, primitive, batch)
 			}
+			if os.Getenv("DSVERT_P5_FIELD") == "sized" {
+				plan, err = plan.WithSizedField()
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
 			go func() {
 				var s *mpc.Session
 				run := func() ([][]byte, error) {
@@ -421,6 +429,8 @@ func TestP5OwnerProcess(t *testing.T) {
 					response.Rounds = roundCount
 					response.BackendCosts = backendCosts
 					response.Prime = plan.Prime
+					prime, _ := new(big.Int).SetString(plan.Prime, 10)
+					response.FieldBits = prime.BitLen()
 					response.MemoryBytes = plan.MemoryBytes
 					response.Fraction = fixtureFraction()
 					_, response.WarmSteps = fixtureWarmBand()

@@ -198,6 +198,7 @@ type fixtureReply struct {
 	Shares                  [][]byte
 	RawBytes, EnvelopeBytes uint64
 	Rounds                  int
+	BackendCosts            map[string]fixtureCost
 }
 
 func TestP5OwnerProcess(t *testing.T) {
@@ -225,6 +226,7 @@ func TestP5OwnerProcess(t *testing.T) {
 	var terminal *fixtureReply
 	var plan mpc.Plan
 	started := false
+	backendCosts := map[string]fixtureCost{}
 	raw, envelope, roundCount := uint64(0), uint64(0), 0
 	relay := func(step string, out map[string]string) (map[string]string, error) {
 		reply := make(chan map[string]string, 1)
@@ -311,6 +313,7 @@ func TestP5OwnerProcess(t *testing.T) {
 					} else {
 						backend = mpc.NewMASCOT(transport, journal)
 					}
+					backend = &fixtureTimedBackend{Backend: backend, costs: backendCosts}
 					var e error
 					s, e = mpc.NewOnline(plan, f.self.Body.Key, transport, journal, backend)
 					if e != nil {
@@ -405,6 +408,7 @@ func TestP5OwnerProcess(t *testing.T) {
 					response.RawBytes = raw
 					response.EnvelopeBytes = envelope
 					response.Rounds = roundCount
+					response.BackendCosts = backendCosts
 					terminal = &response
 				default:
 				}

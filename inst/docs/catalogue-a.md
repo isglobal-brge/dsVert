@@ -230,6 +230,69 @@ strips (poles where `exp(t) = 2 pi i k`).
 
 ## Three owners (task 3)
 
+**Step B: information precision and row layout.** The information pass chooses
+its approximation budget from the inverse-covariance/SE sensitivity, using
+the final BFGS metric as a conservative starting proposal. After owners return
+factor magnitude bands, the client chooses the quantization fraction before
+creating the native job. This avoids repeating a protected pass to discover
+its quantization cost. The score approximation schedule remains independent;
+only the full final certificate can accept a fit.
+
+For the certificate, let `V` be the computed inverse, `v_j=V_jj`, and `d` bound
+the same-point inverse error, including the inverse residual and information
+error. Canonical logistic and Poisson information on a coefficient ball of
+radius `r` obeys `exp(-B*r) H <= H* <= exp(B*r) H`. Consequently every exact
+variance is between `exp(-B*r) (v_j-d)` and `exp(B*r) (v_j+d)`. Relative weight
+uncertainty `e` multiplies these endpoints by `1-e` and `1+e`, respectively.
+Taking square roots gives a sharper SE bound than applying matrix condition
+numbers to the coefficient displacement. The existing positivity and radius
+checks, inverse residual, quantization bounds and 1e-8 acceptance limits stay.
+
+For large cohorts, group inner terms into separate uploaded inputs and sum
+them locally at B with the existing `ForwardTerms` operation. Choose the
+number of inner-term slots to fit a cohort in the usual row capacity when
+possible; small cohorts retain packed nodes. No row or new statistic is
+released. Every factor still appears exactly once in the numerical bound,
+and the native graph's existing term counts budget both combination levels.
+Owner preparation computes magnitude bands directly from local factor
+columns, avoiding repeated scans of the expanded slot layout.
+For wide information passes, additional node positions reduce the number of
+forwarded branches retained at once (a target of 16 when the number of column
+families permits it). This uses more internal cohort blocks, with no row-count
+limit and the same graph checks and numerical accounting.
+
+Large relay fragments can use one literal containing a length-prefixed routing
+header and the existing opaque payload. It dispatches only argument fragments
+and the existing row relay operations, through their usual state checks; the
+named R interface is unchanged. This reduces repeated scans by expression
+parsers. Local Clenshaw evaluation still uses 128-bit MPFR: coefficients are
+converted once and recurrence buffers are swapped, with exact power-of-two
+scaling moved outside the loop.
+
+A three-owner packed-release experiment retained both remote key parts and
+passed the native multi-block checks. On a fresh 64-output graph, keys plus
+release messages increased from 147 MB to 383 MB (one relay leg), and native
+time increased from 25 to 125 seconds under contention. It is not enabled;
+the experimental patch and measurements remain outside the package. Across
+logistic passes the uploaded basis depends on the function, rectangle and
+current coefficients, so it is not a static table upload. The existing live
+key reuse remains; no upload or one-use randomness is reused across jobs.
+
+Step-B measurements on one pinned core with a 2 GiB process-tree watchdog:
+the ordinary `catalogue-three.R binomial 200` fit completed in 703.9 seconds,
+4.493 GB and 4,593 calls, using seven scores and one information pass. Errors
+against R were 6.78e-11 for coefficients and 1.63e-12 for SEs, below certificate
+bounds 2.44e-9 and 4.33e-9. The five-minute target remains unmet. Mean host load
+was 6.45 and CPU pressure 9.2%. At n=10,000/p=20, the coarse gradient completed
+in 350.9 seconds plus 102.5 seconds setup, with 157.1 seconds preparation,
+1.533 GB and 1,358 calls (mean load 5.88, CPU pressure 7.8%). A full fit stopped
+at the 890-second command cap during its second score; the completed first
+score took 425.3 seconds (191.1 preparation), 1.533 GB and 1,358 calls (mean
+load 5.67, CPU pressure 4.6%). A separate 1e-11 gradient also reached the cap:
+preparation alone took 682.1 seconds (mean load 5.87, CPU pressure 4.7%). No
+large-fit certificate was returned. Local factor preparation at fine accuracy
+and repeated row releases remain substantial costs.
+
 **Cost reduction design (row3-speed).** Preserve row spec 2's separate key
 parts, probes, authenticated plan-bound messages, check lanes and 2^64 flooding.
 First measure a complete small fit and an isolated pass, including calls and

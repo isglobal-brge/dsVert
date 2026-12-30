@@ -86,6 +86,27 @@
 }
 
 vertModelDS <- function(data, model, action, value="", number=0L) {
+  # A single opaque literal avoids repeatedly scanning a large relay fragment
+  # while a strict expression parser reads the small routing arguments. The
+  # ordinary named-argument interface remains available.
+  if(missing(model)&&missing(action)) {
+    packet<-data
+    if(!is.character(packet)||length(packet)!=1L||is.na(packet)||
+       !grepl("^[0-9]{8}",packet))stop("Invalid model relay envelope",call.=FALSE)
+    size<-as.integer(substr(packet,1L,8L))
+    if(size<1L||size>8192L||nchar(packet,type="bytes")<8L+size)
+      stop("Invalid model relay envelope",call.=FALSE)
+    header<-.vert_decode(substr(packet,9L,8L+size))
+    if(!identical(names(header),c("data","model","action","number"))||
+       any(!vapply(header[1:3],function(x)is.character(x)&&length(x)==1L&&!is.na(x),logical(1)))||
+       length(header$number)!=1L||!is.numeric(header$number)||!is.finite(header$number)||
+       header$number<0||header$number!=floor(header$number))stop("Invalid model relay envelope",call.=FALSE)
+    data<-header$data;model<-header$model;action<-header$action;number<-header$number
+    if(!action%in%c("argument","row-put-raw","row-confirm-last","row-accept-keys-last",
+       "row-input-last","row-receive-last","row-branch-last","row-receive2-last","row-share-last","row-ack-last"))
+      stop("Invalid model relay envelope operation",call.=FALSE)
+    value<-substr(packet,9L+size,nchar(packet,type="bytes"))
+  }
   .validate_session_id(model)
   storage<-.session_storage()
   if(is.null(storage$.models))storage$.models<-new.env(parent=emptyenv())

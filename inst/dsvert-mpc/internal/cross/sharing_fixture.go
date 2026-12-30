@@ -153,7 +153,59 @@ func NewSyntheticShares(t *testing.T, owners, terms int, bound *big.Int) *Synthe
 	return newSharingFixture(t, owners, terms, bound)
 }
 func (f *sharingFixture) Convert(t *testing.T, terms [][][]*big.Int) ([]LaneShare, []uint64) {
-	return f.convert(t, terms)
+	t.Helper()
+	if len(terms) == 0 || len(terms[0]) != len(f.owners) || len(terms[0][0]) == 0 {
+		t.Fatal("empty synthetic conversion")
+	}
+	slots := len(terms[0][0])
+	for _, term := range terms {
+		if len(term) != len(f.owners) {
+			t.Fatal("conversion roster")
+		}
+		for _, part := range term {
+			if len(part) != slots {
+				t.Fatal("conversion layout")
+			}
+		}
+	}
+	// Pack independent summands in slots. After C1, each owner sums only its
+	// own main/twin shares modulo each lane. This is local linear arithmetic;
+	// no row, intermediate sum or additional total is opened.
+	out := make([]LaneShare, len(f.owners))
+	for i := range out {
+		for range f.p.Params {
+			out[i].main = append(out[i].main, make([]uint64, slots))
+			out[i].twin = append(out[i].twin, make([]uint64, slots))
+		}
+		t.Cleanup(out[i].Close)
+	}
+	var alpha []uint64
+	for first := 0; first < len(terms)*slots; {
+		size := min(f.p.Params[0].N(), len(terms)*slots-first)
+		packed := make([][]*big.Int, len(f.owners))
+		for owner := range packed {
+			packed[owner] = make([]*big.Int, size)
+			for j := range packed[owner] {
+				index := first + j
+				packed[owner][j] = terms[index/slots][owner][index%slots]
+			}
+		}
+		var shared []LaneShare
+		shared, alpha = f.convert(t, [][][]*big.Int{packed})
+		for owner := range shared {
+			for lane, par := range f.p.Params {
+				modulus := par.PlaintextModulus()
+				for j := 0; j < size; j++ {
+					slot := (first + j) % slots
+					out[owner].main[lane][slot] = (out[owner].main[lane][slot] + shared[owner].main[lane][j]) % modulus
+					out[owner].twin[lane][slot] = (out[owner].twin[lane][slot] + shared[owner].twin[lane][j]) % modulus
+				}
+			}
+			shared[owner].Close()
+		}
+		first += size
+	}
+	return out, alpha
 }
 func (f *sharingFixture) Product(t *testing.T, x, y []LaneShare, alpha []uint64, bound *big.Int, first, label string) *big.Int {
 	v, cost := sharedProduct(t, f.p, f.owners, f.keys, f.uploads, x, y, alpha, bound, first, label)
@@ -175,6 +227,15 @@ func (f *sharingFixture) IntegerFactors(parts [][]*big.Int) []LaneShare {
 }
 func (f *sharingFixture) Measurement() map[string]any {
 	return map[string]any{"serialized_payload_bytes": f.cost.Bytes, "scheduled_rounds": f.cost.Rounds, "uploads": f.cost.Uploads, "cross_sums": f.cost.CrossSums}
+}
+
+// Completed score passes never reuse these encrypted share uploads. Keys and
+// live reciprocal shares stay in the session; freeing this cache changes no
+// protocol message or numerical operation.
+func (f *sharingFixture) ForgetUploads() {
+	for name := range f.uploads {
+		delete(f.uploads, name)
+	}
 }
 
 func fixtureRequire(t *testing.T, err error) {

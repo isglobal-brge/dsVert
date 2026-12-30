@@ -1,6 +1,31 @@
 .model_score_functions <- function(kind) {
   switch(kind, information="information", gradient="mean", objective="softplus",
-    score=c("mean","softplus"), stop("Unknown model pass",call.=FALSE))
+    score=c("mean","softplus"), meat=c("mean","information"), stop("Unknown model pass",call.=FALSE))
+}
+
+# Robust (HC0) meat of a precise two-owner logistic model, sum_i W_i^2 (y_i -
+# mu_i)^2 x_i x_i', W the prior weight times any IPW weight. For a binary y,
+# (y-mu)^2 = y + (1-2y) mu - mu(1-mu), so the certified mean and information
+# series suffice; squaring the IPW weights multiplies their owner terms
+# pairwise. The squares sum W^2 x_a^2 bound the series error of every entry.
+.model_meat_pass <- function(parent,request,storage) {
+  if(!identical(parent$family,"binomial")||!isTRUE(parent$plan$precise)||length(parent$plan$keys)!=2L)
+    stop("The robust meat pass needs a precise two-owner logistic model",call.=FALSE)
+  v<-.model_link_predictor(parent,request);w<-v$weight
+  z<-.model_link_factors(parent,request,v,c("mean","information"))
+  own<-parent$plan$columns[[1L]]$site==v$site;y<-.model_response(parent)
+  local<-function(value)if(own)value else rep(1,parent$n)
+  square<-function(factors).model_ipw_multiply(parent,.model_ipw_multiply(parent,list(f=factors)))$f
+  # The information part enters with a minus sign, applied at one owner only.
+  sign<-if(v$site==v$sites[1L])-1 else 1
+  functions<-list(
+    meat=c(square(list(w*w*local(y))),square(lapply(z$functions$mean,function(f)f*w*local(1-2*y))),
+      square(lapply(z$functions$information,function(f)sign*f*w))),
+    square=square(list(w*w)))
+  if(any(!is.finite(unlist(functions))))stop("A robust meat factor exceeds numerical range",call.=FALSE)
+  cols<-v$cols;pairs<-unlist(lapply(seq_along(cols),function(i)lapply(seq_len(i),function(j)c(i,j))),recursive=FALSE)
+  outputs<-c(lapply(pairs,function(ij)list(fun="meat",indices=ij)),lapply(seq_along(cols),function(i)list(fun="square",indices=c(i,i))))
+  .model_factor_pass(parent,request,storage,v,functions,outputs,z$errors,z$amplitudes,z$approximation)
 }
 
 # Covariate bases stay resident for an optimizer. Every score/information pass
@@ -128,6 +153,7 @@
   if(identical(parent$family,"negative.binomial"))return(.model_nb_pass(parent,request,storage))
   if(!parent$family%in%c("poisson","binomial"))stop("The requested score does not match the admitted family",call.=FALSE)
   if(identical(request$kind,"residual")&&parent$family=="poisson")return(.model_poisson_residual_pass(parent,request,storage))
+  if(identical(request$kind,"meat"))return(.model_meat_pass(parent,request,storage))
   .validate_session_id(request$model)
   if(!is.null(storage$.models[[request$model]]))stop("Use a fresh score pass",call.=FALSE)
   kind<-request$kind

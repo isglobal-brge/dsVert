@@ -121,3 +121,28 @@ test_that("the weighted Poisson residual pass releases sum(w*y*mu) and sum(w*mu^
   })
   expect_equal(unname(ipw_totals(out,n)),c(sum(f$w*f$y*mu),sum(f$w*mu^2)),tolerance=1e-11)
 })
+
+test_that("the robust logistic meat pass gives W^2 (y-mu)^2 x x' and the weighted squares", {
+  for(case in list(list("ATE",NULL),list("ATE",.4),list("ATT",NULL),list("ATC",NULL))) {
+    f<-ipw_fixture(case[[1]],case[[2]],"binomial");n<-f$n;beta<-c(-.1,.3,.2,-.15);design<-cbind(1,f$t,f$x,f$z)
+    sw<-rep(1:3,length.out=n)
+    for(p in f$parents) {
+      p$plan$precise<-TRUE;p$plan$weight<-list(id="e11",site="B",code=1L,column=1L)
+      if(p$site=="B")p$expressions$e11<-list(one=matrix(sw,ncol=1),two=matrix(sw,ncol=1))
+    }
+    request<-list(model="meat-pass",kind="meat",coefficients=beta,tolerance=1e-12)
+    request$radius<-vapply(f$parents,function(p).model_score_bands(p,list(coefficients=beta))$radius,numeric(1))
+    request$series<-.model_score_series(f$parents$A,request)$series
+    expect_setequal(names(request$series),c("mean","information"))
+    request<-.vert_decode(.model_encode(request))
+    out<-lapply(f$parents,function(p) {
+      storage<-new.env(parent=emptyenv());storage$.models<-new.env(parent=emptyenv())
+      .model_score_pass(p,request,storage);storage$.models[["meat-pass"]]
+    })
+    mu<-plogis(drop(design%*%beta));W<-f$w*sw;meat<-crossprod(design*(W*(f$y-mu)))
+    expected<-c(unlist(lapply(1:4,function(i)meat[i,seq_len(i)])),colSums(W^2*design^2))
+    expect_equal(unname(ipw_totals(out,n)),unname(expected),tolerance=1e-9)
+  }
+  f<-ipw_fixture("ATE",NULL,"binomial")
+  expect_error(.model_meat_pass(f$parents$A,list(model="m",coefficients=c(0,0,0,0)),new.env()),"precise two-owner logistic")
+})

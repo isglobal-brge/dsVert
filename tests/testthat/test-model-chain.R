@@ -41,3 +41,85 @@ test_that("multi-owner Poisson chains reproduce weighted offset score, informati
     }
   }
 })
+
+test_that("multi-owner admission chains end at each counting owner and the first owner counts N", {
+  p<-list(keys=list(A="ka",B="kb",C="kc"),counts=list(A=list("eligible","e1:1","e1:2"),B=list("eligible"),
+    C=c(list("eligible"),as.list(sprintf("e3:%d",1:20)))))
+  chains<-.model_admission_layout(p)
+  expect_length(chains,3L)
+  expect_identical(chains[[1]]$route,c("B","C","A"));expect_identical(chains[[1]]$counts,c("eligible","e1:1","e1:2"))
+  expect_identical(chains[[2]]$route,c("A","B","C"));expect_identical(chains[[2]]$counts,sprintf("e3:%d",1:16))
+  expect_identical(chains[[3]]$counts,sprintf("e3:%d",17:20))
+})
+
+test_that("admission chain vectors are lane-major local indicators and counts stay on the server", {
+  seen<-list()
+  testthat::local_mocked_bindings(.callMpcTool=function(command,input,...) {
+    seen[[length(seen)+1L]]<<-input
+    if(input$Action=="begin")return(list(n=8L))
+    if(input$Action=="admission-counts")return(list(counts=list(5,2),messages=list()))
+    list(ok=TRUE)
+  },.dsvert_disclosure_settings=function()list(nfilter.subset=3,nfilter.tab=3,nfilter.glm=.33),.package="dsVert")
+  state<-new.env(parent=emptyenv());state$n<-4L;state$alignment<-"a";state$root<-"root"
+  state$admission_plan<-list(session="s",keys=list(A="ka",B="kb",C="kc"),parameters=2L)
+  state$admission_chains<-list(list(last="C",route=c("A","B","C"),counts=c("e3:1","e3:2")))
+  state$admission_jobs<-"job";state$private_counts<-vector("list",1)
+  state$eligibility<-list(eligible=c(1,0,1,1),`e3:1`=c(1,0,0,1),`e3:2`=c(0,0,1,0))
+  token<-function(x).model_encode(x)
+  .model_admission_chain(state,"begin",token(list(chain=1L)),0L)
+  expect_identical(unlist(seen[[1]]$Spec$Totals),c("e3:1/0","e3:1/1","e3:1/2","e3:2/0","e3:2/1","e3:2/2"))
+  .model_admission_chain(state,"upload",token(list(chain=1L)),0L)
+  # Slots 0-7 of 13: lane 0 rows 1-4, lane 1 rows 1-4.
+  expect_identical(seen[[2]]$Values,c(1,0,1,1,1,0,1,1))
+  .model_admission_chain(state,"upload",token(list(chain=1L)),0L)
+  expect_identical(seen[[3]]$Values,c(1,0,1,1,1))
+  state$admission_count[1]<-0L
+  .model_admission_chain(state,"accumulate",token(list(chain=1L)),0L)
+  w<-seen[[4]]$Weights
+  expect_identical(w[[1]],c(1,0,0,1,0,0,0,0));expect_identical(w[[2]],c(0,0,0,0,1,0,0,1));expect_identical(w[[6]],rep(0,8))
+  .model_admission_chain(state,"accumulate",token(list(chain=1L)),0L)
+  expect_identical(seen[[5]]$Weights[[3]],c(1,0,0,1,0));expect_identical(seen[[5]]$Weights[[6]],c(0,0,1,0,0))
+  reply<-.model_admission_chain(state,"counts",token(list(chain=1L,peer="kb",message="sealed")),0L)
+  expect_null(reply$counts);expect_identical(seen[[6]]$Action,"admission-counts")
+  expect_identical(state$private_counts[[1]],c(`e3:1`=5L,`e3:2`=2L))
+})
+
+test_that("private cohorts multiply every owner's eligibility into every chain factor", {
+  set.seed(2419); n<-60L; x<-matrix(rnorm(n*3),n,3); y<-rpois(n,2); w<-runif(n,.5,2)
+  beta<-c(.2,.1,-.2,.3); design<-cbind(1,x); sites<-c("A","B","C")
+  masks<-list(A=seq_len(n)%%4!=0,B=seq_len(n)%%5!=1,C=seq_len(n)%%7!=2);joint<-Reduce(`&`,masks)
+  column<-function(name,site)list(name=name,site=site,factors=list(list(id=name,site=site,code=1L,column=1L)))
+  plan<-list(formula="y~x1+x2+x3",keys=as.list(setNames(sites,sites)),parameters=4L,
+    columns=c(list(column("y","B")),lapply(1:3,function(j)column(paste0("x",j),sites[j]))),
+    weight=list(id="weight",site="C",code=1L,column=1L))
+  parents<-setNames(lapply(seq_along(sites),function(k) {
+    p<-new.env(parent=emptyenv());p$id<-"parent";p$plan<-plan;p$n<-n;p$site<-sites[k]
+    p$done<-which(vapply(.model_pairs(plan$keys),function(pair)p$site%in%pair,logical(1)))
+    p$alignment<-"aligned";p$family<-"poisson";p$mask<-masks[[k]];p$eligible<-sum(joint);p$admitted<-TRUE
+    values<-list();p$roles<-list()
+    id<-paste0("x",k);values[[id]]<-x[,k];p$roles[[id]]<-"predictor"
+    if(k==2L){values$y<-y;p$roles$y<-"response"}
+    if(k==3L){values$weight<-w;p$roles$weight<-"weight"}
+    # As after admission: local columns are zero outside the owner's own eligibility.
+    p$expressions<-lapply(values,function(v){v[!masks[[k]]]<-0;list(one=matrix(v,ncol=1),two=matrix(v,ncol=1))})
+    p
+  }),sites)
+  for(kind in c("score","constants")) {
+    states<-lapply(parents,function(parent) {
+      storage<-new.env(parent=emptyenv());storage$.models<-new.env(parent=emptyenv())
+      out<-.model_score_pass(parent,list(model="test-chain",kind=kind,coefficients=if(kind=="constants")rep(0,4) else beta),storage)
+      expect_length(out$local_constants,0L)
+      storage$.models[["test-chain"]]
+    })
+    expect_identical(states$A$grant,NULL);expect_true(states$A$admitted);expect_identical(states$A$eligible,sum(joint))
+    actual<-numeric()
+    for(g in states[[1]]$chain_groups)for(j in seq_along(g$outputs)) {
+      factors<-lapply(sites,function(site)states[[site]]$chain_factor(g,seq_len(n),if(site==g$last)g$indices[[j]] else integer()))
+      actual[g$outputs[j]]<-sum(Reduce(`*`,factors))
+    }
+    mu<-joint*w*exp(drop(design%*%beta))
+    expected<-if(kind=="score")c(sum(mu),drop(crossprod(design,mu))) else
+      c(sum(joint*w*ifelse(y==0,0,y*log(y))),sum(joint*w*lgamma(y+1)),0,0,0,sum(joint*w))
+    expect_equal(actual,unname(expected),tolerance=1e-12)
+  }
+})

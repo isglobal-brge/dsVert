@@ -201,6 +201,7 @@ type fixtureReply struct {
 	BackendCosts            map[string]fixtureCost
 	Prime                   string
 	Fraction, WarmSteps     uint
+	MemoryBytes             uint64 `json:",omitempty"`
 }
 
 func TestP5OwnerProcess(t *testing.T) {
@@ -211,6 +212,13 @@ func TestP5OwnerProcess(t *testing.T) {
 	batch, err := strconv.Atoi(os.Getenv("DSVERT_P5_BATCH"))
 	if err != nil || batch < 1 {
 		t.Fatal("fixture batch")
+	}
+	memoryMiB := uint64(256)
+	if text := os.Getenv("DSVERT_P5_MEMORY_MIB"); text != "" {
+		memoryMiB, err = strconv.ParseUint(text, 10, 64)
+		if err != nil || (memoryMiB != 256 && memoryMiB != 512) {
+			t.Fatal("fixture working-memory profile")
+		}
 	}
 	f, err := newFederation(root, "p5-synthetic", "synthetic", "id", "non-permissive")
 	if err != nil {
@@ -258,7 +266,7 @@ func TestP5OwnerProcess(t *testing.T) {
 			}
 			alignment := alignmentPlan{Purpose: "alignment", Open: "common-count"}
 			trust := map[string]bool{}
-			plan = mpc.Plan{Version: "draft2-synthetic-worker", Job: "synthetic-batch", Family: "product", Alignment: "synthetic", Cohort: "complete", Prime: mpcTestPrime, MaskBits: 64, CheckBits: 40, OTBits: 128, MemoryBytes: 256 << 20}
+			plan = mpc.Plan{Version: "draft2-synthetic-worker", Job: "synthetic-batch", Family: "product", Alignment: "synthetic", Cohort: "complete", Prime: mpcTestPrime, MaskBits: 64, CheckBits: 40, OTBits: 128, MemoryBytes: memoryMiB << 20}
 			plan.Prime = fixturePrime()
 			for _, h := range command.Hellos {
 				alignment.Members = append(alignment.Members, member{h.Body.Key, "synthetic", "synthetic", "id"})
@@ -413,6 +421,7 @@ func TestP5OwnerProcess(t *testing.T) {
 					response.Rounds = roundCount
 					response.BackendCosts = backendCosts
 					response.Prime = plan.Prime
+					response.MemoryBytes = plan.MemoryBytes
 					response.Fraction = fixtureFraction()
 					_, response.WarmSteps = fixtureWarmBand()
 					terminal = &response

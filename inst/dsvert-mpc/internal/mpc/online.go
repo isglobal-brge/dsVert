@@ -263,6 +263,12 @@ func (s *Session) Input(owner, out string, clear []*big.Int) ([]Share, error) {
 		if new(big.Int).Abs(clear[0]).Cmp(bound) > 0 || mask == nil {
 			return nil, s.fail(errors.New("MPC input exceeds declared range or has no mask"))
 		}
+		if w.Minimum != "" {
+			minimum, ok := new(big.Int).SetString(w.Minimum, 10)
+			if !ok || clear[0].Cmp(minimum) < 0 {
+				return nil, s.fail(errors.New("MPC input is below its declared minimum"))
+			}
+		}
 		payload, _ = s.field.Encode(s.field.sub(clear[0], mask))
 	} else if mask != nil {
 		return nil, s.fail(errors.New("input mask delivered to the wrong owner"))

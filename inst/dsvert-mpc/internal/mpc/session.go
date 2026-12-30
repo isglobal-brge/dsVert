@@ -26,14 +26,15 @@ func (Share) MarshalJSON() ([]byte, error) { return nil, errors.New("MPC shares 
 
 type value struct{ x, mac *big.Int }
 type Session struct {
-	field  *Field
-	plan   Plan
-	wires  map[string]Wire
-	owner  string
-	alpha  *big.Int
-	values map[string]value
-	closed bool
-	online *online
+	field   *Field
+	plan    Plan
+	wires   map[string]Wire
+	owner   string
+	alpha   *big.Int
+	values  map[string]value
+	closed  bool
+	online  *online
+	numeric map[string]numericRange
 }
 
 func (*Session) String() string             { return "<MPC session>" }

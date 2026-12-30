@@ -245,3 +245,61 @@ func TestMASCOTAuthenticatedBits(t *testing.T) {
 		}
 	}
 }
+
+func TestDealerColdAndWarmReciprocal(t *testing.T) {
+	for _, owners := range []int{2, 3} {
+		for shift := -8; shift <= 8; shift++ {
+			t.Run(fmt.Sprintf("%d/power%d", owners, shift), func(t *testing.T) {
+				const fraction = 40
+				p := testPlan(owners)
+				p.MemoryBytes = 64 << 20
+				minimum := pow2(uint(fraction + shift))
+				maximum := pow2(uint(fraction + shift + 1))
+				value := new(big.Int).Mul(minimum, big.NewInt(13))
+				value.Rsh(value, 3)
+				outputBound := pow2(uint(fraction - shift + 1))
+				p.Wires = []Wire{{Name: "d", Op: "input", Owner: p.Owners[0], Bound: maximum.String(), Minimum: minimum.String(), Fraction: fraction},
+					{Name: "cold", Op: "goldschmidt", Inputs: []string{"d"}, Bound: outputBound.String(), Fraction: fraction, Steps: 4, Power: shift + 1, ErrorBound: "1/100000000"},
+					{Name: "warm", Op: "newton", Inputs: []string{"d", "cold"}, Bound: outputBound.String(), Fraction: fraction, Steps: 8, ErrorBound: "1/100000000"}}
+				p.Releases = []string{"cold", "warm"}
+				got := numericFixture(t, p, func(i int, s *Session) ([][]byte, error) {
+					if e := s.Begin("reciprocals"); e != nil {
+						return nil, e
+					}
+					var clear []*big.Int
+					if i == 0 {
+						clear = []*big.Int{value}
+					}
+					d, e := s.Input(p.Owners[0], "d", clear)
+					if e != nil {
+						return nil, e
+					}
+					cold, e := s.Goldschmidt("cold", d[0])
+					if e != nil {
+						return nil, e
+					}
+					if _, e = s.Newton("warm", d[0], cold); e != nil {
+						return nil, e
+					}
+					if e = s.Check("reciprocals"); e != nil {
+						return nil, e
+					}
+					return s.Release(p.Releases)
+				})
+				f, _ := NewField(testPrime)
+				want := new(big.Rat).SetFrac(pow2(fraction), value)
+				for _, parts := range got {
+					x := new(big.Int)
+					for _, v := range parts {
+						x = f.add(x, v)
+					}
+					x, _ = f.Signed(x)
+					err := new(big.Rat).Abs(new(big.Rat).Sub(new(big.Rat).SetFrac(x, pow2(fraction)), want))
+					if err.Cmp(new(big.Rat).SetFrac64(1, 100000000)) > 0 {
+						t.Fatal("reciprocal outside certified tolerance", err)
+					}
+				}
+			})
+		}
+	}
+}

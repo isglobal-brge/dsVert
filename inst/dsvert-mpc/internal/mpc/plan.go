@@ -15,6 +15,9 @@ type Wire struct {
 	Inputs                    []string
 	Fraction                  uint
 	IntegerBits, Drop         uint
+	Minimum, ErrorBound       string
+	Steps                     uint
+	Power                     int
 }
 type Source struct{ Owner, Revision string }
 type Resource struct {
@@ -83,8 +86,12 @@ func (p Plan) validate() (*Field, map[string]Wire, error) {
 			if len(w.Inputs) != 0 {
 				return nil, nil, bad
 			}
-		case "add", "mul":
+		case "add", "mul", "newton":
 			if len(w.Inputs) != 2 {
+				return nil, nil, bad
+			}
+		case "goldschmidt":
+			if len(w.Inputs) != 1 || w.Steps == 0 {
 				return nil, nil, bad
 			}
 		case "truncpr", "ltz", "eqz":

@@ -2,6 +2,12 @@
 
 - New pass kinds of precise two-owner logistic models: `meat` (sum W^2 (y - mu)^2 x x' from the certified mean and information series, W the prior weight times any IPW weight, with the weighted squares that bound its errors) and, for ATE-weighted outcomes, `stack` (the outcome score's derivatives in the propensity coefficients and the |dv/deta|-weighted squares), for robust and stacked standard errors.
 
+# dsVert 2 legacy clean-up (development)
+
+- Retired, with their tests, the code that only the old core used: the k2/Ring63/Ring127 share protocols (Beaver, DCF, IKNP glue, wide splines and the cluster, LMM Gram, NB, ordinal, multinomial, Cox, GEE AR1, GLMM offset, group-sum, weight and offset endpoints), the exact-GC exchange, the typed-blob transport, the legacy blob and key store, the DSI relay substrate, session leases and the custodian numeric policy (40 files and the legacy parts of 10 more). None was registered, the engine has no command for any of them (it dispatches service-key, trust, federation, alignment, cross, chain and runtime-capabilities), and nothing that stays refers to them. The tests of the padded matching, identity seed and size probe removed earlier go too.
+- THIRD_PARTY_NOTICES.md names every module linked into the engine, with the texts of Lattigo (Apache-2.0 and its NOTICE), ALTree/bigfloat, go-cmp, testify, go-spew, go-difflib and yaml.v3; a test checks the list against `go version -m`.
+- filelock and fs are no longer imported.
+
 # dsVert 2 certificates: cloglog observed information (development)
 
 - A fourth certified series for the complementary log-log link, u((u-1)e^u+1)/expm1(u)^2 of u = exp(t), the event rows' observed information (magnitude at most 10.56 on the interpolation ellipses, since it equals i - m + m^2 with m = u/expm1(u) and i = u^2/expm1(u)). Two-owner cloglog survival gains an `observed` pass: Fisher's totals, then the observed information from exact exponential sums on at-risk rows without the event and the new series on event rows.

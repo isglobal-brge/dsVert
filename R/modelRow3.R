@@ -176,7 +176,7 @@
   # Predictor arithmetic perturbs the argument of the complete link. Charging
   # its derivative once preserves cancellation between the skeleton terms.
   # Division/node-addition errors above still belong to the individual factors.
-  derivative<-c(mean=.25,information=.25,softplus=1)
+  derivative<-c(mean=.25,information=.25,softplus=1,cmean=.5,cinformation=1,csoftplus=1,cobserved=.43)
   list(series=series,factors=factors,approximation=approximation,
     predictor_error=setNames(vapply(kinds,function(fun)predictor(fun)$error*derivative[base(fun)],numeric(1)),kinds))
 }

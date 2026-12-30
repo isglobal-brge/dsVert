@@ -147,7 +147,7 @@
 # sums the periods at the time owner. Constants are products on the chain.
 .model_survival_three <- function(parent,request,storage) {
   k<-parent$periods;kind<-request$kind;size<-length(parent$plan$columns)
-  if(!identical(.model_survival_link(parent),"logit"))stop("The complementary log-log link needs two owners for now",call.=FALSE)
+  if(identical(.model_survival_link(parent),"cloglog"))return(.model_survival_three_cloglog(parent,request,storage))
   if(kind=="constants")return(.model_survival_chain(parent,request,storage))
   v<-.model_survival_predictor(parent,request,1L);time<-parent$plan$columns[[1]]$site
   radius<-.model_survival_common(parent,request);own<-v$site==time
@@ -301,4 +301,49 @@
     attr(functions,"shared")<-shared
   }
   .model_factor_pass(parent,request,storage,v,functions,outputs,errors,amplitudes,approximation)
+}
+
+# Three-owner cloglog uses the same event series and observed Jacobian as the
+# two-owner producer. Rank-one exponentials cover non-event risk rows. Each
+# information entry sums its components while they are still protected.
+.model_survival_three_cloglog <- function(parent,request,storage) {
+  k<-parent$periods;kind<-request$kind
+  if(kind=="constants")return(.model_survival_chain(parent,request,storage))
+  v<-.model_survival_predictor(parent,request,1L);size<-length(v$cols)
+  time<-parent$plan$columns[[1]]$site;own<-v$site==time;y<-.model_response(parent)
+  kinds<-.model_survival_kinds(parent,kind);radius<-.model_survival_common(parent,request)
+  labels<-bases<-character();predictors<-list()
+  for(fun in kinds)for(j in seq_len(k)) {
+    label<-paste0(fun,j);labels<-c(labels,label);bases[label]<-fun
+    predictors[[label]]<-.model_survival_predictor(parent,request,j)
+  }
+  request$radius<-as.list(radius)
+  z<-.model_row3_links(parent,request,v,labels,predictors,as.list(bases))
+  for(fun in kinds)for(j in seq_len(k)) {
+    label<-paste0(fun,j)
+    rows<-if(!own)rep(1,parent$n) else if(fun%in%c("cmean","csoftplus","cobserved"))
+      as.numeric(parent$survival_period==j&y==1) else as.numeric(parent$survival_period>=j)
+    z$factors[[label]]$value<-z$factors[[label]]$value*rows
+    for(site in setdiff(v$sites,time))z$aliases[[site]][[label]]<-paste0(fun,1L)
+  }
+  if(kind!="information")for(j in seq_len(k)) {
+    vj<-predictors[[paste0(kinds[1],j)]]
+    rows<-if(own)as.numeric(parent$survival_period>=j)-as.numeric(parent$survival_period==j&y==1) else 1
+    value<-exp(vj$eta)*vj$weight*rows
+    if(any(!is.finite(value)))stop("The local exponential exceeds numerical range",call.=FALSE)
+    label<-paste0("cexp",j);z$series[[label]]<-list(rank=c(1L,1L));z$factors[[label]]<-.model_row3_local(value)
+    for(site in setdiff(v$sites,time))z$aliases[[site]][[label]]<-"cexp1"
+  }
+  outputs<-list();add<-function(fun,indices=integer())outputs[[length(outputs)+1L]]<<-list(fun=fun,indices=indices)
+  if(kind=="gradient")for(fun in c("cexp","cmean"))for(j in seq_len(k))for(i in seq_len(size))add(paste0(fun,j),i)
+  if(kind=="objective")for(fun in c("cexp","csoftplus"))for(j in seq_len(k))add(paste0(fun,j))
+  if(kind%in%c("information","observed")) {
+    slopes<-seq_len(size)[-1L]
+    for(set in c("cinformation",if(kind=="observed")"observed")) {
+      members<-if(set=="observed")lapply(seq_len(k),function(j)paste0(c("cexp","cobserved"),j)) else lapply(seq_len(k),function(j)paste0(set,j))
+      for(i in seq_along(slopes))for(j in seq_len(i))add(unlist(members),c(slopes[i],slopes[j]))
+      for(j in seq_len(k))for(i in seq_len(size))add(members[[j]],i)
+    }
+  }
+  .model_row3_pass(parent,request,storage,v,names(z$series),outputs,prepared=z)
 }

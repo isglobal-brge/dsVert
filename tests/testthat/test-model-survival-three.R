@@ -118,3 +118,41 @@ test_that("three-owner binomial offsets are chain products of every owner's offs
   }
   expect_equal(actual,unname(colSums(w*y*o)),tolerance=1e-12)
 })
+
+test_that("three-owner cloglog gives Fisher and observed information on private cohorts", {
+  set.seed(1239);n<-150L;x<-matrix(rnorm(n*3),n,3);time<-rexp(n,.5)+.1;event<-rbinom(n,1,.6)
+  w<-runif(n,.7,1.3);masks<-list(A=seq_len(n)%%7!=0,B=seq_len(n)%%11!=0,C=seq_len(n)%%13!=0)
+  for(private in c(FALSE,TRUE)) {
+    keep<-if(private)Reduce(`&`,masks) else rep(TRUE,n)
+    parents<-survival_three_parents(n,x,time,event,w,if(private)masks,sum(keep))
+    for(p in parents)p$plan$link<-"cloglog"
+    beta<-c(0,.1,-.1,.05);alpha<-c(-.7,-.4,-.2);design<-cbind(1,x)
+    period<-.model_survival_periods(time,c(1,2));eta<-drop(design%*%beta)
+    v<-lapply(1:3,function(j) {
+      u<-exp(eta+alpha[j]);E<-expm1(u);ev<-as.numeric(period==j&event==1)*keep*w
+      risk<-as.numeric(period>=j)*keep*w
+      list(exp=(risk-ev)*u,mean=ev*u/E,objective=ev*(-log(-expm1(-u))),
+        fisher=risk*u^2/E,observed=(risk-ev)*u+ev*u*((u-1)*exp(u)+1)/E^2)
+    })
+    radius<-Reduce(pmax,lapply(1:3,function(j)vapply(parents,function(p).model_survival_predictor(p,list(periods=alpha,coefficients=beta),j)$radius,numeric(1))))
+    info<-function(field) {
+      h<-crossprod(x,x*Reduce(`+`,lapply(v,`[[`,field)))
+      c(unlist(lapply(1:3,function(i)h[i,seq_len(i)])),unlist(lapply(v,function(z)drop(crossprod(design,z[[field]])))))
+    }
+    for(kind in c("gradient","objective","observed")) {
+      request<-list(model="cloglog-three",kind=kind,coefficients=beta,periods=alpha,producer="row",radius=rep(list(radius),3),tolerance=1e-10)
+      request$series<-.model_survival_series(parents$A,request)$series;prepared<-list()
+      states<-lapply(parents,function(p) {
+        storage<-new.env(parent=emptyenv());storage$.models<-new.env(parent=emptyenv())
+        prepared[[p$site]]<<-.model_score_pass(p,request,storage);storage$.models[[request$model]]
+      })
+      actual<-survival_three_totals(states,prepared)
+      expected<-switch(kind,gradient=c(unlist(lapply(v,function(z)drop(crossprod(design,z$exp)))),unlist(lapply(v,function(z)drop(crossprod(design,z$mean))))),
+        objective=c(vapply(v,function(z)sum(z$exp),numeric(1)),vapply(v,function(z)sum(z$objective),numeric(1))),
+        observed=c(info("fisher"),info("observed")))
+      expect_equal(actual,unname(expected),tolerance=1e-8)
+      expect_identical(states$A$row_graph,states$B$row_graph);expect_identical(states$A$row_graph,states$C$row_graph)
+      expect_true(all(is.finite(unlist(prepared$A$predictor_error))))
+    }
+  }
+})

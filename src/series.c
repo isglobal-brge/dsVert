@@ -266,7 +266,9 @@ SEXP dsvert_sum_values(SEXP input) {
   REAL(result)[0]=value;REAL(result)[1]=mpfr_get_d(delta,MPFR_RNDU);REAL(result)[2]=mpfr_get_d(absolute,MPFR_RNDU);
   mpfr_clears(lower,upper,absolute,x,total,delta,other,(mpfr_ptr)0);UNPROTECT(1);return result;
 }
+extern SEXP dsvert_raw_slice(SEXP,SEXP,SEXP);
 static const R_CallMethodDef methods[] = {
+  {"dsvert_raw_slice",(DL_FUNC)&dsvert_raw_slice,3},
   {"dsvert_chebyshev",(DL_FUNC)&dsvert_chebyshev,4},
   {"dsvert_series_bound",(DL_FUNC)&dsvert_series_bound,3},
   {"dsvert_series_residual",(DL_FUNC)&dsvert_series_residual,4},

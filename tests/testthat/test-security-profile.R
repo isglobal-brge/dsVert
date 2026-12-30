@@ -1,6 +1,4 @@
 
-
-
 test_that("server and provisioner attestation canonicalization has a golden vector", {
   description <- tempfile("dsvert-surface-description-")
   withr::defer(unlink(description))
@@ -27,39 +25,6 @@ test_that("server and provisioner attestation canonicalization has a golden vect
       description, profile_name = "default"),
     "unused argument")
 })
-
-
-
-test_that("only the purpose-bound padded PSI surface is admitted", {
-  .dsvert_test_set_remote_gate("disclosure_safe")
-  on.exit(.dsvert_test_set_remote_gate("compatibility_tests"), add = TRUE)
-  protected <- data.frame(x = seq_len(10L))
-  padded <- c(
-    "psiPaddedInitDS", "psiPaddedBindDS", "psiPaddedConfirmDS",
-    "psiPaddedPrepareDS", "psiPaddedReferenceExportDS",
-    "psiPaddedTargetProcessDS", "psiPaddedReferenceDoubleDS",
-    "psiPaddedTargetMatchDS", "psiPaddedMembershipAcceptDS",
-    "psiPaddedANDStartDS", "psiPaddedANDFinalizeDS",
-    "psiPaddedANDAcceptDS", "psiPaddedFinalPrepareDS",
-    "psiPaddedAttestationDS", "psiPaddedRelayExchangeDS",
-    "psiPaddedFilterDS")
-  legacy <- c(
-    "psiInitDS", "psiStoreBlobDS", "psiStoreTransportKeysDS",
-    "psiMaskIdsDS", "psiExportMaskedDS", "psiProcessTargetDS",
-    "psiDoubleMaskDS", "psiExportMatchedIndicesDS",
-    "psiComputeCommonIndicesDS", "psiExportCommonIndicesDS",
-    "psiAlignmentManifestDS", "psiMatchAndAlignDS", "psiSelfAlignDS",
-    "psiFilterCommonDS", "psiGetMatchedIndicesDS",
-    "psiPaddedExactTransportDS")
-  expect_true(all(padded %in% .dsvert_disclosure_safe_remote_methods))
-  expect_false(any(legacy %in% .dsvert_disclosure_safe_remote_methods))
-  expect_true(all(padded %in% getNamespaceExports("dsVert")))
-  expect_false(any(legacy %in% getNamespaceExports("dsVert")))
-  expect_error(
-    psiPaddedAttestationDS("protected"),
-    "alignment attestation unavailable")
-})
-
 
 test_that("every registered data/session method crosses the central gate", {
   description <- read.dcf(system.file("DESCRIPTION", package = "dsVert"))

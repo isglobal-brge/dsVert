@@ -44,26 +44,30 @@ clearance with service operation; this is not an analyst configuration option.
 
 The functional profile uses N=8192, four nominal 50-bit Q primes, no auxiliary
 P modulus, base-2^20 packing decomposition and adaptive plaintext CRT lanes
-chosen between 31 and 49 nominal bits by the unchanged functional noise inequality.
+chosen between 31 and 49 nominal bits by the functional noise inequality.
 The planner rejects candidates that do not fit; it does not change N or Q.
 The native packing planner uses the same scalar lane-selection function as ring
 construction, comparing all coefficient strides and the Galois layout under a
 384 MiB working-state estimate. This remains a heuristic, not a process-memory
 proof. Runtime API 4.3.0 binds the actual N/Q/t parameters into the agreed plan.
 Integer-uniform flooding is independently sampled on [-F,F], where
-F=2^40 B and B is the implementation's conservative circuit-bound calculation.
+F=2^64 B and B is the implementation's circuit bound on the noise of one
+released coefficient, in the units the flood is added in (parameters.md).
 That calculation, sampler composition, key/ciphertext acceptance conditions and
 all security claims still require outside review. No lattice estimator,
 hardness assessment or cryptanalytic testing was performed. The profile is not
 approved for real data. Key messages are streamed one plaintext lane at a time. Installed-package
 fixtures and benchmark cases record actual traffic and process-tree memory.
 
-Step 2k review queue: the independent logistic reviews dispute the unit
-conventions in the coefficient noise bound and the chain flooding budget.
-Those claims have not been adjudicated here. External cryptographic review
-must resolve them before any related parameter change. Smaller reply moduli,
-combined batch checks and a single wide plaintext lane also remain external
-review items; step 2k retains the current arithmetic and verification rules.
+Step 2k review queue: the independent logistic reviews disputed the unit
+conventions in the coefficient noise bound and the chain flooding budget. By
+the maintainer's decision both now follow draft 4, steps 18-21:
+a bound per released coefficient in the units the flood is added in, and a
+flood of 2^64 times that bound. Package tests compare each bound with the
+noise read from the ciphertexts before flooding. Those are functional
+measurements, not an outside cryptographic review, which is still required.
+Smaller reply moduli, combined batch checks and a single wide plaintext lane
+also remain external review items.
 
 ## Joint admission and numerical scope
 

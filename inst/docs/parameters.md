@@ -30,6 +30,26 @@ approve the scratch prototype's depth heuristic. Do not equate compliance
 with this table to approval of flooding, check lanes, release authorization
 or the chain composition. All remain on the outside cryptographer's list.
 
+## Cross-sum correctness budget
+
+Lattigo keeps a BGV message as T^-1 m, so a decryption polynomial is
+T^-1 m + e modulo Q and both floods are added to it directly. In those units
+the noise of one released coefficient is at most
+
+    E = 21 N t U + 20 (2N+1) W + S
+
+for U uploads, W totals sharing the released polynomial (1 without strided
+replies) and S = 20 d 2^20 N^2 when Galois keys repack the reply with d
+decomposition digits (S = 0 for direct replies). Per upload, N t is the carry
+of the plaintext product and 20 N t the upload error times the multiplier; the
+second term is the fresh zero encryptions. Lattigo's packing multiplies by
+N^-1 and then doubles a target coefficient at each of its log2(N) merges: it
+returns the first two terms unchanged, never adds totals to each other, and a
+merge's switching error is doubled only by the merges after it. Both sides
+flood on [-F,F] with F = 2^64 E and require 2((2F+E)t + t) < Q. Package tests
+read the noise of the ciphertexts before flooding, for random and extremal
+inputs, and require it to stay 16 times below E.
+
 ## Linear chain correctness budget
 
 The chain candidate uses 50-bit forward primes. It sizes the release modulus
@@ -52,9 +72,11 @@ component rounding through dense ternary secrets. A public zero adds at most
 Z=20t(2N+1); a forward adds kZ and, for a new owner, 20t.
 
 Accumulating B blocks of R products and rerandomizing each part gives
-D_final = BRNtD + kZ. Each of the k+1 contributions uses independent
-integer-uniform flooding on [-F,F], with F=2^40(D_final+t). Require
-2(D_final+t(k+1)F) < Q at that level. Intermediate probes use the same
+D_final = BRNtD + kZ. D bounds t times the decryption polynomial, while a
+flood is added to the decryption polynomial itself: in the flood's units the
+noise of a released coefficient is at most E = ceil((D_final+t)/t). Each of
+the k+1 contributions uses independent integer-uniform flooding on [-F,F],
+with F = 2^64 E. Require 2(D_final+t(k+1)F) < Q at that level. Intermediate probes use the same
 full-modulus plaintext bound; they do not depend on the owner's data values.
 The implementation uses integer arithmetic for this calculation. The separate
 row-packing extension below covers Galois packing. Neither budget covers
@@ -75,11 +97,14 @@ The ordinary linear-chain schedule is unchanged.
 The evaluator with more information outputs uses packed remote key parts,
 with that holder's Galois keys and Lattigo's coefficient packing. The smaller
 output set uses direct replies. Only needed packing keys are generated.
-Key switching uses no P primes and base 2^32; each evaluator's own part stays local. The functional budget includes every source output, key part and
-packing automorphism: with W packed coefficients and d decomposition digits,
-it bounds switching by 20 d 2^32 N t W (log2(N)+1) k B R_final, adds W times the
-unpacked bound, and multiplies by N. Rerandomization is conservatively budgeted
-for every block. The same 40-bit flooding factor and published QP test apply.
+Key switching uses no P primes and base 2^32; each evaluator's own part stays local. The functional budget is per released coefficient. Lattigo's packing
+multiplies by N^-1 and then doubles a target coefficient at each of its
+log2(N) merges, so the unpacked bound returns unchanged and packed
+coefficients are never added to each other. With d decomposition digits, the
+switching error of one merge is at most 20 d 2^32 N and is doubled by the
+merges after it, so the budget adds 20 d 2^32 N^2 t k B R_final to D_final.
+Rerandomization is budgeted for every block. The same 64-bit flooding factor
+and published QP test apply.
 The computation uses only the authorized complete-cohort totals and their
 independent probes; packed coefficients are not individual rows.
 

@@ -52,13 +52,6 @@ type psiBits []uint64
 func newPSIBits(n int) psiBits   { return make(psiBits, (n+63)/64) }
 func (b psiBits) get(i int) bool { return b[i>>6]>>(uint(i)&63)&1 == 1 }
 func (b psiBits) set(i int)      { b[i>>6] |= 1 << (uint(i) & 63) }
-func (b psiBits) put(i int, v bool) {
-	if v {
-		b.set(i)
-	} else {
-		b[i>>6] &^= 1 << (uint(i) & 63)
-	}
-}
 
 // psiItems holds an owner's own items with their index sets.
 type psiItems struct {

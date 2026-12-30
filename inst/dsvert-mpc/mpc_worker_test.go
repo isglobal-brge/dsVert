@@ -202,6 +202,7 @@ type fixtureReply struct {
 	BackendCosts            map[string]fixtureCost
 	Prime                   string
 	FieldBits               int
+	BitBackend              string
 	Fraction, WarmSteps     uint
 	MemoryBytes             uint64 `json:",omitempty"`
 }
@@ -330,9 +331,15 @@ func TestP5OwnerProcess(t *testing.T) {
 					if os.Getenv("DSVERT_P5_BACKEND") == "dealer" {
 						backend = &fixtureDealer{socket: os.Getenv("DSVERT_P5_DEALER_SOCKET"), count: batch}
 					} else {
-						backend = mpc.NewMASCOT(transport, journal)
-						if os.Getenv("DSVERT_P5_BITS") == "edabits" {
+						backend = mpc.NewMASCOTForPlan(plan, transport, journal)
+						switch os.Getenv("DSVERT_P5_BITS") {
+						case "edabits":
 							backend = mpc.NewMASCOTEdaBits(transport, journal)
+						case "arithmetic":
+							backend = mpc.NewMASCOT(transport, journal)
+						case "", "auto":
+						default:
+							return nil, errors.New("unknown synthetic bit backend")
 						}
 					}
 					backend = &fixtureTimedBackend{Backend: backend, costs: backendCosts}
@@ -434,6 +441,10 @@ func TestP5OwnerProcess(t *testing.T) {
 					response.Prime = plan.Prime
 					prime, _ := new(big.Int).SetString(plan.Prime, 10)
 					response.FieldBits = prime.BitLen()
+					response.BitBackend = os.Getenv("DSVERT_P5_BITS")
+					if response.BitBackend == "" || response.BitBackend == "auto" {
+						response.BitBackend = mpc.DefaultBitBackend(plan)
+					}
 					response.MemoryBytes = plan.MemoryBytes
 					response.Fraction = fixtureFraction()
 					_, response.WarmSteps = fixtureWarmBand()

@@ -11,7 +11,11 @@ import (
 
 // ChainWork is a public upper bound on this linear circuit. Terms bounds the
 // number of inputs summed at any hop. Blocks bounds the final accumulation.
-type ChainWork struct{ Hops, Terms, Blocks, Packing, FinalTerms int }
+type ChainWork struct {
+	Hops, Terms, Blocks, Packing, FinalTerms int
+	// MinLanes preserves protocol requirements independent of integer capacity.
+	MinLanes int
+}
 
 func chainBudget(par bgv.Parameters, work ChainWork) ([]*big.Int, error) {
 	return chainBudgetValues(par.N(), par.PlaintextModulus(), par.Q(), work)
@@ -102,7 +106,7 @@ var chainChoice struct {
 // ChainProfile selects public moduli before constructing Lattigo tables. The
 // rounded capacity key is conservative; the caller's exact bound is unchanged.
 func ChainProfile(bound *big.Int, work ChainWork) (Profile, error) {
-	if bound == nil || bound.Sign() < 0 || work.Hops < 0 || work.Terms < 1 || work.Blocks < 1 {
+	if bound == nil || bound.Sign() < 0 || work.Hops < 0 || work.Terms < 1 || work.Blocks < 1 || work.MinLanes < 0 {
 		return Profile{}, errors.New("invalid chain profile")
 	}
 	chainChoice.Lock()
@@ -179,7 +183,7 @@ func chooseChain(bound *big.Int, work ChainWork) (int, []uint64, []uint64, error
 				ts := []uint64{t}
 				product := new(big.Int).SetUint64(t)
 				need := new(big.Int).Lsh(bound, 1)
-				for product.Cmp(need) <= 0 {
+				for product.Cmp(need) <= 0 || len(ts) < work.MinLanes {
 					v, e := next()
 					if e != nil {
 						err = e

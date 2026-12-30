@@ -129,6 +129,9 @@ func newChainSession(f *federation, spec chainSpec, a crossAdmission) (*chainSes
 		bound.Set(admissionFloor)
 	}
 	work := xsum.ChainWork{Hops: len(spec.Route) - 2, Terms: 1, Blocks: (slots-1)/8192 + 1}
+	if spec.Admission != nil {
+		work.MinLanes = 2
+	}
 	if spec.Row != nil && spec.Row.three() {
 		// Three owners: C's input times B's and A's combination weights and the
 		// evaluator's weight, summed over both combination levels.

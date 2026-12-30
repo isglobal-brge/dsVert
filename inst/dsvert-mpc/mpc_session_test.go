@@ -187,6 +187,9 @@ func testMPCOnlineFederation(t *testing.T, mascot bool) {
 			}
 			for _, exit := range []bool{false, true} {
 				fs, p, desk := mpcFixture(t, k, bad)
+				if mascot {
+					p.MemoryBytes = 64 << 20
+				}
 				rounds := make(chan mpcRound, k)
 				done := make(chan mpcRun, k)
 				cancel := make(chan struct{})

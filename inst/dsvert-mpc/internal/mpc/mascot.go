@@ -282,10 +282,19 @@ func (m *mascot) Triple(id string) ([3]LocalMaterial, error) {
 }
 func (m *mascot) tripleBytes() uint64 { return uint64(6*m.s.field.width + 256) }
 
+// Working reservation includes the field/OT vectors and room for overlapping
+// relay encodings and allocator copies. This bounds the generator's tile, not
+// whole-process RSS: the client/transport must also enforce its memory budget.
+// The larger reservation follows the process-tree batch measurement; it is an
+// engineering allowance, not a proof of a Go/R runtime memory upper bound.
+func (m *mascot) tripleWorkingBytes() uint64 {
+	return uint64(m.s.field.prime.BitLen()) * uint64(512+64*len(m.s.plan.Owners)) * 16
+}
+
 // PreprocessTriples batches the published protocol; returned material is kept
 // only in this owner session and each named item can subsequently be taken once.
 func (m *mascot) PreprocessTriples(ids []string) error {
-	if len(ids) == 0 {
+	if m.s == nil || m.s.closed || len(ids) == 0 {
 		return ErrPreprocessing
 	}
 	seen := map[string]bool{}
@@ -296,19 +305,32 @@ func (m *mascot) PreprocessTriples(ids []string) error {
 		}
 		seen[id] = true
 	}
-	if err := m.begin("triples/"+ids[0], len(ids)); err != nil {
-		return err
+	budget, working := m.s.plan.MemoryBytes, m.tripleWorkingBytes()
+	// Reserve the whole requested queue and at least one working item before
+	// generating anything. Callers drain and request another window if needed.
+	if working > budget || m.queued > budget-working || uint64(len(ids)) > (budget-working-m.queued)/m.tripleBytes() {
+		return errors.New("MASCOT queue exceeds its memory budget")
 	}
-	result, err := m.generateTriples(len(ids))
-	if err == nil {
-		err = m.end()
-	}
-	if err != nil {
-		return m.s.fail(err)
-	}
-	for i, id := range ids {
-		m.triples[id] = result[i]
-		m.queued += m.tripleBytes()
+	for first := 0; first < len(ids); {
+		count := int((budget - m.queued) / working)
+		if count > len(ids)-first {
+			count = len(ids) - first
+		}
+		if err := m.begin("triples/"+ids[first], count); err != nil {
+			return err
+		}
+		result, err := m.generateTriples(count)
+		if err == nil {
+			err = m.end()
+		}
+		if err != nil {
+			return m.s.fail(err)
+		}
+		for i, id := range ids[first : first+count] {
+			m.triples[id] = result[i]
+			m.queued += m.tripleBytes()
+		}
+		first += count
 	}
 	return nil
 }

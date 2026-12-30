@@ -200,3 +200,33 @@ func TestMASCOTSacrificeRejectsInvalidFixture(t *testing.T) {
 		}, true)
 	}
 }
+
+func TestMASCOTStreamsRequestedQueue(t *testing.T) {
+	for _, owners := range []int{2, 3} {
+		parallelMASCOT(t, owners, func(_ int, m *mascot) error {
+			m.s.plan.MemoryBytes = 2*m.tripleWorkingBytes() + 16*m.tripleBytes()
+			ids := []string{"stream/0", "stream/1", "stream/2", "stream/3", "stream/4"}
+			if err := m.PreprocessTriples(ids); err != nil {
+				return err
+			}
+			for _, id := range []string{"triples/stream/0", "triples/stream/2", "triples/stream/4"} {
+				if !m.used["generate/"+id] {
+					return errors.New("missing bounded generation tile")
+				}
+			}
+			for _, id := range ids {
+				material, err := m.Triple(id)
+				if err != nil {
+					return err
+				}
+				for _, v := range material {
+					v.clear()
+				}
+			}
+			if m.queued != 0 {
+				return errors.New("streamed material remains queued")
+			}
+			return nil
+		}, false)
+	}
+}

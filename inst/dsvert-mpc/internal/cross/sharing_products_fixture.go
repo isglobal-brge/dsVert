@@ -1,3 +1,5 @@
+//go:build dsvert_p5_test
+
 package cross
 
 // Complete synthetic C3-C5 driver. All owner states coexist only in this test
@@ -31,7 +33,7 @@ func laneFactors(t *testing.T, p Profile, v [][]uint64) []*big.Int {
 		}
 		var err error
 		out[j], err = Reconstruct(p, res, bound)
-		require(t, err)
+		fixtureRequire(t, err)
 	}
 	return out
 }
@@ -62,7 +64,7 @@ func scalarPhase(t *testing.T, par bgv.Parameters, scale, v uint64) *big.Int {
 	pt := bgv.NewPlaintext(par, par.MaxLevel())
 	pt.IsBatched = false
 	pt.Scale = rlwe.NewScaleModT(scale, par.PlaintextModulus())
-	require(t, bgv.NewEncoder(par).Encode([]uint64{v}, pt))
+	fixtureRequire(t, bgv.NewEncoder(par).Encode([]uint64{v}, pt))
 	par.RingQ().INTT(pt.Value, pt.Value)
 	res := make([]uint64, par.QCount())
 	for j := range res {
@@ -108,7 +110,7 @@ func sharedProduct(t *testing.T, p Profile, parents []*Owner, keys map[string]*E
 		for j := i + 1; j < count; j++ {
 			seeds[[2]int{i, j}] = make([]byte, 32)
 			_, err := rand.Read(seeds[[2]int{i, j}])
-			require(t, err)
+			fixtureRequire(t, err)
 		}
 	}
 	defer func() {
@@ -132,7 +134,7 @@ func sharedProduct(t *testing.T, p Profile, parents []*Owner, keys map[string]*E
 			if len(u.Main) == 0 {
 				var err error
 				u, err = o.Encrypt(o.chainInput, laneFactors(t, p, first))
-				require(t, err)
+				fixtureRequire(t, err)
 				o.chainInput++
 				uploads[cacheKey][i] = u
 				cost.Uploads++
@@ -147,12 +149,12 @@ func sharedProduct(t *testing.T, p Profile, parents []*Owner, keys map[string]*E
 					continue
 				}
 				batch, err := evaluators[i].Begin(1)
-				require(t, err)
-				require(t, batch.Add(u, [][]*big.Int{laneFactors(t, p, y[j].main)}))
+				fixtureRequire(t, err)
+				fixtureRequire(t, batch.Add(u, [][]*big.Int{laneFactors(t, p, y[j].main)}))
 				request, l, rp, err := batch.Finish()
-				require(t, err)
+				fixtureRequire(t, err)
 				r, _, err := o.Share(request, rp)
-				require(t, err)
+				fixtureRequire(t, err)
 				plan = rp
 				addParts(p, &left, l)
 				addParts(p, &right, r)
@@ -181,7 +183,7 @@ func sharedProduct(t *testing.T, p Profile, parents []*Owner, keys map[string]*E
 					stream := sha3.NewShake256()
 					stream.Write(mac.Sum(nil))
 					pad, err := rand.Int(stream, new(big.Int).SetUint64(modulus))
-					require(t, err)
+					fixtureRequire(t, err)
 					if i < j {
 						local = (local + pad.Uint64()) % modulus
 					} else {
@@ -199,7 +201,7 @@ func sharedProduct(t *testing.T, p Profile, parents []*Owner, keys map[string]*E
 				}
 			}
 			masked, err := OpenResidues(p, plan, left, right, o.alpha)
-			require(t, err)
+			fixtureRequire(t, err)
 			for lane, par := range p.Params {
 				totals[check][lane] = (totals[check][lane] + masked[0][lane]) % par.PlaintextModulus()
 				cost.Bytes += int64(4 * len(plan.Targets) * (par.RingQ().ModulusAtLevel[par.MaxLevel()].BitLen() + 7) / 8)
@@ -212,7 +214,7 @@ func sharedProduct(t *testing.T, p Profile, parents []*Owner, keys map[string]*E
 		}
 	}
 	out, err := Reconstruct(p, totals[0], bound)
-	require(t, err)
+	fixtureRequire(t, err)
 	cost.Rounds = 4
 	return out, cost
 }

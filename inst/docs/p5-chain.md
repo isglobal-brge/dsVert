@@ -1,112 +1,85 @@
-# Phase 5 cost-addendum chain kernels
+# Phase 5 chain pieces C and B
 
-Status: functional kernels and synthetic oracles, **not complete release routes**.
-No phase-5 real-data endpoint is registered. Step 11 remains unpublished and is
-not implemented beyond the existing test dealer.
+All code remains unregistered and tests-only, pending the outside review of
+chain specification draft 1. Production chain-to-MPC entry is unavailable.
+Piece A is not implemented. The earlier quadratic algebra oracle remains
+historical test coverage; it is not a release route or a dependency of C.
 
-`internal/cross/quadratic.go` uses Lattigo BGV for linear slot combinations
-under one owner's key and exactly one ciphertext-ciphertext product. It has no
-relinearisation key. Degree-two ciphertexts have a distinct type: they cannot
-enter `KeyedRow`, whose components denote separate owners' keys. There is no
-degree-two profile selector, release method or dispatch command.
-
-The synthetic GEE fixture places the jth cluster member in slot c of upload j.
-Clear evaluator multipliers form the encrypted cluster cross sums without slot
-movement. An encrypted unit row represents the evaluator's local score term in
-the same linear expression. The final column-pair products sum to the sandwich;
-no per-cluster score is released. The tests verify exact integer identities,
-including negative inputs, using independent main/check ciphertexts.
-
-The synthetic Cox fixture sums constant ciphertexts of the other owner's event
-shares by the time owner's masks. The resulting row factor multiplies x*v for
-the score or x*x'*v for final information. Neither released sum requires engine
-products. After E*p protected first-moment/reciprocal products, the final outer
-products also belong on the chain. These fixtures use explicitly supplied
-integer shares; they do not implement a modular-field-to-integer exit.
-
-`quadraticTotalForTest` checks the plain BGV identity c1*s+c2*s^2 with Lattigo's
-decryptor, providing only the constant coefficient to the synthetic decoder.
-It exists only in the test executable. It deliberately adds no flooding and
-makes no security claim about the check-lane product. The addendum marks that
-composition and its degree-two noise/flood profile for the outside reviewer.
-The existing **linear** release budget must not be silently reused here.
-
-`tests/p5/cox-chain-reference.R` is a plaintext oracle with score-only damped
-BFGS passes and final information/likelihood once. Its comparisons to `coxph`
-cover untied events, Breslow ties and strata with two owner partitions, weights
-and offsets. Its output explicitly says `simulated=TRUE`,
-`production_release=FALSE`, `certificate=NULL`. Plaintext parity is not an
-end-to-end protected fit or its numerical certificate.
-
-The cost ledger now prices the **candidate** graph: zero engine products for
-GEE's released sandwich; E*p for Cox's protected final means, with no first
-moments during score-only passes. It retains the full catalogue and marks
-three-owner mixed-key products unspecified. Historical engine-only outer-product
-floors cannot be applied to this changed graph; removing them establishes no
-measured chain saving. Complete fit prices remain unknown.
-
-Milestone 5 still needs the specified degree-two release profile/composition,
-field-to-integer exit, actual protected family evaluation, all numerical error
-contributions and the protected influence guard. These dependencies remain
-explicit instead of introducing a new release, conversion or accepted case.
-
-## Step E: piece C (unregistered, tests only)
+## Piece C
 
 `internal/cross/sharing.go` uses Lattigo v6.2 `mpbgv.EncToShareProtocol`
-(Mouchet et al., PoPETs 2021, section 5,
-https://petsymposium.org/popets/2021/popets-2021-0071.php). It applies
-`GenShare` separately to each named linear key part, after fresh row zeros,
-and `GetShare` only at the last owner. Each owner retains only plan-selected
-slots, separately for main and twin. Shares never undergo signed integer
-reconstruction: the product fixture uses CRT representatives solely to feed
-ordinary lane arithmetic. Conversion IDs are single use.
+(Mouchet et al., PoPETs 2021). `GenShare` applies separately to each named
+linear key part after fresh row zeros; `GetShare` runs at the last owner.
+Owners retain only plan-selected slots, separately for main and twin.
+Conversion IDs are single use. Native share handles redact formatting, reject
+JSON and erase their buffers at close.
 
-The library takes Gaussian flooding; the adapter retains the existing
-64-bit ratio, requests sigma at least the existing radius, and checks its
-six-sigma support against the ciphertext capacity. `SharingProfile` reserves
-capacity through the existing parameter selector and then checks the actual
-workload. This is a functional capacity check, not a security assessment or
-approval of this composition.
+Lattigo takes Gaussian flooding. The adapter retains the existing 64-bit
+ratio, requests sigma at least the existing radius, and checks its six-sigma
+support against ciphertext capacity. `SharingProfile` reserves capacity
+through the existing parameter selector and checks the actual workload.
+This is a functional capacity check, not an assessment of this composition.
 
-`sharing_products_test.go` implements C3-C5 only in the test executable.
-It reuses the owners' existing keys. Main and first-factor twin are ordinary
-independently checked cross-sum uploads. Contributions for each uploading
-owner are accumulated, including its local diagonal; fresh pairwise-seed
-zero-sum pads are added before that subtotal is decoded by the client.
-The ordinary checks and probes precede the aggregate C4 twin check and final
-signed CRT bound. No individual cross product or cluster score is decoded.
-No square-secret key, mixed-key ciphertext product, or piece-A release is added.
+The C3-C5 driver in `sharing_products_fixture.go` is available only with the
+explicit `dsvert_p5_test` build tag. It reuses existing owner keys. Main and
+first-factor twin become ordinary independently checked cross-sum uploads,
+reused across products. For each uploading owner, cross terms and its local
+diagonal are accumulated; fresh pairwise-seed zero-sum pads are added before
+the client decodes that subtotal. Ordinary checks and probes precede the C4
+aggregate twin check and signed CRT bound. Individual cross products and
+cluster scores are not decoded. Lane arithmetic permits individual wrap.
 
-`tests/p5/test-chain-shares.R` checks an independence GEE sandwich at the
-plain-R linear-fit coefficients and Breslow score/information moments at fixed
-coefficients, for two and three owners. The GEE cluster scores are built as
-sums of separately owned monomials; the Cox masks and death multiplicities are
-last-owner factors. The Cox reciprocal and final means are reference fixtures
-in this test, so this is not an end-to-end protected Cox fit. Each invocation
-reports elapsed native time, counted serialized payload sizes and scheduled
-rounds; these are not DSI measurements or complete-fit prices. Full slot
-polynomials and small-fixture setup overhead are charged, not divided into
-an assumed packed price.
+`tests/p5/test-chain-shares.R` checks an independence GEE sandwich at plain-R
+linear-fit coefficients and Breslow score/information moments at fixed
+coefficients, for two and three owners. Cluster scores are sums of separately
+owned monomials. Cox risk masks and death multiplicities are last-owner
+factors. Reciprocals and final means are reference fixtures in this kernel
+test; its native timings and serialized-payload counts are not full-fit or
+DSI prices. The underfilled slots and setup costs are fully charged.
 
-All of C remains marked for outside review by chain draft 1. Registration,
-production chain entry and the accepted cases are unchanged. Piece A is left
-untouched. The earlier quadratic algebra oracle remains historical test
-coverage, not a release route or a dependency of piece C.
-
-## Step E: piece B
+## Piece B
 
 `Session.ExitIntegers` derives k from each declared absolute wire bound and
 requires `k + MaskBits + ceil(log2 owners) + 2 <= floor(log2 p)` before
 preprocessing. Field sizing includes this condition. Each owner draws its own
 uniform integer mask, inputs it through the same SPDZ input implementation,
 and the owners open `x + sum(mask) + 2^k`. Echo, MAC check and journal completion
-all precede access to any integer factor. Owner 1 subtracts its mask and the
-offset; others negate their masks. The resulting integer shares add exactly,
-including at negative endpoints. A wire exits once; opaque native handles
-provide reusable copies and expire when the session closes. No share can be
-formatted or serialized as a value. The older `Exit` fixture returns only
-field residues and is explicitly not the integer-chain adapter.
+precede access to any integer factor. Owner 1 subtracts its mask and offset;
+others negate their masks. Integer shares add exactly, including at negative
+endpoints. A wire exits once; opaque native handles provide reusable copies
+and expire at session close. Formatting and serialization do not expose them.
+The older `Exit` returns field residues, not integer-chain factors.
 
-Two-/three-owner tests cover signed endpoints, zero, repeated use, teardown,
-serialization refusal and the exact B1 capacity boundary. Step 11 remains
-unavailable outside the test dealer; no registry or command was added.
+Two-/three-owner tests cover signed endpoints, zero, reuse, teardown,
+serialization refusal and the exact B1 capacity boundary.
+
+## Synthetic Cox fit
+
+`internal/mpc/cox_engine_test.go` and `tests/p5/test-cox-engine.R` exercise
+C, B and the authenticated online engine end to end with two owners. The
+explicit test tag permits a trusted dealer to reconstruct C1 risk totals and
+final first moments inside the fixture and supply authenticated entries. It
+also supplies preprocessing. This is not a production entry implementation,
+a real-MASCOT fitted-model price, or a registered analysis.
+
+The fixture supports two integer covariates bounded by one, unit weights,
+zero offsets, a declared local-predictor band of one, Breslow ties and strata.
+It uses f=80 and a 256-bit field, score-only damped BFGS, live-session warm
+Newton reciprocals, E*p protected final means, E protected logs, and one final
+information pass. The beta-zero reciprocal is an owner input based on known
+risk counts; no cold reciprocal is evaluated. G/H carry death multiplicities
+before C1. B exits provide reusable reciprocal/mean/log integer factors.
+C3 releases only the synthetic global score, information and log-likelihood.
+
+The numerical certificate charges local exponential enclosures, quantized
+chain entry, reciprocal and truncation errors, exact CRT arithmetic, the
+existing Breslow whole-ball conditioning/SE/objective bound, and exact
+binary64/square-root residuals. Every required coverage category receives the
+full propagated bound, conservatively overcounting it seven times. Plain-R
+`coxph` comparisons remain separate from that certificate.
+
+The fixtures have no production admission or protected influence-guard
+integration. That work, production entry, family-scale packed traffic,
+complete DSI fit prices and outside review still prevent phase-5 registration.
+The cost ledger uses C for both owner rosters: zero sandwich engine products,
+and E*p protected Cox final-mean products. Unknown costs remain unknown.

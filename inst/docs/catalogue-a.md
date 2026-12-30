@@ -407,6 +407,10 @@ normalization; the existing per-term quantization bound charges each term.
 Complete-cohort preparation retains ordered labels, drops absent response
 levels, and uses their numeric codes internally, as joint preparation does.
 Neither family admits private three-owner cohorts through this producer.
+The ordinal optimizer requests `gradient-sum`: slope contributions across
+cutpoints are combined while protected, followed by one scalar for each
+cutpoint. The existing per-cutpoint gradient pass is retained unchanged.
+The slope error still charges at most two active categories per person.
 
 **Rounding and NB theta inference.** Three-owner predictor arithmetic is a
 perturbation of the complete link argument. Its error is therefore charged
@@ -464,6 +468,9 @@ Then the earlier theta-information envelope becomes
 The expected-information drift uses `expm1(rt + B*rb)`. This avoids treating
 an uncertainty mostly in dispersion as a worst-case predictor displacement.
 The joint root-existence test and all 1e-8 inference thresholds still apply.
+The returned coefficient and theta bounds use these respective component
+balls; the larger joint ball is retained for root existence and likelihood
+drift. Each returned parameter bound is checked separately against 1e-8.
 
 Ordinal information is a sum of nonnegative row/cutpoint and adjacent-gap
 weights multiplying fixed rank-one matrices. On the certified root ball,

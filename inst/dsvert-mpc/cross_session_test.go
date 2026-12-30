@@ -3,6 +3,7 @@ package main
 import (
 	"math/big"
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -297,5 +298,24 @@ func TestCrossPairInWiderFederation(t *testing.T) {
 		if _, err := newCrossSession(fs[0], spec, a); err == nil {
 			t.Fatal("An owner outside the pair was accepted")
 		}
+	}
+}
+
+// The worker channel carries numbers as doubles, and R's default conversion of
+// a double to text is not an integer's digits for these values.
+func TestCrossPublicMultipliersAreText(t *testing.T) {
+	alpha := []uint64{500000000000000, 1000000000000001, 1692766208000001, 1<<51 - 1}
+	want := []interface{}{"500000000000000", "1000000000000001", "1692766208000001", "2251799813685247"}
+	frame, err := encodeBinaryFrame(map[string]interface{}{"alpha": crossPublicMultipliers(alpha)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := decodeBinaryFrame(frame)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fields, ok := got.(map[string]interface{})
+	if !ok || !reflect.DeepEqual(fields["alpha"], want) {
+		t.Fatal(got)
 	}
 }

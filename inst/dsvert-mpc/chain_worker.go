@@ -135,7 +135,7 @@ func handleChain() {
 		parts, alpha, err = s.share(message)
 		if err == nil {
 			out["parts"] = crossPublicParts(parts)
-			out["alpha"] = alpha
+			out["alpha"] = crossPublicMultipliers(alpha)
 		}
 	case "checked":
 		messages, err = s.checked(in.Valid)
@@ -191,7 +191,7 @@ func handleChain() {
 		parts, alpha, err = j.row.share(message)
 		if err == nil {
 			out["parts"] = crossPublicParts(parts)
-			out["alpha"] = alpha
+			out["alpha"] = crossPublicMultipliers(alpha)
 		}
 	case "row-checked":
 		messages, err = j.row.verify(in.Valid)

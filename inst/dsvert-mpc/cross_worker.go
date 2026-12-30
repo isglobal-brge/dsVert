@@ -53,6 +53,18 @@ func crossPublicParts(p xsum.Parts) map[string][][]string {
 	}
 	return map[string][][]string{"main": convert(p.Main), "check": convert(p.Check)}
 }
+
+// crossPublicMultipliers writes the check multipliers of a release as decimal
+// text. As numbers they reach the R client as doubles, and R's default
+// conversion of a double to text is scientific notation for some integers
+// (lossy from 10^15), which the client's integer parser refuses.
+func crossPublicMultipliers(alpha []uint64) []string {
+	out := make([]string, len(alpha))
+	for i, a := range alpha {
+		out[i] = strconv.FormatUint(a, 10)
+	}
+	return out
+}
 func crossPublicProfile(s *crossSession) map[string]interface{} {
 	q, t, scale, radius := []string{}, []string{}, []string{}, []string{}
 	widths, polynomialBytes := []int{}, []int{}
@@ -231,7 +243,7 @@ func handleCross() {
 		p, a, err = s.share(message)
 		message = ""
 		out["parts"] = crossPublicParts(p)
-		out["alpha"] = a
+		out["alpha"] = crossPublicMultipliers(a)
 	case "checked":
 		message, err = s.checked(in.Valid)
 	case "ack":

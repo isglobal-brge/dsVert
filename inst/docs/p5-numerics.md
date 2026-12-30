@@ -29,6 +29,10 @@ distance. A Neumann bound encloses the inverse at the root and its diagonal
 square roots. This covariance interpretation applies only when the inverse
 Jacobian is the model's covariance; sandwich covariance needs its own graph.
 These are public synthetic certificates, not a way to disclose private matrices.
+`NonlinearObjectiveError` uses the objective's own gradient and whole-ball
+curvature enclosure to bound likelihood/deviance error at that root. An exact
+synthetic polynomial test passes the assembled coefficient, SE and objective
+budget; its zero chain/input contributions apply only to that analytic fixture.
 
 Whole-fit assembly requires every named error contribution: input quantization,
 local factors, chain reduction, MPC arithmetic, approximation, solver conditioning

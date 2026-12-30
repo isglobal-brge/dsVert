@@ -81,3 +81,27 @@ func NonlinearCertificate(a, inverse Matrix, score []*big.Rat, matrixError, scor
 	}
 	return NonlinearBounds{rat(radius), q, eta, distance, covariance, se, div(bnorm, sub(R(1, 1), q))}, nil
 }
+
+// NonlinearObjectiveError transports a likelihood/deviance evaluation at the
+// computed estimate to the certified root. gradientError is an l1 bound and
+// curvature bounds sum_ij |H_ij| throughout the same ball. Taylor's integral
+// remainder then contributes at most curvature*distance^2/2. This does not
+// infer an objective from a GEE estimating equation or from its Jacobian.
+func NonlinearObjectiveError(gradient []*big.Rat, gradientError, curvature, distance, evaluationError *big.Rat) (*big.Rat, error) {
+	if len(gradient) == 0 {
+		return nil, errors.New("missing objective gradient")
+	}
+	for _, v := range []*big.Rat{gradientError, curvature, distance, evaluationError} {
+		if v == nil || v.Sign() < 0 {
+			return nil, errors.New("invalid objective enclosure")
+		}
+	}
+	norm := rat(gradientError)
+	for _, v := range gradient {
+		if v == nil {
+			return nil, errors.New("missing objective gradient component")
+		}
+		norm.Add(norm, abs(v))
+	}
+	return add(evaluationError, add(mul(norm, distance), div(mul(curvature, mul(distance, distance)), R(2, 1)))), nil
+}

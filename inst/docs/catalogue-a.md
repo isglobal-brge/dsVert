@@ -228,10 +228,30 @@ Gaussian or Poisson outcome, `B M B` with `B = (X'WX)^-1`, needs the meat
 local expression per owner (weight terms `c_k(T) exp(k eta)` at the public
 propensity coefficients, residual parts `y - t_Y`, `t_O` or `exp(t_A) exp(t_B)`
 at the released outcome coefficients), so the meat is a linear combination of
-one released Gram of those columns (weights squared for user weights). A binomial
-outcome would need Gram passes weighted by the mean and information series and
-is refused for now; the propagation of the propensity estimation into the
-sandwich (M-estimation) is not included.
+one released Gram of those columns (weights squared for user weights).
+
+A binary outcome's meat is one `meat` pass of the precise logistic model:
+`sum W^2 (y - mu)^2 x x'` from `(y - mu)^2 = y + (1 - 2y) mu - mu(1 - mu)`, so the
+certified mean and information series suffice, the IPW owner terms multiplied
+pairwise for `W^2`; the pass also returns `sum W^2 x_a^2`, which bounds the
+series error of every entry. The robust standard errors are certified: exact
+weights and coefficients scale every meat row by a factor within
+`[(1-e)^2 e^-2t, (1+e)^2 e^2t]` and the information within `[(1-e) e^-t, (1+e) e^t]`
+(`t` the row bound times the coefficient radius, `e` the weight error), so the
+sandwich's diagonal moves by a relative term and a term in
+`lambda_max(B M) B_jj`, besides the meat's own errors and the bread's same-point
+inversion bound.
+
+Stacked standard errors (`stacked = TRUE`, unstabilized ATE) are the outcome
+block of `A^-1 B A^-T` for the propensity score `u (T - e) z` and the weighted
+score `u v (y - mu) x`: `B_o [D_1 P M_ps P D_1' - D_1 P D_2' - D_2 P D_1' + M_out] B_o`,
+with `D_k = sum u^k (dv/deta)(y - mu) x z'` from a `stack` pass (`dv/deta =
+-T e^-eta + (1-T) e^eta` has two owner terms; `v (T - e) = -dv/deta` for ATE
+weights) and the propensity meat from a `meat` pass of the propensity model. The
+same pass returns the first derivatives of `D_k` in both coefficient vectors as
+signed tensors, so the bound follows the coefficient radii to first order with
+their cancellations; products move by each factor's error times the norms of the
+partial products around it.
 
 ## Complementary log-log survival (two owners)
 

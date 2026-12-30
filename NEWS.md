@@ -1,3 +1,7 @@
+# dsVert 2 IPW sandwiches for binary outcomes (development)
+
+- New pass kinds of precise two-owner logistic models: `meat` (sum W^2 (y - mu)^2 x x' from the certified mean and information series, W the prior weight times any IPW weight, with the weighted squares that bound its errors) and, for ATE-weighted outcomes, `stack` (the outcome score's derivatives in the propensity coefficients and the |dv/deta|-weighted squares), for robust and stacked standard errors.
+
 # dsVert 2 legacy clean-up (development)
 
 - Retired, with their tests, the code that only the old core used: the k2/Ring63/Ring127 share protocols (Beaver, DCF, IKNP glue, wide splines and the cluster, LMM Gram, NB, ordinal, multinomial, Cox, GEE AR1, GLMM offset, group-sum, weight and offset endpoints), the exact-GC exchange, the typed-blob transport, the legacy blob and key store, the DSI relay substrate, session leases and the custodian numeric policy (40 files and the legacy parts of 10 more). None was registered, the engine has no command for any of them (it dispatches service-key, trust, federation, alignment, cross, chain and runtime-capabilities), and nothing that stays refers to them. The tests of the padded matching, identity seed and size probe removed earlier go too.

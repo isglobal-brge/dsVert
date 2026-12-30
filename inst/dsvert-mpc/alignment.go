@@ -337,9 +337,11 @@ func (f *federation) collect(messages map[string]string) (map[string]string, err
 // owner holds the common set (psimple.go).
 func (f *federation) psiStart() error {
 	m := f.match
-	if m == nil || m.psi != nil || m.scalar != nil || m.tokens != nil || m.rows != nil || len(f.keys()) < 3 {
+	if m == nil || m.psi != nil || m.scalar != nil || m.tokens != nil || m.verified || m.ids == nil || len(f.keys()) < 3 {
 		return errors.New("Unexpected people-matching step")
 	}
+	// A server whose saved part was valid matches again when another's was not.
+	m.rows, m.id = nil, ""
 	items := make([][]byte, len(m.eligible))
 	for i, row := range m.eligible {
 		items[i] = []byte(m.ids[row-1])

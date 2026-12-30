@@ -15,6 +15,11 @@ import (
 // (Protocol 4). This implementation has no registered or real-data endpoint.
 // Relay checks and output ordering are provisional, for the outside reviewer.
 type mascot struct {
+	eda         bool
+	edaPool     map[uint][]edaBit
+	edaBytes    uint64
+	edaSerial   uint64
+	daPool      []daBit
 	binary      *tiny
 	s           *Session
 	transport   PeerTransport
@@ -45,6 +50,13 @@ func (m *mascot) Init(plan Plan, owner string, alpha *big.Int) error {
 	return nil
 }
 func (m *mascot) Close() {
+	for width, v := range m.edaPool {
+		clearEdaBits(v)
+		delete(m.edaPool, width)
+	}
+	m.edaBytes = 0
+	clearDaBits(m.daPool)
+	m.daPool = nil
 	if m.binary != nil {
 		m.binary.clear()
 		m.binary = nil

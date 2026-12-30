@@ -647,6 +647,45 @@ func coefficient(par bgv.Parameters, poly []uint64) *big.Int {
 	return x
 }
 
+// masked completes one lane's accumulators for release. Every total receives
+// its own fresh zero encryption, even when its accumulator already shares a
+// polynomial with others; a plan with Galois keys is then repacked into one
+// ciphertext. Finish floods coefficients of exactly these ciphertexts, so their
+// noise is what NoiseRadius has to bound.
+func (b *Batch) masked(lane, check int, direct bool) ([]*rlwe.Ciphertext, error) {
+	l := b.e.lanes[lane]
+	for out := 0; out <= b.outputs; out++ {
+		ct := b.acc[lane][check][b.group(out)]
+		zero := bgv.NewCiphertext(l.par, 1, l.par.MaxLevel())
+		*zero.MetaData = *ct.MetaData
+		if err := l.zero.EncryptZero(zero); err != nil {
+			return nil, err
+		}
+		if b.packing > 1 && out < b.outputs && out%b.packing != 0 {
+			for _, poly := range zero.Value {
+				l.par.RingQ().INTT(poly, poly)
+				l.par.RingQ().MultByMonomial(poly, out%b.packing, poly)
+				l.par.RingQ().NTT(poly, poly)
+			}
+		}
+		if err := l.eval.Add(ct, zero, ct); err != nil {
+			return nil, err
+		}
+	}
+	if direct {
+		return b.acc[lane][check], nil
+	}
+	inputs := map[int]*rlwe.Ciphertext{}
+	for out, ct := range b.acc[lane][check] {
+		inputs[out] = ct
+	}
+	ct, err := l.packing.Repack(inputs)
+	if err != nil {
+		return nil, err
+	}
+	return []*rlwe.Ciphertext{ct}, nil
+}
+
 func (b *Batch) Finish() (Request, Parts, ReleasePlan, error) {
 	if b.closed || len(b.seen) == 0 {
 		return Request{}, Parts{}, ReleasePlan{}, errors.New("batch is empty or finished")
@@ -682,33 +721,12 @@ func (b *Batch) Finish() (Request, Parts, ReleasePlan, error) {
 		plan.Radius = append(plan.Radius, radius)
 		plan.Scale = append(plan.Scale, b.acc[lane][0][0].Scale.Uint64())
 		for check := 0; check < 2; check++ {
-			// Keep one independent zero per original total and lane, even
-			// when its accumulator already shares a polynomial with others.
-			for out := 0; out <= b.outputs; out++ {
-				group := b.group(out)
-				ct := b.acc[lane][check][group]
-				zero := bgv.NewCiphertext(l.par, 1, l.par.MaxLevel())
-				*zero.MetaData = *ct.MetaData
-				if err = l.zero.EncryptZero(zero); err != nil {
-					return Request{}, Parts{}, ReleasePlan{}, err
-				}
-				if b.packing > 1 && out < b.outputs && out%b.packing != 0 {
-					for _, poly := range zero.Value {
-						l.par.RingQ().INTT(poly, poly)
-						l.par.RingQ().MultByMonomial(poly, out%b.packing, poly)
-						l.par.RingQ().NTT(poly, poly)
-					}
-				}
-				if err = l.eval.Add(ct, zero, ct); err != nil {
-					return Request{}, Parts{}, ReleasePlan{}, err
-				}
-			}
-			inputs := map[int]*rlwe.Ciphertext{}
-			for out, ct := range b.acc[lane][check] {
-				inputs[out] = ct
+			sealed, err := b.masked(lane, check, plan.Direct)
+			if err != nil {
+				return Request{}, Parts{}, ReleasePlan{}, err
 			}
 			if plan.Direct {
-				grouped := b.acc[lane][check]
+				grouped := sealed
 				components := make([][]byte, len(grouped))
 				for i, ct := range grouped {
 					components[i] = pack(l.par, ct.Value[1])
@@ -737,10 +755,7 @@ func (b *Batch) Finish() (Request, Parts, ReleasePlan, error) {
 				b.compact()
 				continue
 			}
-			ct, err := l.packing.Repack(inputs)
-			if err != nil {
-				return Request{}, Parts{}, ReleasePlan{}, err
-			}
+			ct := sealed[0]
 			// c1 is kept in NTT form for the owner. c0 is converted locally;
 			// only the authorized target coefficients leave this evaluator.
 			c1 := pack(l.par, ct.Value[1])

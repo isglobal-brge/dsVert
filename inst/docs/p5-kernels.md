@@ -43,3 +43,10 @@ unsupported CPUs and widths retain that implementation. The tests compare
 four-way/scalar streams at 1,000 counters in 9-, 128-, 256- and 521-bit fields.
 The small prime exercises rejection. CIRCL's module requirements also advance
 x/crypto, x/sys and x/text; no alternative hash or protocol is selected.
+
+Correlation vectors now stream into their existing fixed-width byte buffers.
+The four PRF integers and decode workspace are reused only inside one owner
+operation. Every received residue is still checked, including unused branches;
+sender encoding retains its canonical check. Exact vector-codec tests and the
+usable MASCOT batch identities cover the change. No message is combined,
+removed or reordered by this allocation optimization.

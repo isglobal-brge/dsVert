@@ -17,6 +17,7 @@ import (
 // (Protocol 4). This implementation has no registered or real-data endpoint.
 // Relay checks and output ordering are provisional, for the outside reviewer.
 type mascot struct {
+	prfValues   [4]big.Int
 	prfFour     *keccakf1600.StateX4
 	prfHash     sha3.ShakeHash
 	prfBuffer   []byte
@@ -55,6 +56,9 @@ func (m *mascot) Init(plan Plan, owner string, alpha *big.Int) error {
 	return nil
 }
 func (m *mascot) Close() {
+	for i := range m.prfValues {
+		wipe(&m.prfValues[i])
+	}
 	if m.prfFour != nil {
 		clear(m.prfFour.Initialize(false))
 		m.prfFour = nil
@@ -412,7 +416,7 @@ func (m *mascot) generateTriples(n int) ([][3]LocalMaterial, error) {
 	}()
 	out := map[string][]byte{}
 	for peer, seeds := range send {
-		corrections := make([]*big.Int, len(seeds))
+		corrections := make([]byte, len(seeds)*f.width)
 		weighted := new(big.Int)
 		for first := 0; first < len(seeds); first += 2 {
 			labels := [4]ot.Label{seeds[first][0], seeds[first][1]}
@@ -423,25 +427,26 @@ func (m *mascot) generateTriples(n int) ([][3]LocalMaterial, error) {
 			for j := 0; j < 2 && first+j < len(seeds); j++ {
 				i := first + j
 				q0, q1 := q[2*j], q[2*j+1]
-				corrections[i] = f.add(f.sub(q0, q1), b[(i/k)/tau])
+				m.encodeInto(f.reduce(q1.Sub(q0, q1).Add(q1, b[(i/k)/tau])), corrections[i*f.width:(i+1)*f.width])
 				weighted.Add(weighted, q0.Lsh(q0, uint(i%k)))
 				if i%k == k-1 {
-					c[i/k] = f.sub(c[i/k], f.normalize(weighted))
+					c[i/k] = f.reduce(c[i/k].Sub(c[i/k], weighted.Mod(weighted, f.prime)))
 					weighted.SetInt64(0)
 				}
 			}
 		}
-		out[peer] = m.encode(corrections)
+		out[peer] = corrections
 	}
 	incoming, err := m.peers("multiply-correlations", out)
 	if err != nil {
 		return nil, err
 	}
 	for peer, seeds := range recv {
-		corrections, e := m.decode(incoming[peer], len(choices))
-		if e != nil {
+		corrections := incoming[peer]
+		if e := m.validateVector(corrections, len(choices)); e != nil {
 			return nil, e
 		}
+		var correction big.Int
 		weighted := new(big.Int)
 		for first := 0; first < len(seeds); first += 4 {
 			var labels [4]ot.Label
@@ -451,11 +456,12 @@ func (m *mascot) generateTriples(n int) ([][3]LocalMaterial, error) {
 				i := first + j
 				t := q[j]
 				if choices[i] {
-					t = f.add(t, corrections[i])
+					correction.SetBytes(corrections[i*f.width : (i+1)*f.width])
+					t = f.reduce(t.Add(t, &correction))
 				}
 				weighted.Add(weighted, t.Lsh(t, uint(i%k)))
 				if i%k == k-1 {
-					c[i/k] = f.add(c[i/k], f.normalize(weighted))
+					c[i/k] = f.reduce(c[i/k].Add(c[i/k], weighted.Mod(weighted, f.prime)))
 					weighted.SetInt64(0)
 				}
 			}

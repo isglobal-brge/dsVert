@@ -100,3 +100,35 @@ func TestMASCOTFourPRFStreamUnchanged(t *testing.T) {
 		}
 	}
 }
+
+func TestMASCOTVectorEncodingUnchanged(t *testing.T) {
+	f, err := NewField(testPrime)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := &mascot{s: &Session{field: f}}
+	values := []*big.Int{new(big.Int), big.NewInt(1), new(big.Int).Sub(f.prime, big.NewInt(1))}
+	want := m.encode(values)
+	got := make([]byte, len(want))
+	for i, v := range values {
+		m.encodeInto(v, got[i*f.width:(i+1)*f.width])
+	}
+	if string(got) != string(want) {
+		t.Fatal("vector encoding differs")
+	}
+	if err := m.validateVector(got, len(values)); err != nil {
+		t.Fatal(err)
+	}
+	// Both decoders retain the exact canonical-residue contract.
+	bad := append([]byte{}, got...)
+	f.prime.FillBytes(bad[f.width : 2*f.width])
+	if _, e := m.decode(bad, len(values)); e == nil {
+		t.Fatal("reference accepted noncanonical residue")
+	}
+	if e := m.validateVector(bad, len(values)); e == nil {
+		t.Fatal("stream accepted noncanonical residue")
+	}
+	if e := m.validateVector(got[:len(got)-1], len(values)); e == nil {
+		t.Fatal("stream accepted wrong vector width")
+	}
+}

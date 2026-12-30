@@ -314,7 +314,7 @@ func (m *mascot) cope(source string, x []*big.Int, n int) ([]*big.Int, error) {
 	}
 	if s.owner == source {
 		for peer, b := range m.bases {
-			values := make([]*big.Int, n*k)
+			values := make([]byte, n*k*f.width)
 			for h := 0; h < n; h++ {
 				if b.counter == ^uint64(0) {
 					return nil, errors.New("MASCOT COPE counter exhausted")
@@ -329,14 +329,14 @@ func (m *mascot) cope(source string, x []*big.Int, n int) ([]*big.Int, error) {
 					for j := 0; j < 2 && first+j < k; j++ {
 						i := first + j
 						zero, one := q[2*j], q[2*j+1]
-						values[h*k+i] = f.add(f.sub(zero, one), x[h])
+						m.encodeInto(f.reduce(one.Sub(zero, one).Add(one, x[h])), values[(h*k+i)*f.width:(h*k+i+1)*f.width])
 						weighted.Add(weighted, zero.Lsh(zero, uint(i)))
 					}
 				}
-				mac[h] = f.sub(mac[h], f.normalize(weighted))
+				mac[h] = f.reduce(mac[h].Sub(mac[h], weighted.Mod(weighted, f.prime)))
 				b.counter++
 			}
-			out[peer] = m.encode(values)
+			out[peer] = values
 		}
 	}
 	incoming, err := m.peers("cope", out)
@@ -345,10 +345,11 @@ func (m *mascot) cope(source string, x []*big.Int, n int) ([]*big.Int, error) {
 	}
 	if s.owner != source {
 		b := m.bases[source]
-		values, e := m.decode(incoming[source], n*k)
-		if e != nil {
+		values := incoming[source]
+		if e := m.validateVector(values, n*k); e != nil {
 			return nil, e
 		}
+		var correction big.Int
 		// Receiving and sending COPE directions need independent counters.
 		counter := m.recvCounter[source]
 		for h := 0; h < n; h++ {
@@ -364,15 +365,44 @@ func (m *mascot) cope(source string, x []*big.Int, n int) ([]*big.Int, error) {
 					i := first + j
 					v := q[j]
 					if s.alpha.Bit(i) == 1 {
-						v = f.add(v, values[h*k+i])
+						correction.SetBytes(values[(h*k+i)*f.width : (h*k+i+1)*f.width])
+						v = f.reduce(v.Add(v, &correction))
 					}
 					weighted.Add(weighted, v.Lsh(v, uint(i)))
 				}
 			}
-			mac[h] = f.add(mac[h], f.normalize(weighted))
+			mac[h] = f.reduce(mac[h].Add(mac[h], weighted.Mod(weighted, f.prime)))
 			counter++
 		}
 		m.recvCounter[source] = counter
 	}
 	return mac, nil
+}
+
+// Validate every received element, including unused OT branches, before a
+// streaming consumer reuses its integer workspace. Bytes and checks are the
+// same as decode; no array of per-element big integers is retained.
+func (m *mascot) validateVector(data []byte, n int) error {
+	f := m.s.field
+	if len(data) != n*f.width {
+		return errors.New("MASCOT field-vector shape differs")
+	}
+	var x big.Int
+	for i := 0; i < n; i++ {
+		x.SetBytes(data[i*f.width : (i+1)*f.width])
+		if x.Cmp(f.prime) >= 0 {
+			return errors.New("noncanonical MPC residue")
+		}
+	}
+	return nil
+}
+
+// Same canonical check and fixed-width bytes as Field.Encode, with a buffer
+// owned by the current outgoing vector.
+func (m *mascot) encodeInto(x *big.Int, out []byte) {
+	f := m.s.field
+	if len(out) != f.width || x == nil || x.Sign() < 0 || x.Cmp(f.prime) >= 0 {
+		panic("noncanonical MPC residue")
+	}
+	x.FillBytes(out)
 }

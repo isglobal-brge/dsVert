@@ -11,11 +11,15 @@ import (
 // Four independent instances of the SAME SHAKE256 field PRF. CIRCL supplies
 // only the 24-round permutation. The existing domain, SHAKE suffix, byte order
 // and rejection stream are unchanged. Unsupported widths/CPUs use prf.
+// Results are borrowed until the next call; callers consume/encode them first.
 func (m *mascot) prf4(seeds [4]ot.Label, counter uint64) (out [4]*big.Int) {
 	f := m.s.field
+	for i := range out {
+		out[i] = &m.prfValues[i]
+	}
 	if !keccakf1600.IsEnabledX4() || f.width > 136 {
 		for i, seed := range seeds {
-			out[i] = m.prf(seed, counter)
+			out[i].Set(m.prf(seed, counter))
 		}
 		return
 	}
@@ -51,9 +55,9 @@ func (m *mascot) prf4(seeds [4]ot.Label, counter uint64) (out [4]*big.Int) {
 			binary.LittleEndian.PutUint64(buf[8*j:], state[4*j+i])
 		}
 		buf[0] &= byte((1 << top) - 1)
-		out[i] = new(big.Int).SetBytes(buf[:f.width])
+		out[i].SetBytes(buf[:f.width])
 		if out[i].Cmp(f.prime) >= 0 {
-			out[i] = m.prf(seeds[i], counter)
+			out[i].Set(m.prf(seeds[i], counter))
 		}
 	}
 	return

@@ -129,6 +129,11 @@ test_that("the load-time gate preserves the entrypoint call frame", {
 })
 
 test_that("the production gate admits registered methods and refuses others", {
+  # This is a new login. Earlier runtime fixtures can deliberately end a
+  # resident worker; their terminal state must not become this test's input.
+  storage <- new.env(parent = emptyenv())
+  testthat::local_mocked_bindings(.session_storage = function() storage)
+  on.exit(.dsvert_mpc_worker_stop(storage), add = TRUE)
   .dsvert_test_set_remote_gate("disclosure_safe")
   on.exit(.dsvert_test_set_remote_gate("compatibility_tests"), add = TRUE)
   expect_invisible(.dsvert_test_production_gate("vertModelDS"))

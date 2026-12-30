@@ -299,3 +299,14 @@ Milestone 3a supplies interfaces and local lifecycle operations. Distributed
 input, multiplication, echo/MAC checking and named release belong to 3b and are
 not implemented by those interfaces. The reviewer-defined release/abort schedule
 and production entry remain unavailable. No accepted case has been expanded.
+
+| Phase 5 partial 3b | Behavior and evidence |
+| --- | --- |
+| Native OT unit measurements | Two/three-owner ordered pairs, batches 1/64/1,024/16,384, three fresh sessions and 1/2 workers; tests in internal/ot/prices_test.go. Client mpc-costs.json records U/check bytes and native timings only. No usable-triple, authenticated-envelope or DSI price is inferred. |
+| Incomplete primitive engine | MASCOT/sacrifice, authenticated bits/edaBits, signed truncation/comparison/reciprocal and distributed check/release remain unimplemented; no registered path reaches the dealer or simulates those checks. |
+| Complete-catalogue reporting gate | Client mpc-ledger.json and p5-go-no-go.md retain 40 public workloads for both owner counts, all undecided at n=100,000/p=20. Unknown costs are null; no family is removed. Native/stale/censored/inclusive prices cannot stand in for flattened complete-fit costs. |
+| Reviewer-dependent levers | CRT LowGear, dropped-bit truncation, production entry, release/abort schedule and remaining family mathematics are pending. Four workers remain outside the unchanged two-worker cap. |
+
+Milestone 3b is not complete and milestone 4 has not started. The installed
+Poisson regressions establish relay compatibility only; they do not establish
+MPC performance, production entry, new-family parity or a whole-fit certificate.

@@ -57,7 +57,7 @@ vertAlignDS <- function(session, mode="run", value="", number=1L) {
         sum(lengths)!=nchar(stream,type="bytes") || !grepl("^[A-Za-z0-9_-]*$",stream))
       stop("Invalid alignment transfer block",call.=FALSE)
     ends<-cumsum(lengths)
-    request$Packets<-as.list(substring(stream,ends-lengths+1,ends))
+    request$Packets<-if(length(lengths)) as.list(substring(stream,ends-lengths+1,ends)) else list()
     request$Lengths<-NULL
   } else if (nzchar(stream)) stop("Invalid alignment transfer block",call.=FALSE)
   request$Session<-session

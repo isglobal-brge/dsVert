@@ -57,9 +57,9 @@ func handleChain() {
 			mpcFatalError(err.Error())
 		}
 		j = &chainJob{session: s, frame: 786432}
-		if s.spec.Row != nil {
+		if s.spec.Row != nil || in.Block != 0 {
 			if in.Block != 131072 && in.Block != 8388608 {
-				mpcFatalError("Invalid protected-row frame size")
+				mpcFatalError("Invalid chain frame size")
 			}
 			j.frame = in.Block
 		}
@@ -266,7 +266,7 @@ func handleChain() {
 			err = errors.New("Invalid chain output block")
 		} else {
 			out["value"] = value[start:min(start+j.frame, len(value))]
-			if j.row != nil && start+j.frame >= len(value) {
+			if start+j.frame >= len(value) {
 				delete(j.output, in.Peer)
 			}
 		}

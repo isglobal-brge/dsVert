@@ -257,7 +257,7 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
   }
   if(startsWith(action,"row-"))return(.model_row_action(state,sub("^row-","",action),value,number,attr(parent.frame(),"name",exact=TRUE)))
   if(startsWith(action,"achain-"))return(.model_admission_chain(state,sub("^achain-","",action),value,number))
-  if(startsWith(action,"chain-"))return(.model_chain_action(state,sub("^chain-","",action),value,number))
+  if(startsWith(action,"chain-"))return(.model_chain_action(state,sub("^chain-","",action),value,number,attr(parent.frame(),"name",exact=TRUE)))
   if(action=="close") {
     chains<-c(state$chain_jobs,if(!is.null(state$admission_chains))state$admission_jobs)
     if(length(chains))for(j in chains)try(.callMpcTool("chain",list(Action="close",Job=j)),silent=TRUE)

@@ -93,11 +93,18 @@
   final<-endsWith(action,"-last")
   if(final) {
     action<-sub("-last$","",action)
-    if(!action%in%c("confirm","accept-keys","input","receive","share","ack"))stop("Invalid final row fragment",call.=FALSE)
-    if(isTRUE(state$row_three))stop("Three-owner row fragments name their sender",call.=FALSE)
+    if(!action%in%c("confirm","accept-keys","input","receive","branch","receive2","share","ack"))stop("Invalid final row fragment",call.=FALSE)
   }
   raw<-identical(action,"put-raw")
-  request<-if(final)list(message=value,peer=unname(state$plan$keys[[setdiff(names(state$plan$keys),state$site)]])) else if(raw)list(value=value) else .vert_decode(value)
+  request<-if(final) {
+    sites<-names(state$plan$keys)
+    if(isTRUE(state$row_three)) {
+      if(length(number)!=1L||is.na(number)||number<1L||number>length(sites)||sites[number]==state$site)
+        stop("Invalid protected-row fragment sender",call.=FALSE)
+      peer<-sites[number]
+    } else peer<-setdiff(sites,state$site)
+    list(message=value,peer=unname(state$plan$keys[[peer]]))
+  } else if(raw)list(value=value) else .vert_decode(value)
   if(raw)action<-"put"
   three<-isTRUE(state$row_three);nb<-length(state$row_branches)
   native<-list(Action=if(action%in%c("begin","confirm","keys","accept-keys","put","get"))action else paste0("row-",action),

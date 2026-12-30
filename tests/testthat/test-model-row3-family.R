@@ -1,4 +1,14 @@
 # Evaluate the local graph algebra without encryption, including output sums.
+test_that('directed local sums enclose cancellation and final rounding', {
+  total<-function(x).Call('dsvert_sum_values',as.double(x),PACKAGE='dsVert')
+  z<-total(c(rep(2^60,100),rep(1,100),rep(-2^60,100)))
+  expect_identical(z[1],100);expect_identical(z[2],0)
+  z<-total(c(1,2^-53));expect_identical(z[1],1)
+  expect_gte(z[2],2^-53);expect_lte(z[2],2^-52)
+  expect_equal(total(numeric()),c(0,0,0))
+  expect_error(total(c(1,Inf)),'Invalid local sum term')
+})
+
 row3_family_values <- function(states, prepared) {
   rows<-seq_len(states$A$row_total)
   branches<-lapply(seq_along(states$B$row_branches),function(b) {
@@ -52,6 +62,7 @@ test_that('three-owner NB and ordinal factors include remote responses, weights 
         prepared[[p$site]]<<-.model_score_pass(p,request,storage);storage$.models[[request$model]]
       })
       actual<-row3_family_values(states,prepared)
+      if(kind=='constants')expect_equal(states$A$row_total,n)
       if(family=='negative.binomial')expected<-if(kind=='score')c(sum(w*(yn+theta)*sp),drop(crossprod(design,w*(yn+theta)*mu)),
         sum(w*sp),sum(w*(yn+theta)*mu),sum(w*(lgamma(yn+theta)-lgamma(theta)-lgamma(yn+1))),
         sum(w*(digamma(theta)-digamma(yn+theta))),0,sum(w*yn*o),
@@ -70,5 +81,20 @@ test_that('three-owner NB and ordinal factors include remote responses, weights 
       expect_identical(states$A$row_graph,states$B$row_graph)
       expect_identical(states$A$row_graph,states$C$row_graph)
     }
+  }
+})
+
+test_that('fine skeleton proposals retain enough nodes for the uniform bound', {
+  set.seed(582);sites<-c('A','B','C');eta<-rbind(as.matrix(expand.grid(rep(list(c(-1,1)),3))),matrix(runif(120,-1,1),ncol=3))
+  for(fun in c('mean','softplus')) {
+    cache<-new.env(parent=emptyenv());proposal<-.model_series3_propose(rep(1,3),fun,1e-13,cache)
+    z<-.model_series3_verify(proposal,rep(1,3),fun,1e-13,cache)
+    expect_lte(z$error,1e-13)
+    f<-lapply(1:3,function(j).model_series3_factors(z,list(eta=eta[,j],error=0,weight=1,sites=sites),sites[j]))
+    value<-rep(0,nrow(eta));L<-z$rank[2]
+    for(m in seq_len(z$rank[1]))value<-value+f[[1]]$value[,m]*rowSums(f[[2]]$value[,(m-1L)*L+seq_len(L),drop=FALSE]*f[[3]]$value)
+    exact<-if(fun=='mean')plogis(rowSums(eta)) else log1p(exp(rowSums(eta)))
+    expect_lte(max(abs(value-exact)),z$error)
+    for(j in 1:3)expect_true(all(apply(abs(f[[j]]$value),2,max)<=f[[j]]$amplitude))
   }
 })

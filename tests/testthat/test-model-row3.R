@@ -87,7 +87,7 @@ test_that("large information layouts pack branch families within cohort blocks",
   request<-list(model="large-row-test",radius=c(0,0,0),tolerance=1e-10,series=list(information=list()))
   prepared<-list()
   states<-setNames(lapply(sites,function(site) {
-    v<-list(sites=sites,site=site,cols=cols,radius=0,x=lapply(seq_len(p+1L),function(i)x[,i]))
+    v<-list(sites=sites,site=site,cols=cols,radius=0,error=0,x=lapply(seq_len(p+1L),function(i)x[,i]))
     storage<-new.env(parent=emptyenv());storage$.models<-new.env(parent=emptyenv())
     prepared[[site]]<<-.model_row3_pass(parent,request,storage,v,"information",outputs)
     storage$.models[[request$model]]

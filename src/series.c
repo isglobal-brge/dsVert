@@ -211,12 +211,36 @@ SEXP dsvert_series_values(SEXP input,SEXP coefficients) {
   release(coefficient,degree+1);
   mpfr_clears(x,a,b,c,value,(mpfr_ptr)0);UNPROTECT(1);return result;
 }
+/* Sum already evaluated local terms with a directed enclosure. The returned
+   error includes conversion to binary64; term-formation errors stay with R. */
+SEXP dsvert_sum_values(SEXP input) {
+  if(TYPEOF(input)!=REALSXP)error("Invalid local sum arguments");
+  mpfr_t lower,upper,absolute,x,total,delta,other;
+  mpfr_inits2(128,lower,upper,absolute,x,total,delta,other,(mpfr_ptr)0);
+  mpfr_set_zero(lower,0);mpfr_set_zero(upper,0);mpfr_set_zero(absolute,0);
+  for(R_xlen_t i=0;i<XLENGTH(input);i++) {
+    double v=REAL(input)[i];
+    if(!R_FINITE(v)) {
+      mpfr_clears(lower,upper,absolute,x,total,delta,other,(mpfr_ptr)0);
+      error("Invalid local sum term");
+    }
+    mpfr_set_d(x,v,MPFR_RNDN);mpfr_add(lower,lower,x,MPFR_RNDD);mpfr_add(upper,upper,x,MPFR_RNDU);
+    mpfr_abs(x,x,MPFR_RNDN);mpfr_add(absolute,absolute,x,MPFR_RNDU);
+  }
+  mpfr_add(total,lower,upper,MPFR_RNDN);mpfr_div_2ui(total,total,1,MPFR_RNDN);
+  double value=mpfr_get_d(total,MPFR_RNDN);mpfr_set_d(total,value,MPFR_RNDN);
+  mpfr_sub(delta,total,lower,MPFR_RNDU);mpfr_sub(other,upper,total,MPFR_RNDU);mpfr_max(delta,delta,other,MPFR_RNDU);
+  SEXP result=PROTECT(allocVector(REALSXP,3));
+  REAL(result)[0]=value;REAL(result)[1]=mpfr_get_d(delta,MPFR_RNDU);REAL(result)[2]=mpfr_get_d(absolute,MPFR_RNDU);
+  mpfr_clears(lower,upper,absolute,x,total,delta,other,(mpfr_ptr)0);UNPROTECT(1);return result;
+}
 static const R_CallMethodDef methods[] = {
   {"dsvert_chebyshev",(DL_FUNC)&dsvert_chebyshev,4},
   {"dsvert_series_bound",(DL_FUNC)&dsvert_series_bound,3},
   {"dsvert_series_residual",(DL_FUNC)&dsvert_series_residual,4},
   {"dsvert_series_remainder",(DL_FUNC)&dsvert_series_remainder,4},
   {"dsvert_series_values",(DL_FUNC)&dsvert_series_values,2},
+  {"dsvert_sum_values",(DL_FUNC)&dsvert_sum_values,1},
   {NULL,NULL,0}
 };
 void R_init_dsVert(DllInfo *dll) {R_registerRoutines(dll,NULL,methods,NULL,NULL);R_useDynamicSymbols(dll,FALSE);}

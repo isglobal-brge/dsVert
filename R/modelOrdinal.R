@@ -91,6 +91,7 @@
           row3$factors[[label]]<-z$factors[[fun]]
           row3$factors[[label]]$value<-z$factors[[fun]]$value*active
           row3$approximation[label]<-z$approximation[fun]
+          row3$predictor_error[label]<-z$predictor_error[fun]
           # Only A's predictor contains the cutpoint; the adjacent-category
           # indicator changes factors only at the response owner.
           if(j>1L&&identical(request$radius[[j]],request$radius[[1L]])&&
@@ -129,7 +130,7 @@
         row3$local_owners[[fun]]<-v$sites[1L]
       }
     }
-    return(.model_row3_pass(parent,request,storage,v,names(row3$series),outputs,row3))
+    return(.model_row3_pass(parent,request,storage,v,names(row3$series),outputs,prepared=row3))
   }
   .model_factor_pass(parent,request,storage,v,functions,outputs,errors,amplitudes,approximation)
 }

@@ -402,3 +402,30 @@ normalization; the existing per-term quantization bound charges each term.
 Complete-cohort preparation retains ordered labels, drops absent response
 levels, and uses their numeric codes internally, as joint preparation does.
 Neither family admits private three-owner cohorts through this producer.
+
+**Rounding and NB theta inference.** Three-owner predictor arithmetic is a
+perturbation of the complete link argument. Its error is therefore charged
+once with the global derivative bounds (mean/information 1/4, softplus 1),
+while node addition and argument division remain in the factor bounds.
+MPFR evaluates the rewriting nodes and certifies each weighted coefficient
+residual; its final conversion errors are multiplied by the corresponding
+lambda-column norms. Local factor amplitudes use dyadic cohort-wide bands
+plus a certified evaluation allowance, never exact extrema. Null functions
+allocate only their actual node positions.
+Admitted local totals use a directed 128-bit sum enclosing the evaluated
+binary64 terms and the final conversion; term-formation errors are separate.
+At an unweighted, offset-free NB intercept model, public constant link
+factors reuse the admitted first/cross moments; response-local terms still
+come from their owner and retain their disclosure checks.
+
+For theta's conditional information, write `I = D - A`, where
+`D = sum w (trigamma(theta) - trigamma(y + theta))` and
+`A = sum w (y/(theta+mu)^2 + mu^2/(theta*(theta+mu)^2))`.
+Both are nonnegative. In a joint coefficient ball of radius r, with design
+row norm at most B and log(theta) as the dispersion parameter, D changes
+by at most `D * expm1(2*r)` and A by at most
+`A * expm1((3+2*B)*r)`. For D this follows term by term from the trigamma
+count identity; the two A terms have log derivatives bounded by
+`2*max(1,B)` and `3+2*B`. Use upper bounds for D and A from the released
+information and its same-point error. Adding that error gives the theta-SE
+certificate; the 1e-8 acceptance threshold is unchanged.

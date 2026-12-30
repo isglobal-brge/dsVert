@@ -177,7 +177,7 @@
         z$series[[fun]]<-list(rank=c(1L,1L));z$factors[[fun]]<-.model_row3_local(f[[fun]][[1L]])
       }
     }
-    return(.model_row3_pass(parent,request,storage,v,kinds,outputs,z))
+    return(.model_row3_pass(parent,request,storage,v,kinds,outputs,prepared=z))
   }
   .model_factor_pass(parent,request,storage,v,f,outputs,z$errors,z$amplitudes,z$approximation)
 }

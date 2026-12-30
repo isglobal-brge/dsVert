@@ -58,7 +58,7 @@ func parallelMASCOT(t *testing.T, k int, run func(int, *mascot) error, invalid b
 	p.MemoryBytes = 64 << 20
 	parallelMASCOTPlan(t, p, run, invalid)
 }
-func parallelMASCOTPlan(t *testing.T, p Plan, run func(int, *mascot) error, invalid bool) {
+func parallelMASCOTPlan(t *testing.T, p Plan, run func(int, *mascot) error, invalid bool, limit ...time.Duration) {
 	t.Helper()
 	k := len(p.Owners)
 	rounds := make(chan memoryRound, k)
@@ -85,7 +85,11 @@ func parallelMASCOTPlan(t *testing.T, p Plan, run func(int, *mascot) error, inva
 	}
 	pending := []memoryRound{}
 	completed, failures := 0, 0
-	timer := time.NewTimer(60 * time.Second)
+	deadline := 60 * time.Second
+	if len(limit) > 0 {
+		deadline = limit[0]
+	}
+	timer := time.NewTimer(deadline)
 	defer timer.Stop()
 	for completed < k {
 		select {

@@ -8,7 +8,7 @@ import (
 	"math/big"
 )
 
-var ErrSchedule = errors.New("MPC check/release/abort schedule awaits reviewer specification")
+var ErrSchedule = errors.New("MPC operation requires an active online batch and its owner checks")
 var ErrPreprocessing = errors.New("MASCOT preprocessing is unavailable")
 var ErrEntry = errors.New("production chain entry awaits reviewer specification")
 
@@ -33,6 +33,7 @@ type Session struct {
 	alpha  *big.Int
 	values map[string]value
 	closed bool
+	online *online
 }
 
 func (*Session) String() string             { return "<MPC session>" }
@@ -80,6 +81,11 @@ func (s *Session) get(h Share) (value, error) {
 func (s *Session) operation(out, op string, inputs ...Share) (Wire, []value, error) {
 	if s.closed {
 		return Wire{}, nil, errors.New("closed MPC session")
+	}
+	if s.online != nil {
+		if err := s.active(); err != nil {
+			return Wire{}, nil, err
+		}
 	}
 	w, ok := s.wires[out]
 	if _, exists := s.values[out]; !ok || exists || w.Op != op || len(w.Inputs) != len(inputs) {
@@ -130,11 +136,7 @@ func (s *Session) Scale(out string, a Share) (Share, error) {
 
 // These fail closed until the published preprocessing and the specified
 // distributed lifecycle are available. No bool supplied by a client checks a share.
-func (*Session) Input(string, string, []*big.Int) ([]Share, error) { return nil, ErrPreprocessing }
-func (*Session) Mul(string, Share, Share) (Share, error)           { return Share{}, ErrPreprocessing }
-func (*Session) Check(string) error                                { return ErrSchedule }
-func (*Session) Release([]string) ([][]byte, error)                { return nil, ErrSchedule }
-func (*Session) Entry(string, *big.Int, uint) (Share, error)       { return Share{}, ErrEntry }
+func (*Session) Entry(string, *big.Int, uint) (Share, error) { return Share{}, ErrEntry }
 
 type Packet struct {
 	From, To, Step string
@@ -158,6 +160,9 @@ func (s *Session) Close() {
 		return
 	}
 	wipe(s.alpha)
+	if s.online != nil {
+		s.online.clear()
+	}
 	for name, v := range s.values {
 		wipe(v.x)
 		wipe(v.mac)

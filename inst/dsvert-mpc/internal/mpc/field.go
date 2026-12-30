@@ -1,5 +1,5 @@
-// Package mpc contains the prime-field engine foundation. It is not a worker
-// endpoint. No production input, check, release or chain entry is enabled.
+// Package mpc contains prime-field arithmetic and the provisional online engine.
+// It is not a registered worker endpoint. Production chain entry is unavailable.
 package mpc
 
 import (

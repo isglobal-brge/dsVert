@@ -11,6 +11,7 @@ import (
 // registered analyst circuit endpoint. Numeric planning is a later milestone.
 type Wire struct {
 	Name, Op, Bound, Constant string
+	Owner                     string
 	Inputs                    []string
 	Fraction                  uint
 }
@@ -28,6 +29,7 @@ type Plan struct {
 	MaskBits, CheckBits, OTBits             uint
 	Wires                                   []Wire
 	Releases                                []string
+	Exits                                   []string
 	Resources                               []Resource
 	MemoryBytes                             uint64
 }
@@ -102,6 +104,12 @@ func (p Plan) validate() (*Field, map[string]Wire, error) {
 			return nil, nil, bad
 		}
 		seen[name] = true
+	}
+	for _, name := range p.Exits {
+		if wires[name].Name == "" || seen["exit/"+name] {
+			return nil, nil, bad
+		}
+		seen["exit/"+name] = true
 	}
 	return f, wires, nil
 }

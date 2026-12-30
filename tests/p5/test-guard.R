@@ -32,11 +32,12 @@ test_that("Gaussian S reuses the fitted uploads on every owner order", {
   }
 })
 
-test_that("tau fixtures distinguish sufficient S, fallback and high leverage without releasing bits", {
+test_that("draft-2 handful fixtures distinguish sufficient S, top-k fallback and refusal", {
   tau <- .5
+  k <- 5L
   designs <- list(
     sufficient = matrix(1, 100, 1),
-    fallback = cbind(1, rep(c(-1, 1), 5)),
+    fallback = cbind(1, rep(c(-1, 1), 20)),
     high = cbind(1, c(rep(0, 19), 1)))
   for (owners in 2:3) for (name in names(designs)) {
     x <- designs[[name]]; n <- nrow(x)
@@ -46,12 +47,33 @@ test_that("tau fixtures distinguish sufficient S, fallback and high leverage wit
     guard <- p5_guard_total(u, inv, tile = 3L)
     h <- rowSums((x %*% inv) * x)
     expect_equal(guard$S, sum(h^2), tolerance = 1e-12)
-    expect_lte(max(h), sqrt(guard$S) + 1e-14)
-    if (name == "sufficient") expect_lt(guard$S, tau^2)
-    if (name == "fallback") { expect_gt(guard$S, tau^2); expect_lt(max(h), tau) }
-    if (name == "high") expect_gt(max(h), tau)
+    largest <- sum(head(sort(h,decreasing=TRUE),k-1L))
+    expect_lte(largest, sqrt((k-1)*guard$S) + 1e-14)
+    expected <- switch(name,sufficient="sufficient",fallback="fallback-pass",high="refuse")
+    expect_identical(p5_guard_reference_decision(guard$S,h,k,tau),expected)
     expect_false(guard$released)
   }
+})
+
+test_that("M stays in the contraction and fourth totals are reused", {
+  set.seed(5341);n <- 120L;x <- cbind(1,rnorm(n),rnorm(n));w <- runif(n,.5,2)
+  for(owners in 2:3) {
+    parts <- list(A=x[,1:2,drop=FALSE],B=x[,3,drop=FALSE])
+    if(owners==3L)parts$C <- matrix(numeric(),n,0)
+    u <- p5_uploads(parts)
+    fourth <- p5_fourth_totals(u,w,tile=7L)
+    reads <- u$count();m <- solve(crossprod(x,x*w))
+    actual <- p5_guard_contract(fourth,m)
+    expect_length(fourth$totals,choose(ncol(x)+3,4))
+    expect_equal(actual$S,sum((w*rowSums((x%*%m)*x))^2),tolerance=1e-12)
+    expect_equal(p5_guard_contract(fourth,2*m)$S,4*actual$S,tolerance=1e-12)
+    expect_identical(u$count(),reads)
+    expect_false(actual$released)
+  }
+  h <- rep(1/8,16)
+  expect_identical(p5_guard_reference_decision(sum(h^2),h),"refuse")
+  expect_identical(p5_guard_reference_decision(.01,rep(.01,100),rho=1),"sufficient")
+  expect_identical(p5_guard_reference_decision(.01,rep(.01,100),rho=3),"fallback-pass")
 })
 
 test_that("singular fits use the independent estimable columns as R does", {

@@ -286,3 +286,16 @@ simulate condensed totals in plaintext and prove neither a cryptographic propert
 nor a complete numerical certificate. Group release approval, the full guard
 definition and family sensitivity bounds remain pending. Run each fixture from
 the server package root with `Rscript tests/p5/test-<family>.R`.
+
+| Phase 5 milestone 3a foundation | Behavior and evidence |
+| --- | --- |
+| OT extraction | Existing IKNP/KOS kernels and GF helpers moved to internal/ot without transcript changes. Checked sender API requires the opener; retained field/hash/arithmetic tests and portable build pass. No MASCOT claim follows from label generation. |
+| Shared relay and incidents | Client model_relay.R preserves numbered get/put fragments and one consuming action; cross-session incident writes use verification_log.go with the same files, fsync and clearance path. Interrupted-check and complete-roster acknowledgement regression tests pass. |
+| Exact field and opaque session | internal/mpc tests signed boundaries, exact codecs, rational quantization/conversion errors, 64-bit margin, two/three-owner authenticated linear identities, frozen plans, foreign/closed handles and cleanup. Production input/multiplication/check/release/entry fail closed. No online engine is claimed. |
+| Dealer isolation and preprocessing lifetime | Dealer functions occur only in field_test.go, compiled into the Go test executable. No registered/native endpoint selects them. Bounded prep queues consume numbered material once; queues are not a MASCOT generator. Race-enabled tests pass. |
+| Installed relay regression | Fresh strict-DSLite two/three-owner Poisson fixtures, including an empty-column third owner, pass R parity on one CPU within the decimal 2 GB watchdog. Client tests/p5-chain.R and tests/p5-run.py retain serialized request/reply bytes and censored statuses. These are existing-chain regression measurements, not MPC unit prices. |
+
+Milestone 3a supplies interfaces and local lifecycle operations. Distributed
+input, multiplication, echo/MAC checking and named release belong to 3b and are
+not implemented by those interfaces. The reviewer-defined release/abort schedule
+and production entry remain unavailable. No accepted case has been expanded.

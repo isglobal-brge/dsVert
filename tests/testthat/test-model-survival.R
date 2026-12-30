@@ -103,3 +103,43 @@ test_that("survival admission counts risk sets, events and survivors per period"
   state$roles<-list(e1="response",e2="time");state$raw$e2[1]<- -1
   expect_error(.model_survival_admission(state,c(1,2,3)),"positive")
 })
+
+test_that("complementary log-log periods reproduce the person-period likelihood", {
+  f<-survival_fixture();n<-f$n;k<-4L;beta<-c(0,.3,-.2);alpha<-c(-1.6,-1.1,-.9,-.5)
+  for(site in names(f$parents))f$parents[[site]]$plan$link<-"cloglog"
+  design<-cbind(1,f$x,f$z);eta<-drop(design%*%beta)+f$o;w<-f$w
+  risk<-sapply(1:k,function(j)as.numeric(f$period>=j));death<-sapply(1:k,function(j)as.numeric(f$period==j&f$event==1))
+  v<-sapply(alpha,function(a)a+eta);u<-exp(v)
+  for(kind in c("gradient","objective","information"))for(producer in c("totals","row")) {
+    request<-list(model="cloglog-test",coefficients=beta,periods=alpha,kind=kind,tolerance=1e-13,producer=producer)
+    bands<-lapply(f$parents,function(p).model_score_bands(p,request))
+    common<-lapply(bands,function(b)max(unlist(b$radius)))
+    request$radius<-lapply(1:k,function(j)common)
+    request$series<-.model_score_series(f$parents$A,request)$series
+    expect_true(all(grepl("^c",names(request$series))))
+    request<-.vert_decode(.model_encode(request))
+    out<-lapply(f$parents,function(p) {
+      storage<-new.env(parent=emptyenv());storage$.models<-new.env(parent=emptyenv())
+      .model_score_pass(p,request,storage);storage$.models[["cloglog-test"]]
+    })
+    if(producer=="row") {
+      actual<-numeric();rows<-seq_len(n)
+      for(g in out$A$row_groups) {
+        branch<-out$A$row_branches[[g$branch]]
+        left<-out$A$row_combine(g$branch,rows)
+        protected<-Reduce(`+`,Map(function(i,z)out$B$row_factor(i,rows)*z,branch$inputs,left))
+        for(j in g$outputs)actual[j]<-sum(protected*out[[g$owner]]$row_evaluate(j,rows))
+      }
+    } else actual<-survival_totals(out,n)
+    exact<-w*(risk-death)*u
+    expected<-switch(kind,
+      gradient=c(unlist(lapply(1:k,function(j)drop(crossprod(design,exact[,j])))),
+        unlist(lapply(1:k,function(j)drop(crossprod(design,w*death[,j]*u[,j]/expm1(u[,j])))))),
+      objective=c(colSums(exact),colSums(w*death*(-log(-expm1(-u))))),
+      information={
+        curvature<-w*risk*u^2/expm1(u);h<-crossprod(design[,-1],design[,-1]*rowSums(curvature))
+        c(h[1,1],h[2,1],h[2,2],unlist(lapply(1:k,function(j)drop(crossprod(design,curvature[,j])))))
+      })
+    expect_equal(unname(actual),unname(expected),tolerance=1e-10)
+  }
+})

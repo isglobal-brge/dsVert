@@ -135,21 +135,8 @@ func (s *Session) Scale(out string, a Share) (Share, error) {
 	return s.store(out, value{s.field.mul(v[0].x, c), s.field.mul(v[0].mac, c)}), nil
 }
 
-// These fail closed until the published preprocessing and the specified
-// distributed lifecycle are available. No bool supplied by a client checks a share.
+// Chain entry stays unavailable until the outside reviewer specifies it.
 func (*Session) Entry(string, *big.Int, uint) (Share, error) { return Share{}, ErrEntry }
-
-type Packet struct {
-	From, To, Step string
-	Number         uint64
-	Envelope       []byte
-}
-type Progress struct {
-	Phase    string
-	Complete bool
-}
-
-func (*Session) Advance([]Packet) ([]Packet, Progress, error) { return nil, Progress{}, ErrSchedule }
 func wipe(x *big.Int) {
 	if x != nil {
 		clear(x.Bits())

@@ -19,7 +19,8 @@ test_that("mere executable presence and an old version command are rejected", {
     "exit 1"), fake)
   Sys.chmod(fake, mode = "0700")
   on.exit(unlink(fake, force = TRUE), add = TRUE)
-  withr::local_options(dsvert.mpc_binary = fake)
+  # The only override is the development harness variable; there is no R option.
+  withr::local_envvar(DSVERT_MPC_BINARY = fake)
 
   expect_true(file.exists(fake))
   expect_false(mpcAvailable())
@@ -31,9 +32,19 @@ test_that("mere executable presence and an old version command are rejected", {
 
 test_that("an explicit missing runtime override never silently falls back", {
   missing <- tempfile("dsvert-mpc-does-not-exist-")
-  withr::local_options(dsvert.mpc_binary = missing)
-  expect_error(.findMpcBinary(), "not a regular file")
+  withr::local_envvar(DSVERT_MPC_BINARY = missing)
+  expect_error(.findMpcBinary(), "native worker executable is unavailable")
   expect_false(mpcAvailable())
+  withr::local_envvar(DSVERT_MPC_BINARY = tempdir())
+  expect_error(.findMpcBinary(), "native worker executable is unavailable")
+})
+
+test_that("the retired dsvert.mpc_binary option selects no runtime", {
+  missing <- tempfile("dsvert-mpc-option-")
+  withr::local_envvar(DSVERT_MPC_BINARY = NA)
+  withr::local_options(dsvert.mpc_binary = missing, default.dsvert.mpc_binary = missing)
+  path <- tryCatch(.findMpcBinary(), error = function(e) "")
+  expect_false(identical(path, missing))
 })
 
 test_that("runtime discovery never repairs unsafe executable permissions", {
@@ -42,7 +53,7 @@ test_that("runtime discovery never repairs unsafe executable permissions", {
   writeBin(charToRaw("not executable"), binary)
   Sys.chmod(binary, mode = "0600")
   on.exit(unlink(binary, force = TRUE), add = TRUE)
-  withr::local_options(dsvert.mpc_binary = binary)
+  withr::local_envvar(DSVERT_MPC_BINARY = binary)
 
   expect_error(.findMpcBinary(), "not executable")
   expect_true(file.access(binary, mode = 1L) != 0L)

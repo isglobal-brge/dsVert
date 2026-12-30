@@ -77,3 +77,17 @@ func TestPSImpleParametersSatisfyClaimC1(t *testing.T) {
 		t.Fatal("empty size accepted")
 	}
 }
+
+// At n = 100,000 the leader's state fits the worker budget with three and four
+// owners; five owners are refused before matching starts.
+func TestPSImpleMemoryBudget(t *testing.T) {
+	p, err := psimpleParameters(100000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for owners, fits := range map[int]bool{3: true, 4: true, 5: false} {
+		if need := psiMemoryNeed(p, owners); (need <= psiMemory) != fits {
+			t.Fatalf("%d owners: %d bytes against the %d budget", owners, need, psiMemory)
+		}
+	}
+}

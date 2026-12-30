@@ -146,9 +146,10 @@ func newPSISession(f *federation, items [][]byte) (*psiSession, error) {
 }
 
 // psiMemoryNeed is the largest matching state of any owner: the leader's
-// (m - 1) sender strings, its filter and permutations, its own index sets.
+// (m - 1) sender strings, its filter, one permutation with its inverse and
+// candidate lists at a time, its own index sets.
 func psiMemoryNeed(p psiParams, owners int) int {
-	return (owners-1)*(p.NOT*16+p.NBF*4) + p.NBF*16 + p.NOT*4 + p.N*p.K*4 + p.NOT/4
+	return (owners-1)*p.NOT*16 + p.NBF*20 + p.NOT*8 + p.N*p.K*4 + p.NOT/4
 }
 
 // The digest that every owner commits to with its coin: the roster, the

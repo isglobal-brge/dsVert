@@ -25,6 +25,23 @@
 # three or more owners the matching packets (already base64url) travel as one
 # stream in the same blocks, cut by the lengths in the request and the reply.
 vertAlignDS <- function(session, mode="run", value="", number=1L) {
+  # A transfer block may arrive as one opaque literal (an 8-digit header length,
+  # the header, the block), so that strict expression parsers do not rescan the
+  # block for every routing argument. The named form remains available.
+  if (missing(mode) && missing(value) && missing(number)) {
+    packet<-session
+    if (!is.character(packet) || length(packet)!=1L || is.na(packet) || !grepl("^[0-9]{8}",packet))
+      stop("Invalid alignment transfer block",call.=FALSE)
+    size<-as.integer(substr(packet,1L,8L))
+    if (size<1L || size>1024L || nchar(packet,type="bytes")<8L+size)
+      stop("Invalid alignment transfer block",call.=FALSE)
+    header<-.vert_decode(substr(packet,9L,8L+size))
+    if (!identical(names(header),c("session","number")) || !is.character(header$session) ||
+        length(header$session)!=1L || !is.numeric(header$number) || length(header$number)!=1L)
+      stop("Invalid alignment transfer block",call.=FALSE)
+    session<-header$session;mode<-"put";number<-header$number
+    value<-substr(packet,9L+size,nchar(packet,type="bytes"))
+  }
   .validate_session_id(session)
   owner <- .session_storage()
   state <- owner$.align[[session]]

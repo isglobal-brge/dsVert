@@ -49,3 +49,46 @@ Milestone 5 still needs the specified degree-two release profile/composition,
 field-to-integer exit, actual protected family evaluation, all numerical error
 contributions and the protected influence guard. These dependencies remain
 explicit instead of introducing a new release, conversion or accepted case.
+
+## Step E: piece C (unregistered, tests only)
+
+`internal/cross/sharing.go` uses Lattigo v6.2 `mpbgv.EncToShareProtocol`
+(Mouchet et al., PoPETs 2021, section 5,
+https://petsymposium.org/popets/2021/popets-2021-0071.php). It applies
+`GenShare` separately to each named linear key part, after fresh row zeros,
+and `GetShare` only at the last owner. Each owner retains only plan-selected
+slots, separately for main and twin. Shares never undergo signed integer
+reconstruction: the product fixture uses CRT representatives solely to feed
+ordinary lane arithmetic. Conversion IDs are single use.
+
+The library takes Gaussian flooding; the adapter retains the existing
+64-bit ratio, requests sigma at least the existing radius, and checks its
+six-sigma support against the ciphertext capacity. `SharingProfile` reserves
+capacity through the existing parameter selector and then checks the actual
+workload. This is a functional capacity check, not a security assessment or
+approval of this composition.
+
+`sharing_products_test.go` implements C3-C5 only in the test executable.
+It reuses the owners' existing keys. Main and first-factor twin are ordinary
+independently checked cross-sum uploads. Contributions for each uploading
+owner are accumulated, including its local diagonal; fresh pairwise-seed
+zero-sum pads are added before that subtotal is decoded by the client.
+The ordinary checks and probes precede the aggregate C4 twin check and final
+signed CRT bound. No individual cross product or cluster score is decoded.
+No square-secret key, mixed-key ciphertext product, or piece-A release is added.
+
+`tests/p5/test-chain-shares.R` checks an independence GEE sandwich at the
+plain-R linear-fit coefficients and Breslow score/information moments at fixed
+coefficients, for two and three owners. The GEE cluster scores are built as
+sums of separately owned monomials; the Cox masks and death multiplicities are
+last-owner factors. The Cox reciprocal and final means are reference fixtures
+in this test, so this is not an end-to-end protected Cox fit. Each invocation
+reports elapsed native time, counted serialized payload sizes and scheduled
+rounds; these are not DSI measurements or complete-fit prices. Full slot
+polynomials and small-fixture setup overhead are charged, not divided into
+an assumed packed price.
+
+All of C remains marked for outside review by chain draft 1. Registration,
+production chain entry and the accepted cases are unchanged. Piece A is left
+untouched. The earlier quadratic algebra oracle remains historical test
+coverage, not a release route or a dependency of piece C.

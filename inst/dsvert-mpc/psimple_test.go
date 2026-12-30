@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"slices"
 	"sort"
+	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -45,8 +47,13 @@ type psiWire struct {
 	bytes    int
 }
 
-// psiRelay plays the client: FIFO delivery per recipient, bounded pulls.
-func psiRelay(t *testing.T, fs []*federation, tamper func(n int, to int, token string) string) ([]psiWire, error) {
+func psiRelay(t *testing.T, fs []*federation, tamper func(n int, to int, token string) []string) ([]psiWire, error) {
+	return psiRelayWith(t, fs, tamper)
+}
+
+// psiRelayWith plays the client: FIFO delivery per recipient, bounded pulls.
+// A tamper function may replace a packet by several, or send it to "@owner".
+func psiRelayWith(t *testing.T, fs []*federation, tamper func(n int, to int, token string) []string) ([]psiWire, error) {
 	t.Helper()
 	index := map[string]int{}
 	for i, f := range fs {
@@ -64,10 +71,15 @@ func psiRelay(t *testing.T, fs []*federation, tamper func(n int, to int, token s
 			}
 			j := index[to[i]]
 			wires = append(wires, psiWire{from, j, pk.Step, len(p)})
+			out := []string{p}
 			if tamper != nil {
-				p = tamper(len(wires), j, p)
+				out = tamper(len(wires), j, p)
 			}
-			queues[j] = append(queues[j], p)
+			if len(out) == 2 && strings.HasPrefix(out[0], "@") {
+				j, _ = strconv.Atoi(out[0][1:])
+				out = out[1:]
+			}
+			queues[j] = append(queues[j], out...)
 		}
 	}
 	status := make([]string, len(fs))

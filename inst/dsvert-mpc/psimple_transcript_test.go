@@ -1,0 +1,168 @@
+package main
+
+import (
+	"fmt"
+	"os"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/markkurossi/mpc/ot"
+)
+
+type psiTranscript struct {
+	client  []psiWire
+	owners  [][]string
+	filters map[[2]int][]ot.Label // (leader, sender) -> received GBF_i*
+	outputs map[int][]ot.Label    // leader -> GBF*
+	own     map[int]psiItems
+}
+
+func psiCapture(t *testing.T, sets [][]string) (psiTranscript, []*federation) {
+	t.Helper()
+	tr := psiTranscript{owners: make([][]string, len(sets)), filters: map[[2]int][]ot.Label{}, outputs: map[int][]ot.Label{}, own: map[int]psiItems{}}
+	psiObserve = func(owner, from int, step string, plain []byte) {
+		tr.owners[owner] = append(tr.owners[owner], fmt.Sprintf("%d %s %d", from, step, len(plain)))
+		if strings.HasSuffix(step, "/filter") {
+			for i := 0; i+16 <= len(plain); i += 16 {
+				var l ot.Label
+				l.SetBytes(plain[i:])
+				tr.filters[[2]int{owner, from}] = append(tr.filters[[2]int{owner, from}], l)
+			}
+		}
+	}
+	psiObserveOutput = func(owner int, filter []ot.Label, own psiItems) {
+		tr.outputs[owner] = append([]ot.Label(nil), filter...)
+		tr.own[owner] = own
+	}
+	defer func() { psiObserve, psiObserveOutput = nil, nil }()
+	fs := psiFixture(t, sets)
+	wires, err := psiRelay(t, fs, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr.client = wires
+	return tr, fs
+}
+
+// A functional check of every message each party receives (not an attack): two
+// inputs with the same sizes and the same people in common, one with large
+// pairwise overlaps and one with none, give the client and every owner the
+// same messages in the same order and of the same lengths; the only content
+// that depends on the sets is the leader's complete filter, whose codewords
+// vanish exactly on the people that every owner holds; without any one
+// owner's filter no codeword vanishes, pairwise overlaps included.
+func TestPSImpleTranscriptShowsNoPairwiseOverlap(t *testing.T) {
+	for _, m := range []int{3, 4} {
+		pairwise, want := psiSets(m, 30, 12, 8)
+		disjoint, _ := psiSets(m, 30, 28, 0)
+		a, fs := psiCapture(t, pairwise)
+		b, _ := psiCapture(t, disjoint)
+		if !slices.Equal(a.client, b.client) {
+			t.Fatalf("m=%d: the client's view depends on the pairwise overlaps", m)
+		}
+		for i := range a.owners {
+			if !slices.Equal(a.owners[i], b.owners[i]) {
+				t.Fatalf("m=%d: owner %d receives different messages", m, i)
+			}
+			for _, line := range a.owners[i] {
+				if strings.Contains(line, "/filter") && !strings.HasPrefix(strings.SplitN(line, " ", 2)[1], fmt.Sprintf("psi/%d/", i)) {
+					t.Fatalf("m=%d: owner %d received a filter of a run it does not lead", m, i)
+				}
+			}
+		}
+		common := map[string]bool{}
+		for _, id := range want {
+			common[id] = true
+		}
+		for leader := 0; leader < m; leader++ {
+			full, own := a.outputs[leader], a.own[leader]
+			// The leader's own part GBF_0 = GBF* minus every received filter.
+			base := append([]ot.Label(nil), full...)
+			var senders []int
+			for j := 0; j < m; j++ {
+				if j == leader {
+					continue
+				}
+				senders = append(senders, j)
+				for r, l := range a.filters[[2]int{leader, j}] {
+					base[r].Xor(l)
+				}
+			}
+			for subset := 0; subset < 1<<len(senders); subset++ {
+				g := append([]ot.Label(nil), base...)
+				for bit, j := range senders {
+					if subset>>bit&1 == 1 {
+						for r, l := range a.filters[[2]int{leader, j}] {
+							g[r].Xor(l)
+						}
+					}
+				}
+				all := subset == 1<<len(senders)-1
+				zeros := 0
+				for x := 0; x < own.len(); x++ {
+					y := psiCodeword(g, own.of(x))
+					if y.D0 == 0 && y.D1 == 0 {
+						zeros++
+						if !all || !common[pairwise[leader][x]] {
+							t.Fatalf("m=%d: leader %d finds %s with filters %b", m, leader, pairwise[leader][x], subset)
+						}
+					}
+				}
+				if all && zeros != len(want) {
+					t.Fatalf("m=%d: leader %d finds %d of %d", m, leader, zeros, len(want))
+				}
+			}
+		}
+		psiCheckResult(t, fs, pairwise, want)
+	}
+}
+
+// A changed, replayed or misdelivered packet does not open; the recipient
+// records an incident with the claimed sender and ends its session.
+func TestPSImpleChangedOrReplayedPacketIsAnIncident(t *testing.T) {
+	for _, mode := range []string{"changed", "replayed", "misdelivered"} {
+		for _, at := range []int{5, 40, 120} {
+			sets, _ := psiSets(3, 20, 5, 3)
+			fs := psiFixture(t, sets)
+			victim, sender := -1, ""
+			_, err := psiRelayWith(t, fs, func(n, to int, token string) []string {
+				if n != at {
+					return []string{token}
+				}
+				var p packet
+				if untoken(token, &p) != nil {
+					t.Fatal("unreadable packet")
+				}
+				victim, sender = to, p.Sender
+				switch mode {
+				case "changed":
+					b := []byte(token)
+					i := len(b) - 10
+					if b[i] == 'A' {
+						b[i] = 'B'
+					} else {
+						b[i] = 'A'
+					}
+					return []string{string(b)}
+				case "replayed":
+					return []string{token, token}
+				}
+				victim = (to + 1) % 3
+				if fs[victim].self.Body.Key == p.Sender {
+					victim = (to + 2) % 3
+				}
+				return []string{"@" + fmt.Sprint(victim), token}
+			})
+			if err == nil || !strings.Contains(err.Error(), "locked until its administrator clears the incident") {
+				t.Fatalf("%s packet %d: got %v", mode, at, err)
+			}
+			if _, statErr := os.Lstat(incidentPath(fs[victim], sender)); statErr != nil {
+				t.Fatalf("%s packet %d: no incident recorded at owner %d", mode, at, victim)
+			}
+			if fs[victim].match.psi != nil {
+				t.Fatalf("%s packet %d: matching state kept after the incident", mode, at)
+			}
+		}
+	}
+}

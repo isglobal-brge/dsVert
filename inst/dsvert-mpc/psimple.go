@@ -42,8 +42,10 @@ const (
 	psiMemory     = 1536 << 20
 )
 
-// Test hook: every authenticated plaintext an owner receives.
+// Test hooks: every authenticated plaintext an owner receives, and a leader's
+// complete filter GBF* with its own index sets just before its output.
 var psiObserve func(owner, from int, step string, plain []byte)
+var psiObserveOutput func(owner int, filter []ot.Label, own psiItems)
 
 type psiOut struct {
 	to   int
@@ -597,7 +599,7 @@ func (s *psiSession) onChallenge(run *psiRun, e *psiExec, plain []byte) error {
 		if int(opened[next]) >= (t+1)*psiTileRows {
 			continue
 		}
-		labels, _, err := psiExtendTile(e.rb, s.tileChoices(e, t), s.domain(run, e, t))
+		labels, err := psiTileLabels(e.rb, s.tileChoices(e, t), s.domain(run, e, t))
 		if err != nil {
 			return err
 		}
@@ -722,6 +724,9 @@ func (s *psiSession) advance(run *psiRun) error {
 		}
 	}
 	// Steps 8 and 9: an own item whose codeword in GBF* is zero is held by all.
+	if psiObserveOutput != nil {
+		psiObserveOutput(s.me, run.acc, run.own)
+	}
 	for i := 0; i < run.own.len(); i++ {
 		y := psiCodeword(run.acc, run.own.of(i))
 		if y.D0 == 0 && y.D1 == 0 {
@@ -813,7 +818,7 @@ func (s *psiSession) permute(run *psiRun, e *psiExec) ([]uint32, error) {
 	}
 	acc := s.accumulator(run)
 	for t := 0; t < s.tileCount(); t++ {
-		labels, _, err := psiExtendTile(e.rb, s.tileChoices(e, t), s.domain(run, e, t))
+		labels, err := psiTileLabels(e.rb, s.tileChoices(e, t), s.domain(run, e, t))
 		if err != nil {
 			return nil, err
 		}

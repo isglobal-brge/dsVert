@@ -156,6 +156,16 @@ func psiExtendTile(r *psiBaseReceiver, choices []bool, domain string) ([]ot.Labe
 	return labels[:len(choices)-psiKOSPadding], append(u, check[:]...), nil
 }
 
+// The receiver's labels of a tile again, from its own seeds (the extension is
+// deterministic; the opener is not needed twice).
+func psiTileLabels(r *psiBaseReceiver, choices []bool, domain string) ([]ot.Label, error) {
+	labels, _, err := iknpReceiverExtend(r.wires, choices, domain)
+	if err != nil {
+		return nil, err
+	}
+	return labels[:len(choices)-psiKOSPadding], nil
+}
+
 // Sender side of one tile: the labels q_j of the real rows, after the KOS
 // check of the whole tile.
 func psiCheckTile(s *psiBaseSender, message []byte, rows int, domain string) ([]ot.Label, error) {

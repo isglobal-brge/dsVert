@@ -46,21 +46,27 @@ vertAlignDS <- function(session, mode="run", value="", number=1L) {
   owner <- .session_storage()
   state <- owner$.align[[session]]
   if (!is.list(state)) stop("The alignment session was lost; send the saved object to ds.vert.align()",call.=FALSE)
+  # DSLite passes calls in-process; its strict lexer takes expressions below
+  # 1e6 characters. Remote connectors keep the conservative 128 KiB framing.
+  name<-attr(parent.frame(),"name",exact=TRUE)
+  dslite<-is.character(name)&&startsWith(name,"DSLiteEnv_")
   if (mode=="put") {
-    if (!is.character(value) || length(value)!=1L || nchar(value,type="bytes")>131072L ||
+    limit<-if(dslite)786432L else 131072L
+    if (!is.character(value) || length(value)!=1L || nchar(value,type="bytes")>limit ||
         number!=length(state$input)+1L) stop("Invalid alignment transfer block",call.=FALSE)
     state$input <- c(state$input,value);owner$.align[[session]]<-state
     return(list(received=number))
   }
   if (mode=="get") {
+    block<-if(is.null(state$block))131072 else state$block
     if (!is.numeric(number) || length(number)!=1L || number<1 || number!=floor(number) ||
-        number>ceiling(nchar(state$output,type="bytes")/131072)) stop("Invalid alignment output block",call.=FALSE)
-    return(list(value=substr(state$output,(number-1)*131072+1,number*131072)))
+        number>ceiling(nchar(state$output,type="bytes")/block)) stop("Invalid alignment output block",call.=FALSE)
+    return(list(value=substr(state$output,(number-1)*block+1,number*block)))
   }
   if (mode!="run") stop("Unknown alignment transfer step",call.=FALSE)
   stream<-paste0(state$input,collapse="")
   if (!nzchar(value)) {value<-stream;stream<-""}
-  state$input<-NULL;state$output<-NULL;owner$.align[[session]]<-state
+  state$input<-NULL;state$output<-NULL;state$block<-NULL;owner$.align[[session]]<-state
   request<-.vert_decode(value)
   allowed<-c("Action","Message","Owner","Ticket","Step","Hop","Messages","Lengths","Budget")
   if (!is.list(request) || any(!names(request)%in%allowed) ||
@@ -93,10 +99,11 @@ vertAlignDS <- function(session, mode="run", value="", number=1L) {
     packets<-as.character(unlist(result$packets))
     header<-list(to=as.list(as.character(unlist(result$to))),lengths=as.list(nchar(packets,type="bytes")),
       status=result$status)
-    state$output<-paste0(packets,collapse="");owner$.align[[session]]<-state
+    state$output<-paste0(packets,collapse="");state$block<-if(dslite)8388608 else 131072
+    owner$.align[[session]]<-state
     encoded<-base64_to_base64url(gsub("[\r\n]","",jsonlite::base64_enc(charToRaw(
       as.character(jsonlite::toJSON(header,auto_unbox=TRUE,null="null"))))))
-    return(list(value=encoded,blocks=ceiling(nchar(state$output,type="bytes")/131072)))
+    return(list(value=encoded,blocks=ceiling(nchar(state$output,type="bytes")/state$block)))
   }
   encoded<-base64_to_base64url(gsub("[\r\n]","",jsonlite::base64_enc(charToRaw(
     as.character(jsonlite::toJSON(result,auto_unbox=TRUE,null="null"))))))

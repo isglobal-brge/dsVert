@@ -64,6 +64,31 @@ kept separate from arithmetic-bit prices in the client ledger. A cold edaBit
 request must pay for its entire minimum batch; unused items stay only in the
 session and are discarded on close. Arithmetic bits remain the default.
 
+## Step D batch accounting
+
+The explicit native `TestIntegerBatchMeasurement` and strict DSLite harness now
+request 1,024 truncations or comparisons, including both real mask widths. No
+partial observation is divided into a unit price. Native peer bytes exclude
+federation and DSI encoding and cannot establish a DSI saving.
+
+A separate **derived implementation floor**, not a measurement, explains the
+large startup. For two owners, each edaBit width requires 9,216 checked daBits
+(1,024 times eight private-bucket carries plus one global carry). The first
+width also reserves 1,024 conversion daBits; the second uses the existing pool.
+The two `checkedDaBits` calls therefore consume 20,520 and 18,472 arithmetic
+triples for XOR/bitness checks. Each also generates 40 times 78 arithmetic mask
+bits, with one triple per bit: another 6,240 triples. That is **45,232 arithmetic
+triples before the other edaBit work**, unchanged by requesting all 1,024 outputs.
+The current truncation path also reserves the conversion pool even though it
+does not consume it. This is accounting of the current code, not a proposed
+protocol change.
+
+Applying the existing padded-MASCOT traffic floor gives at least 6.423 GB at
+128 bits, or 8.617 GB at 152 bits, before binary work, authentication overhead,
+inputs and release. Across 1,024 completed outputs those terms alone would be
+6.272 and 8.415 MB per output. These are derived lower bounds, never measured
+amortized prices and never evidence for changing the default backend.
+
 ## Numerical coefficient refinement
 
 The secret Aly–Smart range-reduction graph now increases public polynomial

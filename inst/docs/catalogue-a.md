@@ -458,3 +458,11 @@ Then the earlier theta-information envelope becomes
 The expected-information drift uses `expm1(rt + B*rb)`. This avoids treating
 an uncertainty mostly in dispersion as a worst-case predictor displacement.
 The joint root-existence test and all 1e-8 inference thresholds still apply.
+
+Ordinal information is a sum of nonnegative row/cutpoint and adjacent-gap
+weights multiplying fixed rank-one matrices. On the certified root ball,
+each weight changes by at most `exp(L*r)`, including the gap terms because
+the ball stays above half the minimum gap. Apply the GLM's Loewner-order
+variance/SE enclosure after bounding same-point inversion error. This avoids
+an unnecessary condition-number factor in the coefficient-displacement part
+of the SE bound. Random cutpoint/predictor perturbations exercise the bound.

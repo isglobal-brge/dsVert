@@ -62,102 +62,59 @@ func (s *Session) reciprocalOutput(w Wire, v value, lo, hi, errBound *big.Rat) (
 	return s.store(w.Name, v), nil
 }
 
-// Goldschmidt executes FC 2010 FPDiv with numerator one. The normalization
-// power is public and the entire declared input band must fit below it. Secret
-// normalization/edaBit conversion remains a separate, unavailable primitive.
+// goldschmidtGraph is also used by field sizing and the exp/log compiler.
+// A single emitted FC 2010 schedule serves public and secret normalization.
+func goldschmidtGraph(input Wire, w Wire) (*numericGraph, error) {
+	if input.Op != "input" || w.Fraction == 0 || w.Fraction != input.Fraction || w.Steps == 0 {
+		return nil, errors.New("invalid reciprocal scale")
+	}
+	lo, ok := new(big.Int).SetString(input.Minimum, 10)
+	hi, good := new(big.Int).SetString(input.Bound, 10)
+	if !ok || !good || lo.Sign() <= 0 || lo.Cmp(hi) > 0 {
+		return nil, errors.New("missing positive denominator range")
+	}
+	g := &numericGraph{fraction: w.Fraction}
+	lower := new(big.Rat).Mul(new(big.Rat).SetInt(lo), fixed.ULP(w.Fraction))
+	upper := new(big.Rat).Mul(new(big.Rat).SetInt(hi), fixed.ULP(w.Fraction))
+	if upper.Cmp(rat2(w.Power)) > 0 {
+		return nil, errors.New("public reciprocal normalization does not cover its band")
+	}
+	inputNode := g.node(numericNode{op: "input", bound: exactBound(lower, upper, w.Fraction)})
+	g.output = g.inverseAtPower(inputNode, w.Steps, w.Power)
+	if g.err != nil {
+		return nil, g.err
+	}
+	return g, nil
+}
+
+// Goldschmidt executes the same bounded graph used for internal denominators.
 func (s *Session) Goldschmidt(out string, d Share) (Share, error) {
 	w, v, err := s.operation(out, "goldschmidt", d)
 	if err != nil {
 		return Share{}, err
 	}
+	if w.Power > s.field.prime.BitLen() || w.Power < -s.field.prime.BitLen() {
+		return Share{}, errors.New("invalid reciprocal scale")
+	}
 	lo, hi, err := s.positiveInput(d)
 	if err != nil {
 		return Share{}, err
 	}
-	f := w.Fraction
-	if f == 0 || s.wires[d.name].Fraction != f || w.Power > s.field.prime.BitLen() || w.Power < -s.field.prime.BitLen() || w.Steps == 0 {
-		return Share{}, errors.New("invalid reciprocal scale")
-	}
-	if hi.Cmp(rat2(w.Power)) > 0 {
-		return Share{}, errors.New("public reciprocal normalization does not cover its band")
-	}
-	normError := fixed.R(0, 1)
-	if w.Power > 0 {
-		normError = fixed.ULP(f)
-	}
-	normLo := new(big.Rat).Mul(lo, rat2(-w.Power))
-	normHi := new(big.Rat).Mul(hi, rat2(-w.Power))
-	profile, err := fixed.GoldschmidtBand(f, w.Steps, normLo, normHi, normError)
+	graph, err := goldschmidtGraph(s.wires[d.name], w)
 	if err != nil {
 		return Share{}, err
 	}
-	bound := new(big.Rat).Mul(profile.Error, rat2(-w.Power))
-	if w.Power > 0 {
-		bound.Add(bound, fixed.ULP(f))
+	if err = graph.fits(s.plan); err != nil {
+		return Share{}, err
 	}
+	bound := graph.bound(graph.output).Error()
 	claimed, ok := new(big.Rat).SetString(w.ErrorBound)
 	if !ok || bound.Cmp(claimed) > 0 {
 		return Share{}, errors.New("increase reciprocal precision or steps before this pass")
 	}
-	bitsFor := func(magnitude *big.Rat, scale uint) uint {
-		b, _ := fixed.New(new(big.Rat), magnitude, new(big.Rat), scale)
-		return uint(b.IntegerBound().BitLen() + 1)
-	}
-	yBits := bitsFor(new(big.Rat).Mul(profile.MaxY, new(big.Rat).Add(fixed.R(1, 1), profile.MaxX)), 3*f)
-	xBits := bitsFor(new(big.Rat).Mul(profile.MaxX, profile.MaxX), 4*f)
-	denormBits := max(bitsFor(profile.MaxY, f), uint(max(w.Power, 0))+1)
-	for _, k := range []uint{yBits, xBits, denormBits} {
-		if new(big.Int).Add(pow2(k+s.plan.MaskBits), pow2(k)).Cmp(s.field.prime) >= 0 {
-			return Share{}, errors.New("reciprocal intermediates require a larger field")
-		}
-	}
-	b := v[0]
-	if w.Power > 0 {
-		inBound, _ := new(big.Int).SetString(s.wires[d.name].Bound, 10)
-		b, err = s.cut(out+"/normalize", b, uint(inBound.BitLen()+1), uint(w.Power))
-		if err != nil {
-			return Share{}, err
-		}
-	} else if w.Power < 0 {
-		b = s.times(b, pow2(uint(-w.Power)))
-	}
-	A := new(big.Int).Mul(big.NewInt(14571), pow2(f))
-	A.Add(A, big.NewInt(2500)).Quo(A, big.NewInt(5000))
-	y := s.minus(s.public(A), s.times(b, big.NewInt(2)))
-	bw, err := s.products(out+"/initial", []value{b}, []value{y})
+	y, err := graph.evaluate(s, out, v[0])
 	if err != nil {
 		return Share{}, err
-	}
-	x := s.minus(s.public(pow2(2*f)), bw[0])
-	for i := uint(0); i < w.Steps; i++ {
-		label := fmt.Sprintf("%s/step/%d", out, i)
-		left, right := []value{y}, []value{s.plus(s.public(pow2(2*f)), x)}
-		if i+1 < w.Steps {
-			left = append(left, x)
-			right = append(right, x)
-		}
-		products, e := s.products(label, left, right)
-		if e != nil {
-			return Share{}, e
-		}
-		y, err = s.cut(label+"/y", products[0], yBits, 2*f)
-		if err != nil {
-			return Share{}, err
-		}
-		if i+1 < w.Steps {
-			x, err = s.cut(label+"/x", products[1], xBits, 2*f)
-			if err != nil {
-				return Share{}, err
-			}
-		}
-	}
-	if w.Power > 0 {
-		y, err = s.cut(out+"/denormalize", y, denormBits, uint(w.Power))
-		if err != nil {
-			return Share{}, err
-		}
-	} else if w.Power < 0 {
-		y = s.times(y, pow2(uint(-w.Power)))
 	}
 	return s.reciprocalOutput(w, y, lo, hi, bound)
 }

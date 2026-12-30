@@ -125,9 +125,13 @@ func ceilLog2(x *big.Rat) int {
 	return p
 }
 
-// This is the same FC 2010 Goldschmidt schedule as reciprocal.go, emitted as
-// bounded nodes so it can also consume a certified intermediate denominator.
+// One FC 2010 Goldschmidt schedule handles declared inputs and certified
+// intermediate denominators. Field sizing traverses these same bounded nodes.
 func (g *numericGraph) inverse(a int, steps uint) int {
+	_, hi := g.bound(a).Range()
+	return g.inverseAtPower(a, steps, ceilLog2(hi))
+}
+func (g *numericGraph) inverseAtPower(a int, steps uint, power int) int {
 	f := g.fraction
 	input := g.bound(a)
 	lo, hi := input.Range()
@@ -135,7 +139,6 @@ func (g *numericGraph) inverse(a int, steps uint) int {
 		g.err = errors.New("nonpositive internal denominator")
 		return a
 	}
-	power := ceilLog2(hi)
 	b := g.shift(a, power)
 	norm := g.bound(b)
 	lower, upper := norm.Range()

@@ -3,8 +3,6 @@ package mpc
 import (
 	"errors"
 	"math/big"
-
-	"github.com/isglobal-brge/dsVert/dsvert-mpc/internal/fixed"
 )
 
 // WithSizedField chooses a byte-aligned prime from the complete public integer
@@ -54,32 +52,20 @@ func (p Plan) WithSizedField() (Plan, error) {
 			if len(w.Inputs) != 1 {
 				return Plan{}, errors.New("missing reciprocal input")
 			}
-			in, ok := wires[w.Inputs[0]]
-			if !ok || w.Fraction != in.Fraction || w.Fraction == 0 {
-				return Plan{}, errors.New("invalid reciprocal scale")
+			if w.Power > int(p.MemoryBytes) || w.Power < -int(p.MemoryBytes) {
+				return Plan{}, errors.New("reciprocal exponent exceeds its working budget")
 			}
-			lo, ok := new(big.Int).SetString(in.Minimum, 10)
-			hi, good := new(big.Int).SetString(in.Bound, 10)
-			if !ok || !good || lo.Sign() <= 0 || lo.Cmp(hi) > 0 {
-				return Plan{}, errors.New("missing positive denominator range")
-			}
-			scale := new(big.Rat).Mul(fixed.ULP(w.Fraction), rat2(-w.Power))
-			normError := fixed.R(0, 1)
-			if w.Power > 0 {
-				normError = fixed.ULP(w.Fraction)
-				integer(uint(hi.BitLen() + 1))
-			}
-			profile, err := fixed.GoldschmidtBand(w.Fraction, w.Steps, new(big.Rat).Mul(new(big.Rat).SetInt(lo), scale), new(big.Rat).Mul(new(big.Rat).SetInt(hi), scale), normError)
+			graph, err := goldschmidtGraph(wires[w.Inputs[0]], w)
 			if err != nil {
 				return Plan{}, err
 			}
-			bitsFor := func(magnitude *big.Rat, scale uint) uint {
-				b, _ := fixed.New(new(big.Rat), magnitude, new(big.Rat), scale)
-				return uint(b.IntegerBound().BitLen() + 1)
+			for _, n := range graph.nodes {
+				charge(new(big.Int).Lsh(n.bound.IntegerBound(), p.MaskBits+1))
+				if n.op == "cut" || n.op == "decompose" {
+					integer(n.k)
+				}
 			}
-			integer(bitsFor(new(big.Rat).Mul(profile.MaxY, new(big.Rat).Add(fixed.R(1, 1), profile.MaxX)), 3*w.Fraction))
-			integer(bitsFor(new(big.Rat).Mul(profile.MaxX, profile.MaxX), 4*w.Fraction))
-			integer(max(bitsFor(profile.MaxY, w.Fraction), uint(max(w.Power, 0))+1))
+
 		default:
 			return Plan{}, errors.New("field sizing needs the composite operation's intermediate bounds")
 		}

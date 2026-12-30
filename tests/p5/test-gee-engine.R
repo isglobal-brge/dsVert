@@ -18,6 +18,8 @@ write_json(list(X=X,Y=y,Cluster=cluster,Owners=owners,Family=family),input,auto_
 status <- system2(binary,c("-test.run=^TestGEEEngineFile$","-test.v","-test.timeout=870s"),
  env=c(paste0("DSVERT_P5_GEE_INPUT=",input),paste0("DSVERT_P5_GEE_OUTPUT=",output),paste0("GOMAXPROCS=",Sys.getenv("GOMAXPROCS","1"))),
  stdout=file.path(root,"gee.log"),stderr=file.path(root,"gee.err"),timeout=880)
+if(status!=0 && (status==124 || any(grepl("timed out",readLines(file.path(root,"gee.err"),warn=FALSE)))))
+  cat("P5_CENSORED_TIME: native GEE fixture reached its deadline.\n")
 stopifnot(status==0);actual <- fromJSON(output)
 d <- data.frame(x=X[,1],z=X[,2],y=y,cluster=cluster)
 reference <- geeglm(y~x+z-1,id=cluster,data=d,family=family,corstr="independence",control=geese.control(epsilon=1e-14,maxit=100))

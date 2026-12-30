@@ -31,6 +31,8 @@ for(name in names(fixtures)) {
   status_code <- system2(binary,c("-test.run=^TestCoxEngineFile$","-test.v","-test.timeout=870s"),
     env=c(paste0("DSVERT_P5_COX_INPUT=",input),paste0("DSVERT_P5_COX_OUTPUT=",output),paste0("GOMAXPROCS=",Sys.getenv("GOMAXPROCS","1"))),
     stdout=file.path(root,paste0(name,".log")),stderr=file.path(root,paste0(name,".err")),timeout=880)
+  if(status_code!=0 && (status_code==124 || any(grepl("timed out",readLines(file.path(root,paste0(name,".err")),warn=FALSE)))))
+    cat("P5_CENSORED_TIME: native Cox fixture reached its deadline.\n")
   stopifnot(status_code==0)
   actual <- fromJSON(output)
   frame <- data.frame(x=data$X[,1],z=data$X[,2],time=data$Time,status=data$Status,stratum=data$Strata)

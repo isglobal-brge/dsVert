@@ -1,3 +1,8 @@
+# dsVert 2 three-owner survival and binomial lasso, cloglog survival (development)
+
+- Discrete-time survival runs on the three-owner protected-row graph: labelled functions with their own series kind, local predictor and multiplier at the time owner, inputs and branches of equal series shared by the periods, the slope information summed over periods at the time owner, and constants as content-named chain products. Every owner multiplies its eligibility into its row factors, so survival (which always admits its period counts) also runs on private cohorts. Binomial offset constants across three owners are chain products.
+- New certified series kinds for the complementary log-log link (u/expm1(u), u^2/expm1(u) and -log(1-exp(-u)) of u = exp(t)), with magnitude bounds on the interpolation ellipses; two-owner survival passes with `link = "cloglog"` use exact exponentials for at-risk rows without an event.
+
 # dsVert 2 multi-owner joint admission (development)
 
 - With three or more owners, joint admission runs on the keyed chain (multi-owner specification, draft 1, steps 1-9): one chain per owner with counts ends at that owner, every other owner a key holder with its own admission lane (a fresh secret beta times its eligibility). The counting owner masks every lane of every count independently through a slot of ones, the client decrypts masked values only, each key holder verifies its lane after the masks arrive (two plaintext lanes, below 2^-40 for a changed count), and every owner requires every key holder to report the same counts; a failure locks the chain's owners as a consistency incident. Each owner then applies nfilter.subset to N, nfilter.tab to every level count and nfilter.glm to the parameters, and any refusal ends the plan.

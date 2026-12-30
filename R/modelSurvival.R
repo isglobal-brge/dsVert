@@ -82,8 +82,18 @@
   list(radius=lapply(v,`[[`,"radius"),predictor_error=lapply(v,`[[`,"error"),design_radius=parent$design_radius)
 }
 
+# Series kinds of a pass for the model's link. With the complementary log-log
+# link the non-event person-periods contribute exact exponentials exp(t), and
+# only the event rows (score, event term) and the information need series.
+.model_survival_link <- function(parent)if(is.null(parent$plan$link))"logit" else parent$plan$link
+.model_survival_kinds <- function(parent,kind) {
+  kinds<-.model_score_functions(kind)
+  if(identical(.model_survival_link(parent),"cloglog"))kinds<-unname(c(mean="cmean",information="cinformation",softplus="csoftplus")[kinds])
+  kinds
+}
+
 .model_survival_series <- function(parent,request) {
-  kinds<-.model_score_functions(request$kind);out<-list()
+  kinds<-.model_survival_kinds(parent,request$kind);out<-list()
   if(length(parent$plan$keys)==3L) {
     # Three owners: one rectangle for every period, so one certified
     # three-owner series per function serves them all.
@@ -129,6 +139,7 @@
 # sums the periods at the time owner. Constants are products on the chain.
 .model_survival_three <- function(parent,request,storage) {
   k<-parent$periods;kind<-request$kind;size<-length(parent$plan$columns)
+  if(!identical(.model_survival_link(parent),"logit"))stop("The complementary log-log link needs two owners for now",call.=FALSE)
   if(kind=="constants")return(.model_survival_chain(parent,request,storage))
   v<-.model_survival_predictor(parent,request,1L);time<-parent$plan$columns[[1]]$site
   radius<-.model_survival_common(parent,request);own<-v$site==time
@@ -213,17 +224,26 @@
       fun<-paste0("offset",s);functions[[fun]]<-list(v$weight*events*if(v$site==v$sites[s])v$eta else 1);add(fun)
     }
   } else {
-    kinds<-.model_score_functions(kind)
+    kinds<-.model_survival_kinds(parent,kind);cloglog<-identical(.model_survival_link(parent),"cloglog")
     for(j in seq_len(k)) {
       .model_ordinal_cache(parent,request$radius[[j]])
       request_j<-request;request_j$radius<-request$radius[[j]]
       request_j$series<-setNames(lapply(kinds,function(fun)request$series[[paste0(fun,j)]]),kinds)
-      z<-.model_link_factors(parent,request_j,.model_survival_predictor(parent,request,j),kinds)
-      active<-risk(j)
+      vj<-.model_survival_predictor(parent,request,j)
+      z<-.model_link_factors(parent,request_j,vj,kinds)
+      active<-risk(j);event<-if(own)as.numeric(period==j&y==1) else rep(1,n)
       for(fun in kinds) {
         label<-paste0(fun,j)
-        functions[[label]]<-lapply(z$functions[[fun]],function(value)value*active)
+        # Complementary log-log event functions act on the period's event rows.
+        rows<-if(fun%in%c("cmean","csoftplus"))event else active
+        functions[[label]]<-lapply(z$functions[[fun]],function(value)value*rows)
         errors[[label]]<-z$errors[[fun]];amplitudes[[label]]<-z$amplitudes[[fun]];approximation[label]<-z$approximation[fun]
+      }
+      if(cloglog&&kind!="information") {
+        # exp(t) on the period's at-risk rows without an event: exact, rank one.
+        value<-exp(vj$eta)*v$weight*if(own)active-event else 1
+        if(any(!is.finite(value)))stop("The local exponential exceeds numerical range",call.=FALSE)
+        functions[[paste0("cexp",j)]]<-list(value)
       }
     }
     # One rectangle and one series for every period: the other owner keeps one
@@ -232,18 +252,23 @@
     common<-kind!="information"&&all(vapply(seq_len(k),function(j)identical(request$radius[[j]],request$radius[[1]])&&
       all(vapply(kinds,function(fun)identical(request$series[[paste0(fun,j)]]$b,request$series[[paste0(fun,1)]]$b),logical(1))),logical(1)))
     if(common) {
-      base<-unlist(lapply(kinds,function(fun)setNames(as.list(rep(fun,k)),paste0(fun,seq_len(k)))),recursive=FALSE)
+      base<-unlist(lapply(c(kinds,if(cloglog&&kind!="information")"cexp"),function(fun)setNames(as.list(rep(fun,k)),paste0(fun,seq_len(k)))),recursive=FALSE)
       shared<-list(site=setdiff(v$sites,parent$plan$columns[[1]]$site),base=base)
     } else shared<-NULL
-    if(kind=="gradient")for(j in seq_len(k))for(i in seq_len(size))add(paste0("mean",j),i)
-    if(kind=="objective")for(j in seq_len(k))add(paste0("softplus",j))
+    # Cloglog: exact exponential totals first, then the event-row series totals.
+    if(cloglog&&kind!="information")for(j in seq_len(k)) {
+      if(kind=="gradient")for(i in seq_len(size))add(paste0("cexp",j),i) else add(paste0("cexp",j))
+    }
+    information<-if(cloglog)"cinformation" else "information"
+    if(kind=="gradient")for(j in seq_len(k))for(i in seq_len(size))add(paste0(if(cloglog)"cmean" else "mean",j),i)
+    if(kind=="objective")for(j in seq_len(k))add(paste0(if(cloglog)"csoftplus" else "softplus",j))
     if(kind=="information") {
-      functions$joint_information<-unlist(functions[paste0("information",seq_len(k))],recursive=FALSE)
+      functions$joint_information<-unlist(functions[paste0(information,seq_len(k))],recursive=FALSE)
       attr(functions,"aliases")<-list(joint_information=unlist(lapply(seq_len(k),function(j)
-        lapply(seq_along(functions[[paste0("information",j)]]),function(rank)list(paste0("information",j),rank))),recursive=FALSE))
+        lapply(seq_along(functions[[paste0(information,j)]]),function(rank)list(paste0(information,j),rank))),recursive=FALSE))
       slopes<-if(size>1L)seq.int(2L,size) else integer()
       for(i in seq_along(slopes))for(j in seq_len(i))add("joint_information",c(slopes[i],slopes[j]))
-      for(j in seq_len(k))for(i in seq_len(size))add(paste0("information",j),i)
+      for(j in seq_len(k))for(i in seq_len(size))add(paste0(information,j),i)
     }
     attr(functions,"shared")<-shared
   }

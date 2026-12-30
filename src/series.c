@@ -66,7 +66,25 @@ static SEXP compute_series(void *data) {
     mpfr_add(tmp,a[i],b[j],MPFR_RNDN);
     mpfr_abs(other,tmp,MPFR_RNDN);mpfr_neg(other,other,MPFR_RNDN);mpfr_exp(other,other,MPFR_RNDN);
     mpfr_t *value=&z[i+(size_t)j*na];
-    if(kind==2) {
+    if(kind>=3) {
+      /* Complementary log-log, with u=exp(t): kind 3 is u/expm1(u) (the event
+         score), kind 4 u^2/expm1(u) (Fisher information), kind 5
+         -log(1-exp(-u)) (the event term of the negative log-likelihood). */
+      mpfr_exp(other,tmp,MPFR_RNDN);
+      if(kind==5) {
+        if(mpfr_cmp_ui(other,1)>0) {
+          mpfr_neg(sum,other,MPFR_RNDN);mpfr_exp(sum,sum,MPFR_RNDN);mpfr_neg(sum,sum,MPFR_RNDN);
+          mpfr_log1p(*value,sum,MPFR_RNDN);
+        } else {
+          mpfr_neg(sum,other,MPFR_RNDN);mpfr_expm1(sum,sum,MPFR_RNDN);mpfr_neg(sum,sum,MPFR_RNDN);
+          mpfr_log(*value,sum,MPFR_RNDN);
+        }
+        mpfr_neg(*value,*value,MPFR_RNDN);
+      } else {
+        mpfr_expm1(sum,other,MPFR_RNDN);mpfr_div(*value,other,sum,MPFR_RNDN);
+        if(kind==4)mpfr_mul(*value,*value,other,MPFR_RNDN);
+      }
+    } else if(kind==2) {
       mpfr_log1p(*value,other,MPFR_RNDN);
       if(mpfr_sgn(tmp)>0)mpfr_add(*value,*value,tmp,MPFR_RNDN);
     } else if(kind==1) {
@@ -103,7 +121,7 @@ SEXP dsvert_chebyshev(SEXP radii,SEXP degrees,SEXP kind_,SEXP precision_) {
     error("Invalid series dimensions");
   int na=INTEGER(degrees)[0]+1,nb=INTEGER(degrees)[1]+1,kind=asInteger(kind_);
   int precision=asInteger(precision_);
-  if(na<1||nb<1||precision<64||kind<0||kind>2||!R_FINITE(REAL(radii)[0])||!R_FINITE(REAL(radii)[1]))error("Invalid series arguments");
+  if(na<1||nb<1||precision<64||kind<0||kind>5||!R_FINITE(REAL(radii)[0])||!R_FINITE(REAL(radii)[1]))error("Invalid series arguments");
   size_t count=(size_t)na*nb;
   if(count>R_XLEN_T_MAX/sizeof(mpfr_t))error("Series allocation exceeds the address space");
   series_context context={0};context.radii=radii;context.na=na;context.nb=nb;context.kind=kind;context.precision=precision;
@@ -158,7 +176,24 @@ SEXP dsvert_series_bound(SEXP radii,SEXP degrees,SEXP kind_) {
   mpfr_t pi,upper_pi,r,lr,tmp,magnitude,tail,total,denom;
   mpfr_inits2(192,pi,upper_pi,r,lr,tmp,magnitude,tail,total,denom,(mpfr_ptr)0);
   mpfr_const_pi(pi,MPFR_RNDD);mpfr_const_pi(upper_pi,MPFR_RNDU);
+  if(kind<0||kind>5)error("Invalid interpolation kind");
   mpfr_set_ui(magnitude,1,MPFR_RNDN);
+  /* On the ellipses |Im t| <= pi/4, so u=exp(t) has |arg u| <= pi/4 and
+     Re u >= |u|/sqrt(2). Then |exp(u)-1| >= exp(Re u)-1, and for |u| <= 1/2
+     |exp(u)-1| >= 2|u|+1-exp(|u|): u/expm1(u) and u^2/expm1(u) stay below
+     1.43 (|u|<=1/2), 1/(exp(1/(2 sqrt 2))-1) < 2.36 (|u| in [1/2,1]) and 1.3
+     (|u|>=1). For |u|<=1, -log(1-exp(-u)) = -t - log(psi(u)) with
+     |psi-1| <= e-2, so |log psi| <= log(1/(3-e)) + asin(e-2) < 2.07, and
+     |t| <= sum sqrt(R^2+(pi/8)^2) + pi/4; for |u|>=1 it is below 0.68. */
+  if(kind==3||kind==4)mpfr_set_d(magnitude,2.4,MPFR_RNDU);
+  if(kind==5) {
+    mpfr_set_d(magnitude,2.1,MPFR_RNDU);mpfr_div_2ui(tmp,upper_pi,2,MPFR_RNDU);mpfr_add(magnitude,magnitude,tmp,MPFR_RNDU);
+    for(int i=0;i<2;i++)if(REAL(radii)[i]>0) {
+      mpfr_set_d(r,REAL(radii)[i],MPFR_RNDN);mpfr_sqr(r,r,MPFR_RNDU);
+      mpfr_div_ui(tmp,upper_pi,8,MPFR_RNDU);mpfr_sqr(tmp,tmp,MPFR_RNDU);mpfr_add(tmp,tmp,r,MPFR_RNDU);
+      mpfr_sqrt(tmp,tmp,MPFR_RNDU);mpfr_add(magnitude,magnitude,tmp,MPFR_RNDU);
+    }
+  }
   if(kind==2) {
     mpfr_set_ui(magnitude,2,MPFR_RNDN);mpfr_log(magnitude,magnitude,MPFR_RNDU);
     mpfr_div_2ui(tmp,upper_pi,1,MPFR_RNDU);mpfr_add(magnitude,magnitude,tmp,MPFR_RNDU);

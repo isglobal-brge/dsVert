@@ -2,9 +2,10 @@
 # coefficient-residual certificate for any low-rank factorization. A sampled
 # SVD rank is never used as a uniform approximation guarantee.
 # Kinds: the logistic mean, information and softplus, and for the
-# complementary log-log link u/expm1(u), u^2/expm1(u) and -log(1-exp(-u)) of
-# u=exp(t) (event score, Fisher information and event term).
-.model_series_kinds <- c("mean","information","softplus","cmean","cinformation","csoftplus")
+# complementary log-log link u/expm1(u), u^2/expm1(u), -log(1-exp(-u)) and
+# u((u-1)e^u+1)/expm1(u)^2 of u=exp(t) (event score, Fisher information, event
+# term and the event rows' observed information).
+.model_series_kinds <- c("mean","information","softplus","cmean","cinformation","csoftplus","cobserved")
 
 .model_logistic_series <- function(radius,kind=.model_series_kinds,tolerance=1e-12,factors=NULL,cache=NULL) {
   kind<-match.arg(kind)
@@ -14,7 +15,7 @@
   # The chosen ellipses lie inside |Im(a+b)| < pi/2. In that strip both
   # sigmoid and its information function have modulus at most one.
   magnitude<-switch(kind,softplus=sum(sqrt(radius^2+(pi/8)^2)*(radius>0))+log(2)+pi/2,
-    csoftplus=sum(sqrt(radius^2+(pi/8)^2)*(radius>0))+pi/4+2.1,cmean=2.4,cinformation=2.4,1)
+    csoftplus=sum(sqrt(radius^2+(pi/8)^2)*(radius>0))+pi/4+2.1,cmean=2.4,cinformation=2.4,cobserved=10.6,1)
   degree<-ifelse(radius==0,0,ceiling(log(32*magnitude/tolerance)/log_rho))
   bound<-function().Call("dsvert_series_bound",as.double(radius),as.integer(degree),
     match(kind,.model_series_kinds)-1L,PACKAGE="dsVert")

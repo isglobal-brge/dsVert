@@ -110,7 +110,7 @@ test_that("complementary log-log periods reproduce the person-period likelihood"
   design<-cbind(1,f$x,f$z);eta<-drop(design%*%beta)+f$o;w<-f$w
   risk<-sapply(1:k,function(j)as.numeric(f$period>=j));death<-sapply(1:k,function(j)as.numeric(f$period==j&f$event==1))
   v<-sapply(alpha,function(a)a+eta);u<-exp(v)
-  for(kind in c("gradient","objective","information"))for(producer in c("totals","row")) {
+  for(kind in c("gradient","objective","information","observed"))for(producer in c("totals","row")) {
     request<-list(model="cloglog-test",coefficients=beta,periods=alpha,kind=kind,tolerance=1e-13,producer=producer)
     bands<-lapply(f$parents,function(p).model_score_bands(p,request))
     common<-lapply(bands,function(b)max(unlist(b$radius)))
@@ -132,14 +132,20 @@ test_that("complementary log-log periods reproduce the person-period likelihood"
       }
     } else actual<-survival_totals(out,n)
     exact<-w*(risk-death)*u
+    block<-function(curvature) {
+      h<-crossprod(design[,-1],design[,-1]*rowSums(curvature))
+      c(h[1,1],h[2,1],h[2,2],unlist(lapply(1:k,function(j)drop(crossprod(design,curvature[,j])))))
+    }
+    # The observed information: u without the event, the series on event rows.
+    observed<-exact+w*death*u*((u-1)*exp(u)+1)/expm1(u)^2
     expected<-switch(kind,
       gradient=c(unlist(lapply(1:k,function(j)drop(crossprod(design,exact[,j])))),
         unlist(lapply(1:k,function(j)drop(crossprod(design,w*death[,j]*u[,j]/expm1(u[,j])))))),
       objective=c(colSums(exact),colSums(w*death*(-log(-expm1(-u))))),
-      information={
-        curvature<-w*risk*u^2/expm1(u);h<-crossprod(design[,-1],design[,-1]*rowSums(curvature))
-        c(h[1,1],h[2,1],h[2,2],unlist(lapply(1:k,function(j)drop(crossprod(design,curvature[,j])))))
-      })
+      information=block(w*risk*u^2/expm1(u)),
+      observed=c(block(w*risk*u^2/expm1(u)),block(observed)))
     expect_equal(unname(actual),unname(expected),tolerance=1e-10)
   }
+  f$parents$A$plan$link<-NULL
+  expect_error(.model_survival_kinds(f$parents$A,"observed"),"complementary log-log")
 })

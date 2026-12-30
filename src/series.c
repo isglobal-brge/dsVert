@@ -69,9 +69,17 @@ static SEXP compute_series(void *data) {
     if(kind>=3) {
       /* Complementary log-log, with u=exp(t): kind 3 is u/expm1(u) (the event
          score), kind 4 u^2/expm1(u) (Fisher information), kind 5
-         -log(1-exp(-u)) (the event term of the negative log-likelihood). */
+         -log(1-exp(-u)) (the event term of the negative log-likelihood) and
+         kind 6 u((u-1)e^u+1)/expm1(u)^2 (the event rows' observed
+         information), evaluated as m(u-1+m) with m=u/expm1(u). For small u
+         the sum u-1+m cancels, but its absolute error stays near 2^-precision
+         and the product keeps it there. */
       mpfr_exp(other,tmp,MPFR_RNDN);
-      if(kind==5) {
+      if(kind==6) {
+        mpfr_expm1(sum,other,MPFR_RNDN);mpfr_div(*value,other,sum,MPFR_RNDN);
+        mpfr_sub_ui(tmp,other,1,MPFR_RNDN);mpfr_add(tmp,tmp,*value,MPFR_RNDN);
+        mpfr_mul(*value,*value,tmp,MPFR_RNDN);
+      } else if(kind==5) {
         if(mpfr_cmp_ui(other,1)>0) {
           mpfr_neg(sum,other,MPFR_RNDN);mpfr_exp(sum,sum,MPFR_RNDN);mpfr_neg(sum,sum,MPFR_RNDN);
           mpfr_log1p(*value,sum,MPFR_RNDN);
@@ -121,7 +129,7 @@ SEXP dsvert_chebyshev(SEXP radii,SEXP degrees,SEXP kind_,SEXP precision_) {
     error("Invalid series dimensions");
   int na=INTEGER(degrees)[0]+1,nb=INTEGER(degrees)[1]+1,kind=asInteger(kind_);
   int precision=asInteger(precision_);
-  if(na<1||nb<1||precision<64||kind<0||kind>5||!R_FINITE(REAL(radii)[0])||!R_FINITE(REAL(radii)[1]))error("Invalid series arguments");
+  if(na<1||nb<1||precision<64||kind<0||kind>6||!R_FINITE(REAL(radii)[0])||!R_FINITE(REAL(radii)[1]))error("Invalid series arguments");
   size_t count=(size_t)na*nb;
   if(count>R_XLEN_T_MAX/sizeof(mpfr_t))error("Series allocation exceeds the address space");
   series_context context={0};context.radii=radii;context.na=na;context.nb=nb;context.kind=kind;context.precision=precision;
@@ -176,7 +184,7 @@ SEXP dsvert_series_bound(SEXP radii,SEXP degrees,SEXP kind_) {
   mpfr_t pi,upper_pi,r,lr,tmp,magnitude,tail,total,denom;
   mpfr_inits2(192,pi,upper_pi,r,lr,tmp,magnitude,tail,total,denom,(mpfr_ptr)0);
   mpfr_const_pi(pi,MPFR_RNDD);mpfr_const_pi(upper_pi,MPFR_RNDU);
-  if(kind<0||kind>5)error("Invalid interpolation kind");
+  if(kind<0||kind>6)error("Invalid interpolation kind");
   mpfr_set_ui(magnitude,1,MPFR_RNDN);
   /* On the ellipses |Im t| <= pi/4, so u=exp(t) has |arg u| <= pi/4 and
      Re u >= |u|/sqrt(2). Then |exp(u)-1| >= exp(Re u)-1, and for |u| <= 1/2
@@ -186,6 +194,9 @@ SEXP dsvert_series_bound(SEXP radii,SEXP degrees,SEXP kind_) {
      |psi-1| <= e-2, so |log psi| <= log(1/(3-e)) + asin(e-2) < 2.07, and
      |t| <= sum sqrt(R^2+(pi/8)^2) + pi/4; for |u|>=1 it is below 0.68. */
   if(kind==3||kind==4)mpfr_set_d(magnitude,2.4,MPFR_RNDU);
+  /* Kind 6 is i-m+m^2 with m=u/expm1(u) and i=u^2/expm1(u), since
+     (u-1)e^u+1=(u-1)expm1(u)+u: |i|+|m|(|m|+1) <= 2.4+2.4*3.4 = 10.56. */
+  if(kind==6)mpfr_set_d(magnitude,10.6,MPFR_RNDU);
   if(kind==5) {
     mpfr_set_d(magnitude,2.1,MPFR_RNDU);mpfr_div_2ui(tmp,upper_pi,2,MPFR_RNDU);mpfr_add(magnitude,magnitude,tmp,MPFR_RNDU);
     for(int i=0;i<2;i++)if(REAL(radii)[i]>0) {
@@ -246,12 +257,117 @@ SEXP dsvert_series_values(SEXP input,SEXP coefficients) {
   release(coefficient,degree+1);
   mpfr_clears(x,a,b,c,value,(mpfr_ptr)0);UNPROTECT(1);return result;
 }
+/* Directed-rounding interval bounds for the slopes in t of the complementary
+   log-log functions of u=exp(t) (d/dt = u d/du; E=expm1(u), e=exp(u)):
+   kind 0  |d/dt u/E|   = g(u) = u h/E^2,  h=(u-1)e+1 = ue-E (increasing),
+   kind 1  |d/dt u^2/E| = u^2 |k|/E^2,     k=2E-ue, k'=(1-u)e (peak at u=1),
+   kind 2  |d/dt g(u)|  = u |P-Q|/E^3,     P=ueE(3+u), Q=E^2+2u^2e^2,
+   g being the event rows' observed information. On a cell [a,b] the
+   increasing parts are taken at the end that bounds them (numerators at b,
+   denominators at a, P and Q at opposite ends) and |k| at a, b and at 1 when
+   inside. Cells are log-spaced on [e^-3,e^3] and halved until each bound is at
+   most the target (at most max_cells cells). Tails, proved by hand:
+   u <= e^-3: g <= u (E^2-h = e(E-u) >= 0); 0 < k <= E^2/u (the quadratic
+   E^2-u(2-u)E+u^2 has discriminant u^3(u-4) < 0); and since g = i-m+m^2 with
+   m=u/E in (0,1), d/dt g = d/dt i + (1-2m)g, so |d/dt g| <= 2u.
+   u >= e^3: E >= e/2 and h <= ue, so g <= 4u^2/e, |d/dt i| <= 4u^2(u+2)/e and
+   |d/dt g| <= 4u^2(u+3)/e, all decreasing for u >= 4. Returns the largest
+   bound, whether every cell met the target, and the number of cells. */
+typedef struct {mpfr_t a,b,x,y,z,w,v,lo,hi,one;} slope_work;
+static void exp_pair(mpfr_t lo,mpfr_t hi,mpfr_t x,int expm1) {
+  if(expm1){mpfr_expm1(lo,x,MPFR_RNDD);mpfr_expm1(hi,x,MPFR_RNDU);}
+  else {mpfr_exp(lo,x,MPFR_RNDD);mpfr_exp(hi,x,MPFR_RNDU);}
+}
+/* Upper bound of |k(x)|, k=2 expm1(x)-x exp(x), x>0 exact. */
+static void k_bound(mpfr_t out,mpfr_t x,slope_work *s) {
+  exp_pair(s->lo,s->hi,x,1);mpfr_mul_2ui(s->lo,s->lo,1,MPFR_RNDD);mpfr_mul_2ui(s->hi,s->hi,1,MPFR_RNDU);
+  exp_pair(s->y,s->z,x,0);mpfr_mul(s->y,s->y,x,MPFR_RNDD);mpfr_mul(s->z,s->z,x,MPFR_RNDU);
+  mpfr_sub(s->hi,s->hi,s->y,MPFR_RNDU);mpfr_sub(s->lo,s->lo,s->z,MPFR_RNDD);
+  mpfr_abs(s->hi,s->hi,MPFR_RNDU);mpfr_abs(s->lo,s->lo,MPFR_RNDU);mpfr_max(out,s->hi,s->lo,MPFR_RNDU);
+}
+/* P(x) or Q(x) rounded in direction rnd (both increasing and positive). */
+static void pq_bound(mpfr_t out,mpfr_t x,int p,mpfr_rnd_t rnd,slope_work *s) {
+  mpfr_exp(s->y,x,rnd);mpfr_expm1(s->z,x,rnd);
+  if(p) {
+    mpfr_mul(out,s->y,s->z,rnd);mpfr_mul(out,out,x,rnd);mpfr_add_ui(s->w,x,3,rnd);mpfr_mul(out,out,s->w,rnd);
+  } else {
+    mpfr_sqr(out,s->z,rnd);mpfr_mul(s->w,x,s->y,rnd);mpfr_sqr(s->w,s->w,rnd);mpfr_mul_2ui(s->w,s->w,1,rnd);
+    mpfr_add(out,out,s->w,rnd);
+  }
+}
+static void cell_bound(mpfr_t out,int kind,slope_work *s) {
+  mpfr_expm1(s->v,s->a,MPFR_RNDD); /* E(a), a lower bound of E on the cell */
+  if(kind==0) {
+    mpfr_exp(s->x,s->b,MPFR_RNDU);mpfr_mul(s->x,s->x,s->b,MPFR_RNDU);mpfr_expm1(s->y,s->b,MPFR_RNDD);
+    mpfr_sub(s->x,s->x,s->y,MPFR_RNDU);mpfr_mul(s->x,s->x,s->b,MPFR_RNDU);
+    mpfr_sqr(s->v,s->v,MPFR_RNDD);mpfr_div(out,s->x,s->v,MPFR_RNDU);
+  } else if(kind==1) {
+    k_bound(s->x,s->a,s);k_bound(out,s->b,s);mpfr_max(s->x,s->x,out,MPFR_RNDU);
+    if(mpfr_cmp(s->a,s->one)<0&&mpfr_cmp(s->b,s->one)>0){k_bound(out,s->one,s);mpfr_max(s->x,s->x,out,MPFR_RNDU);}
+    mpfr_sqr(s->y,s->b,MPFR_RNDU);mpfr_mul(s->x,s->x,s->y,MPFR_RNDU);
+    mpfr_sqr(s->v,s->v,MPFR_RNDD);mpfr_div(out,s->x,s->v,MPFR_RNDU);
+  } else {
+    pq_bound(s->hi,s->b,1,MPFR_RNDU,s);pq_bound(s->lo,s->a,0,MPFR_RNDD,s);mpfr_sub(s->hi,s->hi,s->lo,MPFR_RNDU);
+    pq_bound(s->lo,s->a,1,MPFR_RNDD,s);pq_bound(s->x,s->b,0,MPFR_RNDU,s);mpfr_sub(s->lo,s->lo,s->x,MPFR_RNDD);
+    mpfr_abs(s->hi,s->hi,MPFR_RNDU);mpfr_abs(s->lo,s->lo,MPFR_RNDU);mpfr_max(s->x,s->hi,s->lo,MPFR_RNDU);
+    mpfr_mul(s->x,s->x,s->b,MPFR_RNDU);mpfr_pow_ui(s->v,s->v,3,MPFR_RNDD);mpfr_div(out,s->x,s->v,MPFR_RNDU);
+  }
+}
+SEXP dsvert_cloglog_slope(SEXP kind_,SEXP cells_,SEXP target_,SEXP limit_) {
+  int kind=asInteger(kind_),cells=asInteger(cells_),limit=asInteger(limit_);double target=asReal(target_);
+  if(kind<0||kind>2||cells<1||cells>100000000||limit<cells||ISNAN(target))error("Invalid slope certificate arguments");
+  slope_work s;mpfr_t bound,top,cut,mid,low,high;mpfr_prec_t p=192;
+  mpfr_inits2(p,s.a,s.b,s.x,s.y,s.z,s.w,s.v,s.lo,s.hi,s.one,bound,top,cut,mid,low,high,(mpfr_ptr)0);
+  mpfr_set_ui(s.one,1,MPFR_RNDN);mpfr_set_zero(top,0);
+  mpfr_set_si(cut,-3,MPFR_RNDN);mpfr_exp(low,cut,MPFR_RNDN);
+  mpfr_set_si(cut,3,MPFR_RNDN);mpfr_exp(high,cut,MPFR_RNDN);
+  /* Lower tail (0,low]: low, low and 2 low. Upper tail [high,inf): at high. */
+  mpfr_mul_ui(bound,low,kind==2?2:1,MPFR_RNDU);mpfr_max(top,top,bound,MPFR_RNDU);
+  mpfr_neg(s.x,high,MPFR_RNDN);mpfr_exp(s.x,s.x,MPFR_RNDU);mpfr_sqr(s.y,high,MPFR_RNDU);mpfr_mul(s.x,s.x,s.y,MPFR_RNDU);
+  mpfr_mul_2ui(s.x,s.x,2,MPFR_RNDU);
+  if(kind>0){mpfr_add_ui(s.y,high,kind==1?2:3,MPFR_RNDU);mpfr_mul(s.x,s.x,s.y,MPFR_RNDU);}
+  mpfr_max(top,top,s.x,MPFR_RNDU);
+  /* Cells, depth first, halved at the geometric midpoint. Neighbouring cells
+     share their computed end points exactly, so they cover [low,high]. */
+  int capacity=4096,used=0,certified=1;long processed=0,leaves=0;
+  mpfr_t *stack=(mpfr_t*)R_alloc((size_t)2*capacity,sizeof(mpfr_t));
+  for(int i=0;i<2*capacity;i++)mpfr_init2(stack[i],p);
+  for(int j=cells-1;j>=0&&certified;j--) {
+    for(int side=0;side<2;side++) {
+      int index=j+side;
+      if(index==0)mpfr_set(stack[side],low,MPFR_RNDN); else if(index==cells)mpfr_set(stack[side],high,MPFR_RNDN); else {
+        mpfr_set_si(cut,6,MPFR_RNDN);mpfr_mul_si(cut,cut,index,MPFR_RNDN);mpfr_div_si(cut,cut,cells,MPFR_RNDN);
+        mpfr_sub_ui(cut,cut,3,MPFR_RNDN);mpfr_exp(stack[side],cut,MPFR_RNDN);
+      }
+    }
+    used=1;
+    while(used>0) {
+      used--;mpfr_set(s.a,stack[2*used],MPFR_RNDN);mpfr_set(s.b,stack[2*used+1],MPFR_RNDN);
+      if(++processed%4096==0)R_CheckUserInterrupt();
+      cell_bound(bound,kind,&s);
+      if(!R_FINITE(target)||mpfr_cmp_d(bound,target)<=0){mpfr_max(top,top,bound,MPFR_RNDU);leaves++;continue;}
+      mpfr_mul(mid,s.a,s.b,MPFR_RNDN);mpfr_sqrt(mid,mid,MPFR_RNDN);
+      if(processed>=limit||used+2>capacity||mpfr_cmp(mid,s.a)<=0||mpfr_cmp(mid,s.b)>=0) {
+        certified=0;mpfr_max(top,top,bound,MPFR_RNDU);break;
+      }
+      mpfr_set(stack[2*used],mid,MPFR_RNDN);mpfr_set(stack[2*used+1],s.b,MPFR_RNDN);used++;
+      mpfr_set(stack[2*used],s.a,MPFR_RNDN);mpfr_set(stack[2*used+1],mid,MPFR_RNDN);used++;
+    }
+  }
+  if(R_FINITE(target)&&mpfr_cmp_d(top,target)>0)certified=0;
+  SEXP result=PROTECT(allocVector(REALSXP,3));
+  REAL(result)[0]=mpfr_get_d(top,MPFR_RNDU);REAL(result)[1]=certified;REAL(result)[2]=(double)leaves;
+  for(int i=0;i<2*capacity;i++)mpfr_clear(stack[i]);
+  mpfr_clears(s.a,s.b,s.x,s.y,s.z,s.w,s.v,s.lo,s.hi,s.one,bound,top,cut,mid,low,high,(mpfr_ptr)0);
+  UNPROTECT(1);return result;
+}
 static const R_CallMethodDef methods[] = {
   {"dsvert_chebyshev",(DL_FUNC)&dsvert_chebyshev,4},
   {"dsvert_series_bound",(DL_FUNC)&dsvert_series_bound,3},
   {"dsvert_series_residual",(DL_FUNC)&dsvert_series_residual,4},
   {"dsvert_series_remainder",(DL_FUNC)&dsvert_series_remainder,4},
   {"dsvert_series_values",(DL_FUNC)&dsvert_series_values,2},
+  {"dsvert_cloglog_slope",(DL_FUNC)&dsvert_cloglog_slope,4},
   {NULL,NULL,0}
 };
 void R_init_dsVert(DllInfo *dll) {R_registerRoutines(dll,NULL,methods,NULL,NULL);R_useDynamicSymbols(dll,FALSE);}

@@ -122,6 +122,10 @@ func (p Plan) validate() (*Field, map[string]Wire, error) {
 		if wires[name].Name == "" || seen["exit/"+name] {
 			return nil, nil, bad
 		}
+		bound, _ := new(big.Int).SetString(wires[name].Bound, 10)
+		if _, err := exitWidth(f, bound, len(p.Owners), p.MaskBits); err != nil {
+			return nil, nil, err
+		}
 		seen["exit/"+name] = true
 	}
 	return f, wires, nil

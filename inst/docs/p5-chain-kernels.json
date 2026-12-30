@@ -1,0 +1,76 @@
+[
+  {
+    "family": "gee2",
+    "scope": "native synthetic C1-C5 kernels including key setup; no DSI or fit certificate",
+    "owners": 2,
+    "wall_seconds": 4.6699,
+    "lanes": 3,
+    "ring_n": 8192,
+    "maximum_absolute_error": 1.3154e-10,
+    "covariance_maximum_absolute_error": 2.4106e-14,
+    "serialized_payload_bytes": 63910848,
+    "scheduled_rounds": 19,
+    "uploads": 32,
+    "cross_sums": 12,
+    "binary_sha256": "077669f8c8ba200a6015b84495f1822811f15ffe8516aacc7c16dee60c632eae",
+    "affinity": [
+      0
+    ],
+    "timing_note": "single CPU on a shared host; whole-suite core seconds 112.481, peak process-tree RSS 613728256 bytes"
+  },
+  {
+    "family": "gee3",
+    "scope": "native synthetic C1-C5 kernels including key setup; no DSI or fit certificate",
+    "owners": 3,
+    "wall_seconds": 42.8939,
+    "lanes": 3,
+    "ring_n": 16384,
+    "maximum_absolute_error": 1.3154e-10,
+    "covariance_maximum_absolute_error": 2.4106e-14,
+    "serialized_payload_bytes": 812875554,
+    "scheduled_rounds": 21,
+    "uploads": 36,
+    "cross_sums": 36,
+    "binary_sha256": "077669f8c8ba200a6015b84495f1822811f15ffe8516aacc7c16dee60c632eae",
+    "affinity": [
+      0
+    ],
+    "timing_note": "single CPU on a shared host; whole-suite core seconds 112.481, peak process-tree RSS 613728256 bytes"
+  },
+  {
+    "family": "cox2",
+    "scope": "native synthetic C1-C5 kernels including key setup; no DSI or fit certificate",
+    "owners": 2,
+    "wall_seconds": 14.7433,
+    "lanes": 3,
+    "ring_n": 8192,
+    "maximum_absolute_error": 6.3328e-10,
+    "serialized_payload_bytes": 233399136,
+    "scheduled_rounds": 63,
+    "uploads": 93,
+    "cross_sums": 32,
+    "binary_sha256": "077669f8c8ba200a6015b84495f1822811f15ffe8516aacc7c16dee60c632eae",
+    "affinity": [
+      0
+    ],
+    "timing_note": "single CPU on a shared host; whole-suite core seconds 112.481, peak process-tree RSS 613728256 bytes"
+  },
+  {
+    "family": "cox3",
+    "scope": "native synthetic C1-C5 kernels including key setup; no DSI or fit certificate",
+    "owners": 3,
+    "wall_seconds": 92.2017,
+    "lanes": 3,
+    "ring_n": 16384,
+    "maximum_absolute_error": 6.3328e-10,
+    "serialized_payload_bytes": 2499660468,
+    "scheduled_rounds": 73,
+    "uploads": 107,
+    "cross_sums": 96,
+    "binary_sha256": "077669f8c8ba200a6015b84495f1822811f15ffe8516aacc7c16dee60c632eae",
+    "affinity": [
+      0
+    ],
+    "timing_note": "single CPU on a shared host; whole-suite core seconds 112.481, peak process-tree RSS 613728256 bytes"
+  }
+]

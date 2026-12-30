@@ -70,7 +70,7 @@ func TestIntegerBatchMeasurement(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		for _, name := range p.Releases {
+		for index, name := range p.Releases {
 			if kind == "truncpr" {
 				_, err = s.TruncPr(name, input[0])
 			} else {
@@ -78,6 +78,9 @@ func TestIntegerBatchMeasurement(t *testing.T) {
 			}
 			if err != nil {
 				return err
+			}
+			if i == 0 && (index == 0 || (index+1)%256 == 0) {
+				fmt.Printf("P5_INTEGER_PROGRESS operators=%d/%d wall_seconds=%.3f\n", index+1, edaCount, time.Since(start).Seconds())
 			}
 		}
 		if err = s.Check("integer-batch"); err != nil {

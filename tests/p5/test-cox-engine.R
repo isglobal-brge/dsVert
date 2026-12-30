@@ -1,0 +1,38 @@
+# Synthetic two-owner C/B/engine fit, with trusted test-dealer entry.
+# Build internal/mpc with -tags dsvert_p5_test, then supply its test binary.
+# Usage: Rscript tests/p5/test-cox-engine.R TEST_BINARY SCRATCH_DIRECTORY
+args <- commandArgs(TRUE)
+binary <- normalizePath(args[1]); root <- normalizePath(args[2],mustWork=FALSE)
+dir.create(root,recursive=TRUE,showWarnings=FALSE,mode="0700")
+library(jsonlite); library(survival)
+set.seed(5306)
+n <- 24L; X <- cbind(x=sample(rep(-1:1,8)),z=sample(rep(-1:1,8)))
+time <- rep(1:4,each=6); status <- rep(c(1L,1L,1L,1L,0L,0L),4)
+fixtures <- list(tied=list(X=X,Time=time,Status=status,Strata=rep(1L,n)),
+  stratified=list(X=X,Time=rep(1:3,each=4,times=2),Status=status,Strata=rep(1:2,each=12)))
+records <- list()
+for(name in names(fixtures)) {
+  data <- fixtures[[name]]
+  input <- file.path(root,paste0(name,"-input.json")); output <- file.path(root,paste0(name,"-output.json"))
+  write_json(data,input,auto_unbox=TRUE)
+  status_code <- system2(binary,c("-test.run=^TestCoxEngineFile$","-test.v","-test.timeout=870s"),
+    env=c(paste0("DSVERT_P5_COX_INPUT=",input),paste0("DSVERT_P5_COX_OUTPUT=",output),"GOMAXPROCS=1"),
+    stdout=file.path(root,paste0(name,".log")),stderr=file.path(root,paste0(name,".err")),timeout=880)
+  stopifnot(status_code==0)
+  actual <- fromJSON(output)
+  frame <- data.frame(x=data$X[,1],z=data$X[,2],time=data$Time,status=data$Status,stratum=data$Strata)
+  reference <- coxph(Surv(time,status)~x+z+strata(stratum),data=frame,ties="breslow",
+    control=coxph.control(eps=1e-13,toler.chol=1e-14,iter.max=100))
+  error <- c(coefficient=max(abs(actual$coefficients-coef(reference))),
+    se=max(abs(actual$se-sqrt(diag(vcov(reference))))),loglik=abs(actual$loglik-tail(reference$loglik,1)))
+  stopifnot(error[1]<1e-8,error[2]<1e-8,error[3]<1e-8*max(1,abs(tail(reference$loglik,1))),
+    actual$certificate$Complete,actual$certificate$Pass,!actual$production_release,
+    actual$test_dealer_entry,actual$cold_reciprocals==0,actual$final_information_passes==1,
+    actual$final_mean_products==2*actual$events)
+  # The R reference has its own binary64 solver error; exact certificate tests
+  # are inside the native fixture. Retain the observed comparison separately.
+  actual$reference_errors <- as.list(error)
+  records[[name]] <- actual
+}
+write_json(records,file.path(root,"cox-results.json"),pretty=TRUE,auto_unbox=TRUE,digits=16)
+cat("Two-owner protected Breslow fits and whole-fit numerical certificates pass against coxph.\n")

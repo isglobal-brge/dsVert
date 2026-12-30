@@ -243,8 +243,10 @@ func (t *tiny) open(values []binaryValue) ([]byte, error) {
 			return nil, t.m.s.fail(errors.New("binary opening views differ"))
 		}
 	}
+	first := len(t.pending)
+	t.pending = append(t.pending, make([]binaryOpening, len(values))...)
 	for i, v := range values {
-		t.pending = append(t.pending, binaryOpening{opened[i], v.mac})
+		t.pending[first+i] = binaryOpening{opened[i], v.mac}
 	}
 	return opened, nil
 }
@@ -283,8 +285,9 @@ func (t *tiny) checkWith(key checked.CheckElement) error {
 		return err
 	}
 	var sum checked.CheckElement
+	var buffer [16]byte
+	buf := buffer[:]
 	for _, v := range t.pending {
-		buf := make([]byte, 16)
 		if _, err = io.ReadFull(coins, buf); err != nil {
 			return err
 		}

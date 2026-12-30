@@ -3,6 +3,7 @@ package mpc
 import (
 	"errors"
 	"math/big"
+	"math/bits"
 )
 
 // WithSizedField chooses a byte-aligned prime from the complete public integer
@@ -70,6 +71,15 @@ func (p Plan) WithSizedField() (Plan, error) {
 			return Plan{}, errors.New("field sizing needs the composite operation's intermediate bounds")
 		}
 		wires[w.Name] = w
+	}
+	for _, name := range p.Exits {
+		w, ok := wires[name]
+		if !ok {
+			return Plan{}, errors.New("unknown exit wire")
+		}
+		b, _ := new(big.Int).SetString(w.Bound, 10)
+		k := uint(max(1, b.BitLen()))
+		charge(pow2(k + p.MaskBits + uint(bits.Len(uint(len(p.Owners)-1))) + 2))
 	}
 	bits := max(128, (limit.BitLen()+7)/8*8)
 	for {

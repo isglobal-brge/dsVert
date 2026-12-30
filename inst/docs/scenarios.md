@@ -283,30 +283,38 @@ scope; no cryptographic parameters or checks change.
 
 These reference fixtures are outside installed R code and native dispatch. They
 simulate condensed totals in plaintext and prove neither a cryptographic property
-nor a complete numerical certificate. Group release approval, the full guard
-definition and family sensitivity bounds remain pending. Run each fixture from
+nor a complete numerical certificate. Group release approval and family
+sensitivity bounds remain pending; draft 2 supplies the guard definition. Run each fixture from
 the server package root with `Rscript tests/p5/test-<family>.R`.
 
 | Phase 5 milestone 3a foundation | Behavior and evidence |
 | --- | --- |
 | OT extraction | Existing IKNP/KOS kernels and GF helpers moved to internal/ot without transcript changes. Checked sender API requires the opener; retained field/hash/arithmetic tests and portable build pass. No MASCOT claim follows from label generation. |
 | Shared relay and incidents | Client model_relay.R preserves numbered get/put fragments and one consuming action; cross-session incident writes use verification_log.go with the same files, fsync and clearance path. Interrupted-check and complete-roster acknowledgement regression tests pass. |
-| Exact field and opaque session | internal/mpc tests signed boundaries, exact codecs, rational quantization/conversion errors, 64-bit margin, two/three-owner authenticated linear identities, frozen plans, foreign/closed handles and cleanup. Production input/multiplication/check/release/entry fail closed. No online engine is claimed. |
-| Dealer isolation and preprocessing lifetime | Dealer functions occur only in field_test.go, compiled into the Go test executable. No registered/native endpoint selects them. Bounded prep queues consume numbered material once; queues are not a MASCOT generator. Race-enabled tests pass. |
+| Exact field and opaque session | internal/mpc tests signed boundaries, exact codecs, rational quantization/conversion errors, 64-bit margin, two/three-owner authenticated linear identities, frozen plans, foreign/closed handles and cleanup. The 3b online engine now implements input/multiplication/check/release behind an unregistered adapter; production entry remains unavailable. |
+| Dealer isolation and preprocessing lifetime | Dealer functions occur only in test files, compiled into the Go test executable. No registered/native endpoint selects them. Named MASCOT queues consume material once in the live session and wipe at close. The unused generic queue prototype was removed when the generator took ownership. |
 | Installed relay regression | Fresh strict-DSLite two/three-owner Poisson fixtures, including an empty-column third owner, pass R parity on one CPU within the decimal 2 GB watchdog. Client tests/p5-chain.R and tests/p5-run.py retain serialized request/reply bytes and censored statuses. These are existing-chain regression measurements, not MPC unit prices. |
 
-Milestone 3a supplies interfaces and local lifecycle operations. Distributed
-input, multiplication, echo/MAC checking and named release belong to 3b and are
-not implemented by those interfaces. The reviewer-defined release/abort schedule
-and production entry remain unavailable. No accepted case has been expanded.
-
-| Phase 5 partial 3b | Behavior and evidence |
+| Phase 5 step B: 3b implementation | Behavior and evidence |
 | --- | --- |
-| Native OT unit measurements | Two/three-owner ordered pairs, batches 1/64/1,024/16,384, three fresh sessions and 1/2 workers; tests in internal/ot/prices_test.go. Client mpc-costs.json records U/check bytes and native timings only. No usable-triple, authenticated-envelope or DSI price is inferred. |
-| Incomplete primitive engine | MASCOT/sacrifice, authenticated bits/edaBits, signed truncation/comparison/reciprocal and distributed check/release remain unimplemented; no registered path reaches the dealer or simulates those checks. |
-| Complete-catalogue reporting gate | Client mpc-ledger.json and p5-go-no-go.md retain 40 public workloads for both owner counts, all undecided at n=100,000/p=20. Unknown costs are null; no family is removed. Native/stale/censored/inclusive prices cannot stand in for flattened complete-fit costs. |
-| Reviewer-dependent levers | CRT LowGear, dropped-bit truncation, production entry, release/abort schedule and remaining family mathematics are pending. Four workers remain outside the unchanged two-worker cap. |
+| Independent workers and dealer | Two/three owner processes use separate service roots and real federation envelopes through strict DSLite. A separate test dealer preloads only the corresponding owner's material before relay; it exits before online work. Only poll/put/feed/abort is registered in the test server. `mpc_worker_test.go`, client `tests/p5-engine.R`. Production binary excludes dealer/worker test symbols. |
+| Provisional release schedule | **Provisional, for the outside reviewer:** batch openings, every-value echo to every owner, ESORICS-2013 random-combination MAC check with commit/open, owner acknowledgements, then named release/exit. `mpc_session_test.go` covers release, internal exit, no unchecked release, durable incidents/restart and administrator clearance for two/three owners. No automatic retry. |
+| MASCOT preprocessing | Published protocols 1–5 with checked OT, authenticated input masks, random combining and sacrifice. `internal/mpc/mascot_test.go` checks usable triple/MAC identities, fixed invalid sacrifice fixture, one-use queues and bounded generation tiles at two/three owners. Generation and stored queues have separate memory charges; whole-runtime memory remains an empirical watchdog, not a proved preflight bound. |
+| Arithmetic bits and signed operations | Catrina–de Hoogh PRandBit and PRandM, signed TruncPr, LTZ and EQZ pass exact-reference and signed-boundary fixtures at two/three owners. These are arithmetic bits; Escudero edaBits and its authenticated binary backend are not implemented. `internal/mpc/integer_test.go`. |
+| Cold and warm reciprocals | Goldschmidt and Newton use fixed public schedules, certified positive intervals and public damping. Two/three-owner dealer fixtures include signed quantization, a single denominator band spanning 2^-8 to 2^8, and adaptive field/fraction precision. Warm shares remain in the live session. `internal/mpc/reciprocal.go`, `integer_test.go`. |
+| DSI accounting and speed levers | Client `mpc-costs.json` separates inclusive independent-worker measurements, component bytes/owner CPU, native OT kernels and failures/censors by binary hash. One/two-CPU product trials, in-session prefill, signed primitives and reciprocal fixtures are recorded. Unknown flattened prices and entry/edaBit prices remain null. Native, stale, censored or inclusive observations cannot masquerade as full fit estimates. |
+| Cost preflight and gate | Client prints public admission-based estimates before model uploads and also for cached fits. Cost-only stops there; installed tests retain R parity on the ordinary path. `mpc-ledger.json` covers 40 workloads, four row sizes and two owner counts. Literal final outer-product traffic floors establish workload-specific no-go; other rows are undecided. No family is removed. |
+| Draft-2 guard with private M | Test-only fourth-moment totals have C(p+3,4) entries independent of n; owners' total-building helper never receives M. Engine-reference contraction, (k−1)S, weight-ratio coverage, strict threshold and top-(k−1) decision agree with row references at two/three owners. Same immutable uploads are reused. `tests/p5/test-guard.R`. No information matrix or protected guard bit is released. |
 
-Milestone 3b is not complete and milestone 4 has not started. The installed
-Poisson regressions establish relay compatibility only; they do not establish
-MPC performance, production entry, new-family parity or a whole-fit certificate.
+| Phase 5 step B: milestone 4 foundation | Behavior and evidence |
+| --- | --- |
+| Exact bounds and planner | Exact rational ranges and worst-case errors cover quantization, addition, multiplication, signed rescaling and binary64 conversion. Integer products retain their enlarged scale. Planner raises f, reciprocal steps and configured prime capacity without lowering mask/check parameters. `internal/fixed/bounds_test.go`. |
+| Normalized transcendental kernels | Exact rational Taylor remainders and Bernstein enclosures prove whole-interval errors of the authors' corrected Aly–Smart exponential kernel and printed logarithm rational kernel. Tests retain the printed exponential-table discrepancy and the logarithm approximation floor. Secret range reduction/full exp/log remain incomplete. `internal/fixed/transcendental_test.go`. |
+| Conditioning and certificate coverage | Exact inverse-residual bounds cover a synthetic linear solve, covariance and SE. A partial component budget cannot pass the coverage check. This is not a nonlinear family certificate; local floating-point, chain, family sensitivity, solver and complete release error work remains. M stays private in actual plans. `internal/fixed/certificate_test.go`. |
+
+Milestones 3b and 4 remain incomplete. Production entry is explicitly unpublished;
+Escudero's authenticated binary/conversion instantiation, chain exit representation
+and group release contracts remain dependencies. Full exp/log, family graphs,
+complete numerical certificates, full-fit costs and owner memory preflight are
+not established by the synthetic primitive/reference measurements. No phase-5
+registered method or accepted coalition case has been added or widened.

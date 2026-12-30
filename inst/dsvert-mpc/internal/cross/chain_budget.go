@@ -140,6 +140,7 @@ func chooseChain(bound *big.Int, work ChainWork) (int, []uint64, []uint64, error
 		limit := modulusLimit(1 << logN)
 		bestSize := int(^uint(0) >> 1)
 		var bestQ, bestT []uint64
+		primeCache := map[int][]uint64{}
 		for _, forward := range []int{60, 50, 40, 30, 25, 20} {
 			maximumRelease := limit - forward*work.Hops
 			if maximumRelease < 50 {
@@ -150,7 +151,7 @@ func chooseChain(bound *big.Int, work ChainWork) (int, []uint64, []uint64, error
 				if q := moduli[release]; q != nil {
 					return q, nil
 				}
-				q, err := chainPrimes(logN, release, work.Hops, forward)
+				q, err := chainPrimes(logN, release, work.Hops, forward, primeCache)
 				if err == nil {
 					moduli[release] = q
 				}
@@ -238,7 +239,7 @@ func chooseChain(bound *big.Int, work ChainWork) (int, []uint64, []uint64, error
 	return 0, nil, nil, errors.New("chain budget does not fit the published parameter profiles")
 }
 
-func chainPrimes(logN, release, hops, forward int) ([]uint64, error) {
+func chainPrimes(logN, release, hops, forward int, cache map[int][]uint64) ([]uint64, error) {
 	if release < logN+2 {
 		return nil, errors.New("insufficient release modulus")
 	}
@@ -256,12 +257,18 @@ func chainPrimes(logN, release, hops, forward int) ([]uint64, error) {
 	primes := []uint64{}
 	used := map[uint64]bool{}
 	for _, width := range widths {
-		gen := ring.NewNTTFriendlyPrimesGenerator(uint64(width), uint64(2<<logN))
-		for {
-			q, err := gen.NextDownstreamPrime()
-			if err != nil {
-				return nil, err
+		// The same public limb widths recur at many release candidates.
+		// Memoize prime generation for this search, not just complete Qs.
+		for index := 0; ; index++ {
+			if len(cache[width]) <= index {
+				gen := ring.NewNTTFriendlyPrimesGenerator(uint64(width), uint64(2<<logN))
+				values, err := gen.NextDownstreamPrimes(index + 1)
+				if err != nil {
+					return nil, err
+				}
+				cache[width] = values
 			}
+			q := cache[width][index]
 			if !used[q] {
 				primes = append(primes, q)
 				used[q] = true

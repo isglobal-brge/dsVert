@@ -3,6 +3,11 @@
 - With three or more owners, joint admission runs on the keyed chain (multi-owner specification, draft 1, steps 1-9): one chain per owner with counts ends at that owner, every other owner a key holder with its own admission lane (a fresh secret beta times its eligibility). The counting owner masks every lane of every count independently through a slot of ones, the client decrypts masked values only, each key holder verifies its lane after the masks arrive (two plaintext lanes, below 2^-40 for a changed count), and every owner requires every key holder to report the same counts; a failure locks the chain's owners as a consistency incident. Each owner then applies nfilter.subset to N, nfilter.tab to every level count and nfilter.glm to the parameters, and any refusal ends the plan.
 - Gaussian and Poisson products and passes of an admitted private cohort run every total through every owner, each multiplying in its own eligibility; their model chains require the admission grant, N and the agreed parameter count (new native chain fields `Admission` and `Root`; runtime protocol change, every server upgrades together). Tables spanning three owners stay refused until the protected cell comparison exists.
 
+# dsVert 2 tables across owners gated (development)
+
+- A table whose variables span owners is refused before any count is formed (both owners would otherwise see every cell count, small ones included, through admission); tables across hospitals wait for the protected comparison that keeps small cells hidden. One-owner tables are unchanged.
+- SystemRequirements: Go (>= 1.26), as in go.mod.
+
 # dsVert 2 catalogue A, phases 2 to 4 (development)
 
 - Contingency tables across owners: at admission, a `table` request turns the counted owner's level combinations into joint categories and restricts the level owner's eligibility to one combination; every cell is a masked joint count checked by both owners against nfilter.tab (cohort against nfilter.subset) before the new `table` action releases the counts and the labels of present levels. No native change.

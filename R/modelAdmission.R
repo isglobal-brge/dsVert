@@ -229,6 +229,10 @@
 # other owner's combination counts are the cells of that slice. Every count is
 # admitted like any category: zero or at least nfilter.tab.
 .model_table_categories <- function(state,levels=NULL) {
+  # A level request means the table's variables span owners: both owners would
+  # see every cell count, small ones included, through admission. Refuse before
+  # any count is formed until the protected comparison keeps small cells hidden.
+  if(length(levels))stop("Tables across hospitals wait for the protected comparison that keeps small cells hidden",call.=FALSE)
   roles<-unlist(state$roles);ids<-names(roles)[roles%in%c("response","predictor")]
   groups<-lapply(ids,function(id)sprintf("%s:%d",id,seq_len(nlevels(state$raw[[id]]))))
   if(any(!vapply(ids,function(id)is.factor(state$raw[[id]]),logical(1))))stop("Table variables must be factors",call.=FALSE)

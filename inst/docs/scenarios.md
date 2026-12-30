@@ -2,6 +2,8 @@
 
 | Scenario | Current behavior | Evidence |
 | --- | --- | --- |
+| Three-owner skeleton nodes packed into one row | Keep node positions independent of output indexing; each node/inner-term pair contributes once and has its own cohort magnitude band | `test-model-row3.R` at n=200/1000; client `test-row3-error.R`; native `TestProtectedRowGraphThree` across two ring blocks |
+| Wide separate-key chains | Check primes exceed 2^40 and stay below 2^53; full-width modular products, unchanged 2^64 flooding and `CheckStandard`; search forward moduli before enlarging the ring | `TestChainBudgetProfiles`, `TestChainFloorAndCachedCapacity`, `TestSeparateKeyForwardArithmetic`, authenticated three-/five-owner and repeated-owner chains |
 | Small input blocks and many totals | Fill ciphertexts with a column-major stream; choose exact strided replies or Galois packing by complete polynomial cost within a resident-polynomial target, preserving a full-polynomial probe | Native `TestPackedColumnStream`, `TestPackedNormBoundary`, `TestStridedReplies`, `TestPackingCost`; `TestPackingUsesConstructedCapacity`, three-owner Gram and joint Gaussian fixtures |
 | Complete, aligned Gaussian models | Protected pairwise Gram totals, exact verified CRT, adaptive quantization; arbitrary complete-cohort owner rosters | Client `step2c-stage.R`, `step2c-benchmark.R`, two-/three-owner grid and five-/ten-owner `step2d-gram.R` |
 | Factors, local transforms, cross-owner Gaussian interactions | Expanded local bases; cross-owner interactions currently require two owners | Weighted factor/interaction fixture in `step2c-stage.R`; private-cohort `step2c-joint.R` |

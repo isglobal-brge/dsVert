@@ -1,3 +1,8 @@
+# dsVert 2 tables across owners gated (development)
+
+- A table whose variables span owners is refused before any count is formed (both owners would otherwise see every cell count, small ones included, through admission); tables across hospitals wait for the protected comparison that keeps small cells hidden. One-owner tables are unchanged.
+- SystemRequirements: Go (>= 1.26), as in go.mod.
+
 # dsVert 2 catalogue A, phases 2 to 4 (development)
 
 - Contingency tables across owners: at admission, a `table` request turns the counted owner's level combinations into joint categories and restricts the level owner's eligibility to one combination; every cell is a masked joint count checked by both owners against nfilter.tab (cohort against nfilter.subset) before the new `table` action releases the counts and the labels of present levels. No native change.

@@ -27,6 +27,7 @@ type alignment struct {
 	rows        []int
 	id          string
 	verified    bool
+	psi         *psiSession
 }
 
 // Persist only deterministic row metadata. No PSI scalar, transport secret,
@@ -176,8 +177,13 @@ func (f *federation) position(key string) int {
 }
 func (f *federation) mask() (string, error) {
 	m := f.match
-	if m == nil || m.scalar != nil || m.tokens != nil {
+	if m == nil || m.scalar != nil || m.tokens != nil || m.psi != nil {
 		return "", errors.New("Matching has already started in this session")
+	}
+	// With three or more owners the collector would see pairwise overlaps;
+	// those federations match people with PSImple (psimple.go).
+	if len(f.keys()) != 2 {
+		return "", errors.New("Three or more owners match people with the multi-owner protocol")
 	}
 	s, err := generateScalar()
 	if err != nil {
@@ -327,13 +333,63 @@ func (f *federation) collect(messages map[string]string) (map[string]string, err
 	return out, nil
 }
 
+// Three or more owners: start PSImple, then relay its packets until every
+// owner holds the common set (psimple.go).
+func (f *federation) psiStart() error {
+	m := f.match
+	if m == nil || m.psi != nil || m.scalar != nil || m.tokens != nil || m.rows != nil || len(f.keys()) < 3 {
+		return errors.New("Unexpected people-matching step")
+	}
+	items := make([][]byte, len(m.eligible))
+	for i, row := range m.eligible {
+		items[i] = []byte(m.ids[row-1])
+	}
+	s, err := newPSISession(f, items)
+	m.psi = s
+	return err
+}
+func (f *federation) psiStep(packets []string, budget int) (interface{}, error) {
+	m := f.match
+	if m == nil || m.psi == nil {
+		return nil, errors.New("Unexpected people-matching step")
+	}
+	if budget < 1<<16 || budget > 16<<20 {
+		budget = 4 << 20
+	}
+	to, out, err := m.psi.relay(packets, budget)
+	if err != nil {
+		m.psi = nil
+		return nil, err
+	}
+	status := "running"
+	if m.psi.finished && len(m.psi.queue) == 0 {
+		order, id := m.psi.order()
+		m.psi = nil
+		if len(order) < m.minimum {
+			return nil, errors.New("Too few people are in common for nfilter.subset")
+		}
+		rows := make([]int, len(order))
+		for i, item := range order {
+			rows[i] = m.eligible[item]
+		}
+		m.rows, m.id = rows, id
+		m.ids, m.eligible = nil, nil
+		status = "done"
+	}
+	if to == nil {
+		to, out = []string{}, []string{}
+	}
+	return map[string]interface{}{"to": to, "packets": out, "status": status}, nil
+}
+
 func handleAlignment() {
 	var in struct {
 		Action, Session, Message, Owner, Ticket, Step string
 		IDs                                           []string
 		Rows                                          []int
-		Minimum, Hop                                  int
+		Minimum, Hop, Budget                          int
 		Messages                                      map[string]string
+		Packets                                       []string
 	}
 	mpcReadInput(&in)
 	f := federations[in.Session]
@@ -376,6 +432,12 @@ func handleAlignment() {
 		var p map[string]string
 		p, err = f.collect(in.Messages)
 		out = map[string]interface{}{"messages": p}
+	case "multi":
+		if err = f.psiStart(); err == nil {
+			out, err = f.psiStep(nil, in.Budget)
+		}
+	case "relay":
+		out, err = f.psiStep(in.Packets, in.Budget)
 	case "select":
 		var common []byte
 		common, err = f.open(f.keys()[0], "intersection", in.Message)

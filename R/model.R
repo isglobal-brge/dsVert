@@ -143,6 +143,19 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
     return(list(expressions=meta,n=state$n,alignment=state$alignment,revision=state$revision,counts=as.list(counts)))
   }
   if(is.null(state))stop("Model state was lost; restart the fit",call.=FALSE)
+  if(action=="table") {
+    # Only admitted counts leave: every one is zero or at least nfilter.tab and
+    # the cohort passed nfilter.subset at both owners.
+    if(!isTRUE(state$admitted)||!identical(state$family,"table"))stop("Admit the table first",call.=FALSE)
+    counts<-do.call(c,state$private_counts)
+    # Labels of levels present in this run's joint cohort, with their indices.
+    labels<-lapply(state$table_ids,function(id) {
+      x<-levels(state$raw[[id]]);present<-which(counts[sprintf("%s:%d",id,seq_along(x))]>0)
+      list(index=as.list(present),label=as.list(x[present]))
+    })
+    names(labels)<-state$table_ids
+    return(list(counts=lapply(state$private_counts,as.list),labels=labels))
+  }
   if(action=="admitted") {
     if(!isTRUE(state$admitted))stop("Complete both owners admission first",call.=FALSE)
     .model_admission_basis(state)

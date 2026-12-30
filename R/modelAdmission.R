@@ -187,6 +187,7 @@
     state$metadata[[id]]<-meta
   }
   if(state$family=="binomial").model_cross_categories(state)
+  if(state$family=="table").model_table_categories(state,request$table)
   if(state$family=="survival") {
     state$breaks<-.model_survival_breaks(request$breaks)
     .model_survival_admission(state,state$breaks)
@@ -210,6 +211,32 @@
   for(a in seq_len(length(groups)-1L))for(b in seq.int(a+1L,length(groups)))
     for(u in groups[[a]])for(v in groups[[b]])
       state$eligibility[[paste(u,v,sep="*")]]<-state$eligibility[[u]]*state$eligibility[[v]]
+  invisible(NULL)
+}
+
+# Contingency tables across owners reuse the masked joint counts. Each owner
+# counts every combination of its own table variables ("table:e1=i:e3=j"), and the
+# level side restricts its eligibility to one combination per run, so the
+# other owner's combination counts are the cells of that slice. Every count is
+# admitted like any category: zero or at least nfilter.tab.
+.model_table_categories <- function(state,levels=NULL) {
+  roles<-unlist(state$roles);ids<-names(roles)[roles%in%c("response","predictor")]
+  groups<-lapply(ids,function(id)sprintf("%s:%d",id,seq_len(nlevels(state$raw[[id]]))))
+  if(any(!vapply(ids,function(id)is.factor(state$raw[[id]]),logical(1))))stop("Table variables must be factors",call.=FALSE)
+  state$table_ids<-ids
+  if(length(ids)) {
+    grid<-expand.grid(lapply(groups,seq_along))
+    for(r in seq_len(nrow(grid))) {
+      v<-state$eligibility$eligible
+      for(a in seq_along(ids))v<-v*state$eligibility[[groups[[a]][grid[r,a]]]]
+      state$eligibility[[paste0("table:",paste(sprintf("%s=%d",ids,as.integer(grid[r,])),collapse=":"))]]<-v
+    }
+  }
+  for(z in levels) {
+    key<-sprintf("%s:%d",z$id,as.integer(z$level))
+    if(!z$id%in%ids||is.null(state$eligibility[[key]]))stop("Unknown table level",call.=FALSE)
+    state$eligibility$eligible<-state$eligibility$eligible*state$eligibility[[key]]
+  }
   invisible(NULL)
 }
 

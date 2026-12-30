@@ -60,8 +60,8 @@ test_that("three-owner survival passes reproduce every period's score, objective
       eta<-drop(design%*%beta)
       by<-function(j,f)(period>=j)*w*f(eta+alpha[j])*keep
       expected<-switch(kind,
-        gradient=unlist(lapply(1:3,function(j)drop(crossprod(design,by(j,plogis))))),
-        objective=vapply(1:3,function(j)sum(by(j,function(t)log1p(exp(t)))),numeric(1)),
+        gradient=c(vapply(1:3,function(j)sum(by(j,plogis)),numeric(1)),drop(crossprod(design[,-1],Reduce(`+`,lapply(1:3,function(j)by(j,plogis)))))),
+        objective=sum(vapply(1:3,function(j)sum(by(j,function(t)log1p(exp(t)))),numeric(1))),
         information={
           info<-function(t)plogis(t)*(1-plogis(t));total<-Reduce(`+`,lapply(1:3,function(j)by(j,info)))
           h<-crossprod(design[,-1]*sqrt(total))

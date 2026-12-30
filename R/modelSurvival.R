@@ -151,8 +151,15 @@
   }
   outputs<-list();add<-function(fun,indices=integer())outputs[[length(outputs)+1L]]<<-list(fun=fun,indices=indices)
   joint<-list()
-  if(kind=="gradient")for(j in seq_len(k))for(i in seq_len(size))add(paste0("mean",j),i)
-  if(kind=="objective")for(j in seq_len(k))add(paste0("softplus",j))
+  # The fit needs each period's own total only for its effect; slope scores
+  # and the objective sum the periods at the time owner, so their rows need
+  # not be forwarded once per period.
+  if(kind=="gradient") {
+    joint$joint_mean<-paste0("mean",seq_len(k))
+    for(j in seq_len(k))add(paste0("mean",j),1L)
+    for(i in seq_len(size)[-1])add("joint_mean",i)
+  }
+  if(kind=="objective"){joint$joint_softplus<-paste0("softplus",seq_len(k));add("joint_softplus")}
   if(kind=="information") {
     joint$joint_information<-paste0("information",seq_len(k))
     slopes<-if(size>1L)seq.int(2L,size) else integer()

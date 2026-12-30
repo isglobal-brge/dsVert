@@ -198,18 +198,26 @@
     alias<-prepared$aliases[[owner]][[fun]]
     if(is.null(alias))fun else alias
   }
+  # Intercepts contribute a public factor one. Repeated totals (notably NB's
+  # intercept rows reused by dispersion information) need only one release.
+  canonical<-vapply(outputs,function(o) {
+    indices<-o$indices[vapply(cols[o$indices],function(col)length(col$factors)>0L,logical(1))]
+    paste(paste(o$fun,collapse="+"),paste(indices,collapse=","),sep="/")
+  },character(1))
+  first<-match(canonical,canonical);duplicates<-setNames(as.list(first[first!=seq_along(first)]),which(first!=seq_along(first)))
+  kept<-which(first==seq_along(first))
   local_owner<-vapply(outputs,function(o) {
     owners<-unlist(prepared$local_owners[o$fun],use.names=FALSE)
     if(length(owners)!=length(o$fun)||length(unique(owners))!=1L)return("")
     if(any(vapply(cols[o$indices],function(col)length(col$factors)>0L&&col$site!=owners[1L],logical(1))))return("")
     owners[1L]
   },character(1))
-  network<-which(!nzchar(local_owner))
+  network<-intersect(kept,which(!nzchar(local_owner)))
   # Keep the ordinary graph for a wholly local pass; mixed passes can release
   # local totals directly, just as the admitted Gram releases local blocks.
-  if(!length(network)){network<-seq_along(outputs);local_owner[]<-""}
+  if(!length(network)){network<-kept;local_owner[]<-""}
   local_values<-local_errors<-list()
-  for(k in which(local_owner==site)) {
+  for(k in intersect(kept,which(local_owner==site))) {
     o<-outputs[[k]];terms<-lapply(o$fun,function(fun)factors[[fun]]$value[,1L])
     value<-Reduce(`+`,terms);magnitude<-Reduce(`+`,lapply(terms,abs))
     for(i in o$indices){value<-value*v$x[[i]];magnitude<-magnitude*abs(v$x[[i]])}
@@ -395,7 +403,7 @@
     constant_factors<-lapply(factors[c("mean","softplus")],function(f)as.list(f$value[1L,]))
   }
   storage$.models[[state$id]]<-state
-  list(three=TRUE,local_values=local_values,local_errors=local_errors,constant_factors=constant_factors,groups=groups,branches=lapply(branches,function(b)list(fun=b$fun,m=b$m,inputs=as.list(b$inputs))),
+  list(three=TRUE,duplicates=duplicates,local_values=local_values,local_errors=local_errors,constant_factors=constant_factors,groups=groups,branches=lapply(branches,function(b)list(fun=b$fun,m=b$m,inputs=as.list(b$inputs))),
     combos=lapply(combos,function(c)list(fun=c$fun,branches=as.list(c$branches),send=as.list(c$send))),inputs=length(inputs),
     input_scale=input_scale,branch_scales=as.list(branch_scales),combo_scales=as.list(combo_scales),output_scales=as.list(output_scales),
     input_bands=lapply(input_bands,as.list),branch_bands=lapply(branch_bands,as.list),combo_bands=lapply(combo_bands,as.list),positions=positions,

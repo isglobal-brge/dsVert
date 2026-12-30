@@ -23,6 +23,7 @@ row3_family_values <- function(states, prepared) {
     combined<-Reduce(`+`,Map(`*`,branches[co$branches],states$A$row_combine2(g$combo,rows)))
     for(k in g$outputs)actual[k]<-sum(combined*states[[g$owner]]$row_evaluate(k,rows))
   }
+  for(k in names(prepared$A$duplicates))actual[as.integer(k)]<-actual[prepared$A$duplicates[[k]]]
   actual
 }
 
@@ -70,6 +71,7 @@ test_that('three-owner NB and ordinal factors include remote responses, weights 
         prepared[[p$site]]<<-.model_score_pass(p,request,storage);storage$.models[[request$model]]
       })
       actual<-row3_family_values(states,prepared)
+      if(family=='negative.binomial'&&kind=='information')expect_length(prepared$A$duplicates,8L)
       if(kind=='constants')expect_equal(states$A$row_total,n)
       if(family=='negative.binomial')expected<-if(kind=='score')c(sum(w*(yn+theta)*sp),drop(crossprod(design,w*(yn+theta)*mu)),
         sum(w*sp),sum(w*(yn+theta)*mu),sum(w*(lgamma(yn+theta)-lgamma(theta)-lgamma(yn+1))),

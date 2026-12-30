@@ -391,6 +391,11 @@ to the same owner, their requested totals are local sums under the existing
 model disclosure guard, as for the local Gram blocks. Other local terms use
 the same three-owner row graph. The public pass layout still has two offset
 slots: the second sums the remaining owners' contributions while protected.
+Public intercept factors are one. Outputs with identical function labels and
+the same remaining design factors therefore share one released value and its
+error bound; the client restores every original result position. For NB with
+two predictors, this removes eight repeated information totals without
+changing the requested statistics or exposing any additional sum.
 
 Ordinal puts `cutpoint[j] - eta_A` at A and `-eta_s` at each other owner. A
 common radius covers every cutpoint, and every owner certifies that rectangle.

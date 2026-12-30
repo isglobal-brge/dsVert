@@ -25,7 +25,7 @@
 
 .model_ipw_prepare <- function(state) {
   p<-state$plan;spec<-p$ipw;sites<-names(p$keys);site<-state$site
-  if(length(sites)!=2L)stop("This IPW producer needs two owners",call.=FALSE)
+  if(length(sites)<2L)stop("This IPW producer needs at least two owners",call.=FALSE)
   cols<-spec$columns[-1L]
   if(any(vapply(cols,function(x)x$site=="joint",logical(1))))stop("The propensity score needs locally held design columns",call.=FALSE)
   if(spec$intercept==1L)cols<-c(list(list(name="(Intercept)",site=sites[1L],factors=list())),cols)

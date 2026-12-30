@@ -213,7 +213,6 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
       stop("A private cohort across three or more owners needs every owner's completed admission and a Gaussian or Poisson model",call.=FALSE)
     if(multi||!is.null(p$ipw)||(!is.null(state$mask)&&state$eligible!=state$n)||identical(p$mode,"totals")||any(vapply(p$columns,function(x)x$site=="joint"||!is.null(x$components),logical(1)))||!is.null(p$weight)) {
       if(length(p$keys)>2L) {
-        if(!is.null(p$ipw))stop("Propensity weights across three or more owners need the multi-owner logistic producer",call.=FALSE)
         out<-.model_chain_products(state);state$planned<-TRUE
         return(c(list(ready=TRUE),out))
       }

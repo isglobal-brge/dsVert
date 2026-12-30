@@ -16,7 +16,11 @@
 
 .model_ordinal_bands <- function(parent,request) {
   v<-lapply(seq_len(length(parent$plan$levels)-1L),function(j).model_ordinal_predictor(parent,request,j))
-  list(radius=lapply(v,`[[`,"radius"),predictor_error=lapply(v,`[[`,"error"),design_radius=parent$design_radius)
+  radius<-lapply(v,`[[`,"radius")
+  # One common rectangle covers every cutpoint shift at A and allows reuse of
+  # the other owners' series and local factors. The exact shifts stay at A.
+  if(length(v[[1]]$sites)==3L)radius<-rep(list(max(unlist(radius))),length(radius))
+  list(radius=radius,predictor_error=lapply(v,`[[`,"error"),design_radius=parent$design_radius)
 }
 
 .model_ordinal_cache <- function(parent,radius) {
@@ -27,13 +31,19 @@
 }
 
 .model_ordinal_series <- function(parent,request) {
-  kinds<-.model_score_functions(request$kind);out<-list()
+  kinds<-.model_score_functions(request$kind);out<-list();made<-list()
   for(j in seq_len(length(parent$plan$levels)-1L)) {
     v<-.model_ordinal_predictor(parent,request,j);radius<-as.numeric(unlist(request$radius[[j]]))
-    if(length(radius)!=2L||any(!is.finite(radius))||radius[match(v$site,v$sites)]<v$radius)
+    if(!length(radius)%in%c(2L,3L)||length(radius)!=length(v$sites)||any(!is.finite(radius))||radius[match(v$site,v$sites)]<v$radius)
       stop("The approximation rectangle does not contain the ordinal predictor",call.=FALSE)
     .model_ordinal_cache(parent,radius)
     for(fun in kinds) {
+      if(length(v$sites)==3L) {
+        key<-paste(c(fun,radius),collapse="/")
+        if(is.null(made[[key]]))made[[key]]<-.model_series3_propose(radius,fun,as.numeric(request$tolerance),parent$series_cache)
+        out[[paste0(fun,j)]]<-made[[key]]
+        next
+      }
       z<-.model_logistic_series(radius,fun,as.numeric(request$tolerance),cache=parent$series_cache)
       out[[paste0(fun,j)]]<-list(a=lapply(seq_len(z$rank),function(k)as.list(z$a[,k])),
         b=lapply(seq_len(z$rank),function(k)as.list(z$b[,k])),error=z$error)
@@ -47,6 +57,8 @@
   if(!kind%in%c("constants","gradient","objective","score","information"))stop("Unknown ordinal pass",call.=FALSE)
   size<-length(parent$plan$columns)
   v<-.model_predictor(parent,if(kind=="constants")rep(0,size) else request$coefficients)
+  three<-length(v$sites)==3L
+  row3<-list(series=list(),factors=list(),approximation=numeric(),aliases=setNames(rep(list(list()),length(v$sites)),v$sites))
   y<-.model_response(parent);own<-parent$plan$columns[[1]]$site==v$site
   functions<-errors<-amplitudes<-list();approximation<-numeric();outputs<-list()
   add<-function(fun,indices=integer())outputs[[length(outputs)+1L]]<<-list(fun=fun,indices=indices)
@@ -61,16 +73,32 @@
       fun<-paste0("offset",s);functions[[fun]]<-list(v$weight*upper*if(v$site==v$sites[s])v$eta else 1);add(fun)
     }
   } else {
-    kinds<-.model_score_functions(kind)
+    kinds<-.model_score_functions(kind);shared<-list()
     for(j in seq_len(k)) {
       .model_ordinal_cache(parent,request$radius[[j]])
       request_j<-request;request_j$radius<-request$radius[[j]]
       request_j$series<-setNames(lapply(kinds,function(fun)request$series[[paste0(fun,j)]]),kinds)
       predictor<-.model_ordinal_predictor(parent,request,j)
-      z<-.model_link_factors(parent,request_j,predictor,kinds)
+      signature<-digest::digest(request_j[c("radius","series")],algo="sha256")
+      reuse<-three&&v$site!=v$sites[1L]&&!is.null(shared[[signature]])
+      z<-if(reuse)shared[[signature]] else if(three).model_row3_links(parent,request_j,predictor,kinds) else .model_link_factors(parent,request_j,predictor,kinds)
+      if(three&&v$site!=v$sites[1L])shared[[signature]]<-z
       active<-if(own)as.numeric(y==j|y==j+1L) else rep(1,parent$n)
       for(fun in kinds) {
         label<-paste0(fun,j)
+        if(three) {
+          row3$series[[label]]<-z$series[[fun]]
+          row3$factors[[label]]<-z$factors[[fun]]
+          row3$factors[[label]]$value<-z$factors[[fun]]$value*active
+          row3$approximation[label]<-z$approximation[fun]
+          # Only A's predictor contains the cutpoint; the adjacent-category
+          # indicator changes factors only at the response owner.
+          if(j>1L&&identical(request$radius[[j]],request$radius[[1L]])&&
+             identical(request$series[[label]],request$series[[paste0(fun,1L)]]))
+            for(site in setdiff(v$sites,c(v$sites[1L],parent$plan$columns[[1]]$site)))
+              row3$aliases[[site]][[label]]<-paste0(fun,1L)
+          next
+        }
         functions[[label]]<-lapply(z$functions[[fun]],function(value)value*active)
         errors[[label]]<-z$errors[[fun]];amplitudes[[label]]<-z$amplitudes[[fun]];approximation[label]<-z$approximation[fun]
       }
@@ -82,9 +110,26 @@
       attr(functions,"aliases")<-list(joint_information=unlist(lapply(seq_len(k),function(j)
         lapply(seq_along(functions[[paste0("information",j)]]),function(rank)list(paste0("information",j),rank))),recursive=FALSE))
       slopes<-if(size>1L)seq.int(2L,size) else integer()
-      for(i in seq_along(slopes))for(j in seq_len(i))add("joint_information",c(slopes[i],slopes[j]))
+      for(i in seq_along(slopes))for(j in seq_len(i))add(if(three)paste0("information",seq_len(k)) else "joint_information",c(slopes[i],slopes[j]))
       for(j in seq_len(k))for(i in seq_len(size))add(paste0("information",j),i)
     }
+  }
+  if(three) {
+    if(kind=="constants")for(fun in names(functions)) {
+      row3$series[[fun]]<-list(rank=c(1L,1L));row3$factors[[fun]]<-.model_row3_local(functions[[fun]][[1L]])
+    }
+    response<-parent$plan$columns[[1]]$site
+    if(kind=="constants"&&(is.null(parent$plan$weight)||parent$plan$weight$site==response)) {
+      labels<-c(paste0("level",seq_len(k+1L)),"upper")
+      row3$local_owners<-setNames(as.list(rep(response,length(labels))),labels)
+    }
+    if(kind=="constants"&&!is.null(parent$plan$offsets))for(s in seq_along(v$sites)) {
+      if(!any(vapply(parent$plan$offsets,function(e)e$site==v$sites[s],logical(1)))) {
+        fun<-paste0("offset",s);row3$factors[[fun]]<-.model_row3_local(rep(if(v$site==v$sites[1L])0 else 1,parent$n))
+        row3$local_owners[[fun]]<-v$sites[1L]
+      }
+    }
+    return(.model_row3_pass(parent,request,storage,v,names(row3$series),outputs,row3))
   }
   .model_factor_pass(parent,request,storage,v,functions,outputs,errors,amplitudes,approximation)
 }

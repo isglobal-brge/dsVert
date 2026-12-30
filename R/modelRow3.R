@@ -132,22 +132,56 @@
 # B forwards, per function, node and B-side pre-columns, the node-shifted
 # combination; A combines each function's nodes with its skeleton weights (and
 # its pre-columns) and evaluates or passes the row on to the column owner.
-.model_row3_pass <- function(parent,request,storage,v,kinds,outputs,multipliers=list()) {
-  sites<-v$sites;site<-v$site;cols<-v$cols
-  if(length(sites)!=3L)stop("The three-owner row producer requires three owners",call.=FALSE)
-  .validate_session_id(request$model)
-  if(!is.null(storage$.models[[request$model]]))stop("Use a fresh score pass",call.=FALSE)
+.model_row3_links <- function(parent,request,v,kinds) {
   if(is.null(parent$series_cache))parent$series_cache<-new.env(parent=emptyenv())
-  radius<-as.numeric(unlist(request$radius));own<-match(site,sites)
+  radius<-as.numeric(unlist(request$radius));own<-match(v$site,v$sites)
   if(length(radius)!=3L||any(!is.finite(radius))||radius[own]<v$radius)
     stop("The approximation rectangle does not contain the local predictor",call.=FALSE)
   series<-factors<-list();approximation<-numeric()
   for(fun in kinds) {
     z<-.model_series3_verify(request$series[[fun]],radius,fun,as.numeric(request$tolerance),parent$series_cache)
     series[[fun]]<-z;approximation[fun]<-z$error
-    factors[[fun]]<-.model_series3_factors(z,v,site)
-    if(!is.null(multipliers[[fun]]))factors[[fun]]$value<-factors[[fun]]$value*multipliers[[fun]]
+    factors[[fun]]<-.model_series3_factors(z,v,v$site)
   }
+  list(series=series,factors=factors,approximation=approximation)
+}
+
+# A function with no link is one product of local factors. It uses the same
+# three-owner graph, including both remote key parts, with ranks (1, 1).
+.model_row3_local <- function(value)list(value=matrix(value,ncol=1L),error=0,amplitude=max(abs(value)))
+
+.model_row3_pass <- function(parent,request,storage,v,kinds,outputs,prepared=NULL) {
+  sites<-v$sites;site<-v$site;cols<-v$cols
+  if(length(sites)!=3L)stop("The three-owner row producer requires three owners",call.=FALSE)
+  .validate_session_id(request$model)
+  if(!is.null(storage$.models[[request$model]]))stop("Use a fresh score pass",call.=FALSE)
+  if(is.null(prepared))prepared<-.model_row3_links(parent,request,v,kinds)
+  series<-prepared$series;factors<-prepared$factors;approximation<-prepared$approximation
+  source<-function(fun,owner) {
+    alias<-prepared$aliases[[owner]][[fun]]
+    if(is.null(alias))fun else alias
+  }
+  local_owner<-vapply(outputs,function(o) {
+    owners<-unlist(prepared$local_owners[o$fun],use.names=FALSE)
+    if(length(owners)!=length(o$fun)||length(unique(owners))!=1L)return("")
+    if(any(vapply(cols[o$indices],function(col)length(col$factors)>0L&&col$site!=owners[1L],logical(1))))return("")
+    owners[1L]
+  },character(1))
+  network<-which(!nzchar(local_owner))
+  # Keep the ordinary graph for a wholly local pass; mixed passes can release
+  # local totals directly, just as the admitted Gram releases local blocks.
+  if(!length(network)){network<-seq_along(outputs);local_owner[]<-""}
+  local_values<-local_errors<-list()
+  for(k in which(local_owner==site)) {
+    o<-outputs[[k]];value<-Reduce(`+`,lapply(o$fun,function(fun)factors[[fun]]$value[,1L]))
+    for(i in o$indices)value<-value*v$x[[i]]
+    local_values[[as.character(k)]]<-sum(value)
+    operations<-parent$n+length(o$fun)+length(o$indices)+4
+    local_errors[[as.character(k)]]<-operations*.Machine$double.eps/(1-operations*.Machine$double.eps)*sum(abs(value))
+  }
+  # A requested total may sum several functions. Combine their protected rows
+  # at A, before release, so no additional constituent totals become visible.
+  kinds<-unique(unlist(lapply(outputs[network],`[[`,"fun")))
   # Columns with factors; an intercept needs none.
   real<-function(index)index[vapply(cols[index],function(col)length(col$factors)>0L,logical(1))]
   at<-function(index,s)index[vapply(cols[index],function(col)col$site==s,logical(1))]
@@ -165,7 +199,7 @@
     families<-list()
     for(o in outputs) {
       index<-real(o$indices);pre<-if(length(at(index,sites[3])))at(index,sites[2]) else integer()
-      families[[paste(o$fun,paste(pre,collapse=","),sep="/")]]<-series[[o$fun]]$rank[1]
+      for(fun in o$fun)families[[paste(fun,paste(pre,collapse=","),sep="/")]]<-series[[fun]]$rank[1]
     }
     positions<-max(positions,ceiling(max(unlist(families))/max(1L,floor(16L/length(families)))))
   }
@@ -174,27 +208,29 @@
   position<-function(slots)((slots-1L)%%width)%/%S+1L
   inputs<-list();input_of<-list()
   for(fun in kinds)for(first in seq.int(1L,series[[fun]]$rank[2],by=S)) {
-    inputs[[length(inputs)+1L]]<-list(fun=fun,first=first)
-    input_of[[fun]]<-c(input_of[[fun]],length(inputs))
+    label<-paste(source(fun,sites[3]),first,sep="/")
+    i<-which(vapply(inputs,function(x)identical(x$label,label),logical(1)))
+    if(!length(i)){inputs[[length(inputs)+1L]]<-list(fun=fun,first=first,label=label);i<-length(inputs)}
+    input_of[[fun]]<-c(input_of[[fun]],i)
   }
-  branches<-list();combos<-list();outs<-list()
+  branches<-list();combos<-list();outs<-rep(list(list(combo=0L,owner="",indices=integer())),length(outputs))
   find<-function(list,label)which(vapply(list,function(x)identical(x$label,label),logical(1)))
-  for(k in seq_along(outputs)) {
+  for(k in network) {
     index<-real(outputs[[k]]$indices);fun<-outputs[[k]]$fun
     owner<-if(length(at(index,sites[3])))sites[3] else if(length(at(index,sites[2])))sites[2] else sites[1]
     bpre<-if(owner==sites[3])at(index,sites[2]) else integer()
     apre<-if(owner!=sites[1])at(index,sites[1]) else integer()
-    label<-paste(fun,paste(bpre,collapse=","),paste(apre,collapse=","),sep="/")
+    label<-paste(paste(fun,collapse="+"),paste(bpre,collapse=","),paste(apre,collapse=","),sep="/")
     c<-find(combos,label)
     if(!length(c)) {
-      members<-integer()
-      for(g in seq_len(ceiling(series[[fun]]$rank[1]/positions))) {
-        nodes<-(g-1L)*positions+seq_len(positions);nodes[nodes>series[[fun]]$rank[1]]<-NA_integer_
-        bl<-paste(fun,g,paste(bpre,collapse=","),sep="/");b<-find(branches,bl)
-        if(!length(b)){branches[[length(branches)+1L]]<-list(label=bl,fun=fun,m=g,nodes=nodes,pre=bpre,inputs=input_of[[fun]]);b<-length(branches)}
-        members<-c(members,b)
+      members<-integer();functions<-character()
+      for(f in fun)for(g in seq_len(ceiling(series[[f]]$rank[1]/positions))) {
+        nodes<-(g-1L)*positions+seq_len(positions);nodes[nodes>series[[f]]$rank[1]]<-NA_integer_
+        bl<-paste(source(f,sites[2]),paste(input_of[[f]],collapse=","),g,paste(bpre,collapse=","),sep="/");b<-find(branches,bl)
+        if(!length(b)){branches[[length(branches)+1L]]<-list(label=bl,fun=f,m=g,nodes=nodes,pre=bpre,inputs=input_of[[f]]);b<-length(branches)}
+        members<-c(members,b);functions<-c(functions,f)
       }
-      combos[[length(combos)+1L]]<-list(label=label,fun=fun,pre=apre,branches=members,send=character());c<-length(combos)
+      combos[[length(combos)+1L]]<-list(label=label,fun=fun,functions=functions,pre=apre,branches=members,send=character());c<-length(combos)
     }
     if(owner!=sites[1])combos[[c]]$send<-unique(c(combos[[c]]$send,owner))
     outs[[k]]<-list(combo=c,owner=owner,indices=at(index,owner))
@@ -218,8 +254,8 @@
       out[ok]<-factors[[br$fun]]$value[cbind(p[ok],(m[ok]-1L)*L(br$fun)+l[ok])]*q[ok];out
     })}
   combo_weights<-function(c,slots){co<-combos[[c]];p<-person(slots);q<-product(co$pre,p);j<-position(slots)
-    lapply(seq_along(co$branches),function(t){m<-branches[[co$branches[t]]]$nodes[j];out<-numeric(length(slots));ok<-!is.na(m)
-      out[ok]<-factors[[co$fun]]$value[cbind(p[ok],m[ok])]*q[ok];out})}
+    lapply(seq_along(co$branches),function(t){br<-branches[[co$branches[t]]];m<-br$nodes[j];out<-numeric(length(slots));ok<-!is.na(m)
+      out[ok]<-factors[[co$functions[t]]]$value[cbind(p[ok],m[ok])]*q[ok];out})}
   evaluate<-function(k,slots)product(outs[[k]]$indices,person(slots))
   # Each original factor column is scanned once per distinct pre-product.
   # Slot padding and repeated node positions contain no additional values.
@@ -238,7 +274,7 @@
     z
   }
   scale<-function(top){z<-max(dyadic(top));if(z==0)1 else z}
-  input_top<-if(site==sites[3])lapply(factors,function(f)tops(f$value)) else NULL
+  input_top<-if(site==sites[3])lapply(factors[kinds],function(f)tops(f$value)) else NULL
   input_scale<-if(site==sites[3])scale(unlist(input_top)) else 1
   family_of<-vapply(branches,function(b)paste(b$fun,paste(b$pre,collapse=","),sep="/"),character(1))
   family_top<-setNames(lapply(unique(family_of),function(f) {
@@ -247,8 +283,16 @@
   }),unique(family_of))
   family_scale<-vapply(family_top,scale,numeric(1))
   branch_scales<-unname(family_scale[family_of])
-  combo_top<-lapply(combos,function(co)if(site==sites[1])tops(factors[[co$fun]]$value,co$pre) else 1)
-  combo_scales<-vapply(combo_top,scale,numeric(1))
+  # All branches summed by a combo must use the same normalization. Propagate
+  # the largest dyadic scale across connected combos without changing values.
+  repeat {
+    previous<-branch_scales
+    for(co in combos)branch_scales[co$branches]<-max(branch_scales[co$branches])
+    if(identical(previous,branch_scales))break
+  }
+  combo_top<-lapply(combos,function(co)setNames(lapply(co$fun,function(fun)
+    if(site==sites[1])tops(factors[[fun]]$value,co$pre) else 1),co$fun))
+  combo_scales<-vapply(combo_top,function(top)scale(unlist(top)),numeric(1))
   output_scales<-vapply(outs,function(o)if(o$owner==site) {
     top<-0
     for(start in seq.int(1L,parent$n,by=8192L))
@@ -272,10 +316,11 @@
     }))),use.names=FALSE)
   })
   branch_bands<-lapply(branch_node_bands,function(z)apply(matrix(z,ncol=positions),1,max))
-  combo_node_bands<-lapply(seq_along(combos),function(c)lapply(combos[[c]]$branches,function(b) {
+  combo_node_bands<-lapply(seq_along(combos),function(c)lapply(seq_along(combos[[c]]$branches),function(t) {
+    b<-combos[[c]]$branches[t]
     if(site!=sites[1])return(rep(1,positions))
     m<-branches[[b]]$nodes;z<-numeric(positions);ok<-!is.na(m)
-    z[ok]<-dyadic(combo_top[[c]][m[ok]])/combo_scales[c];z
+    z[ok]<-dyadic(combo_top[[c]][[combos[[c]]$functions[t]]][m[ok]])/combo_scales[c];z
   }))
   combo_bands<-lapply(combo_node_bands,function(x)vapply(x,max,numeric(1)))
   state<-new.env(parent=emptyenv());state$id<-request$model;state$n<-parent$n;state$alignment<-parent$alignment
@@ -292,8 +337,12 @@
     Outputs=lapply(groups,function(g)list(Branch=g$combo-1L,Owner=key(g$owner),Totals=as.list(paste0("total",g$outputs)))),
     Root="",Joint=FALSE,Combos=lapply(combos,function(c)list(Branches=as.list(c$branches-1L),Send=lapply(c$send,key))),Slots=width)
   .dsvert_guard_matrix_release(state$n,state$plan$parameters)
+  if(length(local_values)) {
+    counts<-c(unlist(lapply(parent$private_counts,function(z)z[-1])),parent$category_counts,parent$derived_counts)
+    if(any(counts>0&counts<.dsvert_disclosure_settings()$nfilter.tab))stop("Model refused: nfilter.tab",call.=FALSE)
+  }
   storage$.models[[state$id]]<-state
-  list(three=TRUE,groups=groups,branches=lapply(branches,function(b)list(fun=b$fun,m=b$m,inputs=as.list(b$inputs))),
+  list(three=TRUE,local_values=local_values,local_errors=local_errors,groups=groups,branches=lapply(branches,function(b)list(fun=b$fun,m=b$m,inputs=as.list(b$inputs))),
     combos=lapply(combos,function(c)list(fun=c$fun,branches=as.list(c$branches),send=as.list(c$send))),inputs=length(inputs),
     input_scale=input_scale,branch_scales=as.list(branch_scales),combo_scales=as.list(combo_scales),output_scales=as.list(output_scales),
     input_bands=lapply(input_bands,as.list),branch_bands=lapply(branch_bands,as.list),combo_bands=lapply(combo_bands,as.list),positions=positions,

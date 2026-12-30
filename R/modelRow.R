@@ -118,11 +118,12 @@
     if(!is.null(state$admission_plan)&&!isTRUE(state$admitted))stop("Complete joint admission before protected rows",call.=FALSE)
     counts<-c(unlist(lapply(state$private_counts,function(z)z[-1])),state$category_counts,state$derived_counts)
     if(any(counts>0&counts<settings$nfilter.tab))stop("Model refused: nfilter.tab",call.=FALSE)
+    totals<-unlist(lapply(state$row_graph$Outputs,`[[`,"Totals"),use.names=FALSE)
     native$Spec<-list(Name=native$Job,Alignment=state$alignment,Model=.model_encode(state$plan),Route=unname(state$plan$keys[if(three)c(3L,2L,1L) else c(2L,1L,2L)]),
-      Factors=as.list(rep("factor",3L)),Totals=as.list(paste0("total",seq_along(state$row_outputs))),Rows=state$n,Fraction=fraction,
+      Factors=as.list(rep("factor",3L)),Totals=as.list(totals),Rows=state$n,Fraction=fraction,
       Maximum=as.character(openssl::bignum("2")^fraction),Row=state$row_graph)
     native$Admission<-list(Rows=state$n,Columns=state$plan$parameters,Subset=settings$nfilter.subset,Tab=settings$nfilter.tab,
-      GLM=settings$nfilter.glm,Variables=as.list(setNames(rep(TRUE,1L+length(state$row_outputs)),c("factor",paste0("total",seq_along(state$row_outputs))))))
+      GLM=settings$nfilter.glm,Variables=as.list(setNames(rep(TRUE,1L+length(totals)),c("factor",totals))))
     if(isTRUE(state$admitted)){native$Admission$Grant<-state$grant;native$Admission$Eligible<-state$eligible}
     state$chain_jobs<-native$Job
   }

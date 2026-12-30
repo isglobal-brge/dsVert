@@ -381,3 +381,24 @@ A node band bounds the entire admitted cohort; it is never a person's value.
 This replaces repeated group maxima by their individual node bands, without
 changing the final fit certificate. Exact rational and local factor tests
 cover the bound, including zero factors and unused packed positions.
+
+**Three-owner count and ordinal passes.** NB uses the shifted predictor
+`eta - log(theta)`. Multiplying mean, information or softplus by `y + theta`
+changes factors only at the response owner. Identical factors at the other
+owners share input rows and first-stage branches. Gamma, digamma, trigamma and
+saturated-likelihood terms have rank one. When response and weight are local
+to the same owner, their requested totals are local sums under the existing
+model disclosure guard, as for the local Gram blocks. Other local terms use
+the same three-owner row graph. The public pass layout still has two offset
+slots: the second sums the remaining owners' contributions while protected.
+
+Ordinal puts `cutpoint[j] - eta_A` at A and `-eta_s` at each other owner. A
+common radius covers every cutpoint, and every owner certifies that rectangle.
+Adjacent-category indicators multiply only the response owner's factors.
+Series and unchanged owner factors are reused across cutpoints. Slope
+information sums the cutpoint rows before release, so its constituent totals
+are not exposed. Branches in one protected sum share the largest required
+normalization; the existing per-term quantization bound charges each term.
+Complete-cohort preparation retains ordered labels, drops absent response
+levels, and uses their numeric codes internally, as joint preparation does.
+Neither family admits private three-owner cohorts through this producer.

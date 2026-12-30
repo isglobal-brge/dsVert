@@ -91,7 +91,7 @@
     if(length(radius)!=3L||any(!is.finite(radius))||radius[match(v$site,v$sites)]<v$radius)
       stop("The approximation rectangle does not contain the local predictor",call.=FALSE)
     if(is.null(parent$series_cache))parent$series_cache<-new.env(parent=emptyenv())
-    kinds<-.model_score_functions(request$kind)
+    kinds<-if(parent$family=="negative.binomial"&&request$kind=="information")c("mean","information") else .model_score_functions(request$kind)
     out<-lapply(kinds,function(kind).model_series3_propose(radius,kind,as.numeric(request$tolerance),parent$series_cache))
     names(out)<-kinds
     return(list(series=out))

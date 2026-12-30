@@ -1,3 +1,9 @@
+# dsVert 2 certificates: cloglog observed information (development)
+
+- A fourth certified series for the complementary log-log link, u((u-1)e^u+1)/expm1(u)^2 of u = exp(t), the event rows' observed information (magnitude at most 10.56 on the interpolation ellipses, since it equals i - m + m^2 with m = u/expm1(u) and i = u^2/expm1(u)). Two-owner cloglog survival gains an `observed` pass: Fisher's totals, then the observed information from exact exponential sums on at-risk rows without the event and the new series on event rows.
+- `dsvert_cloglog_slope`, a directed-rounding MPFR routine, bounds the slopes in t of u/expm1(u), u^2/expm1(u) and the new function on log-spaced cells with hand-proved tails; the tests certify 1/2, 0.63 and 0.43 (suprema 0.41253, 0.62350 and 0.42605).
+- Tests: fractional Poisson and negative binomial responses are refused on the complete-cohort and joint-admission paths.
+
 # dsVert 2 three-owner survival and binomial lasso, cloglog survival (development)
 
 - Discrete-time survival runs on the three-owner protected-row graph: labelled functions with their own series kind, local predictor and multiplier at the time owner, inputs and branches of equal series shared by the periods, the slope information summed over periods at the time owner, and constants as content-named chain products. Every owner multiplies its eligibility into its row factors, so survival (which always admits its period counts) also runs on private cohorts. Binomial offset constants across three owners are chain products.

@@ -204,6 +204,20 @@ moment pass whose response carries each owner's partial predictor as an offset,
 so no residual is formed outside its owner. Complete aligned cohort; released
 cluster moments count as parameters for nfilter.glm.
 
+The client certifies the fit against the exact moments, each released one known
+within an entrywise bound. For a given alpha the equation is linear in beta, so
+the only iteration is the scalar map T(alpha) = N Q(beta(alpha))/(K rss),
+Q = sum_c R_c^2 - rss, K = sum n_c(n_c - 1). Bounds of the exact T at
+alpha +- delta (perturbation of the solve, rss, R and Q) show a sign change of
+T(a) - a while A(a) = G - S'W(a)S stays nonsingular and rss positive on the
+interval, so a fixed point lies inside. |beta* - beta| <= (d0 + delta a)/
+(1 - delta b), with d0 the solve's bound at alpha and a, b from
+|dbeta/da| <= ||A^-1|| ||S'W'R||. The sandwich A^-1 M A^-1 (the scale cancels)
+moves with the released cluster scores, the alpha interval and
+X_c'X_c(beta - beta*), whose sum over clusters is bounded through ||G|| by
+Cauchy-Schwarz. Moments start at 52 fractional bits and are repeated at 58 and
+64 when the bound fails.
+
 ## IPW options
 
 User weights multiply the propensity likelihood (`glm(T ~ X, binomial, weights =
@@ -241,14 +255,36 @@ is in `src/series.c`); these magnitudes enter the analytic remainder exactly as
 the logit's do. The local predictor error moves the functions by at most 1/2,
 1 and 1 times its size.
 
-The information drifts with the coefficients by at most 0.63 |dt| per
-person-period (its slope in t; 1 is used), so the certificate bounds the
-information matrix's change absolutely, by sqrt(R^2 + 1) times the row-summed
-person-period masses per unit of coefficient change. The logit's relative
-bound exp(|dt|) has no cloglog counterpart: |d log I / dt| reaches
-u/(1 - exp(-u)) - 2, which grows like exp(T) over the predictor band. The null
-deviance without offsets is the logit's (one constant hazard). Three owners keep
-the logit link for now.
+The link is not canonical, so the score's Jacobian is the observed
+information, not Fisher's: weight u on at-risk rows without the event and
+g(u) = u((u - 1)e^u + 1)/expm1(u)^2 >= 0 on event rows. The final pass
+(`observed`) returns Fisher's totals and then the observed information, whose
+rows without the event are exact exponential cross sums and whose event rows
+use a fourth certified series (kind 6; g = i - m + m^2 with m = u/expm1(u) and
+i = u^2/expm1(u), so its magnitude on the ellipses is at most
+2.4 + 2.4 * 3.4 = 10.56). The coefficient radius uses the observed information
+O: on a ball of radius r every |dt| <= sqrt(R^2 + 1) r, the exact rows move by
+a factor within exp(-|dt|) and g by at most 0.43 |dt|, so O stays above its
+certified smallest eigenvalue minus (1 - exp(-L r)) ||O|| - 0.43 L r ||S||
+(S the event rows' mass, each person contributing at most one event row);
+where that is at least half of it, the score bounds the distance to the
+minimiser. Standard errors keep glm's Fisher matrix: it drifts by at most
+0.63 |dt| per person-period (1 is used), so the certificate bounds its change
+absolutely, by sqrt(R^2 + 1) times the row-summed person-period masses per
+unit of coefficient change. The logit's relative bound exp(|dt|) has no
+cloglog counterpart: |d log I / dt| reaches u/(1 - exp(-u)) - 2, which grows
+like exp(T) over the predictor band.
+
+The slopes in t used above (1/2 for u/expm1(u), whose slope is -g, 0.63 for
+u^2/expm1(u) and 0.43 for g) are certified by `dsvert_cloglog_slope`, a
+directed-rounding MPFR routine run by `test-logistic-series.R`: each slope is
+a ratio of increasing pieces, bounded on log-spaced cells of [e^-3, e^3]
+(numerators at the cell's upper end, denominators at its lower end;
+2 expm1(u) - u e^u, whose derivative is (1 - u) e^u, at the ends and at
+u = 1) and halved until every cell meets the target; the tails are proved by
+hand in `src/series.c`. The suprema are 0.41253, 0.62350 and 0.42605. The null
+deviance without offsets is the logit's (one constant hazard). Three owners
+keep the logit link for now.
 
 ## Three owners (task 3)
 

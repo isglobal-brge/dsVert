@@ -21,7 +21,7 @@ ipw_fixture <- function(estimand="ATE",share=NULL,family="gaussian",n=90L) {
   eta<-drop(cbind(1,x,z,u)%*%alpha)+o;e<-plogis(eta)
   w<-switch(estimand,ATE=if(is.null(share))ifelse(t==1,1/e,1/(1-e)) else ifelse(t==1,share/e,(1-share)/(1-e)),
     ATT=ifelse(t==1,1,e/(1-e)),ATC=ifelse(t==1,(1-e)/e,1))
-  list(parents=parents,w=w,y=y,t=t,x=x,z=z,eta=eta,n=n)
+  list(parents=parents,w=w,y=y,t=t,x=x,z=z,u=u,eta=eta,n=n)
 }
 
 ipw_totals <- function(out,n) {
@@ -47,6 +47,8 @@ test_that("separable propensity weights reproduce weighted moments for every est
     v<-cbind(f$y,f$t,f$x,f$z);w<-f$w
     expected<-c(mass=sum(w),setNames(colSums(v*w),paste0("mean:",1:4)))
     for(i in 1:4)for(j in seq_len(i))expected[paste(i,j,sep=":")]<-sum(w*v[,i]*v[,j])
+    propensity<-cbind(f$x,f$z,f$u)
+    for(k in 1:3)expected[paste0("ipw:",k+1L)]<-sum(w*propensity[,k]^2)
     expect_equal(unname(actual[names(expected)]),unname(expected),tolerance=1e-11)
     expect_lte(length(f$parents$A$ipw_factors),3L)
     expect_identical(length(f$parents$A$ipw_factors),length(f$parents$B$ipw_factors))

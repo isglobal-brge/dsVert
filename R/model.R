@@ -324,11 +324,11 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
 # design columns still separate into one local factor per owner.
 .model_product_layout <- function(plan) {
   cols<-plan$columns;sites<-names(plan$keys);layout<-list()
-  add<-function(name,indices) {
+  add<-function(name,indices,from=cols) {
     components<-list(list(coef=1,factors=list()))
     for(i in indices) {
-      options<-cols[[i]]$components
-      if(is.null(options))options<-list(list(coef=1,factors=cols[[i]]$factors))
+      options<-from[[i]]$components
+      if(is.null(options))options<-list(list(coef=1,factors=from[[i]]$factors))
       next_components<-list()
       for(a in components)for(b in options)next_components[[length(next_components)+1L]]<-
         list(coef=a$coef*b$coef,factors=c(a$factors,b$factors))
@@ -358,6 +358,9 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
   for(i in seq_along(cols))add(paste0("mean:",i),i)
   if(!identical(plan$mode,"totals"))for(i in seq_along(cols))for(j in seq_len(i))
     if(!identical(plan$mode,"score-base")||i==j||j==1L)add(paste(i,j,sep=":"),c(i,j))
+  # Weighted squares of the propensity design bound how far its coefficient
+  # error moves a weighted score; they are not design columns.
+  if(!is.null(plan$ipw_terms))for(k in seq_along(plan$ipw$columns)[-1L])add(paste0("ipw:",k),c(k,k),plan$ipw$columns)
   layout
 }
 

@@ -79,8 +79,8 @@ func TestPSImpleParametersSatisfyClaimC1(t *testing.T) {
 }
 
 // Whatever the number of owners, the largest owner state stays within the
-// budget at 100,000 and 1,000,000 people; senders keep their strings with
-// three owners at 100,000 and receive rows again with four.
+// budget at 100,000 and 1,000,000 people; at 100,000 senders keep their
+// strings with up to four owners and receive rows again with five.
 func TestPSImpleMemoryBudget(t *testing.T) {
 	for _, n := range []int{100000, 1000000} {
 		p, err := psimpleParameters(n)
@@ -94,7 +94,7 @@ func TestPSImpleMemoryBudget(t *testing.T) {
 		}
 	}
 	p, _ := psimpleParameters(100000)
-	if psiResend(p, 3) || !psiResend(p, 4) {
+	if psiResend(p, 4) || !psiResend(p, 5) {
 		t.Fatal("unexpected row layout at n = 100,000")
 	}
 }

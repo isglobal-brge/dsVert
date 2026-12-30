@@ -63,7 +63,7 @@ var (
 	// Filter positions that every owner holds at once.
 	psiChunkMax = 1 << 22
 	// Senders keep their strings while the leader's (m - 1)·16·N_OT bytes fit.
-	psiRowBudget = 768 << 20
+	psiRowBudget = 1 << 30
 )
 
 // Test hooks: every authenticated plaintext an owner receives, and a leader's
@@ -198,11 +198,13 @@ func psiResend(p psiParams, owners int) bool { return (owners-1)*16*p.NOT > psiR
 // non-leader, the re-randomised filter's marks.
 func psiMemoryNeed(p psiParams, owners int) int {
 	chunk := min(p.NBF, psiChunkMax)
-	need := 24*chunk + p.NBF/8 + 64*p.N + (owners-1)*(p.NOT/4+20*p.Ncc+p.NOT/64)
+	// Per non-leader the leader receives (choice and free bits, Fenwick counts,
+	// opened list) and sends (opened strings, opened bits).
+	pair := p.NOT/4 + p.NOT/64 + 4*p.Ncc + 16*p.Ncc + p.NOT/8
 	if !psiResend(p, owners) {
-		need += (owners - 1) * 16 * p.NOT
+		pair += 16*p.NOT + p.NOT/8
 	}
-	return need
+	return 24*chunk + p.NBF/8 + 64*p.N + (owners-1)*pair
 }
 
 // The digest that every owner commits to with its coin: the roster, the

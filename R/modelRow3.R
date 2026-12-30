@@ -25,10 +25,16 @@
   if(!is.matrix(values))values<-matrix(values,ncol=r)
   # Singular factors decay geometrically: select and solve on unit-norm columns.
   norms<-sqrt(colSums(values^2));norms[norms==0]<-1;unit<-sweep(values,2,norms,"/")
-  q<-qr(t(unit),LAPACK=TRUE);nodes<-grid[q$pivot[seq_len(r)]]*R
-  Phi<-vapply(seq_len(r),function(k).model_series_value(nodes/max(R,.Machine$double.xmin),G[,k]),numeric(r))
-  if(!is.matrix(Phi))Phi<-matrix(Phi,nrow=r)
-  list(nodes=nodes,lambda=sweep(G,2,norms,"/")%*%qr.solve(sweep(Phi,2,norms,"/")))
+  # Keep the numerically independent nodes; a least-squares fit of the
+  # remaining factors is covered by the certified rewriting residual.
+  q<-qr(t(unit),LAPACK=TRUE);diagonal<-abs(diag(qr.R(q)));keep<-max(1L,sum(diagonal>1e-12*diagonal[1]))
+  nodes<-grid[q$pivot[seq_len(keep)]]*R
+  Phi<-vapply(seq_len(r),function(k).model_series_value(nodes/max(R,.Machine$double.xmin),G[,k]),numeric(keep))
+  if(!is.matrix(Phi))Phi<-matrix(Phi,nrow=keep)
+  # Householder least squares without rank truncation (the nodes are independent).
+  lambda<-t(qr.coef(qr(t(sweep(Phi,2,norms,"/")),LAPACK=TRUE),t(sweep(G,2,norms,"/"))))
+  if(any(!is.finite(lambda)))stop("The three-owner skeleton is not representable",call.=FALSE)
+  list(nodes=nodes,lambda=lambda)
 }
 
 .model_series3_propose <- function(radius,kind,tolerance,cache) {
@@ -56,7 +62,7 @@
   r<-.model_series3_radii(radius);m<-.model_series3_matrix
   G<-m(proposed$a);H<-m(proposed$b);U<-m(proposed$u);V<-m(proposed$v);Lambda<-m(proposed$lambda)
   nodes<-as.numeric(unlist(proposed$nodes))
-  if(length(nodes)!=ncol(G)||!all(dim(Lambda)==dim(G))||any(!is.finite(c(nodes,Lambda)))||any(abs(nodes)>r$radius[1]))
+  if(!length(nodes)||length(nodes)>ncol(G)||nrow(Lambda)!=nrow(G)||ncol(Lambda)!=length(nodes)||any(!is.finite(c(nodes,Lambda)))||any(abs(nodes)>r$radius[1]))
     stop("Invalid three-owner skeleton",call.=FALSE)
   t<-as.numeric(unlist(proposed$tolerance))
   if(length(t)!=2L||any(!is.finite(t)|t<=0|t>tolerance))stop("Invalid three-owner approximation budget",call.=FALSE)
@@ -75,24 +81,37 @@
   rewrite<-sum((colSums(abs(Lambda%*%Phi-G))+lebesgue*dphi)*colSums(abs(H)))*(1+1e-10)
   error<-z1$error+rewrite+lebesgue*(z1$error+z2$error)
   list(lambda=Lambda,nodes=nodes,u=U,v=V,radius=r$radius,error=error,lebesgue=lebesgue,
-    outer=z1$error,inner=z2$error,rank=c(ncol(G),ncol(U)))
+    outer=z1$error,inner=z2$error,rank=c(length(nodes),ncol(U)))
+}
+
+# Rounding bound of an MPFR Clenshaw value converted to double (as in the
+# precise two-owner factors), plus the argument error through the ell-1 norm
+# of the derivative's Chebyshev coefficients (|T_k| <= 1).
+.model_series3_error <- function(c,input_error) {
+  degree<-length(c)-1L;j<-0:degree;gamma<-5*2^-127/(1-5*2^-127)
+  d<-numeric(degree+2L)
+  if(degree>=1L)for(k in degree:1L)d[k]<-d[k+2L]+2*k*c[k+1L]
+  derivative<-(sum(abs(d[seq_len(degree)]))-abs(d[1])/2)*(1+1e-6)+degree*4*.Machine$double.eps*sum(abs(c))*degree
+  gamma*sum((2*j^2+2*j+1)*abs(c))/(1-gamma*(degree+1)^2)+4*.Machine$double.eps*sum(abs(c))+(degree+4)*2^-1074+
+    derivative*input_error
 }
 
 # Local role factors of one function at this owner: A's skeleton weights,
 # B's node-shifted inner factors, C's inner basis, with rounding bounds.
 .model_series3_factors <- function(z,v,site) {
   role<-match(site,v$sites);R<-z$radius;eps<-.Machine$double.eps
-  values<-function(input,coefficients)vapply(seq_len(ncol(coefficients)),function(k).model_series_value(input,coefficients[,k]),numeric(length(input)))
+  values<-function(input,coefficients)vapply(seq_len(ncol(coefficients)),function(k)
+    .Call("dsvert_series_values",as.double(input),as.double(coefficients[,k]),PACKAGE="dsVert"),numeric(length(input)))
   if(role==1L) {
     input<-if(R[1]>0)v$eta/R[1] else v$eta*0;ie<-if(R[1]>0)v$error/R[1] else 0
     value<-values(input,z$lambda)*v$weight
-    return(list(value=matrix(value,nrow=length(input)),error=vapply(seq_len(ncol(z$lambda)),function(k).model_series_error(z$lambda[,k],ie),numeric(1)),
+    return(list(value=matrix(value,nrow=length(input)),error=vapply(seq_len(ncol(z$lambda)),function(k).model_series3_error(z$lambda[,k],ie),numeric(1)),
       amplitude=colSums(abs(z$lambda))*(1+4*nrow(z$lambda)*eps)))
   }
   if(role==3L) {
     input<-if(R[3]>0)v$eta/R[3] else v$eta*0;ie<-if(R[3]>0)v$error/R[3] else 0
     value<-values(input,z$v)*v$weight
-    return(list(value=matrix(value,nrow=length(input)),error=vapply(seq_len(ncol(z$v)),function(k).model_series_error(z$v[,k],ie),numeric(1)),
+    return(list(value=matrix(value,nrow=length(input)),error=vapply(seq_len(ncol(z$v)),function(k).model_series3_error(z$v[,k],ie),numeric(1)),
       amplitude=colSums(abs(z$v))*(1+4*nrow(z$v)*eps)))
   }
   # B: U_l((a_m+b)/(R_A+R_B)) for every node m (columns ordered m-major).
@@ -104,7 +123,7 @@
     ie<-if(span>0)(v$error+eps*(abs(z$nodes[m])+max(abs(v$eta))))/span else 0
     cols<-(m-1L)*L+seq_len(L)
     out[,cols]<-values(input,z$u)*v$weight
-    err[cols]<-vapply(seq_len(L),function(l).model_series_error(z$u[,l],ie),numeric(1))
+    err[cols]<-vapply(seq_len(L),function(l).model_series3_error(z$u[,l],ie),numeric(1))
   }
   list(value=out,error=err,amplitude=rep(colSums(abs(z$u))*(1+4*nrow(z$u)*eps),r))
 }
@@ -200,9 +219,19 @@
   combo_scales<-vapply(seq_along(combos),function(c)if(site==sites[1])scale(function(rows)combo_weights(c,rows)) else 1,numeric(1))
   output_scales<-vapply(seq_along(outs),function(k)if(outs[[k]]$owner==site)scale(function(rows)evaluate(k,rows)) else 1,numeric(1))
   band<-function(f,s)min(1,scale(f)/s)
-  input_bands<-vapply(seq_along(inputs),function(i)if(site==sites[3])band(function(rows)input_factor(i,rows),input_scale) else 1,numeric(1))
+  # Dyadic bands per inner term l (over persons and node positions), so the
+  # quantization bound follows the decay of the inner factors.
+  term_bands<-function(f,s) {
+    top<-numeric(S)
+    for(start in seq.int(1L,total,by=8192L)) {
+      rows<-seq.int(start,min(start+8191L,total));v<-abs(f(rows));l<-inner(rows)
+      top<-pmax(top,vapply(seq_len(S),function(t)max(c(0,v[l==t])),numeric(1)))
+    }
+    z<-ifelse(top==0,0,2^ceiling(log2(top)));z[z<top]<-2*z[z<top];pmin(1,z/s)
+  }
+  input_bands<-lapply(seq_along(inputs),function(i)if(site==sites[3])term_bands(function(rows)input_factor(i,rows),input_scale) else rep(1,S))
   branch_bands<-lapply(seq_along(branches),function(b)
-    if(site==sites[2])band(function(rows)branch_weights(b,rows)[[1]],branch_scales[b]) else 1)
+    if(site==sites[2])term_bands(function(rows)branch_weights(b,rows)[[1]],branch_scales[b]) else rep(1,S))
   combo_bands<-lapply(seq_along(combos),function(c)vapply(seq_along(combos[[c]]$branches),function(j)
     if(site==sites[1])band(function(rows)combo_weights(c,rows)[[j]],combo_scales[c]) else 1,numeric(1)))
   state<-new.env(parent=emptyenv());state$id<-request$model;state$n<-parent$n;state$alignment<-parent$alignment
@@ -223,7 +252,7 @@
   list(three=TRUE,groups=groups,branches=lapply(branches,function(b)list(fun=b$fun,m=b$m,inputs=as.list(b$inputs))),
     combos=lapply(combos,function(c)list(fun=c$fun,branches=as.list(c$branches),send=as.list(c$send))),inputs=length(inputs),
     input_scale=input_scale,branch_scales=as.list(branch_scales),combo_scales=as.list(combo_scales),output_scales=as.list(output_scales),
-    input_bands=as.list(input_bands),branch_bands=lapply(branch_bands,as.list),combo_bands=lapply(combo_bands,as.list),
+    input_bands=lapply(input_bands,as.list),branch_bands=lapply(branch_bands,as.list),combo_bands=lapply(combo_bands,as.list),positions=k,
     function_error=lapply(factors,function(f)as.list(f$error)),function_amplitude=lapply(factors,function(f)as.list(f$amplitude)),
     approximation=as.list(approximation),ranks=lapply(series,function(z)as.list(z$rank)),slots=width)
 }

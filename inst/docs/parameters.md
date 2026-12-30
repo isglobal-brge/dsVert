@@ -61,20 +61,25 @@ inputs, and require it to stay 16 times below E.
 
 ## Linear chain correctness budget
 
-The chain uses 60-bit forward primes. It sizes the release modulus one bit
-at a time, splitting it into primes of at most 60 bits. All primes are chosen
-downstream of their nominal power of two, and their actual product is checked
-against the published allowance. For each listed N in ascending order, it
-searches plaintext widths from 53 down to 41 bits, checks the complete signed
-CRT capacity and every intermediate/final budget, and chooses the smallest
-total serialized polynomial size (then smaller Q on a tie). Every plaintext
-prime exceeds 2^40 and stays below 2^53; all release primes exceed it. This
-also enforces the individual check-lane floor, which the previous 31-bit
-selector did not enforce. Some one-hop chains consequently need N=16384.
-The wider arithmetic uses full 128-bit modular products, including check
-multipliers and slot-total reconstruction. No noise or flooding inequality
-changes. This is a bounded implementation search within the published table,
-not a minimum over all forward-prime widths or encodings.
+The chain searches forward primes of 20, 25, 30, 40, 50 and 60 nominal
+bits, and sizes the release modulus one bit at a time (limbs at most 60 bits).
+For each listed N in ascending order, it searches plaintext primes below
+2^53 down to 2^41, plus primes just above 2^40. The last candidate keeps the
+individual check-lane floor while allowing small one-hop chains at N=8192.
+Every plaintext prime exceeds 2^40 and stays below 2^53. Ciphertext primes
+are distinct from every plaintext prime, and release primes exceed them.
+
+The selector checks signed CRT capacity and every intermediate/final budget.
+It prices one upload polynomial and two release polynomials, choosing smaller
+Q on a tie. This accounts for forwarded rows and remote key parts instead
+of minimizing upload alone. A single-entry cache keeps only public scalar
+choices, indexed by work and integer-bound bit length. Capacity rounds up to
+the entire bit-length bucket; the caller's certified bound is unchanged.
+Lattigo construction, `CheckStandard` and the correctness budget run on every
+constructed lane. Full 128-bit modular products cover check multipliers and
+slot-total reconstruction. No noise or flooding inequality changes. This is
+a bounded implementation search, not a minimum over all encodings. The old
+31-bit selector did not enforce the individual 2^-40 check-lane floor.
 
 For a canonical coefficient embedding, let D bound the infinity norm of an
 integer representative of t times the complete decryption polynomial modulo Q.

@@ -6,6 +6,7 @@ import (
 	"github.com/tuneinsight/lattigo/v6/ring"
 	"github.com/tuneinsight/lattigo/v6/schemes/bgv"
 	"math/big"
+	"sync"
 )
 
 // ChainWork is a public upper bound on this linear circuit. Terms bounds the
@@ -88,108 +89,156 @@ func chainBudgetValues(dimension int, plaintext uint64, primes []uint64, work Ch
 	return radii, nil
 }
 
-// ChainProfile chooses the smallest published N with a functional profile.
-// Forward primes have 60 bits; the release modulus is sized bit by bit and
-// split into primes of at most 60 bits. At that N, choose the smallest total
-// serialized CRT polynomial size, then the smaller Q product on a tie.
+// The single-entry cache contains only public scalar choices. It neither
+// retains key material nor accumulates NTT tables across parameter changes.
+var chainChoice struct {
+	sync.Mutex
+	bits int
+	work ChainWork
+	logN int
+	q, t []uint64
+}
+
+// ChainProfile selects public moduli before constructing Lattigo tables. The
+// rounded capacity key is conservative; the caller's exact bound is unchanged.
 func ChainProfile(bound *big.Int, work ChainWork) (Profile, error) {
 	if bound == nil || bound.Sign() < 0 || work.Hops < 0 || work.Terms < 1 || work.Blocks < 1 {
 		return Profile{}, errors.New("invalid chain profile")
 	}
+	chainChoice.Lock()
+	defer chainChoice.Unlock()
+	bits := bound.BitLen()
+	if chainChoice.q == nil || chainChoice.bits != bits || chainChoice.work != work {
+		capacity := new(big.Int).Sub(new(big.Int).Lsh(big.NewInt(1), uint(bits)), big.NewInt(1))
+		logN, q, t, err := chooseChain(capacity, work)
+		if err != nil {
+			return Profile{}, err
+		}
+		chainChoice.bits, chainChoice.work, chainChoice.logN = bits, work, logN
+		chainChoice.q, chainChoice.t = q, t
+	}
+	copyWork := work
+	p := Profile{Chain: &copyWork}
+	for _, t := range chainChoice.t {
+		par, err := bgv.NewParametersFromLiteral(bgv.ParametersLiteral{LogN: chainChoice.logN, Q: chainChoice.q, PlaintextModulus: t, Xs: ring.Ternary{P: 2.0 / 3.0}, Xe: rlwe.DefaultXe})
+		if err != nil {
+			return Profile{}, err
+		}
+		if err = CheckStandard(par); err != nil {
+			return Profile{}, err
+		}
+		if _, err = chainBudget(par, work); err != nil {
+			return Profile{}, err
+		}
+		p.Params = append(p.Params, par)
+	}
+	return p, nil
+}
+
+func chooseChain(bound *big.Int, work ChainWork) (int, []uint64, []uint64, error) {
 	for _, logN := range []int{13, 14, 15} {
 		limit := modulusLimit(1 << logN)
 		bestSize := int(^uint(0) >> 1)
 		var bestQ, bestT []uint64
-		maximumRelease := limit - 60*work.Hops
-		moduli := map[int][]uint64{}
-		at := func(release int) ([]uint64, error) {
-			if q := moduli[release]; q != nil {
-				return q, nil
-			}
-			q, err := chainPrimes(logN, release, work.Hops)
-			if err == nil {
-				moduli[release] = q
-			}
-			return q, err
-		}
-		// Every individual check lane exceeds 2^40; the largest lane is
-		// below 2^53 so its public residues remain exact in R's binary64.
-		for width := int(wideWidth); width >= 41; width-- {
-			gen := ring.NewNTTFriendlyPrimesGenerator(uint64(width), uint64(2<<logN))
-			t, err := gen.NextDownstreamPrime()
-			if err != nil {
+		for _, forward := range []int{60, 50, 40, 30, 25, 20} {
+			maximumRelease := limit - forward*work.Hops
+			if maximumRelease < 50 {
 				continue
 			}
-			ts := []uint64{t}
-			product := new(big.Int).SetUint64(t)
-			need := new(big.Int).Lsh(bound, 1)
-			for product.Cmp(need) <= 0 {
-				next, e := gen.NextDownstreamPrime()
-				if e != nil {
-					err = e
-					break
+			moduli := map[int][]uint64{}
+			at := func(release int) ([]uint64, error) {
+				if q := moduli[release]; q != nil {
+					return q, nil
 				}
-				ts = append(ts, next)
-				product.Mul(product, new(big.Int).SetUint64(next))
+				q, err := chainPrimes(logN, release, work.Hops, forward)
+				if err == nil {
+					moduli[release] = q
+				}
+				return q, err
 			}
-			if err != nil {
-				continue
-			}
-			// Search increasing release sizes, constructing only public moduli here.
-			// Full Lattigo parameter tables are allocated only for the chosen profile.
-			for release := 50; release <= maximumRelease; release++ {
-				q, err := at(release)
+			for width := int(wideWidth); width >= 40; width-- {
+				gen := ring.NewNTTFriendlyPrimesGenerator(uint64(width), uint64(2<<logN))
+				next := gen.NextDownstreamPrime
+				// Just ABOVE 2^40 still meets the floor. This boundary candidate can
+				// fit a one-hop chain at N=8192 when primes just below 2^41 cannot.
+				if width == 40 {
+					next = gen.NextUpstreamPrime
+				}
+				t, err := next()
 				if err != nil {
 					continue
 				}
-				// Use distinct ciphertext and plaintext prime ranges. Lattigo
-				// also requires t below Q[0]; every release limb is above t.
-				above := true
-				for _, prime := range q[:len(q)-work.Hops] {
-					above = above && prime > t
-				}
-				if !above {
+				q, err := at(maximumRelease)
+				if err != nil {
 					continue
 				}
 				if _, err = chainBudgetValues(1<<logN, t, q, work); err != nil {
 					continue
 				}
-				bits := 0
-				for _, prime := range q {
-					bits += new(big.Int).SetUint64(prime - 1).BitLen()
+				ts := []uint64{t}
+				product := new(big.Int).SetUint64(t)
+				need := new(big.Int).Lsh(bound, 1)
+				for product.Cmp(need) <= 0 {
+					v, e := next()
+					if e != nil {
+						err = e
+						break
+					}
+					ts = append(ts, v)
+					product.Mul(product, new(big.Int).SetUint64(v))
 				}
-				size := len(ts) * bits
-				if size < bestSize || size == bestSize && modulusProduct(q, nil).Cmp(modulusProduct(bestQ, nil)) < 0 {
-					bestSize = size
-					bestQ = q
-					bestT = ts
+				if err != nil {
+					continue
 				}
+				largest := ts[0]
+				for _, v := range ts {
+					if v > largest {
+						largest = v
+					}
+				}
+				for release := 50; release <= maximumRelease; release++ {
+					q, err := at(release)
+					if err != nil {
+						continue
+					}
+					above := true
+					for _, prime := range q[:len(q)-work.Hops] {
+						above = above && prime > largest
+					}
+					for _, prime := range q {
+						for _, plain := range ts {
+							above = above && prime != plain
+						}
+					}
+					if !above {
+						continue
+					}
+					// All lanes (including the ascending floor candidate) use the
+					// largest plaintext prime in the unchanged correctness inequality.
+					if _, err = chainBudgetValues(1<<logN, largest, q, work); err != nil {
+						continue
+					}
+					// A row travels at upload and release, and remote key parts travel
+					// again at release. Price those three polynomials, not just upload.
+					size := len(ts) * (serializedBits(q) + 2*serializedBits(q[:len(q)-work.Hops]))
+					if size < bestSize || size == bestSize && modulusProduct(q, nil).Cmp(modulusProduct(bestQ, nil)) < 0 {
+						bestSize, bestQ, bestT = size, q, ts
+					}
+					break
+				}
+			}
+			if work.Hops == 0 {
 				break
 			}
 		}
 		if len(bestQ) > 0 {
-			copyWork := work
-			p := Profile{Chain: &copyWork}
-			for _, t := range bestT {
-				par, err := bgv.NewParametersFromLiteral(bgv.ParametersLiteral{LogN: logN, Q: bestQ, PlaintextModulus: t, Xs: ring.Ternary{P: 2.0 / 3.0}, Xe: rlwe.DefaultXe})
-				if err != nil {
-					return Profile{}, err
-				}
-				if err = CheckStandard(par); err != nil {
-					return Profile{}, err
-				}
-				if _, err = chainBudget(par, work); err != nil {
-					return Profile{}, err
-				}
-				p.Params = append(p.Params, par)
-			}
-			return p, nil
+			return logN, bestQ, bestT, nil
 		}
 	}
-	return Profile{}, errors.New("chain budget does not fit the published parameter profiles")
+	return 0, nil, nil, errors.New("chain budget does not fit the published parameter profiles")
 }
 
-func chainPrimes(logN, release, hops int) ([]uint64, error) {
+func chainPrimes(logN, release, hops, forward int) ([]uint64, error) {
 	if release < logN+2 {
 		return nil, errors.New("insufficient release modulus")
 	}
@@ -202,7 +251,7 @@ func chainPrimes(logN, release, hops int) ([]uint64, error) {
 		}
 	}
 	for i := count; i < len(widths); i++ {
-		widths[i] = 60
+		widths[i] = forward
 	}
 	primes := []uint64{}
 	used := map[uint64]bool{}

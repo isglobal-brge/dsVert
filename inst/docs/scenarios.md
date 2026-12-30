@@ -259,9 +259,9 @@ scope; no cryptographic parameters or checks change.
 
 | Family | Chosen behavior | Comparison evidence and status |
 | --- | --- | --- |
-| Negative binomial | Joint beta/log-theta likelihood; expected beta covariance and conditional observed SE.theta; weights, offsets and joint row admission; protected row information for wide fits | `test-model-nb.R`, client `test-nb-score.R`; installed `catalogue-a.R nb` grid pending. R theta information is recomputed with tight theta.ml tolerance (see `catalogue-a.md`). |
-| Ordinal proportional odds | Estimate all slopes and cutpoints; retain category disclosure checks and R ordering | Pending implementation and polr comparison. |
-| Discrete-time survival | Fit the binomial person-period likelihood on the admitted risk set | Pending implementation and R comparison. |
+| Negative binomial | Joint beta/log-theta likelihood; expected beta covariance and conditional observed SE.theta; weights, offsets and joint row admission; protected row information for wide fits | `test-model-nb.R`, client `test-nb-score.R`; installed `catalogue-a.R nb` passes n=1,000/p=5 correlated and rare-factor/missing/subset cases. Other grid cells pending. Measurements: `catalogue-a-results.csv`. R theta information uses tight theta.ml tolerance (see `catalogue-a.md`). |
+| Ordinal proportional odds | Estimate all slopes and cutpoints jointly; drop absent response levels; retain category disclosure checks and R ordering | `test-model-ordinal.R` checks both transfer paths and admitted cutpoint counts; client `test-ordinal-score.R` compares slopes, every cutpoint and inference with polr. Protected comparison pending. |
 | IPW | Fit propensity, retain protected weights, fit weighted outcome on the jointly admitted cohort | Pending implementation and two-stage R comparison. |
 | Binomial lasso | Unpenalized intercept, glmnet scaling and final KKT check | Pending implementation and glmnet comparison. |
 | Poisson lasso | Unpenalized intercept, glmnet scaling and final KKT check | Pending implementation and glmnet comparison. |
+| Discrete-time survival | Fit the binomial person-period likelihood on the admitted risk set | Pending implementation and R comparison. |

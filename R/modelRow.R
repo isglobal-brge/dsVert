@@ -9,7 +9,8 @@
   for(fun in names(functions))for(k in seq_along(functions[[fun]])) {
     coefficient<-unlist(request$series[[fun]]$b[[k]])
     last<-max(c(1L,which(coefficient!=0)))
-    id<-digest::digest(if(is.null(outputs))coefficient[seq_len(last)] else list(fun,k),algo="sha256")
+    alias<-attr(functions,"aliases")[[fun]][[k]]
+    id<-digest::digest(if(is.null(outputs))coefficient[seq_len(last)] else if(is.null(alias))list(fun,k) else alias,algo="sha256")
     index<-match(id,basis_ids)
     if(is.na(index)){inputs[[length(inputs)+1L]]<-list(fun=fun,rank=k);basis_ids<-c(basis_ids,id);index<-length(inputs)}
     input_map[[fun]]<-c(input_map[[fun]],index)

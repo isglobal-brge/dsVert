@@ -159,6 +159,8 @@
     x<-state$raw[[id]];role<-state$roles[[id]]
     if(role=="response"&&state$family%in%c("poisson","negative.binomial")&&(!is.numeric(x)||any(x[state$mask]<0|x[state$mask]!=floor(x[state$mask]))))
       stop("Poisson responses must be nonnegative integer counts",call.=FALSE)
+    if(role=="response"&&state$family=="ordinal"&&(!is.factor(x)||nlevels(x)<3L))
+      stop("An ordinal response needs at least three factor levels",call.=FALSE)
     if(role=="response"&&state$family=="binomial"&&!is.factor(x)&&(!is.numeric(x)||NCOL(x)!=1L||any(!x[state$mask]%in%c(0,1))))
       stop("This binomial producer requires a binary response",call.=FALSE)
     if(is.factor(x)) {
@@ -173,7 +175,11 @@
       else if(length(levels)>2L)state$numeric_frequencies[[paste(id,j,sep=":")]]<-sum(sort(freq,decreasing=TRUE)[1:2])
     }
     if(role=="response"&&state$family=="binomial"&&is.factor(x))x<-as.numeric(as.integer(x)!=1L)
+    ordinal<-role=="response"&&state$family=="ordinal"
+    levels<-if(ordinal)as.list(paste0("level",seq_len(nlevels(x)))) else NULL
+    if(ordinal)x<-as.numeric(x)
     meta<-.model_basis(x,state$contrast_options)$metadata
+    if(ordinal)meta$levels<-levels
     if(isTRUE(meta$factor)) {
       meta$one<-as.list(paste0("contrast",seq_along(meta$one)));meta$two<-as.list(paste0("level",seq_along(meta$two)));meta$contrasts<-NULL
     }
@@ -205,6 +211,11 @@
     rows<-which(f[,j]!=0)
     parameters<-parameters+prod(vapply(rows,function(i)length(meta[[paste0("e",i)]][[if(f[i,j]==1L)"one" else "two"]]),integer(1)))
   }
+  if(state$family=="ordinal") {
+    response<-names(meta)[vapply(meta,function(x)!is.null(x$levels),logical(1))]
+    if(length(response)!=1L)stop("Invalid ordinal response metadata",call.=FALSE)
+    parameters<-parameters+sum(byname[paste(response,seq_along(meta[[response]]$levels),sep=":")]>0)-2L
+  }
   max(1L,parameters)
 }
 
@@ -219,7 +230,15 @@
       if(state$roles[[id]]=="response"&&state$family=="binomial")x<-as.numeric(as.integer(x)!=1L)
       else if(nlevels(x)<2L)stop("A factor needs at least two observed levels",call.=FALSE)
     }
-    b<-.model_basis(x,state$contrast_options);state$metadata[[id]]<-b$metadata;b$metadata<-NULL
+    ordinal<-state$roles[[id]]=="response"&&state$family=="ordinal"
+    levels<-if(ordinal)levels(x) else NULL
+    if(ordinal) {
+      if(length(levels)<3L)stop("An ordinal response needs at least three admitted levels",call.=FALSE)
+      x<-as.numeric(x)
+    }
+    b<-.model_basis(x,state$contrast_options)
+    if(ordinal)b$metadata$levels<-as.list(levels)
+    state$metadata[[id]]<-b$metadata;b$metadata<-NULL
     state$expressions[[id]]<-lapply(b,function(v){v[!state$mask|!stats::complete.cases(v),]<-0;v})
   }
   invisible(NULL)

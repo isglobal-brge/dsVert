@@ -55,9 +55,11 @@
     active<-unique(vapply(v$cols[index],`[[`,character(1),"site"))
     owner<-if(length(active)==1L)setdiff(v$sites,active) else v$sites[2]
     components<-lapply(seq_along(functions[[fun]]),function(rank) {
+      alias<-attr(functions,"aliases")[[fun]][[rank]]
+      signature<-if(is.null(alias))list(fun,rank) else alias
       parts<-setNames(lapply(v$sites,function(s) {
         own<-index[vapply(v$cols[index],function(col)length(col$factors)>0L&&col$site==s,logical(1))]
-        list(id=paste0("v",digest::digest(list(fun,rank,sort(own)),algo="sha256")),indices=own)
+        list(id=paste0("v",digest::digest(list(signature,sort(own)),algo="sha256")),indices=own)
       }),v$sites)
       id<-parts[[v$site]]$id
       state$products[[id]]<-list(fun=fun,rank=rank,indices=parts[[v$site]]$indices);state$values[[id]]<-numeric()

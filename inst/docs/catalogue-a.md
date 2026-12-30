@@ -64,3 +64,25 @@ covariance; a scalar error bound covers conditional theta information. Matrix
 inverse residuals are included. The initial 52-bit accumulation and 1e-14 link
 tolerance are proposals; only final coefficient and SE bounds authorize a fit.
 The stated exclusion of other local floating-point arithmetic still applies.
+
+## Ordinal likelihood identity
+
+For ordered levels 1 through K+1, let v[j] = zeta[j] - eta,
+A[j] = 1{y=j or y=j+1}, and U[j] = 1{y=j}. The negative log-likelihood is
+
+    sum_j A[j] * softplus(v[j]) - U[j] * v[j]
+      - sum_{j=2}^K 1{y=j} * log(1 - exp(-(zeta[j]-zeta[j-1]))).
+
+Category indicators remain at the outcome owner. The final gap terms depend
+only on public cutpoints and admitted weighted category totals. This identity
+provides all slopes and cutpoints jointly, with MASS::polr's sign convention.
+The information matrix is the observed joint information in slope and
+cutpoint coordinates. The R reference refines MASS's own analytic score and
+uses a smaller finite-difference step for its Hessian; no protected estimate is
+used to initialize that reference.
+
+Each cutpoint uses the same certified logistic approximation and high-precision
+local evaluation as NB. Public rectangles share polynomial caches. Combined
+slope information reuses the cutpoint factors in both transfer paths. The
+joint certificate bounds curvature drift within half the smallest cutpoint
+gap; precision refines until coefficient and standard-error bounds pass.

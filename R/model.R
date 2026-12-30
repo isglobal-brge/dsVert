@@ -180,6 +180,11 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
     if(is.null(terms)||!length(p$columns)||any(!vapply(p$columns,function(x)x$site%in%c(names(p$keys),"joint"),logical(1))))
       stop("Invalid expanded model plan",call.=FALSE)
     parameters<-length(p$columns)-attr(terms,"response")+attr(terms,"intercept")
+    if(state$family=="ordinal") {
+      if(!is.null(state$metadata$e1$levels)&&!identical(.model_encode(state$metadata$e1$levels),.model_encode(p$levels)))
+        stop("The ordinal levels differ from the admitted response",call.=FALSE)
+      parameters<-parameters+length(p$levels)-2L
+    }
     if(p$parameters!=parameters)stop("The parameter count does not match the expanded design",call.=FALSE)
     if((!is.null(state$mask)&&state$eligible!=state$n)||identical(p$mode,"totals")||any(vapply(p$columns,function(x)x$site=="joint"||!is.null(x$components),logical(1)))||!is.null(p$weight)) {
       if(length(p$keys)>2L)stop("This product needs the separate-key chain producer",call.=FALSE)
@@ -372,7 +377,7 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
     state$means[id]<-m;state$scales[id]<-scale;state$values[[id]]<-z/scale
   }
   if(!is.null(state$mask)&&!isTRUE(state$admitted))stop("Complete joint admission before preparing moments",call.=FALSE)
-  if(identical(state$family,"negative.binomial")) {
+  if(state$family%in%c("negative.binomial","ordinal")) {
     # Admission concerns the fitted design. A sufficient-statistic product
     # such as y times a rare indicator is not an additional model column.
     # The NB score producer only accepts locally held design columns.

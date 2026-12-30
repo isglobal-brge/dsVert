@@ -60,12 +60,14 @@
 }
 
 .model_score_bands <- function(parent,request) {
+  if(parent$family=="ordinal")return(.model_ordinal_bands(parent,request))
   if(!parent$family%in%c("binomial","negative.binomial"))stop("Approximation bands require a binomial model",call.=FALSE)
   v<-.model_link_predictor(parent,request)
   list(radius=v$radius,design_radius=parent$design_radius,predictor_error=v$error)
 }
 
 .model_score_series <- function(parent,request) {
+  if(parent$family=="ordinal")return(.model_ordinal_series(parent,request))
   if(!parent$family%in%c("binomial","negative.binomial"))stop("Series require a binomial model",call.=FALSE)
   v<-.model_link_predictor(parent,request);radius<-as.numeric(unlist(request$radius))
   if(length(radius)!=2L||any(!is.finite(radius))||radius[match(v$site,v$sites)]<v$radius)
@@ -91,6 +93,7 @@
 }
 
 .model_score_pass <- function(parent,request,storage) {
+  if(parent$family=="ordinal")return(.model_ordinal_pass(parent,request,storage))
   if(identical(parent$family,"negative.binomial"))return(.model_nb_pass(parent,request,storage))
   if(!parent$family%in%c("poisson","binomial"))stop("The requested score does not match the admitted family",call.=FALSE)
   .validate_session_id(request$model)

@@ -207,7 +207,13 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
     if(p$parameters!=parameters)stop("The parameter count does not match the expanded design",call.=FALSE)
     if(!is.null(p$ipw)).model_ipw_prepare(state)
     if(!is.null(p$ipw)||(!is.null(state$mask)&&state$eligible!=state$n)||identical(p$mode,"totals")||any(vapply(p$columns,function(x)x$site=="joint"||!is.null(x$components),logical(1)))||!is.null(p$weight)) {
-      if(length(p$keys)>2L)stop("This product needs the separate-key chain producer",call.=FALSE)
+      if(length(p$keys)>2L) {
+        if(!is.null(state$mask)&&state$eligible!=state$n)
+          stop("A private cohort across three or more owners needs the multi-owner admission lane",call.=FALSE)
+        if(!is.null(p$ipw))stop("Propensity weights across three or more owners need the multi-owner logistic producer",call.=FALSE)
+        out<-.model_chain_products(state);state$planned<-TRUE
+        return(c(list(ready=TRUE),out))
+      }
       .model_products(state);state$planned<-TRUE
       return(list(ready=TRUE))
     }

@@ -107,3 +107,72 @@
   if(action=="begin")state$chain_n[[group]]<-out$n
   out
 }
+
+# Complete-cohort products across three or more owners on the keyed chain.
+# Every layout total is a sum over aligned rows of one local factor per owner.
+# Totals held by a single owner are released as local sums (as the plain Gram
+# releases local blocks); the others run through every owner, as the Poisson
+# chain does, grouped by the factors of all but the last active owner.
+.model_chain_products <- function(state) {
+  state$generic<-TRUE;state$layout<-.model_product_layout(state$plan)
+  sites<-names(state$plan$keys);site<-state$site
+  value<-function(part,rows) {
+    v<-rep(as.numeric(part$coef),length(rows))
+    for(f in part$factors)if(identical(f$site,site)) {
+      b<-state$expressions[[f$id]][[if(f$code==1)"one" else "two"]]
+      if(is.null(b)||f$column<1||f$column>ncol(b))stop("Invalid local product column",call.=FALSE)
+      v<-v*b[rows,f$column]
+    }
+    if(any(!is.finite(v)))stop("A model product exceeds numerical range",call.=FALSE)
+    v
+  }
+  trivial<-function(part)!length(part$factors)&&isTRUE(all.equal(as.numeric(part$coef),1))
+  # The last owner applies one weight per total, so it is the active owner with
+  # the most distinct factors: fewer chains, each with more totals.
+  variety<-vapply(sites,function(s)length(unique(vapply(state$layout,function(t)t$parts[[s]]$id,character(1)))),integer(1))
+  groups<-list();locals<-list()
+  for(e in seq_along(state$layout)) {
+    t<-state$layout[[e]];active<-sites[!vapply(sites,function(s)trivial(t$parts[[s]]),logical(1))]
+    if(length(active)<=1L) {
+      owner<-if(length(active))active else sites[1]
+      if(owner==site){v<-value(t$parts[[site]],seq_len(state$n));locals[[t$name]]<-list(sum(v),sum(abs(v)))}
+      next
+    }
+    last<-active[order(-variety[active],-match(active,sites))[1]];pre<-setdiff(sites,last)
+    label<-paste(c(last,vapply(pre,function(s)t$parts[[s]]$id,character(1))),collapse="|")
+    g<-groups[[label]]
+    if(is.null(g))g<-list(route=c(pre,last),last=last,parts=setNames(lapply(pre,function(s)t$parts[[s]]),pre),names=character(),weights=list())
+    g$names<-c(g$names,t$name);g$weights[[length(g$weights)+1L]]<-t$parts[[last]];groups[[label]]<-g
+  }
+  tiled<-list()
+  for(g in groups)for(start in seq.int(1L,length(g$names),by=8L)) {
+    keep<-seq.int(start,min(start+7L,length(g$names)));tile<-g
+    tile$names<-g$names[keep];tile$weights<-g$weights[keep];tile$indices<-as.list(seq_along(keep))
+    tile$outputs<-length(tiled)*8L+seq_along(keep);tiled[[length(tiled)+1L]]<-tile
+  }
+  factor<-function(g,rows,index=NULL) {
+    if(site==g$last)return(if(is.null(index))rep(1,length(rows)) else value(g$weights[[index]],rows))
+    value(g$parts[[site]],rows)
+  }
+  scales<-vapply(tiled,function(g) {
+    top<-0
+    for(start in seq.int(1L,state$n,by=8192L)) {
+      rows<-seq.int(start,min(start+8191L,state$n))
+      for(index in if(site==g$last)g$indices else list(NULL))top<-max(top,abs(factor(g,rows,index)))
+    }
+    z<-if(top==0)1 else 2^ceiling(log2(top));if(z<top)z<-2*z
+    if(!is.finite(z))stop("A chain normalization exceeds numerical range",call.=FALSE)
+    z
+  },numeric(1))
+  # The disclosure guard sees every distinct local product factor, as in the two-owner producer.
+  raw<-list()
+  for(t in state$layout){part<-t$parts[[site]];if(!part$id%in%names(raw))raw[[part$id]]<-value(part,seq_len(state$n))}
+  .model_guard_products(state,raw)
+  .dsvert_guard_matrix_release(state$n,state$plan$parameters)
+  state$chain_groups<-tiled;state$chain_scales<-scales;state$chain_factor<-factor
+  state$chain_n<-vector("list",length(tiled));state$chain_jobs<-character();state$chain_count<-integer(length(tiled))
+  state$chain_stage<-integer(length(tiled))
+  state$done<-which(vapply(.model_pairs(state$plan$keys),function(pair)site%in%pair,logical(1)))
+  list(chain=lapply(tiled,function(g)list(route=as.list(g$route),outputs=as.list(g$outputs),names=as.list(g$names))),
+    scales=as.list(scales),local_totals=locals)
+}

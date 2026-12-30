@@ -20,15 +20,36 @@ test_that("installed artifacts contain no serialized sessions or secret files", 
 
 test_that("runtime third-party notices enter the source package", {
   root <- .dsvert_test_package_file("inst", "dsvert-mpc")
-  notices <- c(
-    "THIRD_PARTY_NOTICES.md",
-    list.files(
-      file.path(root, "third_party"),
-      pattern = "\\.LICENSE$", full.names = FALSE))
-  notices[-1L] <- file.path(
-    "third_party", notices[-1L])
-  expect_length(notices, 5L)
-  expect_true(all(file.exists(file.path(root, notices))))
+  text <- paste(readLines(file.path(root, "THIRD_PARTY_NOTICES.md"), warn = FALSE),
+                collapse = "\n")
+  shipped <- list.files(file.path(root, "third_party"),
+                        pattern = "\\.(LICENSE|NOTICE)$")
+  cited <- unique(regmatches(text, gregexpr(
+    "third_party/[A-Za-z0-9_.-]+\\.(LICENSE|NOTICE)", text))[[1L]])
+  brace <- regmatches(text, regexec(
+    "third_party/([A-Za-z0-9-]+)-\\{([A-Za-z0-9,-]+)\\}\\.LICENSE", text))[[1L]]
+  if (length(brace)) cited <- c(cited, paste0("third_party/", brace[[2L]], "-",
+    strsplit(brace[[3L]], ",", fixed = TRUE)[[1L]], ".LICENSE"))
+  expect_gt(length(shipped), 0L)
+  expect_setequal(sub("^third_party/", "", cited), shipped)
+  expect_true(all(file.exists(file.path(root, cited))))
+})
+
+test_that("every module linked into the runtime has a notice", {
+  go <- Sys.which("go")
+  skip_if(!nzchar(go), "Go is required to list the runtime's modules")
+  binary <- .findMpcBinary()
+  info <- suppressWarnings(system2(go, c("version", "-m", shQuote(binary)),
+                                   stdout = TRUE, stderr = TRUE))
+  skip_if(!is.null(attr(info, "status")), "the runtime carries no module list")
+  modules <- sub("^\\s*dep\\s+(\\S+)\\s.*$", "\\1",
+                 grep("^\\s*dep\\s", info, value = TRUE))
+  expect_gt(length(modules), 0L)
+  root <- .dsvert_test_package_file("inst", "dsvert-mpc")
+  text <- paste(readLines(file.path(root, "THIRD_PARTY_NOTICES.md"), warn = FALSE),
+                collapse = "\n")
+  missing <- modules[!vapply(modules, grepl, logical(1L), x = text, fixed = TRUE)]
+  expect_identical(missing, character())
 })
 
 test_that("source build policy retains notices and Go sources and excludes compiled runtimes", {

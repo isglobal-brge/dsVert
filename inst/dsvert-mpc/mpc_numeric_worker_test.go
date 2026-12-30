@@ -3,13 +3,61 @@ package main
 import (
 	"fmt"
 	"math/big"
+	"os"
+	"strconv"
 
+	"github.com/isglobal-brge/dsVert/dsvert-mpc/internal/fixed"
 	"github.com/isglobal-brge/dsVert/dsvert-mpc/internal/mpc"
 )
 
 func fixturePower(n uint) *big.Int { return new(big.Int).Lsh(big.NewInt(1), n) }
+func fixtureChange() int {
+	value := os.Getenv("DSVERT_P5_CHANGE")
+	if value == "" {
+		return 0
+	}
+	n, err := strconv.Atoi(value)
+	if err != nil || (n != 0 && n != 1 && n != -1 && n != 4 && n != -4) {
+		panic("invalid fixture change band")
+	}
+	return n
+}
+func fixtureFraction() uint {
+	if fixtureChange() != 0 {
+		return 64
+	}
+	return 40
+}
+func fixturePrime() string {
+	if fixtureChange() != 0 {
+		return new(big.Int).Sub(fixturePower(521), big.NewInt(1)).String()
+	}
+	return mpcTestPrime
+}
+func fixtureWarmBand() (uint, uint) {
+	change := fixtureChange()
+	if change == 0 {
+		return 0, 1
+	}
+	shift := uint(2)
+	if change == 4 || change == -4 {
+		shift = 6
+	}
+	lo := new(big.Rat).SetFrac(big.NewInt(1), fixturePower(shift))
+	hi := new(big.Rat).SetInt(fixturePower(shift + 1))
+	_, residual, err := fixed.NewtonSeed(64, lo, hi, new(big.Rat).Sub(fixed.R(1, 2), fixed.R(1, 100000000)), new(big.Rat).Add(fixed.R(1, 1), fixed.R(1, 100000000)))
+	if err != nil {
+		panic(err)
+	}
+	schedule, err := fixed.NewtonSchedule(64, lo, hi, residual, fixed.R(1, 100000000))
+	if err != nil {
+		panic(err)
+	}
+	return shift, schedule.Steps
+}
 func fixtureNumericPlan(p *mpc.Plan, kind string, n int) {
-	f := uint(40)
+	f := fixtureFraction()
+	shift, warmSteps := fixtureWarmBand()
 	x := mpc.Wire{Name: "x", Op: "input", Owner: p.Owners[0], Fraction: f, Bound: new(big.Int).Sub(fixturePower(f+2), big.NewInt(1)).String()}
 	if kind == "truncpr" {
 		x.Fraction = 2 * f
@@ -20,6 +68,12 @@ func fixtureNumericPlan(p *mpc.Plan, kind string, n int) {
 		x.Bound = fixturePower(f + 1).String()
 	}
 	p.Wires = []mpc.Wire{x}
+	if fixtureChange() != 0 {
+		if kind != "warm" {
+			panic("changed denominator fixture requires warm reciprocal")
+		}
+		p.Wires = append(p.Wires, mpc.Wire{Name: "y", Op: "input", Owner: p.Owners[len(p.Owners)-1], Fraction: f, Minimum: fixturePower(f - shift).String(), Bound: fixturePower(f + shift + 1).String()})
+	}
 	p.Releases = nil
 	for i := 0; i < n; i++ {
 		name := fmt.Sprintf("result%d", i)
@@ -45,7 +99,11 @@ func fixtureNumericPlan(p *mpc.Plan, kind string, n int) {
 				w.Inputs = []string{"x", w.Name}
 				w.Name = name
 				w.Op = "newton"
-				w.Steps = 1
+				w.Steps = warmSteps
+				if fixtureChange() != 0 {
+					w.Inputs[0] = "y"
+					w.Bound = fixturePower(f + shift + 1).String()
+				}
 			}
 		default:
 			panic("unknown synthetic numerical fixture")
@@ -55,6 +113,7 @@ func fixtureNumericPlan(p *mpc.Plan, kind string, n int) {
 	}
 }
 func fixtureNumericMaterial(desk *mpcDealer, local map[string]map[string]fixtureMaterial, kind string, n int) {
+	_, warmSteps := fixtureWarmBand()
 	put := func(id string, values []*big.Int) {
 		for _, v := range values {
 			for owner, share := range desk.share(v) {
@@ -65,6 +124,9 @@ func fixtureNumericMaterial(desk *mpcDealer, local map[string]map[string]fixture
 		}
 	}
 	bits := func(id string, width uint) {
+		if fixtureChange() != 0 {
+			width = 4*fixtureFraction() + 96
+		}
 		values := make([]*big.Int, width)
 		for i := range values {
 			values[i] = new(big.Int).SetUint64(uint64(desk.random().Bit(0)))
@@ -106,7 +168,7 @@ func fixtureNumericMaterial(desk *mpcDealer, local map[string]map[string]fixture
 		case "warm":
 			cold(fmt.Sprintf("cold%d", i))
 			bits(name+"/damp", 108)
-			for step := 0; step < 1; step++ {
+			for step := uint(0); step < warmSteps; step++ {
 				label := fmt.Sprintf("%s/step/%d", name, step)
 				for _, part := range []string{"dy", "y"} {
 					triple(label+"/"+part, 0)
@@ -133,6 +195,25 @@ func fixtureNumericRun(s *mpc.Session, p mpc.Plan, kind string, n int, owner str
 	if e != nil {
 		return nil, e
 	}
+	denominator := a[0]
+	if change := fixtureChange(); change != 0 {
+		current := new(big.Int).Set(x)
+		if change > 0 {
+			current.Lsh(current, uint(change))
+		} else {
+			current.Rsh(current, uint(-change))
+		}
+		clear = nil
+		last := p.Owners[len(p.Owners)-1]
+		if owner == last {
+			clear = []*big.Int{current}
+		}
+		input, err := s.Input(last, "y", clear)
+		if err != nil {
+			return nil, err
+		}
+		denominator = input[0]
+	}
 	for i, name := range p.Releases {
 		measure := func(stage string, call func() error) error {
 			defer fixtureTiming(costs, stage, 1)()
@@ -149,7 +230,7 @@ func fixtureNumericRun(s *mpc.Session, p mpc.Plan, kind string, n int, owner str
 			var seed mpc.Share
 			e = measure("operation-cold", func() error { var err error; seed, err = s.Goldschmidt(fmt.Sprintf("cold%d", i), a[0]); return err })
 			if e == nil {
-				e = measure("operation-warm", func() error { _, err := s.Newton(name, a[0], seed); return err })
+				e = measure("operation-warm", func() error { _, err := s.Newton(name, denominator, seed); return err })
 			}
 		}
 		if e != nil {

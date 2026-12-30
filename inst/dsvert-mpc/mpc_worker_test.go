@@ -130,7 +130,7 @@ func TestP5DealerProcess(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	prime, _ := new(big.Int).SetString(mpcTestPrime, 10)
+	prime, _ := new(big.Int).SetString(fixturePrime(), 10)
 	desk := &mpcDealer{owners: requests[0].Owners, p: prime, alpha: map[string]*big.Int{}, items: map[string]map[string][]mpc.LocalMaterial{}, masks: map[string]*big.Int{}}
 	local := map[string]map[string]fixtureMaterial{}
 	for _, r := range requests {
@@ -199,6 +199,8 @@ type fixtureReply struct {
 	RawBytes, EnvelopeBytes uint64
 	Rounds                  int
 	BackendCosts            map[string]fixtureCost
+	Prime                   string
+	Fraction, WarmSteps     uint
 }
 
 func TestP5OwnerProcess(t *testing.T) {
@@ -257,6 +259,7 @@ func TestP5OwnerProcess(t *testing.T) {
 			alignment := alignmentPlan{Purpose: "alignment", Open: "common-count"}
 			trust := map[string]bool{}
 			plan = mpc.Plan{Version: "draft2-synthetic-worker", Job: "synthetic-batch", Family: "product", Alignment: "synthetic", Cohort: "complete", Prime: mpcTestPrime, MaskBits: 64, CheckBits: 40, OTBits: 128, MemoryBytes: 256 << 20}
+			plan.Prime = fixturePrime()
 			for _, h := range command.Hellos {
 				alignment.Members = append(alignment.Members, member{h.Body.Key, "synthetic", "synthetic", "id"})
 				key, _ := publicBytes(h.Body.Key)
@@ -409,6 +412,9 @@ func TestP5OwnerProcess(t *testing.T) {
 					response.EnvelopeBytes = envelope
 					response.Rounds = roundCount
 					response.BackendCosts = backendCosts
+					response.Prime = plan.Prime
+					response.Fraction = fixtureFraction()
+					_, response.WarmSteps = fixtureWarmBand()
 					terminal = &response
 				default:
 				}

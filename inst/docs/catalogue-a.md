@@ -429,3 +429,14 @@ count identity; the two A terms have log derivatives bounded by
 `2*max(1,B)` and `3+2*B`. Use upper bounds for D and A from the released
 information and its same-point error. Adding that error gives the theta-SE
 certificate; the 1e-8 acceptance threshold is unchanged.
+
+**Enclosed fast local factors.** Where `long double` has more precision than
+binary64, each Clenshaw step records a conservative bound on its multiplication,
+subtraction and addition residuals. A residual in step k contributes `T_k(x)`
+to the final polynomial, so their absolute sum encloses the evaluation error
+on `[-1,1]`. The accumulator inflates outwards and includes underflow. Accept
+the result only if this enclosure plus its binary64 conversion error is at
+most one binary64 epsilon times the returned magnitude; otherwise use the
+original 128-bit MPFR evaluator. Platforms without extra precision always use
+MPFR. The existing four-epsilon factor allowance covers either path. Series
+construction and coefficient-residual verification retain MPFR.

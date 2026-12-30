@@ -112,7 +112,7 @@
 .model_series3_factors <- function(z,v,site) {
   role<-match(site,v$sites);R<-z$radius;eps<-.Machine$double.eps
   values<-function(input,coefficients)vapply(seq_len(ncol(coefficients)),function(k)
-    .Call("dsvert_series_values",as.double(input),as.double(coefficients[,k]),PACKAGE="dsVert"),numeric(length(input)))
+    .Call("dsvert_series_values_fast",as.double(input),as.double(coefficients[,k]),PACKAGE="dsVert"),numeric(length(input)))
   bounded<-function(raw,coefficients,ie) {
     raw<-matrix(raw,nrow=length(v$eta))
     old<-vapply(seq_len(ncol(coefficients)),function(k).model_series3_error(coefficients[,k],ie),numeric(1))

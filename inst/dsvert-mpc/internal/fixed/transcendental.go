@@ -21,6 +21,21 @@ var exp2Table = []string{
 var log2Numerator = []string{"-2.05466671951", "-8.8626599391", "6.10585199015", "4.81147460989"}
 var log2Denominator = []string{".353553425277", "4.54517087629", "6.42784209029", "1"}
 
+// KernelCoefficients returns independent exact coefficients for the published
+// normalized kernels. The exponential table is the authors' corrected table.
+func KernelCoefficients(kind string) ([]*big.Rat, error) {
+	switch kind {
+	case "exp2":
+		return decimals(exp2Table), nil
+	case "log2-p":
+		return decimals(log2Numerator), nil
+	case "log2-q":
+		return decimals(log2Denominator), nil
+	}
+	return nil, errors.New("unknown normalized kernel")
+}
+func LogTwo() (*big.Rat, *big.Rat) { return logSeries(R(1, 3), 48) }
+
 func decimals(table []string) []*big.Rat {
 	out := make([]*big.Rat, len(table))
 	for i, v := range table {

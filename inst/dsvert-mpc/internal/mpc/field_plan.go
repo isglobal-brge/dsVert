@@ -31,6 +31,20 @@ func (p Plan) WithSizedField() (Plan, error) {
 		charge(new(big.Int).Lsh(b, p.MaskBits+1))
 		switch w.Op {
 		case "input", "add", "mul", "scale", "affine":
+		case "exp", "exp2", "log", "log2":
+			if len(w.Inputs) != 1 {
+				return Plan{}, errors.New("missing transcendental input")
+			}
+			graph, err := transcendentalGraph(wires[w.Inputs[0]], w, p.MemoryBytes)
+			if err != nil {
+				return Plan{}, err
+			}
+			for _, n := range graph.nodes {
+				charge(new(big.Int).Lsh(n.bound.IntegerBound(), p.MaskBits+1))
+				if n.op == "cut" || n.op == "decompose" {
+					integer(n.k)
+				}
+			}
 		case "truncpr", "ltz", "eqz":
 			if w.IntegerBits < 2 {
 				return Plan{}, errors.New("missing integer width")

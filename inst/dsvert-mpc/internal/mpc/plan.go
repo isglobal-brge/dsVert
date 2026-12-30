@@ -90,7 +90,7 @@ func (p Plan) validate() (*Field, map[string]Wire, error) {
 			if len(w.Inputs) != 2 {
 				return nil, nil, bad
 			}
-		case "goldschmidt":
+		case "goldschmidt", "exp", "exp2", "log", "log2":
 			if len(w.Inputs) != 1 || w.Steps == 0 {
 				return nil, nil, bad
 			}

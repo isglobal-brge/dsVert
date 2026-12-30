@@ -230,6 +230,20 @@ strips (poles where `exp(t) = 2 pi i k`).
 
 ## Three owners (task 3)
 
+**Cost reduction design (row3-speed).** Preserve row spec 2's separate key
+parts, probes, authenticated plan-bound messages, check lanes and 2^64 flooding.
+First measure a complete small fit and an isolated pass, including calls and
+bytes. Optimize public parameter selection using the existing correctness
+budget and `CheckStandard`, without changing either test: compare wider lanes
+and forward-prime widths by serialized polynomial cost. Keep the integer CRT
+bound and the numerical certificate unchanged. Reduce relay fragmentation and
+repeated parameter/key work next, retaining bounded buffers and fresh job
+domains. Packed releases are useful only if their key cost and memory repay
+themselves. Reuse an upload only when its data, factors, parameters and job
+authorization are identical; never reuse masks or session randomness. The
+R-level pass interfaces stay stable. Measure small cases before the final
+n=10,000, p=20 point, on one core, recording incomplete runs explicitly.
+
 Complete aligned cohort only: a private cohort (subset, missing values) across
 three owners needs the multi-owner admission lane that the keyed-chain
 specification leaves open, so it is refused.

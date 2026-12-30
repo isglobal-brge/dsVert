@@ -256,6 +256,27 @@ released. Every factor still appears exactly once in the numerical bound,
 and the native graph's existing term counts budget both combination levels.
 Owner preparation computes magnitude bands directly from local factor
 columns, avoiding repeated scans of the expanded slot layout.
+For wide information passes, additional node positions reduce the number of
+forwarded branches retained at once (a target of 16 when the number of column
+families permits it). This uses more internal cohort blocks, with no row-count
+limit and the same graph checks and numerical accounting.
+
+Large relay fragments can use one literal containing a length-prefixed routing
+header and the existing opaque payload. It dispatches only argument fragments
+and the existing row relay operations, through their usual state checks; the
+named R interface is unchanged. This reduces repeated scans by expression
+parsers. Local Clenshaw evaluation still uses 128-bit MPFR: coefficients are
+converted once and recurrence buffers are swapped, with exact power-of-two
+scaling moved outside the loop.
+
+A three-owner packed-release experiment retained both remote key parts and
+passed the native multi-block checks. On a fresh 64-output graph, keys plus
+release messages increased from 147 MB to 383 MB (one relay leg), and native
+time increased from 25 to 125 seconds under contention. It is not enabled;
+the experimental patch and measurements remain outside the package. Across
+logistic passes the uploaded basis depends on the function, rectangle and
+current coefficients, so it is not a static table upload. The existing live
+key reuse remains; no upload or one-use randomness is reused across jobs.
 
 **Cost reduction design (row3-speed).** Preserve row spec 2's separate key
 parts, probes, authenticated plan-bound messages, check lanes and 2^64 flooding.

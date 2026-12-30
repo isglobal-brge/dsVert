@@ -17,7 +17,7 @@
 .model_admission <- function(state,action,request,number,value,frame) {
   if(action=="admission-plan") {
     p<-request
-    if(length(state$jobs)||!identical(p$alignment,state$alignment)||p$n!=state$n||length(p$keys)!=2L)
+    if(length(state$jobs)||length(state$admission_jobs)||!identical(p$alignment,state$alignment)||p$n!=state$n||length(p$keys)<2L)
       stop("The admission plan does not match the model",call.=FALSE)
     own<-.callMpcTool("service-key",list(root=.dsvert_state_root()))$key
     site<-names(p$keys)[vapply(p$keys,identical,logical(1),y=own)]
@@ -32,6 +32,12 @@
         stop("The admission basis does not match the local model",call.=FALSE)
     }
     state$site<-site;state$root<-.model_encode(p);state$admission_plan<-p
+    if(length(p$keys)>2L) {
+      state$admission_chains<-.model_admission_layout(p)
+      state$private_counts<-vector("list",length(state$admission_chains))
+      state$admission_jobs<-paste0(state$id,"-achain-",seq_along(state$admission_chains))
+      return(list(ready=TRUE,chains=lapply(state$admission_chains,function(g)list(route=as.list(g$route),counts=as.list(g$counts)))))
+    }
     state$private_counts<-vector("list",2);state$admission_jobs<-paste0(state$id,"-admission-",1:2)
     state$jobs<-state$admission_jobs
     return(list(ready=TRUE))
@@ -196,7 +202,10 @@
   hash<-digest::digest(list(data=d,contrasts=getOption("contrasts")),algo="sha256");old<-storage$.model_versions[[data]]
   if(is.null(old)||!identical(old$hash,hash))old<-list(hash=hash,id=paste(format(openssl::rand_bytes(24)),collapse=""))
   storage$.model_versions[[data]]<-old;state$revision<-old$id;storage$.models[[model]]<-state
-  list(expressions=state$metadata,n=state$n,alignment=state$alignment,revision=state$revision,counts=as.list(names(state$eligibility)))
+  # Whether this owner's eligibility covers every aligned row: when every owner
+  # states so, the joint cohort is the aligned cohort (draft-3 step 17).
+  list(expressions=state$metadata,n=state$n,alignment=state$alignment,revision=state$revision,counts=as.list(names(state$eligibility)),
+    complete=all(state$mask))
 }
 
 # A logistic layout multiplies local binary indicators (the response and factor
@@ -336,4 +345,92 @@
     }
   }
   invisible(TRUE)
+}
+
+# Multi-owner admission (multi-owner specification, part 1): one keyed chain per
+# owner with counts, ending at that owner; the plan's first owner also counts N.
+# Every server derives the same chains from the plan. At most 16 counts share a
+# chain, so each release stays a bounded tile.
+.model_admission_layout <- function(p) {
+  sites<-names(p$keys);chains<-list()
+  for(last in sites) {
+    labels<-setdiff(unlist(p$counts[[last]],use.names=FALSE),"eligible")
+    if(identical(last,sites[1]))labels<-c("eligible",labels)
+    if(!length(labels))next
+    route<-c(setdiff(sites,last),last)
+    for(start in seq.int(1L,length(labels),by=16L))
+      chains[[length(chains)+1L]]<-list(last=last,route=route,counts=labels[seq.int(start,min(start+15L,length(labels)))])
+  }
+  chains
+}
+
+# Native actions of the admission chains. Every vector is a local 0/1 indicator
+# times this owner's eligibility, laid out lane by lane (main lane, then one per
+# key holder) with a final slot of ones; the native worker applies beta and the
+# masks. Counts it returns stay in this server's state and never reach the client.
+.model_admission_chain <- function(state,action,value,number) {
+  if(is.null(state$admission_chains))stop("Agree the multi-owner admission plan first",call.=FALSE)
+  raw<-identical(action,"put-raw")
+  request<-if(raw)list(chain=state$admission_current,value=value) else .vert_decode(value)
+  if(raw)action<-"put"
+  chain<-as.integer(request$chain)
+  if(length(chain)!=1L||is.na(chain)||chain<1L||chain>length(state$admission_chains))stop("Unknown admission chain",call.=FALSE)
+  state$admission_current<-chain
+  g<-state$admission_chains[[chain]];job<-state$admission_jobs[[chain]];lanes<-length(g$route)
+  phases<-c(values="admission-values",masks="admission-masks",verify="admission-verify",counts="admission-counts",
+    decide="admission-decide",admit="admission-confirm")
+  allowed<-c("begin","confirm","keys","accept-keys","upload","receive","release","share","checked","ack","accumulate","next-block","put","get",names(phases))
+  if(!action%in%allowed)stop("Unknown admission chain operation",call.=FALSE)
+  native<-list(Action=if(action%in%names(phases))phases[[action]] else action,
+    Session=state$admission_plan$session,Job=job,Number=number,Peer=request$peer%||%"",Message=request$message%||%"")
+  settings<-.dsvert_disclosure_settings()
+  if(action=="begin") {
+    totals<-unlist(lapply(g$counts,function(label)paste0(label,"/",seq_len(lanes)-1L)))
+    native$Spec<-list(Name=job,Alignment=state$alignment,Model=state$root,Route=unname(state$admission_plan$keys[g$route]),
+      Factors=as.list(rep("admission",lanes)),Totals=as.list(totals),Rows=state$n,Fraction=0L,Maximum="1",
+      Admission=list(Root=state$root,Counts=as.list(g$counts)))
+    native$Admission<-list(Rows=state$n,Columns=state$admission_plan$parameters,Subset=settings$nfilter.subset,
+      Tab=settings$nfilter.tab,GLM=settings$nfilter.glm,
+      Variables=as.list(setNames(rep(TRUE,1L+length(totals)),c("admission",totals))))
+    if(is.null(state$admission_count))state$admission_count<-integer(length(state$admission_chains))
+    state$admission_count[chain]<-0L
+  }
+  if(action%in%c("upload","accumulate")) {
+    block<-state$admission_count[chain];size<-state$admission_slots[[chain]]
+    slots<-lanes*state$n+1
+    j<-seq.int(block*size,min((block+1)*size,slots)-1)
+    inside<-j<lanes*state$n;row<-j%%state$n+1L;lane<-j%/%state$n
+    if(action=="upload") {
+      v<-rep(1,length(j));v[inside]<-state$eligibility$eligible[row[inside]];native$Values<-v
+    } else native$Weights<-unlist(lapply(g$counts,function(label)lapply(seq_len(lanes)-1L,function(k) {
+      w<-numeric(length(j));keep<-inside&lane==k;w[keep]<-state$eligibility[[label]][row[keep]];w
+    })),recursive=FALSE)
+    state$admission_count[chain]<-block+1L
+  }
+  if(action=="put")native$Value<-request$value
+  if(action=="checked")native$Valid<-isTRUE(request$valid)
+  if(action=="values")native$Residues<-lapply(request$residues,function(r)as.numeric(unlist(r)))
+  if(action=="decide") {
+    if(chain!=1L||any(vapply(state$private_counts,is.null,logical(1))))stop("Complete every admission chain first",call.=FALSE)
+    n<-state$private_counts[[1]][["eligible"]]
+    if(n>=settings$nfilter.subset&&any(vapply(state$numeric_frequencies,function(top)n<=top,logical(1))))
+      stop("Joint model refused: nfilter.tab requires the unresolved joint numeric-category operation",call.=FALSE)
+    native$Admission<-list(Rows=state$n,Columns=.model_admission_parameters(state),Subset=settings$nfilter.subset,
+      Tab=settings$nfilter.tab,GLM=settings$nfilter.glm)
+    native$OtherJobs<-as.list(state$admission_jobs[-1])
+  }
+  out<-.callMpcTool("chain",native,simplify_output=FALSE)
+  if(action=="begin") {
+    if(is.null(state$admission_slots))state$admission_slots<-vector("list",length(state$admission_chains))
+    state$admission_slots[[chain]]<-out$n
+  }
+  if(!is.null(out$counts)) {
+    state$private_counts[[chain]]<-setNames(as.integer(unlist(out$counts)),unlist(g$counts))
+    out$counts<-NULL
+  }
+  if(action=="admit"&&isTRUE(out$done)) {
+    state$admitted<-isTRUE(out$admitted)
+    if(state$admitted){state$eligible<-state$private_counts[[1]][["eligible"]];state$grant<-job}
+  }
+  out
 }

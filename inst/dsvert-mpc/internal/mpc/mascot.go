@@ -15,6 +15,7 @@ import (
 // (Protocol 4). This implementation has no registered or real-data endpoint.
 // Relay checks and output ordering are provisional, for the outside reviewer.
 type mascot struct {
+	binary      *tiny
 	s           *Session
 	transport   PeerTransport
 	journal     Journal
@@ -44,6 +45,10 @@ func (m *mascot) Init(plan Plan, owner string, alpha *big.Int) error {
 	return nil
 }
 func (m *mascot) Close() {
+	if m.binary != nil {
+		m.binary.clear()
+		m.binary = nil
+	}
 	if m.s != nil {
 		m.s.Close()
 	}
@@ -91,6 +96,11 @@ func (m *mascot) clearOpenings() {
 	m.s.online.checked = false
 }
 func (m *mascot) check() error {
+	if m.binary != nil {
+		if err := m.binary.check(); err != nil {
+			return err
+		}
+	}
 	if err := m.s.Check(m.s.online.batch); err != nil {
 		return err
 	}

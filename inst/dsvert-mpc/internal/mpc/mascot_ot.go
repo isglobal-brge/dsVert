@@ -57,6 +57,30 @@ func (m *mascot) setup() error {
 	if m.bases != nil {
 		return nil
 	}
+	if err := m.setupBases(nil); err != nil {
+		return err
+	}
+	s := m.s
+	// MASCOT Protocol 1: fix the receiver's MAC-key bits once per session.
+	choices := make([]bool, s.field.prime.BitLen())
+	for i := range choices {
+		choices[i] = s.alpha.Bit(i) == 1
+	}
+	defer clear(choices)
+	send, recv, err := m.rot("cope-initialize", choices)
+	if err != nil {
+		return err
+	}
+	for peer, b := range m.bases {
+		b.copeSend = send[peer]
+		b.copeRecv = recv[peer]
+	}
+	return nil
+}
+
+// setupBases initializes independent checked-OT directions. A supplied delta
+// is the fixed global binary-MAC share used in FKOS15 Figures 6 and 15.
+func (m *mascot) setupBases(delta *ot.Label) error {
 	s := m.s
 	curve := elliptic.P256()
 	m.bases = map[string]*mascotBase{}
@@ -82,7 +106,11 @@ func (m *mascot) setup() error {
 			if err != nil {
 				return err
 			}
-			b.delta, err = ot.NewLabel(rand.Reader)
+			if delta != nil {
+				b.delta = *delta
+			} else {
+				b.delta, err = ot.NewLabel(rand.Reader)
+			}
 			if err != nil {
 				return err
 			}
@@ -158,20 +186,6 @@ func (m *mascot) setup() error {
 		if err != nil {
 			return err
 		}
-	}
-	// MASCOT Protocol 1: fix the receiver's MAC-key bits once per session.
-	choices := make([]bool, s.field.prime.BitLen())
-	for i := range choices {
-		choices[i] = s.alpha.Bit(i) == 1
-	}
-	defer clear(choices)
-	send, recv, err := m.rot("cope-initialize", choices)
-	if err != nil {
-		return err
-	}
-	for peer, b := range m.bases {
-		b.copeSend = send[peer]
-		b.copeRecv = recv[peer]
 	}
 	return nil
 }

@@ -131,3 +131,22 @@ func TestAdaptiveFieldAndPrecision(t *testing.T) {
 		t.Fatal("binary64 conversion uncharged")
 	}
 }
+
+func TestAdaptiveReciprocalWidePublicBand(t *testing.T) {
+	prime := new(big.Int).Sub(new(big.Int).Lsh(big.NewInt(1), 256), big.NewInt(189))
+	large := new(big.Int).Sub(new(big.Int).Lsh(big.NewInt(1), 521), big.NewInt(1))
+	build := func(f uint) ([]Bound, []Bound, uint64, error) {
+		profile, e := GoldschmidtSchedule(f, R(1, 65536), R(1, 1), ULP(f), R(1, 10000000))
+		if e != nil {
+			return nil, nil, 0, e
+		}
+		y, _ := New(R(0, 1), mul(profile.MaxY, add(R(1, 1), profile.MaxX)), R(0, 1), 3*f)
+		x, _ := New(R(0, 1), mul(profile.MaxX, profile.MaxX), R(0, 1), 4*f)
+		result, _ := New(R(1, 256), R(256, 1), add(div(profile.Error, R(256, 1)), ULP(f)), f)
+		return []Bound{x, y, result}, []Bound{result}, profile.Products, nil
+	}
+	plan, e := Adapt(40, 8, []*big.Int{prime, large}, R(1, 100000000), build)
+	if e != nil || plan.Fraction <= 40 || plan.Prime.Cmp(large) != 0 || plan.Work < 20 {
+		t.Fatal("wide-band adaptive reciprocal", plan, e)
+	}
+}

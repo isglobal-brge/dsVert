@@ -9,27 +9,49 @@ type Reciprocal struct {
 	Error                 *big.Rat
 	Residual              *big.Rat
 	Products, Truncations uint64
+	MaxY, MaxX            *big.Rat
 }
 
 // Goldschmidt bounds FC 2010 FPDiv with numerator one and an already publicly
 // normalized positive denominator in [1/2,1]. Norm's binary conversion is a
 // separate dependency. InputError includes any normalization truncation.
 func Goldschmidt(f, steps uint, inputError *big.Rat) (Reciprocal, error) {
+	return GoldschmidtBand(f, steps, R(1, 2), R(1, 1), inputError)
+}
+
+// GoldschmidtBand uses the same published linear initializer and iteration on
+// a wider positive public band. Public normalization may leave a denominator
+// below 1/2; its actual residual extrema determine the larger fixed schedule.
+// This changes only numerical planning, without a secret normalization step.
+func GoldschmidtBand(f, steps uint, lower, upper, inputError *big.Rat) (Reciprocal, error) {
 	if f < 1 || steps < 1 || inputError == nil || inputError.Sign() < 0 || inputError.Cmp(R(1, 4)) >= 0 {
 		return Reciprocal{}, errors.New("invalid normalized reciprocal domain")
+	}
+	if lower == nil || upper == nil || lower.Sign() <= 0 || lower.Cmp(upper) > 0 || upper.Cmp(R(1, 1)) > 0 {
+		return Reciprocal{}, errors.New("invalid positive reciprocal band")
 	}
 	A := R(14571, 5000)
 	// Quantizing the published linear initializer contributes at most half ulp.
 	ew := add(div(ULP(f), R(2, 1)), mul(R(2, 1), inputError))
-	wmax := sub(A, R(1, 1))
-	ex := add(add(ew, mul(wmax, inputError)), mul(ew, inputError))
+	wmax := sub(A, mul(R(2, 1), lower))
+	ex := add(add(mul(upper, ew), mul(wmax, inputError)), mul(ew, inputError))
 	ey := rat(ew)
 	// Exact extrema of 1-x(A-2x) on [1/2,1], including its stationary point.
-	r0 := max(abs(sub(R(1, 1), mul(R(1, 2), sub(A, R(1, 1))))), abs(sub(R(3, 1), A)))
-	r0 = max(r0, abs(sub(R(1, 1), div(mul(A, A), R(8, 1)))))
+	residual := func(x *big.Rat) *big.Rat { return abs(sub(R(1, 1), mul(x, sub(A, mul(R(2, 1), x))))) }
+	r0 := max(residual(lower), residual(upper))
+	vertex := div(A, R(4, 1))
+	if vertex.Cmp(lower) >= 0 && vertex.Cmp(upper) <= 0 {
+		r0 = max(r0, residual(vertex))
+	}
+	if r0.Cmp(R(1, 1)) >= 0 {
+		return Reciprocal{}, errors.New("initializer cannot certify contraction")
+	}
 	r := rat(r0)
+	maxY, maxX := add(wmax, ew), add(r, ex)
 	for i := uint(0); i < steps; i++ {
-		ymax := mul(R(2, 1), add(R(1, 1), r))
+		ymax := div(add(R(1, 1), r), lower)
+		maxY = max(maxY, add(ymax, ey))
+		maxX = max(maxX, add(r, ex))
 		ey = add(add(add(mul(ey, add(R(1, 1), r)), mul(ymax, ex)), mul(ey, ex)), ULP(f))
 		ey = upperBound(ey, 2*f+64)
 		if i+1 < steps {
@@ -38,7 +60,8 @@ func Goldschmidt(f, steps uint, inputError *big.Rat) (Reciprocal, error) {
 		}
 		r = upperBound(mul(r, r), 2*f+64)
 	}
-	return Reciprocal{f, steps, add(ey, mul(R(2, 1), r)), r, uint64(2 * steps), uint64(2*steps - 1)}, nil
+	maxY = max(maxY, add(div(add(R(1, 1), r), lower), ey))
+	return Reciprocal{Fraction: f, Steps: steps, Error: add(ey, div(r, lower)), Residual: r, Products: uint64(2 * steps), Truncations: uint64(2*steps - 1), MaxY: maxY, MaxX: maxX}, nil
 }
 
 // Newton bounds y <- y(2-dy) for a positive denominator >= lower and an
@@ -60,7 +83,7 @@ func Newton(f, steps uint, lower, upper, residual *big.Rat) (Reciprocal, error) 
 			return Reciprocal{}, errors.New("precision cannot certify Newton contraction")
 		}
 	}
-	return Reciprocal{f, steps, div(r, lower), r, uint64(2 * steps), uint64(2 * steps)}, nil
+	return Reciprocal{Fraction: f, Steps: steps, Error: div(r, lower), Residual: r, Products: uint64(2 * steps), Truncations: uint64(2 * steps)}, nil
 }
 
 // NewtonSchedule fixes the step count from the public residual band. A stalled
@@ -79,8 +102,28 @@ func NewtonSchedule(f uint, lower, upper, residual, target *big.Rat) (Reciprocal
 			return p, nil
 		}
 		if p.Residual.Cmp(previous) >= 0 {
-			return Reciprocal{}, errors.New("increase fraction bits to meet reciprocal target")
+			return Reciprocal{}, ErrPrecision
 		}
 		previous = p.Residual
+	}
+}
+
+func GoldschmidtSchedule(f uint, lower, upper, inputError, target *big.Rat) (Reciprocal, error) {
+	if target == nil || target.Sign() <= 0 {
+		return Reciprocal{}, errors.New("invalid reciprocal target")
+	}
+	var previous *big.Rat
+	for steps := uint(1); ; steps++ {
+		p, err := GoldschmidtBand(f, steps, lower, upper, inputError)
+		if err != nil {
+			return Reciprocal{}, err
+		}
+		if p.Error.Cmp(target) <= 0 {
+			return p, nil
+		}
+		if previous != nil && p.Error.Cmp(previous) >= 0 {
+			return Reciprocal{}, ErrPrecision
+		}
+		previous = p.Error
 	}
 }

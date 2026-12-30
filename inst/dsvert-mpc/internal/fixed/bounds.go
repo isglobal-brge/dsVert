@@ -7,6 +7,8 @@ import (
 	"math/big"
 )
 
+var ErrPrecision = errors.New("increase fraction bits to meet the numerical target")
+
 func rat(x *big.Rat) *big.Rat    { return new(big.Rat).Set(x) }
 func add(a, b *big.Rat) *big.Rat { return new(big.Rat).Add(a, b) }
 func sub(a, b *big.Rat) *big.Rat { return new(big.Rat).Sub(a, b) }
@@ -146,6 +148,9 @@ func Adapt(start, increment uint, primes []*big.Int, target *big.Rat, build func
 	}
 	for f := start; f < uint(maxBits); f += increment {
 		all, out, work, err := build(f)
+		if errors.Is(err, ErrPrecision) {
+			continue
+		}
 		if err != nil {
 			return Candidate{}, err
 		}

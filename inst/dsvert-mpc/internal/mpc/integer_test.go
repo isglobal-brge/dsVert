@@ -303,3 +303,48 @@ func TestDealerColdAndWarmReciprocal(t *testing.T) {
 		}
 	}
 }
+
+func TestDealerReciprocalSingleWideBand(t *testing.T) {
+	for _, owners := range []int{2, 3} {
+		for _, point := range []*big.Rat{new(big.Rat).SetFrac64(1, 256), new(big.Rat).SetFrac64(13, 8), new(big.Rat).SetInt64(256)} {
+			const fraction = 64
+			p := testPlan(owners)
+			p.Prime = new(big.Int).Sub(pow2(521), big.NewInt(1)).String()
+			p.MemoryBytes = 64 << 20
+			p.Wires = []Wire{{Name: "d", Op: "input", Owner: p.Owners[0], Fraction: fraction, Minimum: pow2(fraction - 8).String(), Bound: pow2(fraction + 8).String()},
+				{Name: "inverse", Op: "goldschmidt", Inputs: []string{"d"}, Fraction: fraction, Bound: pow2(fraction + 9).String(), Power: 8, Steps: 21, ErrorBound: "1/100000000"}}
+			p.Releases = []string{"inverse"}
+			x := new(big.Int).Quo(new(big.Int).Mul(point.Num(), pow2(fraction)), point.Denom())
+			got := numericFixture(t, p, func(i int, s *Session) ([][]byte, error) {
+				if e := s.Begin("wide-band"); e != nil {
+					return nil, e
+				}
+				var clear []*big.Int
+				if i == 0 {
+					clear = []*big.Int{x}
+				}
+				d, e := s.Input(p.Owners[0], "d", clear)
+				if e != nil {
+					return nil, e
+				}
+				if _, e = s.Goldschmidt("inverse", d[0]); e != nil {
+					return nil, e
+				}
+				if e = s.Check("wide-band"); e != nil {
+					return nil, e
+				}
+				return s.Release(p.Releases)
+			})
+			f, _ := NewField(p.Prime)
+			value := new(big.Int)
+			for _, v := range got[0] {
+				value = f.add(value, v)
+			}
+			value, _ = f.Signed(value)
+			error := new(big.Rat).Abs(new(big.Rat).Sub(new(big.Rat).SetFrac(value, pow2(fraction)), new(big.Rat).Inv(point)))
+			if error.Cmp(new(big.Rat).SetFrac64(1, 100000000)) > 0 {
+				t.Fatal("wide-band reciprocal", point, error)
+			}
+		}
+	}
+}

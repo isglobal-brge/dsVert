@@ -4,6 +4,8 @@
   kind<-request$kind
   if(!kind%in%c("constants","score","information"))stop("Unknown chain model pass",call.=FALSE)
   v<-.model_predictor(parent,request$coefficients);sites<-v$sites;site<-v$site;cols<-v$cols
+  # A private cohort: every owner multiplies its own eligibility into every factor.
+  private<-.model_private_cohort(parent)
   groups<-list()
   add<-function(last,pre,index,output,constant=NULL) {
     label<-paste(last,paste(pre,collapse=","),constant,sep="/")
@@ -44,6 +46,7 @@
       for(i in own)if(cols[[i]]$site==site)z<-z*v$x[[i]][rows]
     }
     z<-z*v$weight[rows]
+    if(private)z<-z*parent$mask[rows]
     if(any(!is.finite(z)))stop("A chain factor exceeds numerical range",call.=FALSE)
     z
   }
@@ -62,10 +65,11 @@
   state$plan<-parent$plan;state$plan$pass<-request;state$plan$pass$parent<-parent$id
   state$site<-site;state$chain_groups<-tiled;state$chain_scales<-scales;state$chain_factor<-factor
   state$chain_n<-vector("list",length(tiled));state$chain_jobs<-character();state$chain_count<-integer(length(tiled));state$chain_stage<-integer(length(tiled))
-  .dsvert_guard_matrix_release(state$n,state$plan$parameters)
+  .model_inherit_admission(parent,state)
+  .dsvert_guard_matrix_release(if(is.null(state$eligible))state$n else state$eligible,state$plan$parameters)
   storage$.models[[state$id]]<-state
   local_constants<-NULL
-  if(kind=="constants"&&is.null(parent$plan$weight))local_constants<-if(response$site==site)
+  if(kind=="constants"&&is.null(parent$plan$weight)&&!private)local_constants<-if(response$site==site)
     c(sum(ifelse(y==0,0,y*log(y))),sum(lgamma(y+1))) else c(0,0)
   list(local_constants=as.list(local_constants),has_offsets=any(unlist(parent$roles)=="offset"),groups=lapply(tiled,function(g)list(route=as.list(g$route),outputs=as.list(g$outputs))),scales=as.list(scales))
 }
@@ -101,6 +105,10 @@
     native$Admission<-list(Rows=state$n,Columns=state$plan$parameters,Subset=settings$nfilter.subset,
       Tab=settings$nfilter.tab,GLM=settings$nfilter.glm,
       Variables=as.list(setNames(rep(TRUE,1L+length(g$outputs)),c("factor",paste0("total",g$outputs)))))
+    if(length(state$plan$keys)>2L&&isTRUE(state$admitted)) {
+      native$Spec$Root<-state$root
+      native$Admission$Grant<-state$grant;native$Admission$Eligible<-state$eligible
+    }
     state$chain_jobs<-unique(c(state$chain_jobs,job))
   }
   if(action%in%c("upload","accumulate")) {
@@ -127,6 +135,14 @@
 .model_chain_products <- function(state) {
   state$generic<-TRUE;state$layout<-.model_product_layout(state$plan)
   sites<-names(state$plan$keys);site<-state$site
+  # A private cohort (N below the aligned rows, known to every owner after
+  # admission): no total is local, every owner multiplies in its eligibility.
+  private<-.model_private_cohort(state)
+  if(private&&!is.null(state$plan$weight)) {
+    w<-state$plan$weight
+    parts<-setNames(lapply(sites,function(s)list(id="logweights",factors=list(),coef=1,logweight=w$site==s)),sites)
+    state$layout[[length(state$layout)+1L]]<-list(name="logweights#1",parts=parts)
+  }
   value<-function(part,rows) {
     v<-rep(as.numeric(part$coef),length(rows))
     for(f in part$factors)if(identical(f$site,site)) {
@@ -134,10 +150,14 @@
       if(is.null(b)||f$column<1||f$column>ncol(b))stop("Invalid local product column",call.=FALSE)
       v<-v*b[rows,f$column]
     }
+    if(isTRUE(part$logweight)) {
+      w<-state$expressions[[state$plan$weight$id]]$one[rows,1];v<-ifelse(state$mask[rows],log(w),0)
+    }
+    if(private)v<-v*state$mask[rows]
     if(any(!is.finite(v)))stop("A model product exceeds numerical range",call.=FALSE)
     v
   }
-  trivial<-function(part)!length(part$factors)&&isTRUE(all.equal(as.numeric(part$coef),1))
+  trivial<-function(part)!private&&!length(part$factors)&&isTRUE(all.equal(as.numeric(part$coef),1))
   # The last owner applies one weight per total, so it is the active owner with
   # the most distinct factors: fewer chains, each with more totals.
   variety<-vapply(sites,function(s)length(unique(vapply(state$layout,function(t)t$parts[[s]]$id,character(1)))),integer(1))
@@ -179,7 +199,7 @@
   raw<-list()
   for(t in state$layout){part<-t$parts[[site]];if(!part$id%in%names(raw))raw[[part$id]]<-value(part,seq_len(state$n))}
   .model_guard_products(state,raw)
-  .dsvert_guard_matrix_release(state$n,state$plan$parameters)
+  .dsvert_guard_matrix_release(if(private)state$eligible else state$n,state$plan$parameters)
   state$chain_groups<-tiled;state$chain_scales<-scales;state$chain_factor<-factor
   state$chain_n<-vector("list",length(tiled));state$chain_jobs<-character();state$chain_count<-integer(length(tiled))
   state$chain_stage<-integer(length(tiled))
@@ -187,3 +207,6 @@
   list(chain=lapply(tiled,function(g)list(route=as.list(g$route),outputs=as.list(g$outputs),names=as.list(g$names))),
     scales=as.list(scales),local_totals=locals)
 }
+
+.model_private_cohort <- function(state)
+  !is.null(state$mask)&&isTRUE(state$admitted)&&!is.null(state$eligible)&&state$eligible<state$n

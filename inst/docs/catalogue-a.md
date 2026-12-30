@@ -244,9 +244,30 @@ authorization are identical; never reuse masks or session randomness. The
 R-level pass interfaces stay stable. Measure small cases before the final
 n=10,000, p=20 point, on one core, recording incomplete runs explicitly.
 
-Complete aligned cohort only: a private cohort (subset, missing values) across
-three owners needs the multi-owner admission lane that the keyed-chain
-specification leaves open, so it is refused.
+**Joint admission (multi-owner specification, draft 1, steps 1-9).** A private
+cohort (subsets, missing values, zero weights at any owner) is admitted on the
+keyed chain. One chain per owner with counts ends at that owner (the plan's
+first owner also counts N); every other owner is a key holder that multiplies
+its eligibility into the main lane and beta times it into its own admission
+lane. Lanes share each row's slots (`lanes * rows` slots, then one slot of
+ones). The counting owner multiplies by its level indicators and adds one
+independent fresh mask per lane and count through the slot of ones, so the check
+twins follow; the client decrypts M = count + r and M' = beta*count + r' only and
+relays each key holder its lane. The counting owner sends (r, r') to a key holder
+after its acknowledgement; the key holder checks beta(M - r) = M' - r' on two
+plaintext lanes (a changed count passes below 2^-40), and every owner requires
+all key holders to report the same counts (otherwise the chain's owners are
+locked). Each owner then applies nfilter.subset to N, nfilter.tab to every
+level count and nfilter.glm to the parameters; any refusal ends the plan, and
+the client learns only the rule's name. After admission, Gaussian and Poisson
+products and passes run every total through every owner, each multiplying in
+its own eligibility, and their model chains require the grant. When every owner
+states a complete cohort, the complete aligned stage (draft-3 step 17) runs
+without admission. As in the two-owner admission, every owner learns the level
+counts of the joint cohort, small ones included. Logistic and the families
+built on it keep the complete aligned cohort until their producer applies every
+owner's eligibility. Each chain uploads separately (the specification's reuse of
+an upload across chains that start at the same owner is not built).
 
 **Products on the chain.** Every product total of the generic layout (weights,
 offsets, cross-owner interactions, totals) is a single-vector chain through all
@@ -254,9 +275,9 @@ owners, one local factor per owner and row; totals grouped by the factors of all
 but the evaluator, chosen as the active owner with the most distinct factors so
 that it applies many totals as weights. Totals held by one owner are local sums.
 This serves weighted and offset Gaussian and Poisson GLMs, Gaussian GEE (cluster
-sums and per-cluster scores) and inference on their fits. A table whose
-variables and subset sit at two owners runs between those two on the common
-aligned cohort; counts spanning three owners need the admission lane.
+sums and per-cluster scores) and inference on their fits. Tables spanning
+owners are refused until the protected cell comparison (multi-owner
+specification, step 12).
 
 Measured cost: a chain group costs about 10-15 s and 200 relay calls at n=500
 whatever the rows, so a three-owner Poisson score pass (three groups) takes

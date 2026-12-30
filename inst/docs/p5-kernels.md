@@ -2,7 +2,7 @@
 
 All phase-5 uses remain unregistered and tests-only. These changes preserve
 OT hash domains, padding, message formats, randomness, sacrifice, echo and MAC
-checks. They do not change the protocol, accepted cases, or parameter choices.
+checks. No protocol parameter, message format or registered release is changed.
 
 The initial MASCOT usable-batch CPU profile attributed 17.7% to Keccak,
 7.9% to OT transposition, 18.8% cumulatively to big-integer division and 24.2%
@@ -50,3 +50,10 @@ operation. Every received residue is still checked, including unused branches;
 sender encoding retains its canonical check. Exact vector-codec tests and the
 usable MASCOT batch identities cover the change. No message is combined,
 removed or reordered by this allocation optimization.
+
+After allocation streaming, the censored three-owner truncation profile used
+755.15 sampled CPU seconds: 26.47% in SHA-256 compression, 22.93% in four-way
+Keccak, and 3.26% in transposition. Triple generation accounted for 97.11%
+cumulatively. The 1,024-request batch did not finish within its 870-second
+native deadline. This partial profile identifies remaining CPU work; it does
+not supply an amortized price or establish a runtime lower bound.

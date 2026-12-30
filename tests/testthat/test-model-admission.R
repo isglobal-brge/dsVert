@@ -67,19 +67,19 @@ test_that("logistic products of local binary indicators are admitted as joint ce
   expect_error(.model_guard_products(state,list(ifelse(state$mask,y*(g==2),0))),"nfilter.tab")
 })
 
-test_that("table runs count local level combinations and restrict the level side", {
+test_that("one-owner table runs count local level combinations; cross-owner level runs are refused", {
   n<-30L;x<-factor(rep(c("a","b","c"),10));z<-factor(rep(c("u","v"),15))
   state<-new.env(parent=emptyenv());state$n<-n;state$family<-"table";state$mask<-c(rep(TRUE,27),rep(FALSE,3))
   state$roles<-list(e1="predictor",e2="predictor");state$raw<-list(e1=x,e2=z)
   state$eligibility<-list(eligible=as.numeric(state$mask))
   for(id in c("e1","e2"))for(k in seq_len(nlevels(state$raw[[id]])))
     state$eligibility[[sprintf("%s:%d",id,k)]]<-as.numeric(state$mask&as.integer(state$raw[[id]])==k)
-  .model_table_categories(state,list(list(id="e2",level=2L)))
+  expect_error(.model_table_categories(state,list(list(id="e2",level=2L))),"protected comparison that keeps small cells hidden")
+  expect_false(any(grepl("^table:",names(state$eligibility))))
+  .model_table_categories(state)
   combos<-grep("^table:",names(state$eligibility),value=TRUE)
   expect_length(combos,6L)
   expect_equal(state$eligibility[["table:e1=2:e2=1"]],as.numeric(state$mask&x=="b"&z=="u"))
-  expect_equal(state$eligibility$eligible,as.numeric(state$mask&z=="v"))
   expect_identical(state$table_ids,c("e1","e2"))
-  expect_error(.model_table_categories(state,list(list(id="e1",level=9L))),"Unknown table level")
   state$raw$e1<-as.numeric(x);expect_error(.model_table_categories(state),"factors")
 })

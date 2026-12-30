@@ -26,6 +26,10 @@ type chainSpec struct {
 	Rows, Fraction         int
 	Maximum                string
 	Row                    *rowGraph
+	// Admission counts a multi-owner joint cohort; Root binds a model chain to
+	// the admission that every owner of the plan completed.
+	Admission *chainAdmissionSpec `json:",omitempty"`
+	Root      string              `json:",omitempty"`
 }
 
 type chainSession struct {
@@ -57,10 +61,16 @@ type chainSession struct {
 	totals                            *xsum.ChainTotals
 	sentRows                          int
 	accumulated                       int
+	adm                               *chainAdmissionState
 }
 
 func newChainSession(f *federation, spec chainSpec, a crossAdmission) (*chainSession, error) {
-	if f == nil || !f.ready || len(spec.Route) < 2 || len(spec.Route) != len(spec.Factors) || spec.Name == "" || spec.Alignment == "" || spec.Model == "" || len(spec.Totals) == 0 || spec.Rows != a.Rows || spec.Rows < a.Subset || a.Subset < 1 || a.Columns < 1 || math.IsNaN(a.GLM) || math.IsInf(a.GLM, 0) || a.GLM <= 0 || a.GLM >= 1 || float64(a.Columns) > a.GLM*float64(spec.Rows) {
+	// A private cohort is checked against its admitted size N, never the aligned rows.
+	eligible := spec.Rows
+	if spec.Root != "" {
+		eligible = a.Eligible
+	}
+	if f == nil || !f.ready || len(spec.Route) < 2 || len(spec.Route) != len(spec.Factors) || spec.Name == "" || spec.Alignment == "" || spec.Model == "" || len(spec.Totals) == 0 || spec.Rows != a.Rows || eligible < a.Subset || eligible > spec.Rows || a.Subset < 1 || a.Columns < 1 || math.IsNaN(a.GLM) || math.IsInf(a.GLM, 0) || a.GLM <= 0 || a.GLM >= 1 || float64(a.Columns) > a.GLM*float64(eligible) {
 		return nil, errors.New("Chain request does not meet the admitted model or disclosure rules")
 	}
 	for _, counts := range a.BinaryCounts {
@@ -85,6 +95,17 @@ func newChainSession(f *federation, spec chainSpec, a crossAdmission) (*chainSes
 	if !seen[f.self.Body.Key] || len(members) < 2 {
 		return nil, errors.New("Chain does not include this owner")
 	}
+	if spec.Admission != nil {
+		if err := validateChainAdmission(spec, members); err != nil {
+			return nil, err
+		}
+	}
+	if spec.Root != "" {
+		grant := chainJobs[a.Grant]
+		if spec.Admission != nil || spec.Row != nil || grant == nil || grant.session == nil || !grant.session.grants(f, spec, members, a) {
+			return nil, errors.New("Joint model work requires every owner's completed admission")
+		}
+	}
 	seen = map[string]bool{}
 	for _, name := range spec.Totals {
 		if name == "" || seen[name] || (spec.Route[len(spec.Route)-1] == f.self.Body.Key && !a.Variables[name]) {
@@ -104,6 +125,9 @@ func newChainSession(f *federation, spec chainSpec, a crossAdmission) (*chainSes
 	bound := new(big.Int).Exp(maximum, big.NewInt(int64(len(spec.Route))), nil)
 	slots := spec.slotRows()
 	bound.Mul(bound, big.NewInt(int64(slots)))
+	if spec.Admission != nil && bound.Cmp(admissionFloor) < 0 {
+		bound.Set(admissionFloor)
+	}
 	work := xsum.ChainWork{Hops: len(spec.Route) - 2, Terms: 1, Blocks: (slots-1)/8192 + 1}
 	if spec.Row != nil && spec.Row.three() {
 		// Three owners: C's input times B's and A's combination weights and the
@@ -193,6 +217,11 @@ func newChainSession(f *federation, spec chainSpec, a crossAdmission) (*chainSes
 		Parameters []map[string]interface{}
 	}{spec, records})...))
 	s := &chainSession{f: f, spec: spec, digest: digest, profile: p, maximum: maximum, bound: bound, members: members, keys: map[string]*xsum.Evaluator{}, agreement: map[string]bool{}, keyReceived: map[string]bool{}, phase: "agreement", stage: 1}
+	if spec.Admission != nil {
+		if s.adm, err = newChainAdmission(s, a); err != nil {
+			return nil, err
+		}
+	}
 	for _, peer := range members {
 		if peer == f.self.Body.Key {
 			continue
@@ -408,6 +437,10 @@ func (spec chainSpec) slotRows() int {
 	if spec.Row != nil && spec.Row.three() && spec.Row.Slots > 1 {
 		return spec.Rows * spec.Row.Slots
 	}
+	if spec.Admission != nil {
+		// One lane per owner on the route (main and one per key holder), then the slot of ones.
+		return len(spec.Route)*spec.Rows + 1
+	}
 	return spec.Rows
 }
 func (s *chainSession) values(values []*big.Int, block int) error {
@@ -422,12 +455,22 @@ func (s *chainSession) values(values []*big.Int, block int) error {
 	}
 	return nil
 }
+func (s *chainSession) local(values []*big.Int, block int) ([]*big.Int, error) {
+	if err := s.values(values, block); err != nil {
+		return nil, err
+	}
+	if s.adm != nil {
+		return s.admissionFactor(values, block)
+	}
+	return values, nil
+}
 func (s *chainSession) sendRow(values []*big.Int) (string, error) {
 	if s.phase != "run" {
 		return "", errors.New("Unexpected chain row send")
 	}
 	if s.stage == 1 && s.f.self.Body.Key == s.spec.Route[0] && s.row == nil {
-		if err := s.values(values, s.block); err != nil {
+		values, err := s.local(values, s.block)
+		if err != nil {
 			return "", err
 		}
 		u, err := s.own.EncryptSlots(uint64(s.block), values)
@@ -443,7 +486,8 @@ func (s *chainSession) sendRow(values []*big.Int) (string, error) {
 	if s.row == nil || !s.verifiedRow || s.rowStage+1 != s.stage || s.rowBlock != s.block || s.f.self.Body.Key != s.spec.Route[s.rowStage] {
 		return "", errors.New("Verify the received row before forwarding")
 	}
-	if err := s.values(values, s.block); err != nil {
+	values, err := s.local(values, s.block)
+	if err != nil {
 		return "", err
 	}
 	count, before := 0, 0
@@ -701,6 +745,13 @@ func (s *chainSession) acknowledge(peer, message string) error {
 		s.pending = false
 	}
 	if s.final {
+		if s.adm != nil {
+			// The verified masked totals are with the client; keep only the
+			// admission secrets for the key holders' checks of step 6.
+			s.dropKeys()
+			s.phase = "admission"
+			return nil
+		}
 		s.close()
 		return nil
 	}
@@ -732,6 +783,11 @@ func (s *chainSession) accumulate(weights [][]*big.Int) error {
 		}
 	}
 	var err error
+	if s.adm != nil {
+		if weights, err = s.admissionWeights(weights, s.rowBlock); err != nil {
+			return err
+		}
+	}
 	if s.totals == nil {
 		s.totals, err = xsum.NewChainTotals(s.profile, s.keys, len(weights))
 		if err != nil {
@@ -750,6 +806,18 @@ func (s *chainSession) close() {
 	if s.phase == "closed" {
 		return
 	}
+	s.dropKeys()
+	if s.adm != nil {
+		s.adm.clear()
+	}
+	s.phase = "closed"
+	if s.pending && s.f.chainKeys != nil {
+		s.f.closeChainKeys()
+	}
+	compactCrossHeap()
+}
+
+func (s *chainSession) dropKeys() {
 	if s.own != nil {
 		s.own.Close()
 	}
@@ -773,11 +841,6 @@ func (s *chainSession) close() {
 	s.agreement, s.keyReceived, s.acked = nil, nil, nil
 	s.generations, s.domains, s.peerHasKeys = nil, nil, nil
 	s.partialKeys, s.partialCount = nil, nil
-	s.phase = "closed"
-	if s.pending && s.f.chainKeys != nil {
-		s.f.closeChainKeys()
-	}
-	compactCrossHeap()
 }
 
 func (s *chainSession) nextBlock() error {

@@ -43,6 +43,8 @@ func handleChain() {
 		Values                                     []byte
 		Weights                                    [][]byte
 		Valid                                      bool
+		Residues                                   [][]uint64
+		OtherJobs                                  []string
 	}
 	mpcReadInput(&in)
 	j := chainJobs[in.Job]
@@ -213,6 +215,42 @@ func handleChain() {
 		messages, err = j.row.verify(in.Valid)
 	case "row-ack":
 		err = j.row.ack(in.Peer, message)
+	case "admission-values":
+		messages, err = s.admissionValues(in.Residues)
+	case "admission-masks":
+		messages, err = s.admissionMasks(in.Peer, message)
+	case "admission-verify", "admission-counts":
+		if in.Action == "admission-verify" {
+			messages, err = s.admissionVerify(message)
+		} else {
+			err = s.admissionCounts(in.Peer, message)
+		}
+		if err == nil && s.phase == "admission-complete" {
+			// Private worker-to-R result: the endpoint keeps the counts on the server.
+			out["counts"] = s.adm.counts
+		}
+	case "admission-decide":
+		others := []*chainSession{}
+		for _, name := range in.OtherJobs {
+			other := chainJobs[name]
+			if other == nil || other == j {
+				err = errors.New("Complete every admission chain before applying disclosure rules")
+				break
+			}
+			others = append(others, other.session)
+		}
+		if err == nil {
+			messages, err = s.admissionDecide(others, in.Admission)
+		}
+	case "admission-confirm":
+		err = s.admissionConfirm(in.Peer, message)
+		if err == nil {
+			out["done"] = s.adm.done
+			if s.adm.done {
+				out["rule"] = s.adm.rule
+				out["admitted"] = s.adm.admitted
+			}
+		}
 
 	case "put":
 		if in.Number != len(j.input)+1 || len(in.Value) > 786432 || j.inputBytes+len(in.Value) > 128<<20 {

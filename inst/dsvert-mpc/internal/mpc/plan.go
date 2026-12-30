@@ -1,0 +1,117 @@
+package mpc
+
+import (
+	"crypto/sha256"
+	"encoding/json"
+	"errors"
+	"math/big"
+)
+
+// These public descriptors are supplied by fixed family builders, never by a
+// registered analyst circuit endpoint. Numeric planning is a later milestone.
+type Wire struct {
+	Name, Op, Bound, Constant string
+	Inputs                    []string
+	Fraction                  uint
+}
+type Source struct{ Owner, Revision string }
+type Resource struct {
+	Kind  string
+	Count uint64
+	Width uint
+}
+type Plan struct {
+	Version, Job, Family, Alignment, Cohort string
+	Owners                                  []string
+	Sources                                 []Source
+	Prime                                   string
+	MaskBits, CheckBits, OTBits             uint
+	Wires                                   []Wire
+	Releases                                []string
+	Resources                               []Resource
+	MemoryBytes                             uint64
+}
+
+func (p Plan) validate() (*Field, map[string]Wire, error) {
+	bad := errors.New("incomplete or inconsistent MPC plan")
+	if p.Version == "" || p.Job == "" || p.Family == "" || p.Alignment == "" || p.Cohort == "" ||
+		len(p.Owners) < 2 || len(p.Sources) != len(p.Owners) || p.MaskBits < 64 || p.CheckBits < 40 ||
+		p.OTBits != 128 || p.MemoryBytes == 0 || len(p.Wires) == 0 {
+		return nil, nil, bad
+	}
+	seen := map[string]bool{}
+	for _, owner := range p.Owners {
+		if owner == "" || seen[owner] {
+			return nil, nil, bad
+		}
+		seen[owner] = true
+	}
+	for _, source := range p.Sources {
+		if !seen[source.Owner] || source.Revision == "" {
+			return nil, nil, bad
+		}
+		delete(seen, source.Owner)
+	}
+	f, err := NewField(p.Prime)
+	if err != nil {
+		return nil, nil, err
+	}
+	wires := map[string]Wire{}
+	for _, w := range p.Wires {
+		if w.Name == "" || wires[w.Name].Name != "" {
+			return nil, nil, bad
+		}
+		bound, ok := new(big.Int).SetString(w.Bound, 10)
+		if !ok || bound.String() != w.Bound || !f.Fits(bound, p.MaskBits) {
+			return nil, nil, errors.New("MPC wire exceeds field capacity")
+		}
+		// Fraction is part of the public field-capacity budget, not an arbitrary
+		// application precision ceiling. Higher precision needs a larger field.
+		if w.Fraction > uint(f.prime.BitLen()) {
+			return nil, nil, bad
+		}
+		for _, in := range w.Inputs {
+			if wires[in].Name == "" {
+				return nil, nil, bad
+			}
+		}
+		switch w.Op {
+		case "input":
+			if len(w.Inputs) != 0 {
+				return nil, nil, bad
+			}
+		case "add", "mul":
+			if len(w.Inputs) != 2 {
+				return nil, nil, bad
+			}
+		case "scale":
+			if len(w.Inputs) != 1 {
+				return nil, nil, bad
+			}
+			c, ok := new(big.Int).SetString(w.Constant, 10)
+			if !ok || c.String() != w.Constant {
+				return nil, nil, bad
+			}
+		default:
+			return nil, nil, errors.New("MPC operation is not implemented")
+		}
+		wires[w.Name] = w
+	}
+	for _, name := range p.Releases {
+		if wires[name].Name == "" || seen[name] {
+			return nil, nil, bad
+		}
+		seen[name] = true
+	}
+	return f, wires, nil
+}
+func (p Plan) Digest() ([32]byte, error) {
+	if _, _, err := p.validate(); err != nil {
+		return [32]byte{}, err
+	}
+	b, err := json.Marshal(p)
+	if err != nil {
+		return [32]byte{}, err
+	}
+	return sha256.Sum256(b), nil
+}

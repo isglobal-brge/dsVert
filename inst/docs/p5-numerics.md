@@ -43,3 +43,21 @@ Milestone 4 remains incomplete for actual protected fits. Family graph builders,
 whole-neighborhood conditioning bounds on protected information, and complete
 entry/exit and release error accounting have not been supplied. A scalar bound
 or a conditional solver theorem does not establish those missing contributions.
+# Breslow family enclosure (step D)
+
+`fixed.BreslowCertificate` supplies a whole-ball Jacobian enclosure for fixed
+risk sets, including Breslow ties, strata and start-stop intervals. If every
+covariate has magnitude at most X, the total weighted event count is at most D,
+and the coefficient ball has infinity radius r, its information changes in
+infinity norm by at most 8 D p^2 X^3 r. This follows from the third central
+moment of each risk-set distribution and |x-E(x)| <= 2X. The likelihood's
+entrywise absolute curvature sum is at most 4 D p^2 X^2. No sampled Hessian or
+finite-difference evidence replaces these bounds.
+
+The caller must supply proved centre-point information, score and likelihood
+evaluation errors. The function transports those errors to the certified root,
+inverse, standard errors and objective using the existing rational library.
+It does not fill missing entry, exit, local-factor or release contributions,
+and does not implement the influence guard or certify the plaintext Cox oracle
+as a protected fit. `TestBreslowWholeBallCertificate` covers a tied-event exact
+root, an excessive residual and an uncontractive ball.

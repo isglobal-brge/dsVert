@@ -278,6 +278,21 @@ logistic passes the uploaded basis depends on the function, rectangle and
 current coefficients, so it is not a static table upload. The existing live
 key reuse remains; no upload or one-use randomness is reused across jobs.
 
+Step-B measurements on one pinned core with a 2 GiB process-tree watchdog:
+the ordinary `catalogue-three.R binomial 200` fit completed in 703.9 seconds,
+4.493 GB and 4,593 calls, using seven scores and one information pass. Errors
+against R were 6.78e-11 for coefficients and 1.63e-12 for SEs, below certificate
+bounds 2.44e-9 and 4.33e-9. The five-minute target remains unmet. Mean host load
+was 6.45 and CPU pressure 9.2%. At n=10,000/p=20, the coarse gradient completed
+in 350.9 seconds plus 102.5 seconds setup, with 157.1 seconds preparation,
+1.533 GB and 1,358 calls (mean load 5.88, CPU pressure 7.8%). A full fit stopped
+at the 890-second command cap during its second score; the completed first
+score took 425.3 seconds (191.1 preparation), 1.533 GB and 1,358 calls (mean
+load 5.67, CPU pressure 4.6%). A separate 1e-11 gradient also reached the cap:
+preparation alone took 682.1 seconds (mean load 5.87, CPU pressure 4.7%). No
+large-fit certificate was returned. Local factor preparation at fine accuracy
+and repeated row releases remain substantial costs.
+
 **Cost reduction design (row3-speed).** Preserve row spec 2's separate key
 parts, probes, authenticated plan-bound messages, check lanes and 2^64 flooding.
 First measure a complete small fit and an isolated pass, including calls and

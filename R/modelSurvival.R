@@ -84,6 +84,17 @@
 
 .model_survival_series <- function(parent,request) {
   kinds<-.model_score_functions(request$kind);out<-list()
+  if(length(parent$plan$keys)==3L) {
+    # Three owners: one rectangle for every period, so one certified
+    # three-owner series per function serves them all.
+    radius<-.model_survival_common(parent,request)
+    if(is.null(parent$series_cache))parent$series_cache<-new.env(parent=emptyenv())
+    for(fun in kinds) {
+      z<-.model_series3_propose(radius,fun,as.numeric(request$tolerance),parent$series_cache)
+      for(j in seq_len(parent$periods))out[[paste0(fun,j)]]<-z
+    }
+    return(list(series=out))
+  }
   for(j in seq_len(parent$periods)) {
     v<-.model_survival_predictor(parent,request,j);radius<-as.numeric(unlist(request$radius[[j]]))
     if(length(radius)!=2L||any(!is.finite(radius))||radius[match(v$site,v$sites)]<v$radius)
@@ -98,9 +109,89 @@
   list(series=out)
 }
 
+# The common rectangle of a three-owner pass: identical for every period and
+# containing every period's shifted predictor at this owner.
+.model_survival_common <- function(parent,request) {
+  radius<-lapply(seq_len(parent$periods),function(j)as.numeric(unlist(request$radius[[j]])))
+  common<-radius[[1]]
+  if(length(radius)!=parent$periods||length(common)!=3L||any(!is.finite(common))||
+     !all(vapply(radius,identical,logical(1),y=common)))stop("Three-owner survival passes need one rectangle for every period",call.=FALSE)
+  for(j in seq_len(parent$periods)) {
+    v<-.model_survival_predictor(parent,request,j)
+    if(common[match(v$site,v$sites)]<v$radius)stop("The approximation rectangle does not contain the period predictor",call.=FALSE)
+  }
+  common
+}
+
+# Three owners: every period's score functions run on the three-owner graph.
+# The time owner shifts its predictor and applies its at-risk indicators, so
+# the other owners' factors are shared by the periods; the slope information
+# sums the periods at the time owner. Constants are products on the chain.
+.model_survival_three <- function(parent,request,storage) {
+  k<-parent$periods;kind<-request$kind;size<-length(parent$plan$columns)
+  if(kind=="constants")return(.model_survival_chain(parent,request,storage))
+  v<-.model_survival_predictor(parent,request,1L);time<-parent$plan$columns[[1]]$site
+  radius<-.model_survival_common(parent,request);own<-v$site==time
+  kinds<-.model_score_functions(kind);labels<-bases<-character();predictors<-multipliers<-list()
+  for(fun in kinds)for(j in seq_len(k)) {
+    label<-paste0(fun,j);labels<-c(labels,label);bases[label]<-fun
+    predictors[[label]]<-.model_survival_predictor(parent,request,j)
+    if(own)multipliers[[label]]<-as.numeric(parent$survival_period>=j)
+  }
+  outputs<-list();add<-function(fun,indices=integer())outputs[[length(outputs)+1L]]<<-list(fun=fun,indices=indices)
+  joint<-list()
+  if(kind=="gradient")for(j in seq_len(k))for(i in seq_len(size))add(paste0("mean",j),i)
+  if(kind=="objective")for(j in seq_len(k))add(paste0("softplus",j))
+  if(kind=="information") {
+    joint$joint_information<-paste0("information",seq_len(k))
+    slopes<-if(size>1L)seq.int(2L,size) else integer()
+    for(i in seq_along(slopes))for(j in seq_len(i))add("joint_information",c(slopes[i],slopes[j]))
+    for(j in seq_len(k))for(i in seq_len(size))add(paste0("information",j),i)
+  }
+  request$radius<-as.list(radius)
+  .model_row3_pass(parent,request,storage,v,labels,outputs,multipliers,predictors,as.list(bases),joint,vary=time)
+}
+
+# Survival constants across three owners: each total is a product of one local
+# factor per owner, run through every owner on the keyed chain. Factors are
+# named by content at every owner, so all owners derive the same chains.
+.model_survival_chain <- function(parent,request,storage) {
+  k<-parent$periods;size<-length(parent$plan$columns)
+  v<-.model_predictor(parent,rep(0,size));sites<-v$sites;site<-v$site;n<-parent$n;ones<-rep(1,n)
+  time<-parent$plan$columns[[1]]$site;own<-site==time;period<-parent$survival_period;y<-.model_response(parent)
+  w<-if(!is.null(parent$plan$weight))parent$plan$weight$site else ""
+  events<-if(own)as.numeric(period>0&y==1) else ones
+  outputs<-list()
+  add<-function(value,components,weighted=TRUE) {
+    if(weighted&&nzchar(w))components[[w]]<-c(components[[w]],"weight")
+    ids<-setNames(vapply(sites,function(s)paste(sort(components[[s]]),collapse="*"),character(1)),sites)
+    outputs[[length(outputs)+1L]]<<-list(ids=ids,value=if(weighted)value*v$weight else value)
+  }
+  at<-function(s,name)setNames(list(name),s)
+  for(j in seq_len(k))add(if(own)as.numeric(period==j&y==1) else ones,at(time,paste0("event",j)))
+  for(j in seq_len(k))add(if(own)as.numeric(period>=j) else ones,at(time,paste0("risk",j)))
+  # Unweighted person-periods, as glm's residual degrees of freedom count rows.
+  add(if(own)as.numeric(period) else ones,at(time,"periods"),weighted=FALSE)
+  for(i in seq_len(size)) {
+    col<-v$cols[[i]];components<-at(time,"events");value<-events
+    if(length(col$factors)) {
+      components[[col$site]]<-c(components[[col$site]],paste0("column",i))
+      if(col$site==site)value<-value*v$x[[i]]
+    }
+    add(value,components)
+  }
+  for(s in seq_along(sites)) {
+    components<-at(time,"events");components[[sites[s]]]<-c(components[[sites[s]]],"offset")
+    add(events*if(site==sites[s])v$eta else 1,components)
+  }
+  .model_chain_outputs(parent,request,storage,outputs)
+}
+
 .model_survival_pass <- function(parent,request,storage) {
   k<-parent$periods;kind<-request$kind
   if(!kind%in%c("constants","gradient","objective","information"))stop("Unknown survival pass",call.=FALSE)
+  if(length(parent$plan$keys)==3L)return(.model_survival_three(parent,request,storage))
+  if(length(parent$plan$keys)>3L)stop("Discrete-time survival across four or more owners needs a wider separable-link producer",call.=FALSE)
   size<-length(parent$plan$columns)
   v<-.model_predictor(parent,if(kind=="constants")rep(0,size) else request$coefficients)
   own<-parent$plan$columns[[1]]$site==v$site;n<-parent$n

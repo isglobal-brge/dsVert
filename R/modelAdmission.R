@@ -149,7 +149,7 @@
     x<-state$raw[[id]];role<-state$roles[[id]]
     if(role=="weight") {
       if(!is.numeric(x)||NCOL(x)!=1L||any(x[state$mask]<0))stop("Weights must be nonnegative numeric values",call.=FALSE)
-      if(state$family=="binomial"&&any(x[state$mask]!=floor(x[state$mask])))
+      if(state$family%in%c("binomial","survival")&&any(x[state$mask]!=floor(x[state$mask])))
         stop("Noninteger binomial weights require their likelihood normalization producer",call.=FALSE)
       state$mask<-state$mask&!is.na(x)&x>0
     }

@@ -60,7 +60,13 @@ func chainBudgetValues(dimension int, plaintext uint64, primes []uint64, work Ch
 			switching.Mul(switching, big.NewInt(int64(work.Packing*(logN+1)*k*work.Blocks*terms)))
 			total.Mul(total, big.NewInt(int64(work.Packing))).Add(total, switching).Mul(total, n)
 		}
-		radii[hop] = new(big.Int).Lsh(new(big.Int).Add(total, t), 40)
+		// total bounds T times the phase, message included (m < t). A flood is
+		// added to the phase itself, so in the flood's units the noise is at
+		// most ceil((total + t) / t).
+		noise := new(big.Int).Add(total, t)
+		noise.Add(noise, new(big.Int).Sub(t, big.NewInt(1))).Quo(noise, t)
+		radii[hop] = new(big.Int).Lsh(noise, FloodBits)
+		// The evaluator and each of the k key holders flood independently.
 		flooded := new(big.Int).Mul(radii[hop], big.NewInt(int64(k+1)))
 		flooded.Mul(flooded, t).Add(flooded, total).Lsh(flooded, 1)
 		if flooded.Cmp(moduli[level]) >= 0 {

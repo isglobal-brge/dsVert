@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/tuneinsight/lattigo/v6/core/rlwe"
+	"github.com/tuneinsight/lattigo/v6/schemes/bgv"
 )
 
 // noiseMargin is the stated margin: every noise measured below, worst-case
@@ -348,4 +349,222 @@ func TestCrossNoiseBound(t *testing.T) {
 				len(f.p.Params), new(big.Int).SetUint64(f.p.Params[0].PlaintextModulus()).BitLen())
 		})
 	}
+}
+
+// chainFixture runs the separate-key chain 0 -> 1 with one forward hop.
+type chainFixture struct {
+	t       *testing.T
+	p       Profile
+	context [32]byte
+	owners  map[string]*Owner
+	keys    map[string]*Evaluator
+	upload  uint64
+	forward uint64
+}
+
+func newChainFixture(t *testing.T, name string, bound *big.Int, work ChainWork, packing bool) *chainFixture {
+	p, err := ChainProfile(bound, work)
+	require(t, err)
+	f := &chainFixture{t: t, p: p, context: sha256.Sum256([]byte("chain noise fixture/" + name)),
+		owners: map[string]*Owner{}, keys: map[string]*Evaluator{}}
+	for _, owner := range []string{"0", "1"} {
+		o, err := NewOwner(p, f.context, owner)
+		require(t, err)
+		t.Cleanup(o.Close)
+		// Only a remote key holder's part is repacked, with its own keys.
+		k, err := o.Keys(packing && owner == "0")
+		require(t, err)
+		f.owners[owner] = o
+		f.keys[owner], err = NewChainEvaluator(p, f.context, owner, k)
+		require(t, err)
+	}
+	return f
+}
+
+// row uploads one block from owner 0 and, when hop is 1, forwards it through owner 1.
+func (f *chainFixture) row(hop int, a, b []*big.Int) *KeyedRow {
+	u, err := f.owners["0"].EncryptSlots(f.upload, a)
+	require(f.t, err)
+	f.upload++
+	row, err := f.keys["0"].Slots(u)
+	require(f.t, err)
+	if hop == 1 {
+		row, err = f.owners["1"].Forward(row, f.forward, b, f.keys)
+		require(f.t, err)
+		f.forward++
+	}
+	return row
+}
+
+func chainSlots(r *rand.Rand, modulus *big.Int, rows int) []*big.Int {
+	out := make([]*big.Int, rows)
+	for i := range out {
+		out[i] = new(big.Int).Rand(r, modulus)
+	}
+	return out
+}
+
+// extremalSlots returns the slot values whose polynomial has every coefficient
+// t-1 on every lane, which makes plaintext products carry the most.
+func extremalSlots(t *testing.T, p Profile) []*big.Int {
+	n := p.Params[0].N()
+	out := make([]*big.Int, n)
+	for i := range out {
+		out[i] = new(big.Int)
+	}
+	modulus := big.NewInt(1)
+	for _, par := range p.Params {
+		codec := bgv.NewEncoder(par)
+		v := make([]uint64, n)
+		for i := range v {
+			v[i] = par.PlaintextModulus() - 1
+		}
+		coefficients := bgv.NewPlaintext(par, par.MaxLevel())
+		coefficients.IsBatched = false
+		require(t, codec.Encode(v, coefficients))
+		// Reading the same polynomial as slots gives the values to upload.
+		coefficients.IsBatched = true
+		require(t, codec.Decode(coefficients, v))
+		slots := bgv.NewPlaintext(par, par.MaxLevel())
+		require(t, codec.Encode(v, slots))
+		if !slots.Value.Equal(&coefficients.Value) {
+			t.Fatal("slot values do not give the extremal polynomial")
+		}
+		q := new(big.Int).SetUint64(par.PlaintextModulus())
+		inverse := new(big.Int).ModInverse(modulus, q)
+		for i, x := range out {
+			d := new(big.Int).Sub(new(big.Int).SetUint64(v[i]), x)
+			d.Mul(d, inverse).Mod(d, q)
+			x.Add(x, d.Mul(d, modulus))
+		}
+		modulus.Mul(modulus, q)
+	}
+	return out
+}
+
+// chainNoise returns |noise| of coefficient 0 of a separate-key ciphertext.
+func (f *chainFixture) chainNoise(lane int, ct *rlwe.Ciphertext, names []string) *big.Int {
+	par := f.p.Params[lane]
+	level := ct.Level()
+	low, err := levelProfile(f.p, level)
+	require(f.t, err)
+	rq := par.RingQ().AtLevel(level)
+	phase := rq.NewPoly()
+	phase.Copy(ct.Value[0])
+	tmp := rq.NewPoly()
+	for i, name := range names {
+		rq.MulCoeffsMontgomery(ct.Value[i+1], f.owners[name].secret[lane].Value.Q, tmp)
+		rq.Add(phase, tmp, phase)
+	}
+	rq.INTT(phase, phase)
+	res := make([]uint64, level+1)
+	for j := range res {
+		res[j] = phase.Coeffs[j][0]
+	}
+	return phaseNoise(coefficient(low.Params[lane], res), rq.ModulusAtLevel[level], par.PlaintextModulus())
+}
+
+func TestChainNoiseBound(t *testing.T) {
+	const (
+		valueBits = 8
+		rows      = 8192
+		totals    = 2
+		trials    = 4
+	)
+	work := ChainWork{Hops: 1, Terms: 1, Blocks: 2}
+	bound := new(big.Int).Lsh(big.NewInt(int64(work.Blocks*rows)), 3*valueBits)
+	f := newChainFixture(t, "direct", bound, work, false)
+	modulus := big.NewInt(1)
+	for _, par := range f.p.Params {
+		modulus.Mul(modulus, new(big.Int).SetUint64(par.PlaintextModulus()))
+	}
+	r := rand.New(rand.NewSource(20261230))
+	extreme := extremalSlots(t, f.p)
+	for hop := 0; hop <= work.Hops; hop++ {
+		limits := make([]*big.Int, len(f.p.Params))
+		for lane, par := range f.p.Params {
+			radii, err := chainBudget(par, work)
+			require(t, err)
+			limits[lane] = new(big.Int).Rsh(radii[hop], FloodBits)
+			if new(big.Int).Lsh(limits[lane], FloodBits).Cmp(radii[hop]) != 0 {
+				t.Fatal("chain flood radius is not 2^FloodBits times its bound")
+			}
+		}
+		// The last batch is the extremal one.
+		var random, extremal float64
+		for trial := 0; trial <= trials; trial++ {
+			sample := func() []*big.Int {
+				if trial == trials {
+					return extreme
+				}
+				return chainSlots(r, modulus, rows)
+			}
+			batch, err := NewChainTotals(f.p, f.keys, totals)
+			require(t, err)
+			for block := 0; block < work.Blocks; block++ {
+				row := f.row(hop, sample(), sample())
+				require(t, batch.Add(row, [][]*big.Int{sample(), sample()}))
+			}
+			for lane, par := range f.p.Params {
+				for _, acc := range [][]*rlwe.Ciphertext{batch.main[lane], batch.check[lane]} {
+					for _, ct := range acc {
+						// Finish adds these fresh zeros before it floods coefficient 0.
+						require(t, chainZeros(par, ct, batch.names, batch.keys, lane))
+						k := f.chainNoise(lane, ct, batch.names)
+						if new(big.Int).Mul(k, big.NewInt(noiseMargin)).Cmp(limits[lane]) > 0 {
+							t.Fatalf("hop %d, batch %d, lane %d: noise 2^%.2f is within %d times the bound 2^%.2f",
+								hop, trial, lane, log2(k), noiseMargin, log2(limits[lane]))
+						}
+						if lane == 0 && trial == trials {
+							extremal = max(extremal, log2(k))
+						} else if lane == 0 {
+							random = max(random, log2(k))
+						}
+					}
+				}
+			}
+		}
+		t.Logf("hop %d: released noise 2^%.2f over %d random batches, 2^%.2f extremal, bound 2^%.2f, flood radius 2^%.2f",
+			hop, random, trials, extremal, log2(limits[0]), log2(limits[0])+FloodBits)
+	}
+	// The unmodified release, all floods on, against integers.
+	span := int64(1) << valueBits
+	draw := func() []*big.Int {
+		out := make([]*big.Int, rows)
+		for i := range out {
+			out[i] = big.NewInt(r.Int63n(2*span+1) - span)
+		}
+		return out
+	}
+	batch, err := NewChainTotals(f.p, f.keys, totals)
+	require(t, err)
+	want := []*big.Int{new(big.Int), new(big.Int)}
+	var names []string
+	for block := 0; block < work.Blocks; block++ {
+		a, b, w := draw(), draw(), [][]*big.Int{draw(), draw()}
+		row := f.row(1, a, b)
+		names = row.Names
+		require(t, batch.Add(row, w))
+		for j := range want {
+			for i := range a {
+				v := new(big.Int).Mul(a[i], b[i])
+				want[j].Add(want[j], v.Mul(v, w[j][i]))
+			}
+		}
+	}
+	requests, left, plan, err := batch.Finish()
+	require(t, err)
+	shares, alphas := map[string]Parts{}, map[string][]uint64{}
+	for _, name := range names {
+		shares[name], alphas[name], err = f.owners[name].ShareChain(requests[name], plan)
+		require(t, err)
+	}
+	got, err := OpenChain(f.p, plan, left, shares, alphas, []*big.Int{bound, bound})
+	require(t, err)
+	for j := range want {
+		if got[j].Cmp(want[j]) != 0 {
+			t.Fatalf("flooded chain total %d: got %s want %s", j, got[j], want[j])
+		}
+	}
+	t.Logf("lanes=%d width=%d: chain totals exact with all floods on", len(f.p.Params), new(big.Int).SetUint64(f.p.Params[0].PlaintextModulus()).BitLen())
 }

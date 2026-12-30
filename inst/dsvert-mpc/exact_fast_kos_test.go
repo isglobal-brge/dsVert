@@ -46,7 +46,7 @@ func TestExactFastKOSField(t *testing.T) {
 			t.Fatalf("portable product %x * %x = %x; want %x", a, b, got, want)
 		}
 	}
-	values := []gfElem{{}, {1, 0}, {^uint64(0), ^uint64(0)}}
+	values := []gfElem{{}, {Lo: 1, Hi: 0}, {Lo: ^uint64(0), Hi: ^uint64(0)}}
 	for bit := 0; bit < 128; bit++ {
 		v := gfElem{}
 		if bit < 64 {
@@ -63,7 +63,7 @@ func TestExactFastKOSField(t *testing.T) {
 	}
 	rng := rand.New(rand.NewSource(20261205))
 	for i := 0; i < 100000; i++ {
-		check(gfElem{rng.Uint64(), rng.Uint64()}, gfElem{rng.Uint64(), rng.Uint64()})
+		check(gfElem{Lo: rng.Uint64(), Hi: rng.Uint64()}, gfElem{Lo: rng.Uint64(), Hi: rng.Uint64()})
 	}
 }
 
@@ -90,7 +90,7 @@ func exactFastChiReference(seed [32]byte, i int) gfElem {
 	binary.LittleEndian.PutUint64(idx[:], uint64(i))
 	h.Write(idx[:])
 	sum := h.Sum(nil)
-	return gfElem{binary.LittleEndian.Uint64(sum[:8]), binary.LittleEndian.Uint64(sum[8:16])}
+	return gfElem{Lo: binary.LittleEndian.Uint64(sum[:8]), Hi: binary.LittleEndian.Uint64(sum[8:16])}
 }
 
 func TestExactFastHashTranscripts(t *testing.T) {
@@ -149,8 +149,8 @@ func BenchmarkExactFastKOSField(b *testing.B) {
 	rng := rand.New(rand.NewSource(20261205))
 	x, y := make([]gfElem, 1024), make([]gfElem, 1024)
 	for i := range x {
-		x[i] = gfElem{rng.Uint64(), rng.Uint64()}
-		y[i] = gfElem{rng.Uint64(), rng.Uint64()}
+		x[i] = gfElem{Lo: rng.Uint64(), Hi: rng.Uint64()}
+		y[i] = gfElem{Lo: rng.Uint64(), Hi: rng.Uint64()}
 	}
 	for _, impl := range []struct {
 		name string

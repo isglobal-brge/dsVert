@@ -46,3 +46,25 @@ func TestWholeFitCoverageCannotPassWithMissingWork(t *testing.T) {
 		t.Fatal("uncovered local error accepted")
 	}
 }
+
+func TestObjectiveToleranceUsesTheReferenceInterval(t *testing.T) {
+	parts := map[string]ErrorComponent{}
+	for _, name := range coverage {
+		parts[name] = ErrorComponent{R(0, 1), R(0, 1), R(0, 1)}
+	}
+	parts["approximation"] = ErrorComponent{R(0, 1), R(0, 1), R(2, 100000000)}
+	// An approximate magnitude of two can overstate the true magnitude by
+	// 2e-8. Using two itself would incorrectly accept this boundary case.
+	cert, err := Assemble(parts, R(2, 1))
+	if err != nil || !cert.Complete || cert.Pass {
+		t.Fatal("approximate objective widened tolerance", err)
+	}
+	cert, err = Assemble(parts, R(3, 1))
+	if err != nil || !cert.Pass {
+		t.Fatal("certified relative tolerance refused", err)
+	}
+	cert, err = Assemble(parts, R(0, 1))
+	if err != nil || cert.Pass {
+		t.Fatal("zero objective escaped absolute tolerance", err)
+	}
+}

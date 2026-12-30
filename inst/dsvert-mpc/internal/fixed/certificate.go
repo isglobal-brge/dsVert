@@ -130,6 +130,9 @@ type Certificate struct {
 
 var coverage = []string{"input-quantization", "local-factor-evaluation", "chain-reduction", "mpc-arithmetic", "approximation", "solver-conditioning", "release-conversion"}
 
+// objectiveMagnitude is the magnitude of the computed objective, not the
+// unavailable exact reference. Its error interval supplies a lower bound for
+// |reference|, so relative tolerance cannot grow with approximation error.
 func Assemble(components map[string]ErrorComponent, objectiveMagnitude *big.Rat) (Certificate, error) {
 	if objectiveMagnitude == nil || objectiveMagnitude.Sign() < 0 {
 		return Certificate{}, errors.New("invalid objective magnitude")
@@ -150,6 +153,7 @@ func Assemble(components map[string]ErrorComponent, objectiveMagnitude *big.Rat)
 	}
 	out.Complete = len(out.Missing) == 0
 	target := R(1, 100000000)
-	out.Pass = out.Complete && out.Coefficient.Cmp(target) <= 0 && out.StandardError.Cmp(target) <= 0 && out.Objective.Cmp(mul(target, max(R(1, 1), objectiveMagnitude))) <= 0
+	referenceMagnitudeLower := max(R(0, 1), sub(objectiveMagnitude, out.Objective))
+	out.Pass = out.Complete && out.Coefficient.Cmp(target) <= 0 && out.StandardError.Cmp(target) <= 0 && out.Objective.Cmp(mul(target, max(R(1, 1), referenceMagnitudeLower))) <= 0
 	return out, nil
 }

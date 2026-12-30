@@ -1,6 +1,6 @@
 test_that("three-owner node packing preserves every score and information term", {
   set.seed(721)
-  for(n in c(200L,1000L)) {
+  for(n in c(200L,1000L,2000L)) {
     x<-matrix(rnorm(n*3),n,3);y<-rbinom(n,1,.5);beta<-c(.1,.2,-.15,.1)
     column<-function(name,site)list(name=name,site=site,
       factors=list(list(id=name,site=site,code=1L,column=1L)))
@@ -27,8 +27,10 @@ test_that("three-owner node packing preserves every score and information term",
         storage$.models[["row3-test"]]
       })
       positions<-prepared$A$positions
-      expect_equal(prepared$A$slots,positions*max(vapply(prepared$A$ranks,function(r)as.numeric(r[[2]]),numeric(1))))
+      expect_equal(prepared$A$slots,positions*min(max(1L,floor(16384/n)),
+        max(vapply(prepared$A$ranks,function(r)as.numeric(r[[2]]),numeric(1)))))
       expect_true(positions>0)
+      if(n==2000L)expect_true(any(lengths(lapply(states$B$row_branches,`[[`,"inputs"))>1L))
       for(co in states$A$row_combos) {
         nodes<-unlist(lapply(states$A$row_branches[co$branches],`[[`,"nodes"))
         nodes<-nodes[!is.na(nodes)]
@@ -43,9 +45,12 @@ test_that("three-owner node packing preserves every score and information term",
         for(j in seq_along(w))expect_true(all(abs(w[[j]]/states$A$row_combo_scales[c])<=
           unlist(prepared$A$combo_node_bands[[c]][[j]])[node_index]))
       }
-      for(b in seq_along(states$B$row_branches))expect_true(all(
-        abs(states$B$row_combine(b,rows)[[1]]/states$B$row_branch_scales[b])<=
-          unlist(prepared$B$branch_node_bands[[b]])[(node_index-1L)*inner+term_index]))
+      for(b in seq_along(states$B$row_branches)) {
+        weights<-states$B$row_combine(b,rows)
+        for(i in seq_along(weights))expect_true(all(
+          abs(weights[[i]]/states$B$row_branch_scales[b])<=
+            unlist(prepared$B$branch_node_bands[[b]])[(node_index-1L)*inner*length(weights)+(i-1L)*inner+term_index]))
+      }
       branches<-lapply(seq_along(states$B$row_branches),function(b) {
         br<-states$B$row_branches[[b]]
         Reduce(`+`,Map(function(i,w)states$C$row_factor(i,rows)*w,

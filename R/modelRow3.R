@@ -155,12 +155,16 @@
   # function and B forwards one row per node.
   # k nodes share a forwarded row when a block has room: slot (person, node
   # position j, inner term l); C's basis is repeated over j.
-  S<-max(vapply(kinds,function(fun)as.integer(series[[fun]]$rank[2]),integer(1)))
+  S<-min(max(vapply(kinds,function(fun)as.integer(series[[fun]]$rank[2]),integer(1))),
+    max(1L,as.integer(floor(16384/parent$n))))
   positions<-max(1L,as.integer(floor(16384/(parent$n*S))));width<-S*positions;total<-parent$n*width
   person<-function(slots)(slots-1L)%/%width+1L;inner<-function(slots)(slots-1L)%%S+1L
   position<-function(slots)((slots-1L)%%width)%/%S+1L
   inputs<-list();input_of<-list()
-  for(fun in kinds){inputs[[length(inputs)+1L]]<-list(fun=fun);input_of[[fun]]<-length(inputs)}
+  for(fun in kinds)for(first in seq.int(1L,series[[fun]]$rank[2],by=S)) {
+    inputs[[length(inputs)+1L]]<-list(fun=fun,first=first)
+    input_of[[fun]]<-c(input_of[[fun]],length(inputs))
+  }
   branches<-list();combos<-list();outs<-list()
   find<-function(list,label)which(vapply(list,function(x)identical(x$label,label),logical(1)))
   for(k in seq_along(outputs)) {
@@ -193,54 +197,75 @@
   L<-function(fun)as.integer(series[[fun]]$rank[2])
   # Factor values on slot indices (person, inner term); terms beyond a
   # function's inner rank are zero.
-  input_factor<-function(i,slots){fun<-inputs[[i]]$fun;p<-person(slots);l<-inner(slots);out<-numeric(length(slots))
+  input_factor<-function(i,slots){fun<-inputs[[i]]$fun;p<-person(slots);l<-inputs[[i]]$first+inner(slots)-1L;out<-numeric(length(slots))
     ok<-l<=L(fun);out[ok]<-factors[[fun]]$value[cbind(p[ok],l[ok])];out}
-  branch_weights<-function(b,slots){br<-branches[[b]];p<-person(slots);l<-inner(slots);m<-br$nodes[position(slots)]
-    out<-numeric(length(slots));ok<-l<=L(br$fun)&!is.na(m)
-    out[ok]<-factors[[br$fun]]$value[cbind(p[ok],(m[ok]-1L)*L(br$fun)+l[ok])]*product(br$pre,p[ok]);list(out)}
+  branch_weights<-function(b,slots){br<-branches[[b]];p<-person(slots);m<-br$nodes[position(slots)]
+    q<-product(br$pre,p)
+    lapply(br$inputs,function(i) {
+      l<-inputs[[i]]$first+inner(slots)-1L;out<-numeric(length(slots));ok<-l<=L(br$fun)&!is.na(m)
+      out[ok]<-factors[[br$fun]]$value[cbind(p[ok],(m[ok]-1L)*L(br$fun)+l[ok])]*q[ok];out
+    })}
   combo_weights<-function(c,slots){co<-combos[[c]];p<-person(slots);q<-product(co$pre,p);j<-position(slots)
     lapply(seq_along(co$branches),function(t){m<-branches[[co$branches[t]]]$nodes[j];out<-numeric(length(slots));ok<-!is.na(m)
       out[ok]<-factors[[co$fun]]$value[cbind(p[ok],m[ok])]*q[ok];out})}
   evaluate<-function(k,slots)product(outs[[k]]$indices,person(slots))
-  scale<-function(f) {
-    top<-0
-    for(start in seq.int(1L,total,by=8192L))top<-max(top,abs(unlist(f(seq.int(start,min(start+8191L,total))))))
-    z<-if(top==0)1 else 2^ceiling(log2(top));if(z<top)z<-2*z
-    if(!is.finite(z))stop("A protected-row normalization exceeds numerical range",call.=FALSE)
+  # Each original factor column is scanned once per distinct pre-product.
+  # Slot padding and repeated node positions contain no additional values.
+  tops<-function(value,pre=integer()) {
+    out<-numeric(ncol(value))
+    for(start in seq.int(1L,parent$n,by=8192L)) {
+      rows<-seq.int(start,min(start+8191L,parent$n));q<-product(pre,rows)
+      out<-pmax(out,vapply(seq_len(ncol(value)),function(k)max(abs(value[rows,k]*q)),numeric(1)))
+    }
+    if(any(!is.finite(out)))stop("A protected-row normalization exceeds numerical range",call.=FALSE)
+    out
+  }
+  dyadic<-function(top) {
+    z<-ifelse(top==0,0,2^ceiling(log2(top)));z[z<top]<-2*z[z<top]
+    if(any(!is.finite(z)))stop("A protected-row normalization exceeds numerical range",call.=FALSE)
     z
   }
-  input_scale<-if(site==sites[3])scale(function(rows)lapply(seq_along(inputs),function(i)input_factor(i,rows))) else 1
-  # Branches combined at A share one scale per function and B-side columns,
-  # so that A's weights need no knowledge of B's normalization.
+  scale<-function(top){z<-max(dyadic(top));if(z==0)1 else z}
+  input_top<-if(site==sites[3])lapply(factors,function(f)tops(f$value)) else NULL
+  input_scale<-if(site==sites[3])scale(unlist(input_top)) else 1
   family_of<-vapply(branches,function(b)paste(b$fun,paste(b$pre,collapse=","),sep="/"),character(1))
-  family_scale<-vapply(unique(family_of),function(f)if(site==sites[2])
-    max(vapply(which(family_of==f),function(b)scale(function(rows)branch_weights(b,rows)),numeric(1))) else 1,numeric(1))
+  family_top<-setNames(lapply(unique(family_of),function(f) {
+    br<-branches[[match(f,family_of)]]
+    if(site==sites[2])tops(factors[[br$fun]]$value,br$pre) else 1
+  }),unique(family_of))
+  family_scale<-vapply(family_top,scale,numeric(1))
   branch_scales<-unname(family_scale[family_of])
-  combo_scales<-vapply(seq_along(combos),function(c)if(site==sites[1])scale(function(rows)combo_weights(c,rows)) else 1,numeric(1))
-  output_scales<-vapply(seq_along(outs),function(k)if(outs[[k]]$owner==site)scale(function(rows)evaluate(k,rows)) else 1,numeric(1))
-  band<-function(f,s)min(1,scale(f)/s)
-  # Dyadic bands per inner term l (over persons and node positions), so the
-  # quantization bound follows the decay of the inner factors.
-  term_bands<-function(f,s,count=S,index=inner) {
-    top<-numeric(count)
-    for(start in seq.int(1L,total,by=8192L)) {
-      rows<-seq.int(start,min(start+8191L,total));v<-abs(f(rows));l<-index(rows)
-      top<-pmax(top,vapply(seq_len(count),function(t)max(c(0,v[l==t])),numeric(1)))
-    }
-    z<-ifelse(top==0,0,2^ceiling(log2(top)));z[z<top]<-2*z[z<top];pmin(1,z/s)
-  }
-  input_bands<-lapply(seq_along(inputs),function(i)if(site==sites[3])term_bands(function(rows)input_factor(i,rows),input_scale) else rep(1,S))
-  branch_bands<-lapply(seq_along(branches),function(b)
-    if(site==sites[2])term_bands(function(rows)branch_weights(b,rows)[[1]],branch_scales[b]) else rep(1,S))
-  combo_bands<-lapply(seq_along(combos),function(c)vapply(seq_along(combos[[c]]$branches),function(j)
-    if(site==sites[1])band(function(rows)combo_weights(c,rows)[[j]],combo_scales[c]) else 1,numeric(1)))
-  # Packed positions contain different skeleton nodes. Bound each node
-  # separately rather than charging its group's largest band at every slot.
-  branch_node_bands<-lapply(seq_along(branches),function(b)if(site==sites[2])
-    term_bands(function(rows)branch_weights(b,rows)[[1]],branch_scales[b],S*positions,
-      function(rows)(position(rows)-1L)*S+inner(rows)) else rep(1,S*positions))
-  combo_node_bands<-lapply(seq_along(combos),function(c)lapply(seq_along(combos[[c]]$branches),function(j)
-    if(site==sites[1])term_bands(function(rows)combo_weights(c,rows)[[j]],combo_scales[c],positions,position) else rep(1,positions)))
+  combo_top<-lapply(combos,function(co)if(site==sites[1])tops(factors[[co$fun]]$value,co$pre) else 1)
+  combo_scales<-vapply(combo_top,scale,numeric(1))
+  output_scales<-vapply(outs,function(o)if(o$owner==site) {
+    top<-0
+    for(start in seq.int(1L,parent$n,by=8192L))
+      top<-max(top,abs(product(o$indices,seq.int(start,min(start+8191L,parent$n)))))
+    scale(top)
+  } else 1,numeric(1))
+  input_bands<-lapply(inputs,function(i) {
+    if(site!=sites[3])return(rep(1,S))
+    l<-i$first+seq_len(S)-1L;z<-numeric(S);ok<-l<=L(i$fun)
+    z[ok]<-dyadic(input_top[[i$fun]][l[ok]])/input_scale;z
+  })
+  # Node-major, then input-major, then inner slot. This is also the order in
+  # which the client charges each product in the quantization certificate.
+  branch_node_bands<-lapply(seq_along(branches),function(b) {
+    br<-branches[[b]]
+    if(site!=sites[2])return(rep(1,S*positions*length(br$inputs)))
+    top<-family_top[[family_of[b]]]
+    unlist(lapply(br$nodes,function(m)unlist(lapply(br$inputs,function(i) {
+      l<-inputs[[i]]$first+seq_len(S)-1L;z<-numeric(S);ok<-l<=L(br$fun)&!is.na(m)
+      z[ok]<-dyadic(top[(m-1L)*L(br$fun)+l[ok]])/branch_scales[b];z
+    }))),use.names=FALSE)
+  })
+  branch_bands<-lapply(branch_node_bands,function(z)apply(matrix(z,ncol=positions),1,max))
+  combo_node_bands<-lapply(seq_along(combos),function(c)lapply(combos[[c]]$branches,function(b) {
+    if(site!=sites[1])return(rep(1,positions))
+    m<-branches[[b]]$nodes;z<-numeric(positions);ok<-!is.na(m)
+    z[ok]<-dyadic(combo_top[[c]][m[ok]])/combo_scales[c];z
+  }))
+  combo_bands<-lapply(combo_node_bands,function(x)vapply(x,max,numeric(1)))
   state<-new.env(parent=emptyenv());state$id<-request$model;state$n<-parent$n;state$alignment<-parent$alignment
   state$plan<-parent$plan;state$plan$pass<-request;state$plan$pass$parent<-parent$id
   state$site<-site;.model_inherit_admission(parent,state)

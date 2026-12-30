@@ -11,7 +11,8 @@ test_that("score-only Breslow chain oracle matches coxph, then ties and strata",
   for(scenario in c("untied","ties","strata")) {
     data <- D
     if(scenario!="untied")data$time <- ceiling(data$time)
-    if(scenario!="strata")data$stratum <- 1L
+    if(scenario!="strata")data$stratum <- 1L else
+      data$stratum <- factor(data$stratum,levels=1:2,labels=c("first","second"))
     u <- p5_uploads(list(A=as.matrix(data["x"]),B=as.matrix(data["z"])))
     actual <- p5_cox_chain_fit(u,data$time,data$status,strata=data$stratum,
       weights=data$w,offset=data$off,tile=13L)

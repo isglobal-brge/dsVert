@@ -10,6 +10,7 @@ p5_cox_chain_pass <- function(uploads, time, status, beta, strata=rep(1L, upload
     length(start)==n, length(weights)==n, length(offset)==n, all(start<time),
     all(status %in% 0:1), all(is.finite(time)), all(is.finite(weights)),
     all(weights>0), all(is.finite(offset)), !anyNA(strata), tile>=1L)
+  strata <- as.character(strata)
   p <- length(beta)
   read <- function(rows) do.call(cbind,uploads$read(rows,uploads$revision))
   tiles <- split(seq_len(n),ceiling(seq_len(n)/tile))

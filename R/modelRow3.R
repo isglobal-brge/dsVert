@@ -162,6 +162,7 @@
     if(!length(members)||!all(members%in%kinds)||length(unique(proposal[members]))!=1L||is.null(vary))
       stop("A joint function needs members of one series",call.=FALSE)
     series[[fun]]<-series[[members[1]]];approximation[fun]<-max(approximation[members]);proposal[fun]<-proposal[members[1]]
+    if(!is.null(bases))bases[[fun]]<-base(members[1])
     factors[[fun]]<-factors[[members[1]]]
     if(identical(site,vary))for(field in c("value","error","amplitude"))
       factors[[fun]][[field]]<-Reduce(`+`,lapply(members,function(m)factors[[m]][[field]]))

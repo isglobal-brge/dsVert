@@ -70,7 +70,7 @@ test_that("three-owner survival passes reproduce every period's score, objective
       expect_equal(actual,unname(expected),tolerance=1e-8)
       # The time owner's at-risk indicators and shifts leave B and C one input
       # and one branch set per function, shared by the periods.
-      if(kind=="gradient"){expect_length(states$C$row_inputs,1L);expect_identical(prepared$A$inputs,1L)}
+      if(kind!="objective"){expect_length(states$C$row_inputs,1L);expect_identical(prepared$A$inputs,1L)}
     }
     # Constants as content-named chain products, through every owner.
     request<-list(model="survival-constants",kind="constants",coefficients=rep(0,4),periods=rep(0,3))

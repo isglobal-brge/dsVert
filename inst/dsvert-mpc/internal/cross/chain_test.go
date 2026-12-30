@@ -119,7 +119,7 @@ func TestSeparateKeyForwardArithmetic(t *testing.T) {
 					for j := range row.Names {
 						rq.MulCoeffsMontgomery(ct.Value[j+1], owners[j].secret[lane].Value.Q, tmp)
 						rq.Add(pt.Value, tmp, pt.Value)
-						alpha = alpha * owners[j].alpha[lane] % par.PlaintextModulus()
+						alpha = mulMod(alpha, owners[j].alpha[lane], par.PlaintextModulus())
 					}
 					got := make([]uint64, par.N())
 					require(t, bgv.NewEncoder(par).Decode(pt, got))
@@ -133,7 +133,7 @@ func TestSeparateKeyForwardArithmetic(t *testing.T) {
 						}
 						v := residue(want, par.PlaintextModulus())
 						if check == 1 {
-							v = v * alpha % par.PlaintextModulus()
+							v = mulMod(v, alpha, par.PlaintextModulus())
 						}
 						if got[i] != v {
 							t.Fatalf("lane=%d check=%d row=%d got=%d want=%d", lane, check, i, got[i], v)

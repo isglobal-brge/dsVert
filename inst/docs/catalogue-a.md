@@ -230,6 +230,20 @@ strips (poles where `exp(t) = 2 pi i k`).
 
 ## Three owners (task 3)
 
+**Cost reduction design (row3-speed).** Preserve row spec 2's separate key
+parts, probes, authenticated plan-bound messages, check lanes and 2^64 flooding.
+First measure a complete small fit and an isolated pass, including calls and
+bytes. Optimize public parameter selection using the existing correctness
+budget and `CheckStandard`, without changing either test: compare wider lanes
+and forward-prime widths by serialized polynomial cost. Keep the integer CRT
+bound and the numerical certificate unchanged. Reduce relay fragmentation and
+repeated parameter/key work next, retaining bounded buffers and fresh job
+domains. Packed releases are useful only if their key cost and memory repay
+themselves. Reuse an upload only when its data, factors, parameters and job
+authorization are identical; never reuse masks or session randomness. The
+R-level pass interfaces stay stable. Measure small cases before the final
+n=10,000, p=20 point, on one core, recording incomplete runs explicitly.
+
 **Joint admission (multi-owner specification, draft 1, steps 1-9).** A private
 cohort (subsets, missing values, zero weights at any owner) is admitted on the
 keyed chain. One chain per owner with counts ends at that owner (the plan's
@@ -269,7 +283,7 @@ Measured cost: a chain group costs about 10-15 s and 200 relay calls at n=500
 whatever the rows, so a three-owner Poisson score pass (three groups) takes
 about 35 s; fits with many passes (lasso paths) exceed the 15-minute test cap.
 
-**Separable links (logistic and the families built on it): design, not built.**
+**Separable links (logistic and the families built on it).**
 For f(a+b+c), with A, B, C the owners' partial predictors:
 1. Interpolative decomposition in a: from the certified two-owner Chebyshev
    coefficients of f(a+s) on radii (R_A, R_B+R_C), choose skeleton nodes a_m
@@ -286,7 +300,21 @@ to B; B probes, forms r branches sum_l U_l(a_m+b) Enc(V_l) (times its pre
 columns) and forwards them to A; A probes, forms sum_m lambda_m(a) branch_m
 (times its pre columns), evaluates its totals and passes the row on to B and C,
 which evaluate theirs (B-C information entries use B's pre columns). The native
-row graph (`row_session.go`) is two-owner only (route X, Y, X, one combination
-level); it needs a second combination level, probes on forwarded rows and
-passing a row to two owners. NB, ordinal, IPW (propensity), discrete-time
+row graph (`row_session.go`) implements both combination levels, probes on
+forwarded rows and passing a row to both other owners. Inner terms and, when
+the cohort is small, multiple skeleton nodes occupy separate slots. NB, ordinal, IPW (propensity), discrete-time
 survival and the binomial lasso then reuse it through their factor passes.
+
+**Packed-node quantization bound.** For each node position and inner term,
+let a, b, c be the owners' dyadic magnitude bands of the normalized factors;
+the final column has magnitude at most one. Let u=2^(-fraction-1) and let
+u_a, u_b, u_c equal u, or zero when that factor's band is zero. Telescoping
+the product gives the nonnegative bound
+`u_a(b+u_b)(c+u_c)(1+u) + a u_b(c+u_c)(1+u) + ab u_c(1+u) + abc u`.
+Sum this over node positions and inner terms, multiply by n and the dyadic
+reconstruction scale, and add the existing floating-point and certified
+function errors. The arithmetic includes a conservative summation guard.
+A node band bounds the entire admitted cohort; it is never a person's value.
+This replaces repeated group maxima by their individual node bands, without
+changing the final fit certificate. Exact rational and local factor tests
+cover the bound, including zero factors and unused packed positions.

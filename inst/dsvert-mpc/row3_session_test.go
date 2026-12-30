@@ -10,7 +10,7 @@ import (
 // combinations, A combines them twice, evaluates and passes rows on to B and C.
 func TestProtectedRowGraphThree(t *testing.T) {
 	fs, hs, alignment, trust := federationFixture(t, 3)
-	rows := 8193
+	rows := 16385
 	a, b, c := fs[0].self.Body.Key, fs[1].self.Body.Key, fs[2].self.Body.Key
 	graph := &rowGraph{Inputs: 2,
 		Branches: []rowBranch{{Inputs: []int{0, 1}, Send: true}, {Inputs: []int{0}, Send: true}},

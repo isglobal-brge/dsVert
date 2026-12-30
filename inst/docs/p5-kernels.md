@@ -33,3 +33,13 @@ They are diagnostics, not substitutes for complete 1,024-item edaBit requests.
 The resource runner retains those observations, including time/memory censors,
 with their binary hashes and whole-process-tree one-core accounting. No partial
 batch is divided by its requested count.
+
+The complete two-owner comparison profile (1,024 requests, 128-bit field)
+then attributed 28.8% of CPU to Keccak, 14.8% to SHA-256 and 2.4% to the
+optimized transpose. Four independent SHAKE256 field PRFs now use CIRCL's
+24-round AVX2 Keccak permutation. Prefix, counter encoding, SHAKE suffix,
+output bytes and rejection sampling are identical to the scalar implementation;
+unsupported CPUs and widths retain that implementation. The tests compare
+four-way/scalar streams at 1,000 counters in 9-, 128-, 256- and 521-bit fields.
+The small prime exercises rejection. CIRCL's module requirements also advance
+x/crypto, x/sys and x/text; no alternative hash or protocol is selected.

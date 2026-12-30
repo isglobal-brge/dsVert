@@ -7,6 +7,8 @@ import (
 	"io"
 	"math/big"
 
+	"github.com/cloudflare/circl/simd/keccakf1600"
+	"github.com/markkurossi/mpc/ot"
 	"golang.org/x/crypto/sha3"
 )
 
@@ -15,6 +17,7 @@ import (
 // (Protocol 4). This implementation has no registered or real-data endpoint.
 // Relay checks and output ordering are provisional, for the outside reviewer.
 type mascot struct {
+	prfFour     *keccakf1600.StateX4
 	prfHash     sha3.ShakeHash
 	prfBuffer   []byte
 	eda         bool
@@ -52,6 +55,10 @@ func (m *mascot) Init(plan Plan, owner string, alpha *big.Int) error {
 	return nil
 }
 func (m *mascot) Close() {
+	if m.prfFour != nil {
+		clear(m.prfFour.Initialize(false))
+		m.prfFour = nil
+	}
 	if m.prfHash != nil {
 		m.prfHash.Reset()
 		m.prfHash = nil
@@ -407,13 +414,21 @@ func (m *mascot) generateTriples(n int) ([][3]LocalMaterial, error) {
 	for peer, seeds := range send {
 		corrections := make([]*big.Int, len(seeds))
 		weighted := new(big.Int)
-		for i, pair := range seeds {
-			q0, q1 := m.prf(pair[0], 0), m.prf(pair[1], 0)
-			corrections[i] = f.add(f.sub(q0, q1), b[(i/k)/tau])
-			weighted.Add(weighted, q0.Lsh(q0, uint(i%k)))
-			if i%k == k-1 {
-				c[i/k] = f.sub(c[i/k], f.normalize(weighted))
-				weighted.SetInt64(0)
+		for first := 0; first < len(seeds); first += 2 {
+			labels := [4]ot.Label{seeds[first][0], seeds[first][1]}
+			if first+1 < len(seeds) {
+				labels[2], labels[3] = seeds[first+1][0], seeds[first+1][1]
+			}
+			q := m.prf4(labels, 0)
+			for j := 0; j < 2 && first+j < len(seeds); j++ {
+				i := first + j
+				q0, q1 := q[2*j], q[2*j+1]
+				corrections[i] = f.add(f.sub(q0, q1), b[(i/k)/tau])
+				weighted.Add(weighted, q0.Lsh(q0, uint(i%k)))
+				if i%k == k-1 {
+					c[i/k] = f.sub(c[i/k], f.normalize(weighted))
+					weighted.SetInt64(0)
+				}
 			}
 		}
 		out[peer] = m.encode(corrections)
@@ -428,15 +443,21 @@ func (m *mascot) generateTriples(n int) ([][3]LocalMaterial, error) {
 			return nil, e
 		}
 		weighted := new(big.Int)
-		for i, seed := range seeds {
-			t := m.prf(seed, 0)
-			if choices[i] {
-				t = f.add(t, corrections[i])
-			}
-			weighted.Add(weighted, t.Lsh(t, uint(i%k)))
-			if i%k == k-1 {
-				c[i/k] = f.add(c[i/k], f.normalize(weighted))
-				weighted.SetInt64(0)
+		for first := 0; first < len(seeds); first += 4 {
+			var labels [4]ot.Label
+			copy(labels[:], seeds[first:min(first+4, len(seeds))])
+			q := m.prf4(labels, 0)
+			for j := 0; j < 4 && first+j < len(seeds); j++ {
+				i := first + j
+				t := q[j]
+				if choices[i] {
+					t = f.add(t, corrections[i])
+				}
+				weighted.Add(weighted, t.Lsh(t, uint(i%k)))
+				if i%k == k-1 {
+					c[i/k] = f.add(c[i/k], f.normalize(weighted))
+					weighted.SetInt64(0)
+				}
 			}
 		}
 	}

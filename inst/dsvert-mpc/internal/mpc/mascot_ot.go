@@ -320,10 +320,18 @@ func (m *mascot) cope(source string, x []*big.Int, n int) ([]*big.Int, error) {
 					return nil, errors.New("MASCOT COPE counter exhausted")
 				}
 				weighted := new(big.Int)
-				for i := 0; i < k; i++ {
-					zero, one := m.prf(b.copeSend[i][0], b.counter), m.prf(b.copeSend[i][1], b.counter)
-					values[h*k+i] = f.add(f.sub(zero, one), x[h])
-					weighted.Add(weighted, zero.Lsh(zero, uint(i)))
+				for first := 0; first < k; first += 2 {
+					labels := [4]ot.Label{b.copeSend[first][0], b.copeSend[first][1]}
+					if first+1 < k {
+						labels[2], labels[3] = b.copeSend[first+1][0], b.copeSend[first+1][1]
+					}
+					q := m.prf4(labels, b.counter)
+					for j := 0; j < 2 && first+j < k; j++ {
+						i := first + j
+						zero, one := q[2*j], q[2*j+1]
+						values[h*k+i] = f.add(f.sub(zero, one), x[h])
+						weighted.Add(weighted, zero.Lsh(zero, uint(i)))
+					}
 				}
 				mac[h] = f.sub(mac[h], f.normalize(weighted))
 				b.counter++
@@ -348,12 +356,18 @@ func (m *mascot) cope(source string, x []*big.Int, n int) ([]*big.Int, error) {
 				return nil, errors.New("MASCOT COPE counter exhausted")
 			}
 			weighted := new(big.Int)
-			for i := 0; i < k; i++ {
-				v := m.prf(b.copeRecv[i], counter)
-				if s.alpha.Bit(i) == 1 {
-					v = f.add(v, values[h*k+i])
+			for first := 0; first < k; first += 4 {
+				var labels [4]ot.Label
+				copy(labels[:], b.copeRecv[first:min(first+4, k)])
+				q := m.prf4(labels, counter)
+				for j := 0; j < 4 && first+j < k; j++ {
+					i := first + j
+					v := q[j]
+					if s.alpha.Bit(i) == 1 {
+						v = f.add(v, values[h*k+i])
+					}
+					weighted.Add(weighted, v.Lsh(v, uint(i)))
 				}
-				weighted.Add(weighted, v.Lsh(v, uint(i)))
 			}
 			mac[h] = f.add(mac[h], f.normalize(weighted))
 			counter++

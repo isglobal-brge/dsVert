@@ -6,7 +6,7 @@ require (
 	github.com/bytemare/ecc v0.10.0
 	github.com/markkurossi/mpc v0.0.0-20260325113446-c911bbd029d1
 	github.com/tuneinsight/lattigo/v6 v6.2.0
-	golang.org/x/crypto v0.50.0
+	golang.org/x/crypto v0.54.0
 )
 
 require (
@@ -15,6 +15,7 @@ require (
 	github.com/ALTree/bigfloat v0.2.0 // indirect
 	github.com/bytemare/hash v0.6.3 // indirect
 	github.com/bytemare/secp256k1 v0.5.0 // indirect
+	github.com/cloudflare/circl v1.6.5
 	github.com/davecgh/go-spew v1.1.1 // indirect
 	github.com/google/go-cmp v0.7.0 // indirect
 	github.com/gtank/ristretto255 v0.2.0 // indirect
@@ -24,7 +25,7 @@ require (
 	github.com/pmezard/go-difflib v1.0.0 // indirect
 	github.com/stretchr/testify v1.10.0 // indirect
 	golang.org/x/exp v0.0.0-20250506013437-ce4c2cf36ca6 // indirect
-	golang.org/x/sys v0.43.0 // indirect
-	golang.org/x/text v0.36.0 // indirect
+	golang.org/x/sys v0.47.0 // indirect
+	golang.org/x/text v0.40.0 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 )

@@ -78,3 +78,25 @@ func TestWeightedFieldSumUnchanged(t *testing.T) {
 		}
 	}
 }
+
+func TestMASCOTFourPRFStreamUnchanged(t *testing.T) {
+	for _, decimal := range []string{"257", new(big.Int).Sub(pow2(128), big.NewInt(159)).String(), testPrime, new(big.Int).Sub(pow2(521), big.NewInt(1)).String()} {
+		f, e := NewField(decimal)
+		if e != nil {
+			t.Fatal(e)
+		}
+		m := &mascot{s: &Session{field: f}}
+		for counter := uint64(0); counter < 1000; counter++ {
+			var seeds [4]ot.Label
+			for i := range seeds {
+				seeds[i] = ot.Label{D0: counter + uint64(i), D1: counter*17 + uint64(i)}
+			}
+			got := m.prf4(seeds, counter)
+			for i, seed := range seeds {
+				if got[i].Cmp(m.prf(seed, counter)) != 0 {
+					t.Fatal("parallel SHAKE stream differs")
+				}
+			}
+		}
+	}
+}

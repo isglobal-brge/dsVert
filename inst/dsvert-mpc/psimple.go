@@ -946,22 +946,22 @@ func (s *psiSession) relay(packets []string, budget int) ([]string, []string, er
 	for _, token := range packets {
 		var p packet
 		if err := untoken(token, &p); err != nil {
-			return nil, nil, s.incident(-1, err)
+			return nil, nil, s.incident(-1, errors.New("a relayed packet is unreadable"), err)
 		}
 		from := s.f.position(p.Sender)
 		if from < 0 || from == s.me || !strings.HasPrefix(p.Step, "psi/") {
-			return nil, nil, s.incident(-1, errors.New("Message names an unrecognised server or step"))
+			return nil, nil, s.incident(-1, errors.New("a relayed packet names an unrecognised server or step"), nil)
 		}
 		plain, err := s.f.open(p.Sender, p.Step, token)
 		if err != nil {
-			return nil, nil, s.incident(from, err)
+			return nil, nil, s.incident(from, errors.New("a relayed packet did not open (changed, replayed or misdelivered)"), err)
 		}
 		if err = s.receive(from, p.Step, plain); err != nil {
 			var plainErr psiPlain
 			if errors.As(err, &plainErr) {
 				return nil, nil, plainErr.error
 			}
-			return nil, nil, s.incident(from, err)
+			return nil, nil, s.incident(from, err, nil)
 		}
 	}
 	return s.pull(budget)
@@ -979,21 +979,25 @@ func (s *psiSession) close() {
 // An incident locks this server with the sender (or with every peer when the
 // sender is unknown) until its administrator clears it, as other consistency
 // incidents do, and ends the session.
-func (s *psiSession) incident(from int, cause error) error {
+func (s *psiSession) incident(from int, summary, cause error) error {
 	peers := []int{from}
 	if from < 0 {
 		peers = s.others()
 	}
+	reason := "people matching: " + summary.Error()
+	if cause != nil {
+		reason += ": " + cause.Error()
+	}
 	digest := sha256.Sum256(append([]byte("dsVert PSImple incident v1\x00"), s.f.context...))
 	for _, j := range peers {
 		c := &crossSession{f: s.f, peer: s.keys[j], digest: digest}
-		if err := c.record("people matching: " + cause.Error()); err != nil {
+		if err := c.record(reason); err != nil {
 			return err
 		}
 	}
 	s.queue = nil
 	s.cur = nil
-	return fmt.Errorf("People matching stopped: %s; this server pair is locked until its administrator clears the incident", cause.Error())
+	return fmt.Errorf("People matching stopped: %s; this server pair is locked until its administrator clears the incident", summary.Error())
 }
 
 // Step 17: the common set in the order of its salted hashes, the same on

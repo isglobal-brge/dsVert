@@ -1,6 +1,6 @@
 # Inverse-probability weights separate into at most three owner products,
 #   w = c0(T) + c1(T) exp(-eta) + c2(T) exp(eta),
-# where eta = eta_A + eta_B is the propensity predictor at public coefficients
+# where eta = sum_s eta_s is the propensity predictor at public coefficients
 # and the coefficients c are local functions of the treatment at its owner:
 #   ATE: 1 + T exp(-eta) + (1-T) exp(eta)          (1/e for treated, 1/(1-e) for controls)
 #   ATT: T + (1-T) exp(eta)                        (1 for treated, e/(1-e) for controls)
@@ -85,6 +85,16 @@
 .model_ipw_log_pass <- function(parent,request,storage) {
   v<-.model_ipw_predictor(parent);estimand<-parent$plan$ipw$estimand
   if(is.null(estimand))estimand<-"ATE"
+  if(length(v$sites)==3L) {
+    z<-if(estimand=="ATE").model_row3_links(parent,request,v,"softplus") else list(series=list(),factors=list(),approximation=numeric())
+    multiplier<-if(!parent$ipw_own)rep(1,parent$n) else if(estimand=="ATT")1-parent$ipw_treatment else parent$ipw_treatment
+    for(j in seq_along(v$sites)) {
+      label<-paste0("linear",j);z$series[[label]]<-list(rank=c(1L,1L))
+      z$factors[[label]]<-.model_row3_local(multiplier*if(v$site==v$sites[j])v$eta else 1)
+    }
+    outputs<-lapply(names(z$series),function(fun)list(fun=fun,indices=integer()))
+    return(.model_row3_pass(parent,request,storage,v,names(z$series),outputs,prepared=z))
+  }
   functions<-list();errors<-list();amplitudes<-list();approximation<-numeric()
   if(estimand=="ATE") {
     z<-.model_link_factors(parent,request,v,"softplus")

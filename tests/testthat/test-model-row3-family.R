@@ -31,7 +31,9 @@ test_that('three-owner NB and ordinal factors include remote responses, weights 
   set.seed(780);n<-80L;sites<-c('A','B','C');x<-rnorm(n);z<-rnorm(n);o<-rnorm(n,sd=.1)
   w<-runif(n,.7,1.3);theta<-2;yn<-rnbinom(n,mu=2,size=theta);yo<-sample(1:3,n,TRUE)
   column<-function(name,site)list(name=name,site=site,factors=list(list(id=name,site=site,code=1L,column=1L)))
-  for(response in sites)for(family in c('negative.binomial','ordinal')) {
+  masks<-list(A=seq_len(n)%%7!=0,B=seq_len(n)%%11!=0,C=seq_len(n)%%13!=0)
+  for(private in c(FALSE,TRUE))for(response in sites)for(family in c('negative.binomial','ordinal')) {
+    keep<-if(private)Reduce(`&`,masks) else rep(TRUE,n);we<-w*keep
     plan<-list(formula='y~x+z+offset(o)',keys=as.list(setNames(sites,sites)),parameters=4L,
       levels=as.list(letters[1:3]),offsets=list(list(id='o',site='C')),columns=list(column('y',response),column('x','B'),column('z','C')),
       weight=list(id='w',site='C',code=1L,column=1L))
@@ -43,6 +45,10 @@ test_that('three-owner NB and ordinal factors include remote responses, weights 
       if(site==response)put('y',if(family=='ordinal')yo else yn,'response')
       if(site=='B')put('x',x,'predictor')
       if(site=='C'){put('z',z,'predictor');put('w',w,'weight');put('o',o,'offset')}
+      if(private) {
+        p$mask<-masks[[site]];p$admitted<-TRUE;p$eligible<-sum(keep)
+        values<-lapply(values,function(v){v[!p$mask]<-0;v})
+      }
       p$expressions<-lapply(values,function(v)list(one=matrix(v,ncol=1),two=matrix(v,ncol=1)));p
     }),sites)
     beta<-c(if(family=='ordinal')0 else .3,.2,-.1);cuts<-c(-.6,.9)
@@ -56,7 +62,7 @@ test_that('three-owner NB and ordinal factors include remote responses, weights 
         bands<-lapply(parents,function(p).model_score_bands(p,request))
         if(family=='ordinal'&&kind=='gradient') {
           predictors<-lapply(1:2,function(j)lapply(parents,function(p).model_ordinal_predictor(p,request,j)))
-          for(j in 1:2)expect_equal(Reduce(`+`,lapply(predictors[[j]],`[[`,'eta')),cuts[j]-eta,tolerance=1e-14)
+          for(j in 1:2)expect_equal(Reduce(`+`,lapply(predictors[[j]],`[[`,'eta'))[keep],(cuts[j]-eta)[keep],tolerance=1e-14)
           for(site in c('B','C')) {
             expect_identical(predictors[[1]][[site]]$eta,predictors[[2]][[site]]$eta)
             expect_identical(predictors[[1]][[site]]$error,predictors[[2]][[site]]$error)
@@ -71,21 +77,22 @@ test_that('three-owner NB and ordinal factors include remote responses, weights 
         prepared[[p$site]]<<-.model_score_pass(p,request,storage);storage$.models[[request$model]]
       })
       actual<-row3_family_values(states,prepared)
+      if(private)for(prep in prepared)expect_length(prep$local_values,0L)
       if(family=='negative.binomial'&&kind=='information')expect_length(prepared$A$duplicates,8L)
       if(kind=='constants')expect_equal(states$A$row_total,n)
-      if(family=='negative.binomial')expected<-if(kind=='score')c(sum(w*(yn+theta)*sp),drop(crossprod(design,w*(yn+theta)*mu)),
-        sum(w*sp),sum(w*(yn+theta)*mu),sum(w*(lgamma(yn+theta)-lgamma(theta)-lgamma(yn+1))),
-        sum(w*(digamma(theta)-digamma(yn+theta))),0,sum(w*yn*o),
-        sum(w*((yn+theta)*log1p(yn/theta)-ifelse(yn==0,0,yn*log(yn/theta))-lgamma(yn+theta)+lgamma(theta)+lgamma(yn+1)))) else
-        c(pack(crossprod(design,design*(w*(yn+theta)*mu*(1-mu)))),pack(crossprod(design,design*(w*mu))),
-          drop(crossprod(design,w*mu)),drop(crossprod(design,w*(yn+theta)*mu*(1-mu))),
-          sum(w*(yn+theta)*mu*(1-mu)),sum(w*mu),sum(w*(trigamma(theta)-trigamma(yn+theta))))
+      if(family=='negative.binomial')expected<-if(kind=='score')c(sum(we*(yn+theta)*sp),drop(crossprod(design,we*(yn+theta)*mu)),
+        sum(we*sp),sum(we*(yn+theta)*mu),sum(we*(lgamma(yn+theta)-lgamma(theta)-lgamma(yn+1))),
+        sum(we*(digamma(theta)-digamma(yn+theta))),0,sum(we*yn*o),
+        sum(we*((yn+theta)*log1p(yn/theta)-ifelse(yn==0,0,yn*log(yn/theta))-lgamma(yn+theta)+lgamma(theta)+lgamma(yn+1)))) else
+        c(pack(crossprod(design,design*(we*(yn+theta)*mu*(1-mu)))),pack(crossprod(design,design*(we*mu))),
+          drop(crossprod(design,we*mu)),drop(crossprod(design,we*(yn+theta)*mu*(1-mu))),
+          sum(we*(yn+theta)*mu*(1-mu)),sum(we*mu),sum(we*(trigamma(theta)-trigamma(yn+theta))))
       else expected<-switch(kind,
-        constants=c(vapply(1:3,function(j)sum(w*(yo==j)),numeric(1)),drop(crossprod(design,w*(yo<=2))),0,0,sum(w*(yo<=2)*o)),
-        gradient=unlist(lapply(1:2,function(j)drop(crossprod(design,w*active[,j]*q[,j])))),
-        `gradient-sum`=c(drop(crossprod(design[,-1],w*rowSums(active*q))),colSums(w*active*q)),
-        objective=colSums(w*active*(pmax(ord,0)+log1p(exp(-abs(ord))))),
-        information={curvature<-w*active*q*(1-q)
+        constants=c(vapply(1:3,function(j)sum(we*(yo==j)),numeric(1)),drop(crossprod(design,we*(yo<=2))),0,0,sum(we*(yo<=2)*o)),
+        gradient=unlist(lapply(1:2,function(j)drop(crossprod(design,we*active[,j]*q[,j])))),
+        `gradient-sum`=c(drop(crossprod(design[,-1],we*rowSums(active*q))),colSums(we*active*q)),
+        objective=colSums(we*active*(pmax(ord,0)+log1p(exp(-abs(ord))))),
+        information={curvature<-we*active*q*(1-q)
           c(pack(crossprod(design[,-1],design[,-1]*rowSums(curvature))),
             unlist(lapply(1:2,function(j)drop(crossprod(design,curvature[,j])))))})
       expect_equal(actual,unname(expected),tolerance=1e-8,info=paste(family,response,kind))
@@ -125,4 +132,52 @@ test_that('native output subdivisions preserve the planned total order', {
   expect_error(.model_row_output_groups(groups,changed,keys),'changed the requested totals')
   changed<-output;changed[[3]]$Owner<-'kb'
   expect_error(.model_row_output_groups(groups,changed,keys),'changed the requested totals')
+})
+
+test_that('private three-owner IPW keeps every weight term and log-weight contribution', {
+  set.seed(789);n<-80L;sites<-c('A','B','C');x<-rnorm(n);z<-rnorm(n);t<-rbinom(n,1,.5)
+  masks<-list(A=seq_len(n)%%7!=0,B=seq_len(n)%%11!=0,C=seq_len(n)%%13!=0);keep<-Reduce(`&`,masks)
+  column<-function(name,site)list(name=name,site=site,factors=list(list(id=name,site=site,code=1L,column=1L)))
+  for(estimand in c('ATE','ATT','ATC')) {
+    plan<-list(formula='y~x+z',keys=as.list(setNames(sites,sites)),parameters=3L,
+      columns=list(column('y','A'),column('x','B'),column('z','C')),ipw=list(estimand=estimand))
+    eta_ps<-list(A=rep(.1,n),B=.2*x,C=-.1*z);eta<-Reduce(`+`,eta_ps);mu<-plogis(eta)
+    weight<-switch(estimand,ATE=ifelse(t==1,1/mu,1/(1-mu)),ATT=ifelse(t==1,1,exp(eta)),ATC=ifelse(t==0,1,exp(-eta)))
+    parents<-setNames(lapply(sites,function(site) {
+      p<-new.env(parent=emptyenv());p$id<-'parent';p$n<-n;p$site<-site;p$plan<-plan;p$alignment<-'aligned';p$family<-'binomial'
+      p$done<-which(vapply(.model_pairs(plan$keys),function(pair)site%in%pair,logical(1)))
+      p$mask<-masks[[site]];p$admitted<-TRUE;p$eligible<-sum(keep)
+      values<-switch(site,A=list(y=t),B=list(x=x),C=list(z=z));p$roles<-setNames(as.list(if(site=='A')'response' else 'predictor'),names(values))
+      p$expressions<-lapply(values,function(v){v[!p$mask]<-0;list(one=matrix(v,ncol=1),two=matrix(v,ncol=1))})
+      p$ipw_eta<-eta_ps[[site]];p$ipw_eta[!p$mask]<-0;p$ipw_error<-0;p$ipw_design_radius<-4
+      p$ipw_own<-site=='A';p$ipw_treatment<-if(p$ipw_own)t else rep(1,n)
+      terms<-.model_ipw_terms(plan$ipw,p$ipw_treatment,p$ipw_own)
+      exponent<-list(rep(1,n),exp(-p$ipw_eta),exp(p$ipw_eta))
+      p$ipw_factors<-Filter(Negate(is.null),Map(function(a,b)if(!is.null(a))a*b,terms,exponent));p
+    }),sites)
+    beta<-c(.1,.15,-.1);X<-cbind(1,x,z);q<-plogis(drop(X%*%beta))
+    for(kind in c('gradient','information','ipw-log')) {
+      request<-list(model='ipw-three',kind=kind,producer='row',coefficients=beta,tolerance=1e-10)
+      if(kind=='ipw-log') {
+        bands<-lapply(parents,function(p).model_score_bands(p,list(ipw=TRUE)))
+        request$radius<-lapply(bands,`[[`,'radius')
+        if(estimand=='ATE')request$series<-.model_score_series(parents$A,c(request,list(ipw=TRUE)))$series
+      } else {
+        bands<-lapply(parents,function(p).model_score_bands(p,request));request$radius<-lapply(bands,`[[`,'radius')
+        request$series<-.model_score_series(parents$A,request)$series
+      }
+      prepared<-list();states<-lapply(parents,function(p) {
+        storage<-new.env(parent=emptyenv());storage$.models<-new.env(parent=emptyenv())
+        prepared[[p$site]]<<-.model_score_pass(p,request,storage);storage$.models[[request$model]]
+      })
+      actual<-row3_family_values(states,prepared)
+      if(kind=='ipw-log') {
+        actual<-switch(estimand,ATE=actual[1]-sum(actual[-1]),ATT=sum(actual),ATC=-sum(actual))
+        expected<-sum(keep*log(weight))
+      } else expected<-if(kind=='gradient')drop(crossprod(X,keep*weight*q)) else {
+        h<-crossprod(X,X*(keep*weight*q*(1-q)));unlist(lapply(1:3,function(i)h[i,seq_len(i)]))
+      }
+      expect_equal(actual,unname(expected),tolerance=1e-8)
+    }
+  }
 })

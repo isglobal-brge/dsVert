@@ -1,7 +1,7 @@
 # dsVert 2 multi-owner joint admission (development)
 
 - With three or more owners, joint admission runs on the keyed chain (multi-owner specification, draft 1, steps 1-9): one chain per owner with counts ends at that owner, every other owner a key holder with its own admission lane (a fresh secret beta times its eligibility). The counting owner masks every lane of every count independently through a slot of ones, the client decrypts masked values only, each key holder verifies its lane after the masks arrive (two plaintext lanes, below 2^-40 for a changed count), and every owner requires every key holder to report the same counts; a failure locks the chain's owners as a consistency incident. Each owner then applies nfilter.subset to N, nfilter.tab to every level count and nfilter.glm to the parameters, and any refusal ends the plan.
-- Gaussian and Poisson products and passes of an admitted private cohort run every total through every owner, each multiplying in its own eligibility; their model chains require the admission grant, N and the agreed parameter count (new native chain fields `Admission` and `Root`; runtime protocol change, every server upgrades together). Tables spanning three owners stay refused until the protected cell comparison exists.
+- Gaussian and Poisson products and passes of an admitted private cohort run every total through every owner, each multiplying in its own eligibility; their model chains require the admission grant, N and the agreed parameter count (new native chain fields `Admission` and `Root`). Runtime API 4.12.0: every server upgrades together. Tables spanning three owners stay refused until the protected cell comparison exists.
 
 # dsVert 2 tables across owners gated (development)
 

@@ -29,7 +29,7 @@ func chainPublicProfile(s *chainSession, p xsum.ChainRelease) map[string]interfa
 		radius = append(radius, p.Radius[lane].String())
 		parameters = append(parameters, xsum.StandardRecord(par))
 	}
-	return map[string]interface{}{"q": q, "t": t, "scale": scale, "noise_radius": radius, "parameters": parameters, "n": s.profile.Params[0].N(), "slot_multiplier": s.profile.Params[0].N(), "outputs": p.Outputs, "bound": s.bound.String(), "fraction": float64(len(s.spec.Route)*s.spec.Fraction) / 2, "level": p.Level, "names": p.Names}
+	return map[string]interface{}{"q": q, "t": t, "scale": scale, "noise_radius": radius, "parameters": parameters, "n": s.profile.Params[0].N(), "slot_multiplier": s.profile.Params[0].N(), "outputs": p.Outputs, "bound": s.bound.String(), "fraction": float64(chainFactors(s)*s.spec.Fraction) / 2, "level": p.Level, "names": p.Names}
 }
 func handleChain() {
 	if !commandSessionActive {
@@ -331,4 +331,13 @@ func handleChain() {
 		}
 	}
 	mpcWriteOutput(out)
+}
+
+// Quantized factors in a released total: one per route owner, and the third
+// owner's second combination on a three-owner protected-row graph.
+func chainFactors(s *chainSession) int {
+	if s.spec.Row != nil && s.spec.Row.three() {
+		return len(s.spec.Route) + 1
+	}
+	return len(s.spec.Route)
 }

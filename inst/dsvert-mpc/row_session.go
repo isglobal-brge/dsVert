@@ -42,6 +42,9 @@ type rowGraph struct {
 	Root        string
 	Joint       bool
 	Combos      []rowCombo
+	// Slots per aligned row (three-owner graphs): each person's factors fill
+	// that many consecutive slots, so an inner expansion travels in one row.
+	Slots int
 }
 type rowSession struct {
 	spool                                        string
@@ -84,7 +87,7 @@ func (g *rowGraph) levelTerms() (int, int) {
 
 func validateRowGraph3(f *federation, spec chainSpec, a crossAdmission) error {
 	g := spec.Row
-	if len(spec.Route) != 3 || spec.Route[0] == spec.Route[2] || g.Packed || g.Joint || g.Inputs < 1 || len(g.Branches) < 1 || len(g.Outputs) < 1 {
+	if len(spec.Route) != 3 || spec.Route[0] == spec.Route[2] || g.Packed || g.Joint || g.Inputs < 1 || len(g.Branches) < 1 || len(g.Outputs) < 1 || g.Slots < 0 || g.Slots > 4096 {
 		return errors.New("Invalid three-owner protected-row graph")
 	}
 	for _, b := range g.Branches {

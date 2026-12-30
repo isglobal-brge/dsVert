@@ -102,8 +102,9 @@ func newChainSession(f *federation, spec chainSpec, a crossAdmission) (*chainSes
 		}
 	}
 	bound := new(big.Int).Exp(maximum, big.NewInt(int64(len(spec.Route))), nil)
-	bound.Mul(bound, big.NewInt(int64(spec.Rows)))
-	work := xsum.ChainWork{Hops: len(spec.Route) - 2, Terms: 1, Blocks: (spec.Rows-1)/8192 + 1}
+	slots := spec.slotRows()
+	bound.Mul(bound, big.NewInt(int64(slots)))
+	work := xsum.ChainWork{Hops: len(spec.Route) - 2, Terms: 1, Blocks: (slots-1)/8192 + 1}
 	if spec.Row != nil && spec.Row.three() {
 		// Three owners: C's input times B's and A's combination weights and the
 		// evaluator's weight, summed over both combination levels.
@@ -111,7 +112,8 @@ func newChainSession(f *federation, spec chainSpec, a crossAdmission) (*chainSes
 		bound.Mul(bound, maximum)
 		bound.Mul(bound, big.NewInt(int64(first*second)))
 		work.Hops = 2
-		work.Terms = max(spec.Row.Inputs, first, second)
+		// The third owner's probe adds every forwarded combination once per block.
+		work.Terms = max(spec.Row.Inputs, first, second, len(spec.Row.Branches))
 		work.FinalTerms = 1
 	} else if spec.Row != nil {
 		work.Terms = spec.Row.Inputs
@@ -398,10 +400,19 @@ func (s *chainSession) ready() {
 		}
 	}
 }
-func (s *chainSession) blocks() int { return (s.spec.Rows-1)/s.profile.Params[0].N() + 1 }
+func (s *chainSession) blocks() int { return (s.spec.slotRows()-1)/s.profile.Params[0].N() + 1 }
+
+// Slots carrying factors: the aligned rows, times the slots per row of a
+// three-owner graph. Admission and disclosure rules use the aligned rows.
+func (spec chainSpec) slotRows() int {
+	if spec.Row != nil && spec.Row.three() && spec.Row.Slots > 1 {
+		return spec.Rows * spec.Row.Slots
+	}
+	return spec.Rows
+}
 func (s *chainSession) values(values []*big.Int, block int) error {
 	n := s.profile.Params[0].N()
-	if len(values) != min(n, s.spec.Rows-block*n) {
+	if len(values) != min(n, s.spec.slotRows()-block*n) {
 		return errors.New("Local factor does not match the aligned block")
 	}
 	for _, v := range values {

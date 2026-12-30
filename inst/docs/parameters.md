@@ -61,16 +61,20 @@ inputs, and require it to stay 16 times below E.
 
 ## Linear chain correctness budget
 
-The chain candidate uses 50-bit forward primes. It sizes the release modulus
-one bit at a time, splitting it into primes of at most 60 bits. All primes are
-chosen downstream of their nominal power of two, and their actual product
-is checked against the published allowance. For each listed N in ascending order,
-it searches plaintext widths up to 31 bits, checks the complete signed CRT
-capacity and every intermediate/final budget, and chooses the smallest total
-serialized polynomial size among fitting candidates (then smaller Q on a tie).
-This minimizes N within the published candidate family and avoids increasing
-N solely because a release modulus was rounded to 50-bit limbs. It is not a
-minimum over all possible forward-prime widths or encodings.
+The chain uses 60-bit forward primes. It sizes the release modulus one bit
+at a time, splitting it into primes of at most 60 bits. All primes are chosen
+downstream of their nominal power of two, and their actual product is checked
+against the published allowance. For each listed N in ascending order, it
+searches plaintext widths from 53 down to 41 bits, checks the complete signed
+CRT capacity and every intermediate/final budget, and chooses the smallest
+total serialized polynomial size (then smaller Q on a tie). Every plaintext
+prime exceeds 2^40 and stays below 2^53; all release primes exceed it. This
+also enforces the individual check-lane floor, which the previous 31-bit
+selector did not enforce. Some one-hop chains consequently need N=16384.
+The wider arithmetic uses full 128-bit modular products, including check
+multipliers and slot-total reconstruction. No noise or flooding inequality
+changes. This is a bounded implementation search within the published table,
+not a minimum over all forward-prime widths or encodings.
 
 For a canonical coefficient embedding, let D bound the infinity norm of an
 integer representative of t times the complete decryption polynomial modulo Q.

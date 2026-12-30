@@ -11,7 +11,8 @@ func TestProfileCapacity(t *testing.T) {
 		for _, fraction := range []uint{40, 44, 48} {
 			bound := new(big.Int).Lsh(big.NewInt(int64(n*21)), 2*fraction+2)
 			uploads := (n*231-1)/2048 + 1
-			p, err := NewProfile(bound, uploads, 177)
+			layout := Layout{Uploads: uploads, Targets: 177, Packing: 4, Direct: true}
+			p, err := NewProfile(bound, layout)
 			require(t, err)
 			capacity := big.NewInt(1)
 			for _, par := range p.Params {
@@ -19,7 +20,7 @@ func TestProfileCapacity(t *testing.T) {
 					t.Fatal("ciphertext profile changed")
 				}
 				capacity.Mul(capacity, new(big.Int).SetUint64(par.PlaintextModulus()))
-				_, err := NoiseRadius(par, uploads, 177)
+				_, err := NoiseRadius(par, layout)
 				require(t, err)
 			}
 			if capacity.Cmp(new(big.Int).Lsh(bound, 1)) <= 0 {

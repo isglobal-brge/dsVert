@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
+	"math/bits"
 	"runtime/debug"
 
 	"github.com/tuneinsight/lattigo/v6/core/rlwe"
@@ -597,35 +598,79 @@ type ReleasePlan struct {
 	Radius  []*big.Int
 }
 
-// NoiseRadius is a deliberately loose *functional* bound for this circuit:
-// bounded library errors, full-modulus plaintext multipliers, zero encryptions,
-// and base-2^20, no-P packing. It does not certify circuit privacy or hardness.
-func NoiseRadius(par bgv.Parameters, uploads, outputs int) (*big.Int, error) {
-	return noiseRadius(par.N(), par.LogN(), par.PlaintextModulus(),
-		par.RingQ().ModulusAtLevel[par.MaxLevel()], uploads, outputs)
+// Layout holds the public plan values that fix how much noise can reach one
+// released coefficient.
+type Layout struct {
+	Uploads int  // uploads multiplied into the batch
+	Targets int  // released coefficients, the probe included
+	Packing int  // direct plans: totals sharing one polynomial (0 or 1: none)
+	Direct  bool // false: Galois keys repack every target into one ciphertext
 }
 
-func noiseRadius(degree, logDegree int, plaintext uint64, q *big.Int, uploads, outputs int) (*big.Int, error) {
-	if uploads < 1 || outputs < 1 {
-		return nil, errors.New("empty cross-sum batch")
+// Layout describes this plan for the noise bound.
+func (p ReleasePlan) Layout(uploads int) Layout {
+	return Layout{Uploads: uploads, Targets: len(p.Targets), Packing: p.Packing, Direct: p.Direct}
+}
+
+// FloodBits is the ratio, in bits, of every flood radius to the noise bound of
+// the value it hides: a released value is within statistical distance 2^-65 of
+// one that carries no evaluation noise.
+const FloodBits = 64
+
+// NoiseRadius returns the flood radius of one released coefficient: 2^FloodBits
+// times a bound on the noise that the coefficient can carry. It is a
+// *functional* bound for this circuit; it does not certify circuit privacy or
+// hardness.
+//
+// Units. Lattigo keeps a BGV message as T^-1*m, so a phase is T^-1*m + k
+// (mod Q) with m in [0, t). The noise k and both floods are plain additive
+// terms of that phase, and every term below is counted in those units.
+//
+//   - Plaintext products, N*(t + 20*t) per upload. A product is
+//     (T^-1*m1 + e)*m2 = T^-1*(m1*m2) + e*m2 with m2 lifted to [0, t).
+//     Reducing m1*m2 modulo t leaves a carry below K*t, and |e*m2| < 20*K*t
+//     because 20 bounds the library's truncated Gaussian (sigma 3.2, bound
+//     19.2). K counts the multiplier coefficients that reach one polynomial:
+//     one full multiplier, or Packing multipliers of N/Packing coefficients, so
+//     K <= N.
+//   - Fresh zero encryptions, 20*(2N + 1) each: u*e_pk + e0 + e1*s with
+//     ternary u and s. One per total that shares the released polynomial.
+//   - Repacking, only when Galois keys are used. Lattigo first multiplies by
+//     N^-1 and then doubles a target coefficient at each of its log N merges,
+//     so the noise above returns unchanged. The base-2^20, no-P switch of merge
+//     i adds at most digits*N*2^20*20 and is doubled by the merges after it:
+//     below N times that in total.
+//
+// Released coefficients are never added to each other, so no term is
+// multiplied by the number of totals.
+func NoiseRadius(par bgv.Parameters, l Layout) (*big.Int, error) {
+	return noiseRadius(par.N(), par.PlaintextModulus(), par.Q(), l)
+}
+
+func noiseRadius(degree int, plaintext uint64, primes []uint64, l Layout) (*big.Int, error) {
+	if l.Uploads < 1 || l.Targets < 1 || l.Packing < 0 || (!l.Direct && l.Packing > 1) {
+		return nil, errors.New("empty or invalid cross-sum batch")
 	}
 	n, t := big.NewInt(int64(degree)), new(big.Int).SetUint64(plaintext)
-	// 20 bounds the library's default truncated Gaussian support (sigma 3.2,
-	// bound 19.2); ternary secret and ephemeral coefficients have magnitude <=1.
-	// Include plaintext-product carries as well as ciphertext noise.
-	input := new(big.Int).Mul(t, t)
-	input.Add(input, new(big.Int).Mul(big.NewInt(20), t))
-	input.Mul(input, n).Mul(input, big.NewInt(int64(uploads)))
-	zero := new(big.Int).Mul(big.NewInt(20), new(big.Int).Add(new(big.Int).Lsh(n, 1), big.NewInt(1)))
-	input.Add(input, zero).Mul(input, big.NewInt(int64(outputs)))
-	// Each decomposed digit polynomial has at most N coefficients <2^20;
-	// four RNS limbs, three base-two digits per limb. Bound every packing
-	// automorphism and conservatively every later doubling by N.
-	keySwitch := new(big.Int).Mul(big.NewInt(20*12*(1<<20)), n)
-	keySwitch.Mul(keySwitch, big.NewInt(int64(outputs*(logDegree+1))))
-	bound := new(big.Int).Add(input, keySwitch)
-	bound.Mul(bound, n)
-	radius := new(big.Int).Lsh(bound, 40)
+	bound := new(big.Int).Mul(big.NewInt(21), t)
+	bound.Mul(bound, n).Mul(bound, big.NewInt(int64(l.Uploads)))
+	zeros := 1
+	if l.Packing > 1 {
+		zeros = min(l.Packing, max(1, l.Targets-1))
+	}
+	zero := big.NewInt(20 * int64(2*degree+1))
+	bound.Add(bound, zero.Mul(zero, big.NewInt(int64(zeros))))
+	q := big.NewInt(1)
+	digits := 0
+	for _, prime := range primes {
+		q.Mul(q, new(big.Int).SetUint64(prime))
+		digits += (bits.Len64(prime) + 19) / 20
+	}
+	if !l.Direct {
+		keySwitch := new(big.Int).Lsh(big.NewInt(int64(20*digits)), 20)
+		bound.Add(bound, keySwitch.Mul(keySwitch, n).Mul(keySwitch, n))
+	}
+	radius := new(big.Int).Lsh(bound, FloodBits)
 	// Both independent floods must fit the centered BGV conversion.
 	maximum := new(big.Int).Add(new(big.Int).Lsh(radius, 1), bound)
 	maximum.Mul(maximum, t).Add(maximum, t)
@@ -714,7 +759,7 @@ func (b *Batch) Finish() (Request, Parts, ReleasePlan, error) {
 				}
 			}
 		}
-		radius, err := NoiseRadius(l.par, len(b.seen), len(plan.Targets))
+		radius, err := NoiseRadius(l.par, plan.Layout(len(b.seen)))
 		if err != nil {
 			return Request{}, Parts{}, ReleasePlan{}, err
 		}

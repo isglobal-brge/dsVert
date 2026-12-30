@@ -12,8 +12,8 @@ func TestPackingUsesConstructedCapacity(t *testing.T) {
 	cases := []struct{ rows, inputs, outputs, fraction, terms, stride, lanes int }{
 		{10000, 143, 176, 44, 13, 2, 3},
 		{100000, 143, 176, 40, 13, 2, 3},
-		{100000, 143, 176, 44, 13, 4, 4},
-		{1000, 143, 176, 40, 13, 4, 3},
+		{100000, 143, 176, 44, 13, 2, 3},
+		{1000, 143, 176, 40, 13, 4, 2},
 	}
 	for _, c := range cases {
 		choice, err := chooseCrossPacking(c.rows, c.inputs, c.outputs, c.fraction, c.terms)
@@ -24,7 +24,11 @@ func TestPackingUsesConstructedCapacity(t *testing.T) {
 			t.Fatalf("shape=%+v choice=%+v", c, choice)
 		}
 		bound := new(big.Int).Lsh(big.NewInt(int64(c.rows*c.terms)), uint(2*c.fraction+2))
-		profile, err := xsum.NewProfile(bound, choice.Uploads, c.outputs+1)
+		layout := xsum.Layout{Uploads: choice.Uploads, Targets: c.outputs + 1, Direct: choice.Direct}
+		if choice.Stride > 1 {
+			layout.Packing = choice.Stride
+		}
+		profile, err := xsum.NewProfile(bound, layout)
 		if err != nil {
 			t.Fatal(err)
 		}

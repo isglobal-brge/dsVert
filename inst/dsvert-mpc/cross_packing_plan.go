@@ -32,7 +32,11 @@ func chooseCrossPacking(rows, inputs, outputs, fraction, terms int) (crossPackin
 	var best *crossPackingChoice
 	consider := func(stride int, direct bool) {
 		uploads := (rows*inputs-1)/(8192/stride) + 1
-		width, lanes, err := xsum.ProfileCapacity(bound, uploads, outputs+1)
+		layout := xsum.Layout{Uploads: uploads, Targets: outputs + 1, Direct: direct}
+		if stride > 1 {
+			layout.Packing = stride
+		}
+		width, lanes, err := xsum.ProfileCapacity(bound, layout)
 		if err != nil {
 			return
 		}

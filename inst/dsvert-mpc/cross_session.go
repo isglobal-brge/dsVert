@@ -183,7 +183,11 @@ func newCrossSession(f *federation, p crossSpec, a crossAdmission) (*crossSessio
 	if p.Admission {
 		uploads += 2
 	}
-	profile, err := xsum.NewProfile(bound, uploads, len(p.Totals)+1)
+	layout := xsum.Layout{Uploads: uploads, Targets: len(p.Totals) + 1, Direct: p.Direct}
+	if p.Packing > 1 {
+		layout.Packing = p.Packing
+	}
+	profile, err := xsum.NewProfile(bound, layout)
 	if err != nil {
 		return nil, err
 	}
@@ -451,7 +455,7 @@ func (s *crossSession) releasePlan() (xsum.ReleasePlan, error) {
 		p.Targets[i] = i
 	}
 	for _, par := range s.profile.Params {
-		radius, err := xsum.NoiseRadius(par, s.uploads(), len(p.Targets))
+		radius, err := xsum.NoiseRadius(par, p.Layout(s.uploads()))
 		if err != nil {
 			return p, err
 		}

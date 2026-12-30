@@ -31,9 +31,9 @@ func TestIntegerEncoding(t *testing.T) {
 		}
 	}
 	bound := new(big.Int).Lsh(big.NewInt(1), 110)
-	p, err := NewProfile(bound, 3000, 301)
+	p, err := NewProfile(bound, Layout{Uploads: 3000, Targets: 301, Direct: true})
 	require(t, err)
-	if len(p.Params) != 4 {
+	if len(p.Params) != 3 {
 		t.Fatalf("adaptive lanes: got %d", len(p.Params))
 	}
 	for _, x := range []*big.Int{new(big.Int), new(big.Int).Set(bound), new(big.Int).Neg(bound), big.NewInt(-12345)} {
@@ -50,7 +50,7 @@ func TestIntegerEncoding(t *testing.T) {
 }
 
 func TestScalarDecoderMatchesLibrary(t *testing.T) {
-	p, err := NewProfile(big.NewInt(100000), 3000, 301)
+	p, err := NewProfile(big.NewInt(100000), Layout{Uploads: 3000, Targets: 301, Direct: true})
 	require(t, err)
 	par := p.Params[0]
 	sk := rlwe.NewKeyGenerator(par).GenSecretKeyNew()
@@ -81,7 +81,7 @@ func TestScalarDecoderMatchesLibrary(t *testing.T) {
 
 func TestSeededPackedCrossSum(t *testing.T) {
 	bound := big.NewInt(10000000)
-	p, err := NewProfile(bound, 3000, 301)
+	p, err := NewProfile(bound, Layout{Uploads: 3000, Targets: 301})
 	require(t, err)
 	context := sha256.Sum256([]byte("synthetic functional fixture"))
 	o, err := NewOwner(p, context, "owner")
@@ -182,7 +182,7 @@ func TestSeededPackedCrossSum(t *testing.T) {
 
 func TestMultipleLanesAndFreshness(t *testing.T) {
 	bound := new(big.Int).Lsh(big.NewInt(1), 85)
-	p, err := NewProfile(bound, 3000, 301)
+	p, err := NewProfile(bound, Layout{Uploads: 3000, Targets: 301})
 	require(t, err)
 	context := sha256.Sum256([]byte("multi-lane functional fixture"))
 	o, err := NewOwner(p, context, "owner")

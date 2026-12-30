@@ -26,7 +26,7 @@ func TestPublishedDimensions(t *testing.T) {
 }
 
 func TestPublishedProfile(t *testing.T) {
-	p, err := NewProfile(new(big.Int).Lsh(big.NewInt(1), 110), 3000, 301)
+	p, err := NewProfile(new(big.Int).Lsh(big.NewInt(1), 110), Layout{Uploads: 3000, Targets: 301, Direct: true})
 	require(t, err)
 	for _, par := range p.Params {
 		require(t, CheckStandard(par))

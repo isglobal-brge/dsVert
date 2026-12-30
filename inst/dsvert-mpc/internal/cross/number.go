@@ -31,11 +31,11 @@ var capacityReference struct {
 
 // ProfileCapacity selects only public scalar parameters. Layout planning uses
 // this same function as construction, without allocating a ring per candidate.
-func ProfileCapacity(bound *big.Int, uploads, outputs int) (uint64, int, error) {
+func ProfileCapacity(bound *big.Int, layout Layout) (uint64, int, error) {
 	if bound == nil || bound.Sign() < 0 {
 		return 0, 0, errors.New("invalid integer bound")
 	}
-	if uploads < 1 || outputs < 1 {
+	if layout.Uploads < 1 || layout.Targets < 1 {
 		return 0, 0, errors.New("empty cross-sum profile")
 	}
 	capacityReference.Do(func() {
@@ -62,8 +62,7 @@ func ProfileCapacity(bound *big.Int, uploads, outputs int) (uint64, int, error) 
 		}
 		// Reject widths using scalar arithmetic before allocating their RNS
 		// rings. The actual constructed parameters are checked again below.
-		if _, err := noiseRadius(par.N(), par.LogN(), largest,
-			par.RingQ().ModulusAtLevel[par.MaxLevel()], uploads, outputs); err != nil {
+		if _, err := noiseRadius(par.N(), largest, par.Q(), layout); err != nil {
 			continue
 		}
 		modulus := new(big.Int).SetUint64(largest)
@@ -82,8 +81,8 @@ func ProfileCapacity(bound *big.Int, uploads, outputs int) (uint64, int, error) 
 	return 0, 0, errors.New("cross-sum tile exceeds ciphertext correctness budget")
 }
 
-func NewProfile(bound *big.Int, uploads, outputs int) (Profile, error) {
-	width, lanes, err := ProfileCapacity(bound, uploads, outputs)
+func NewProfile(bound *big.Int, layout Layout) (Profile, error) {
+	width, lanes, err := ProfileCapacity(bound, layout)
 	if err != nil {
 		return Profile{}, err
 	}
@@ -95,7 +94,7 @@ func NewProfile(bound *big.Int, uploads, outputs int) (Profile, error) {
 		return Profile{}, errors.New("profile capacity does not match construction")
 	}
 	for _, par := range p.Params {
-		if _, err := NoiseRadius(par, uploads, outputs); err != nil {
+		if _, err := NoiseRadius(par, layout); err != nil {
 			return Profile{}, err
 		}
 	}

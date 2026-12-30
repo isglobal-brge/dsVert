@@ -1,54 +1,40 @@
 [
   {
     "family": "gee2",
-    "owners": 2,
     "scope": "native synthetic C1-C5 kernels including key setup; no DSI or fit certificate",
-    "wall_seconds": 2.1572,
+    "owners": 2,
+    "wall_seconds": 4.6699,
     "lanes": 3,
     "ring_n": 8192,
     "maximum_absolute_error": 1.3154e-10,
-    "serialized_payload_bytes": 63910848,
-    "scheduled_rounds": 19,
-    "uploads": 32,
-    "cross_sums": 12
+    "covariance_maximum_absolute_error": 2.4106e-14
   },
   {
     "family": "gee3",
-    "owners": 3,
     "scope": "native synthetic C1-C5 kernels including key setup; no DSI or fit certificate",
-    "wall_seconds": 14.1207,
+    "owners": 3,
+    "wall_seconds": 42.8939,
     "lanes": 3,
     "ring_n": 16384,
     "maximum_absolute_error": 1.3154e-10,
-    "serialized_payload_bytes": 812875554,
-    "scheduled_rounds": 21,
-    "uploads": 36,
-    "cross_sums": 36
+    "covariance_maximum_absolute_error": 2.4106e-14
   },
   {
     "family": "cox2",
-    "owners": 2,
     "scope": "native synthetic C1-C5 kernels including key setup; no DSI or fit certificate",
-    "wall_seconds": 6.2986,
+    "owners": 2,
+    "wall_seconds": 14.7433,
     "lanes": 3,
     "ring_n": 8192,
-    "maximum_absolute_error": 6.3328e-10,
-    "serialized_payload_bytes": 233399136,
-    "scheduled_rounds": 63,
-    "uploads": 93,
-    "cross_sums": 32
+    "maximum_absolute_error": 6.3328e-10
   },
   {
     "family": "cox3",
-    "owners": 3,
     "scope": "native synthetic C1-C5 kernels including key setup; no DSI or fit certificate",
-    "wall_seconds": 44.809,
+    "owners": 3,
+    "wall_seconds": 92.2017,
     "lanes": 3,
     "ring_n": 16384,
-    "maximum_absolute_error": 6.3328e-10,
-    "serialized_payload_bytes": 2499660468,
-    "scheduled_rounds": 73,
-    "uploads": 107,
-    "cross_sums": 96
+    "maximum_absolute_error": 6.3328e-10
   }
 ]

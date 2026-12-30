@@ -1,4 +1,5 @@
 # Synthetic native C1-C5 family kernels against independent plain R.
+# Build internal/cross with -tags dsvert_p5_test.
 # Usage: Rscript tests/p5/test-chain-shares.R TEST_BINARY SCRATCH_DIRECTORY
 args <- commandArgs(TRUE)
 binary <- normalizePath(args[1]); root <- normalizePath(args[2],mustWork=FALSE)
@@ -43,7 +44,11 @@ for(owners in 2:3) {
   result <- run_kernel(owners,vectors,list(pair("m11","U1","U1"),pair("m12","U1","U2"),pair("m22","U2","U2")),"gee")
   actual <- c(as.numeric(result$totals$m11),as.numeric(result$totals$m12),as.numeric(result$totals$m22))/scale^2
   error <- max(abs(actual-c(meat[1,1],meat[1,2],meat[2,2])))
-  stopifnot(error<1e-8,!result$production_release)
+  bread <- solve(crossprod(X))
+  actual_meat <- matrix(c(actual[1],actual[2],actual[2],actual[3]),2)
+  covariance_error <- max(abs(bread%*%actual_meat%*%bread-bread%*%meat%*%bread))
+  stopifnot(error<1e-8,covariance_error<1e-8,!result$production_release)
+  result$covariance_maximum_absolute_error <- covariance_error
   result$maximum_absolute_error <- error; records[[paste0("gee",owners)]] <- result
 }
 bound <- paste0("1",paste(rep("0",45),collapse=""))

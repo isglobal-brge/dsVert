@@ -1,3 +1,13 @@
+# dsVert 2 noise bound (development)
+
+- Bound cross-sum and chain noise per released coefficient (plaintext-product carry N·t, no sum over separately released
+  totals, no extra factor N after repacking) and flood every released value at 2^64 times that bound, stronger than the
+  previous 2^40 ratio. Tests check the bound against measured noise for direct, strided, repacked and chain plans.
+- Add wide plaintext lanes (ciphertext primes just above 2^53, log2 Q 212, within the 128-bit standard bound for N = 8192)
+  where they make a value's polynomials smaller: two 53-bit lanes instead of three 41-bit lanes at the logistic profile.
+- Send check multipliers to the client as decimal text (R could print about one in a million in scientific notation).
+- Runtime API 4.11.0: every server must upgrade together, because peers derive the same lanes and flood radius.
+
 # dsVert 2 step 2g (development; incomplete)
 
 - Cap scheduling in each native process at two workers, half Go's container/affinity-aware default budget, and any smaller explicit worker limit. Keep one worker for one-/two-CPU budgets and low process priority. Arithmetic loops remain serial.

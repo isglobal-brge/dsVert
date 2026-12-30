@@ -4,7 +4,7 @@ const (
 	runtimeManifestSchemaVersion = 1
 	runtimeProtocolVersion       = "dsvert-mpc-runtime-v1"
 	runtimePackageVersion        = "1.4.2.9002"
-	runtimeAPIVersion            = "4.10.0"
+	runtimeAPIVersion            = "4.11.0"
 	typedSourceProtocolVersion   = "dsvert-typed-source-stream-v1"
 )
 

@@ -38,3 +38,28 @@ MAC checks complete before returning checked preprocessing.
 fresh randomness and all published preprocessing phases. These are functional
 checks, not a proof or approval of the integrated engine. The provisional
 relay/abort contract and unpublished chain entry remain reviewer dependencies.
+
+## Mixed-domain preprocessing
+
+`dabit.go` follows edaBits Appendix A, Figures 13 and 16, including arithmetic
+bitness checks. The subset-mask layout follows MP-SPDZ's
+[`DabitSacrifice.hpp`](https://github.com/data61/MP-SPDZ/blob/e2974ea0ee2d3589b439e24dfbc89ac4041142aa/Protocols/DabitSacrifice.hpp):
+each check has its own discarded candidate. Integer mask widths include the
+declared 64-bit margin above the subset-sum bound. ConvertB2A consumes each
+checked daBit once and opens only the binary masked difference.
+
+`edabits.go` implements Figures 3–5: private candidate inputs, the specified
+private triples, separate random permutations, opened candidates, bucket
+checks using exactly the equation-(1) ripple adder, carry conversion, global
+addition and high-bit correction. Table 1 uses N=1,024 and B=C=C'=5 at s=40.
+It is not reduced for a small request. Both random-mask pieces of TruncPr are
+strict edaBits; the public graph still checks their combined no-wrap bound.
+LTZ/EQZ use the binary carry/equality trees and ConvertB2A for the result.
+
+Functional evidence: full MASCOT daBits for both rosters; full two-owner
+MASCOT+edaBit batch; both-roster edaBit composition and signed integer paths
+with an explicit test-only daBit/mask dealer. The dealer fixtures do not price
+real preprocessing. Native Tinier AND and cold DSLite edaBit observations are
+kept separate from arithmetic-bit prices in the client ledger. A cold edaBit
+request must pay for its entire minimum batch; unused items stay only in the
+session and are discarded on close. Arithmetic bits remain the default.

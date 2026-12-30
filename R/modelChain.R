@@ -70,9 +70,19 @@
   list(local_constants=as.list(local_constants),has_offsets=any(unlist(parent$roles)=="offset"),groups=lapply(tiled,function(g)list(route=as.list(g$route),outputs=as.list(g$outputs))),scales=as.list(scales))
 }
 
-.model_chain_action <- function(state,action,value,number) {
+.model_chain_action <- function(state,action,value,number,frame_name=NULL) {
+  final<-endsWith(action,"-last")
+  if(final) {
+    action<-sub("-last$","",action)
+    if(!action%in%c("confirm","accept-keys","receive","share","ack"))stop("Invalid final chain fragment",call.=FALSE)
+  }
   raw<-identical(action,"put-raw")
-  request<-if(raw)list(group=state$chain_current,value=value) else .vert_decode(value)
+  request<-if(final) {
+    sites<-names(state$plan$keys)
+    if(length(number)!=1L||is.na(number)||number<1L||number>length(sites)||sites[number]==state$site)
+      stop("Invalid chain fragment sender",call.=FALSE)
+    list(group=state$chain_current,peer=state$plan$keys[[sites[number]]],message=value)
+  } else if(raw)list(group=state$chain_current,value=value) else .vert_decode(value)
   if(raw)action<-"put"
   group<-as.integer(request$group)
   if(length(group)!=1L||is.na(group)||group<1L||group>length(state$chain_groups))stop("Unknown model chain",call.=FALSE)
@@ -81,6 +91,7 @@
     Peer=request$peer%||%"",Message=request$message%||%"")
   if(action=="begin") {
     state$chain_current<-group
+    native$Block<-if(is.character(frame_name)&&startsWith(frame_name,"DSLiteEnv_"))8388608L else 131072L
     settings<-.dsvert_disclosure_settings();fraction<-as.integer(request$fraction)
     if(length(fraction)!=1L||is.na(fraction)||fraction<0L)stop("Invalid chain precision",call.=FALSE)
     native$Spec<-list(Name=job,Alignment=state$alignment,Model=.model_encode(state$plan),

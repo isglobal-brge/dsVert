@@ -254,7 +254,7 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
       scales=as.list(unname(state$scales)),scatter=if(length(state$local))unname(crossprod(x)) else list()))
   }
   if(startsWith(action,"row-"))return(.model_row_action(state,sub("^row-","",action),value,number,attr(parent.frame(),"name",exact=TRUE)))
-  if(startsWith(action,"chain-"))return(.model_chain_action(state,sub("^chain-","",action),value,number))
+  if(startsWith(action,"chain-"))return(.model_chain_action(state,sub("^chain-","",action),value,number,attr(parent.frame(),"name",exact=TRUE)))
   if(action=="close") {
     if(length(state$chain_jobs))for(j in state$chain_jobs)try(.callMpcTool("chain",list(Action="close",Job=j)),silent=TRUE)
     if(length(state$jobs))for(j in state$jobs)try(.callMpcTool("cross",list(Action="close",Job=j)),silent=TRUE)

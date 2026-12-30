@@ -20,6 +20,13 @@ type mpcTransport struct {
 }
 
 func (t *mpcTransport) Exchange(step string, own []byte) (map[string][]byte, error) {
+	payloads := map[string][]byte{}
+	for _, peer := range t.owners {
+		payloads[peer] = own
+	}
+	return t.ExchangePeers(step, payloads)
+}
+func (t *mpcTransport) ExchangePeers(step string, own map[string][]byte) (map[string][]byte, error) {
 	out := map[string]string{}
 	for _, peer := range t.owners {
 		if peer == t.f.self.Body.Key {
@@ -28,7 +35,7 @@ func (t *mpcTransport) Exchange(step string, own []byte) (map[string][]byte, err
 		if err := (&crossSession{f: t.f, peer: peer}).checkIncident(); err != nil {
 			return nil, err
 		}
-		message, err := t.f.seal(peer, step, own)
+		message, err := t.f.seal(peer, step, own[peer])
 		if err != nil {
 			return nil, err
 		}
@@ -41,7 +48,7 @@ func (t *mpcTransport) Exchange(step string, own []byte) (map[string][]byte, err
 	if len(incoming) != len(out) {
 		return nil, errors.New("MPC relay round is incomplete")
 	}
-	result := map[string][]byte{t.f.self.Body.Key: append([]byte{}, own...)}
+	result := map[string][]byte{t.f.self.Body.Key: append([]byte{}, own[t.f.self.Body.Key]...)}
 	for _, peer := range t.owners {
 		if peer == t.f.self.Body.Key {
 			continue
@@ -127,5 +134,10 @@ func newMPCSession(f *federation, plan mpc.Plan, backend mpc.Backend, relay mpcR
 			return nil, errCrossPending
 		}
 	}
-	return mpc.NewOnline(plan, f.self.Body.Key, &mpcTransport{f, plan.Owners, relay}, &mpcJournal{f, plan.Owners, digest}, backend)
+	transport := &mpcTransport{f, plan.Owners, relay}
+	journal := &mpcJournal{f, plan.Owners, digest}
+	if backend == nil {
+		backend = mpc.NewMASCOT(transport, journal)
+	}
+	return mpc.NewOnline(plan, f.self.Body.Key, transport, journal, backend)
 }

@@ -1,0 +1,202 @@
+package mpc
+
+import (
+	"errors"
+	"fmt"
+	"math/big"
+	"sync"
+	"testing"
+	"time"
+)
+
+type memoryRound struct {
+	owner, step string
+	out         map[string][]byte
+	reply       chan map[string][]byte
+}
+type memoryRelay struct {
+	owner  string
+	owners []string
+	rounds chan memoryRound
+	cancel chan struct{}
+}
+
+func (r *memoryRelay) Exchange(step string, own []byte) (map[string][]byte, error) {
+	out := map[string][]byte{}
+	for _, p := range r.owners {
+		out[p] = own
+	}
+	return r.ExchangePeers(step, out)
+}
+func (r *memoryRelay) ExchangePeers(step string, out map[string][]byte) (map[string][]byte, error) {
+	copyOut := map[string][]byte{}
+	for _, p := range r.owners {
+		copyOut[p] = append([]byte{}, out[p]...)
+	}
+	reply := make(chan map[string][]byte, 1)
+	select {
+	case r.rounds <- memoryRound{r.owner, step, copyOut, reply}:
+	case <-r.cancel:
+		return nil, errors.New("fixture ended")
+	}
+	select {
+	case v := <-reply:
+		return v, nil
+	case <-r.cancel:
+		return nil, errors.New("fixture ended")
+	}
+}
+
+type memoryJournal struct{ pending, incident bool }
+
+func (j *memoryJournal) Pending(string) error  { j.pending = true; return nil }
+func (j *memoryJournal) Complete(string) error { j.pending = false; return nil }
+func (j *memoryJournal) Incident(string) error { j.incident = true; return nil }
+func parallelMASCOT(t *testing.T, k int, run func(int, *mascot) error, invalid bool) {
+	t.Helper()
+	p := testPlan(k)
+	p.MemoryBytes = 64 << 20
+	rounds := make(chan memoryRound, k)
+	cancel := make(chan struct{})
+	done := make(chan error, k)
+	var once sync.Once
+	workers := make([]*mascot, k)
+	journals := make([]*memoryJournal, k)
+	for i, owner := range p.Owners {
+		journals[i] = &memoryJournal{}
+		workers[i] = NewMASCOT(&memoryRelay{owner, p.Owners, rounds, cancel}, journals[i])
+		if err := workers[i].Init(p, owner, big.NewInt(int64(i+123))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i, w := range workers {
+		go func(i int, w *mascot) {
+			err := run(i, w)
+			if err != nil {
+				once.Do(func() { close(cancel) })
+			}
+			done <- err
+		}(i, w)
+	}
+	pending := []memoryRound{}
+	completed, failures := 0, 0
+	timer := time.NewTimer(60 * time.Second)
+	defer timer.Stop()
+	for completed < k {
+		select {
+		case r := <-rounds:
+			pending = append(pending, r)
+			if len(pending) == k {
+				for _, r := range pending {
+					if r.step != pending[0].step {
+						t.Fatal("MASCOT owner schedule differs")
+					}
+				}
+				for _, r := range pending {
+					messages := map[string][]byte{}
+					for _, from := range pending {
+						messages[from.owner] = from.out[r.owner]
+					}
+					r.reply <- messages
+				}
+				pending = nil
+			}
+		case err := <-done:
+			completed++
+			if err != nil {
+				failures++
+				if !invalid {
+					t.Error(err)
+				}
+			}
+		case <-timer.C:
+			t.Fatal("MASCOT test stalled")
+		}
+	}
+	if invalid && failures != k {
+		t.Fatal("invalid fixture passed", failures)
+	}
+	for i, w := range workers {
+		if !invalid && journals[i].pending {
+			t.Fatal("pending completed preprocessing")
+		}
+		w.Close()
+	}
+}
+func TestMASCOTUsableBatches(t *testing.T) {
+	for _, k := range []int{2, 3} {
+		for _, count := range []int{1, 4, 64} {
+			got := make([][][3]LocalMaterial, k)
+			parallelMASCOT(t, k, func(i int, m *mascot) error {
+				ids := make([]string, count)
+				for j := range ids {
+					ids[j] = fmt.Sprintf("batch/%d", j)
+				}
+				if err := m.PreprocessTriples(ids); err != nil {
+					return err
+				}
+				for _, id := range ids {
+					triple, err := m.Triple(id)
+					if err != nil {
+						return err
+					}
+					got[i] = append(got[i], triple)
+				}
+				if _, err := m.Triple(ids[0]); err == nil {
+					return errors.New("triple consumed twice")
+				}
+				if m.queued != 0 {
+					return errors.New("drained queue charged")
+				}
+				return nil
+			}, false)
+			f, _ := NewField(testPrime)
+			alpha := new(big.Int)
+			for i := 0; i < k; i++ {
+				alpha.Add(alpha, big.NewInt(int64(i+123)))
+			}
+			for h := 0; h < count; h++ {
+				values := [3]*big.Int{new(big.Int), new(big.Int), new(big.Int)}
+				macs := [3]*big.Int{new(big.Int), new(big.Int), new(big.Int)}
+				for i := 0; i < k; i++ {
+					if len(got[i]) != count {
+						t.Fatal("incomplete generated triples")
+					}
+					for j, v := range got[i][h] {
+						values[j] = f.add(values[j], v.X)
+						macs[j] = f.add(macs[j], v.MAC)
+						v.clear()
+					}
+				}
+				for j := range values {
+					if f.mul(alpha, values[j]).Cmp(macs[j]) != 0 {
+						t.Fatal("generated MAC identity")
+					}
+				}
+				if f.mul(values[0], values[1]).Cmp(values[2]) != 0 {
+					t.Fatal("generated triple identity")
+				}
+			}
+		}
+	}
+}
+func TestMASCOTSacrificeRejectsInvalidFixture(t *testing.T) {
+	for _, k := range []int{2, 3} {
+		parallelMASCOT(t, k, func(i int, m *mascot) error {
+			// Fixed authenticated values: the candidate has c=16 while a*b=15.
+			// The sacrificial pair has aHat=7, cHat=35 and shares the same b=5.
+			if err := m.s.Begin("invalid-fixture"); err != nil {
+				return err
+			}
+			clear := []int64{3, 5, 16, 7, 35}
+			auth := make([]value, len(clear))
+			for j, v := range clear {
+				auth[j] = m.s.public(big.NewInt(v))
+			}
+			if err := m.sacrifice(auth); err != nil {
+				return err
+			}
+			return m.end()
+		}, true)
+	}
+}

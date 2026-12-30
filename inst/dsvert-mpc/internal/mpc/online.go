@@ -21,6 +21,13 @@ type Transport interface {
 	Exchange(step string, own []byte) (map[string][]byte, error)
 }
 
+// PeerTransport sends different owner-local payloads on the same relay round.
+// Preprocessing uses it for additive shares and ordered-pair OT messages.
+type PeerTransport interface {
+	Transport
+	ExchangePeers(step string, own map[string][]byte) (map[string][]byte, error)
+}
+
 // Journal persists before the first opening; an interrupted batch remains locked.
 // Complete is called only after every owner has acknowledged its own MAC check.
 type Journal interface {
@@ -68,7 +75,9 @@ func (o *online) clear() {
 		wipe(a.mac)
 	}
 	o.openings = nil
-	o.backend.Close()
+	if o.backend != nil {
+		o.backend.Close()
+	}
 }
 func NewOnline(plan Plan, owner string, transport Transport, journal Journal, backend Backend) (*Session, error) {
 	if transport == nil || journal == nil || backend == nil {
@@ -275,49 +284,85 @@ func (s *Session) Input(owner, out string, clear []*big.Int) ([]Share, error) {
 	return []Share{s.store(out, s.plus(r, s.public(delta)))}, nil
 }
 func (s *Session) Mul(out string, a, b Share) (Share, error) {
+	values, err := s.MulMany([]string{out}, []Share{a}, []Share{b})
+	if err != nil {
+		return Share{}, err
+	}
+	return values[0], nil
+}
+
+// MulMany opens all independent Beaver differences in one dependency round.
+// A preprocessing backend may fill its bounded queue before this online batch.
+func (s *Session) MulMany(outputs []string, a, b []Share) ([]Share, error) {
 	if err := s.active(); err != nil {
-		return Share{}, err
+		return nil, err
 	}
-	w, v, err := s.operation(out, "mul", a, b)
-	if err != nil {
-		return Share{}, err
+	n := len(outputs)
+	if n == 0 || len(a) != n || len(b) != n {
+		return nil, errors.New("MPC product batch shape differs")
 	}
-	left, right := s.wires[a.name], s.wires[b.name]
-	l, _ := new(big.Int).SetString(left.Bound, 10)
-	r, _ := new(big.Int).SetString(right.Bound, 10)
-	bound, _ := new(big.Int).SetString(w.Bound, 10)
-	if w.Fraction != left.Fraction+right.Fraction || l.Mul(l, r).Cmp(bound) > 0 {
-		return Share{}, errors.New("MPC product exceeds planned range or scale")
+	operands := make([][]value, n)
+	seen := map[string]bool{}
+	for i, out := range outputs {
+		w, v, err := s.operation(out, "mul", a[i], b[i])
+		if err != nil {
+			return nil, err
+		}
+		if seen[out] {
+			return nil, errors.New("duplicate MPC product output")
+		}
+		seen[out] = true
+		left, right := s.wires[a[i].name], s.wires[b[i].name]
+		l, _ := new(big.Int).SetString(left.Bound, 10)
+		r, _ := new(big.Int).SetString(right.Bound, 10)
+		bound, _ := new(big.Int).SetString(w.Bound, 10)
+		if w.Fraction != left.Fraction+right.Fraction || l.Mul(l, r).Cmp(bound) > 0 {
+			return nil, errors.New("MPC product exceeds planned range or scale")
+		}
+		if s.online.used["mul/"+out] {
+			return nil, ErrPreprocessing
+		}
+		operands[i] = v
 	}
-	id := "mul/" + out
-	if s.online.used[id] {
-		return Share{}, ErrPreprocessing
-	}
-	s.online.used[id] = true
-	triple, err := s.online.backend.Triple(id)
-	if err != nil {
-		return Share{}, s.fail(err)
-	}
+	triples := make([][3]value, n)
+	differences := make([]value, 2*n)
 	defer func() {
-		for _, v := range triple {
-			v.clear()
+		for _, triple := range triples {
+			for _, v := range triple {
+				wipe(v.x)
+				wipe(v.mac)
+			}
 		}
 	}()
-	t := [3]value{}
-	for i, x := range triple {
-		t[i], err = s.local(x)
+	for i, out := range outputs {
+		id := "mul/" + out
+		s.online.used[id] = true
+		t, err := s.online.backend.Triple(id)
 		if err != nil {
-			return Share{}, s.fail(err)
+			return nil, s.fail(err)
 		}
+		for j, material := range t {
+			triples[i][j], err = s.local(material)
+			material.clear()
+			if err != nil {
+				return nil, s.fail(err)
+			}
+		}
+		differences[2*i] = s.minus(operands[i][0], triples[i][0])
+		differences[2*i+1] = s.minus(operands[i][1], triples[i][1])
 	}
-	opened, err := s.open(id, []value{s.minus(v[0], t[0]), s.minus(v[1], t[1])})
+	opened, err := s.open("mul/"+outputs[0], differences)
 	if err != nil {
-		return Share{}, err
+		return nil, err
 	}
-	d, e := opened[0], opened[1]
-	result := s.plus(t[2], s.plus(s.times(t[1], d), s.times(t[0], e)))
-	result = s.plus(result, s.public(s.field.mul(d, e)))
-	return s.store(out, result), nil
+	result := make([]Share, n)
+	for i, out := range outputs {
+		t := triples[i]
+		d, e := opened[2*i], opened[2*i+1]
+		v := s.plus(t[2], s.plus(s.times(t[1], d), s.times(t[0], e)))
+		result[i] = s.store(out, s.plus(v, s.public(s.field.mul(d, e))))
+	}
+	return result, nil
 }
 
 // Check implements MPC draft 2 steps 6–8: provisional, for the outside reviewer.

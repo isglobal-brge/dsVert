@@ -174,8 +174,17 @@ func mpcFixture(t *testing.T, k int, bad bool) ([]*federation, mpc.Plan, *mpcDea
 	return fs, p, &mpcDealer{owners: p.Owners, p: prime, alpha: map[string]*big.Int{}, items: map[string]map[string][]mpc.LocalMaterial{}, masks: map[string]*big.Int{}, bad: bad}
 }
 func TestMPCOnlineFederation(t *testing.T) {
+	testMPCOnlineFederation(t, false)
+}
+func TestMPCMASCOTFederation(t *testing.T) {
+	testMPCOnlineFederation(t, true)
+}
+func testMPCOnlineFederation(t *testing.T, mascot bool) {
 	for _, k := range []int{2, 3} {
 		for _, bad := range []bool{false, true} {
+			if mascot && bad {
+				continue
+			}
 			for _, exit := range []bool{false, true} {
 				fs, p, desk := mpcFixture(t, k, bad)
 				rounds := make(chan mpcRound, k)
@@ -200,7 +209,11 @@ func TestMPCOnlineFederation(t *testing.T) {
 						}
 					}
 					var err error
-					sessions[i], err = newMPCSession(f, p, &mpcDealerOwner{desk: desk}, relay)
+					var backend mpc.Backend
+					if !mascot {
+						backend = &mpcDealerOwner{desk: desk}
+					}
+					sessions[i], err = newMPCSession(f, p, backend, relay)
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -258,7 +271,7 @@ func TestMPCOnlineFederation(t *testing.T) {
 				parts := [][]byte{}
 				phases := []string{}
 				pending := []mpcRound{}
-				timer := time.NewTimer(10 * time.Second)
+				timer := time.NewTimer(60 * time.Second)
 				for completed < k {
 					select {
 					case r := <-rounds:
@@ -306,6 +319,15 @@ func TestMPCOnlineFederation(t *testing.T) {
 					got, _, err := f.Reconstruct(parts, 0)
 					if err != nil || got != -91 {
 						t.Fatal("product", got, err)
+					}
+					if mascot {
+						var online []string
+						for _, phase := range phases {
+							if !strings.Contains(phase, "/prep/") {
+								online = append(online, phase)
+							}
+						}
+						phases = online
 					}
 					want := []string{"input/x", "input/y", "mul/product", "echo", "seed-commit", "seed-open", "residual-commit", "residual-open", "checked"}
 					if len(phases) != len(want) {

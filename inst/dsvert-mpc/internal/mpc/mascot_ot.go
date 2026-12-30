@@ -1,0 +1,327 @@
+package mpc
+
+import (
+	"crypto/elliptic"
+	"crypto/rand"
+	"encoding/binary"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"math/big"
+
+	checked "github.com/isglobal-brge/dsVert/dsvert-mpc/internal/ot"
+	"github.com/markkurossi/mpc/ot"
+	"golang.org/x/crypto/sha3"
+)
+
+type mascotBase struct {
+	wires    []ot.Wire
+	labels   []ot.Label
+	delta    ot.Label
+	copeSend [][2]ot.Label
+	copeRecv []ot.Label
+	counter  uint64
+}
+type otRequest struct {
+	U     []byte
+	Check string
+}
+
+func (m *mascot) peers(phase string, payload map[string][]byte) (map[string][]byte, error) {
+	s := m.s
+	o := s.online
+	o.sequence++
+	tag := fmt.Sprintf("mpc/%x/%s/%d/%s", o.digest, o.batch, o.sequence, phase)
+	messages, err := m.transport.ExchangePeers(tag, payload)
+	if err != nil {
+		return nil, s.fail(err)
+	}
+	if len(messages) != len(s.plan.Owners) {
+		return nil, s.fail(errors.New("incomplete MASCOT round"))
+	}
+	for _, peer := range s.plan.Owners {
+		if _, ok := messages[peer]; !ok {
+			return nil, s.fail(errors.New("missing MASCOT owner"))
+		}
+	}
+	return messages, nil
+}
+func marshal(v any) []byte {
+	b, err := json.Marshal(v)
+	if err != nil {
+		panic(err)
+	}
+	return b
+}
+func (m *mascot) setup() error {
+	if m.bases != nil {
+		return nil
+	}
+	s := m.s
+	curve := elliptic.P256()
+	m.bases = map[string]*mascotBase{}
+	setups := map[string]ot.COSenderSetup{}
+	bundles := map[string]ot.COChoiceBundle{}
+	defer func() {
+		for _, v := range setups {
+			wipe(v.Scalar)
+		}
+		for _, v := range bundles {
+			for _, x := range v.Scalars {
+				wipe(x)
+			}
+			clear(v.Bits)
+		}
+	}()
+	out := map[string][]byte{}
+	for _, peer := range s.plan.Owners {
+		if peer != s.owner {
+			b := &mascotBase{}
+			var err error
+			b.wires, err = checked.RandomBaseWires()
+			if err != nil {
+				return err
+			}
+			b.delta, err = ot.NewLabel(rand.Reader)
+			if err != nil {
+				return err
+			}
+			m.bases[peer] = b
+			setup, err := ot.GenerateCOSenderSetup(rand.Reader, curve)
+			if err != nil {
+				return err
+			}
+			setups[peer] = setup
+			out[peer] = elliptic.MarshalCompressed(curve, setup.Ax, setup.Ay)
+		}
+	}
+	incoming, err := m.peers("ot-base-setup", out)
+	if err != nil {
+		return err
+	}
+	out = map[string][]byte{}
+	for peer, b := range m.bases {
+		x, y := elliptic.UnmarshalCompressed(curve, incoming[peer])
+		if x == nil {
+			return errors.New("invalid OT setup point")
+		}
+		choices := make([]bool, checked.Security)
+		for i := range choices {
+			choices[i] = b.delta.Bit(i) == 1
+		}
+		bundle, points, e := ot.BuildCOChoices(rand.Reader, curve, x, y, choices)
+		clear(choices)
+		if e != nil {
+			return e
+		}
+		bundles[peer] = bundle
+		data := []byte{}
+		for _, p := range points {
+			data = append(data, elliptic.MarshalCompressed(curve, p.X, p.Y)...)
+		}
+		out[peer] = data
+	}
+	incoming, err = m.peers("ot-base-choices", out)
+	if err != nil {
+		return err
+	}
+	out = map[string][]byte{}
+	for peer, b := range m.bases {
+		data := incoming[peer]
+		if len(data) != 33*checked.Security {
+			return errors.New("invalid OT base shape")
+		}
+		points := make([]ot.ECPoint, checked.Security)
+		for i := range points {
+			x, y := elliptic.UnmarshalCompressed(curve, data[33*i:33*(i+1)])
+			if x == nil {
+				return errors.New("invalid OT choice point")
+			}
+			points[i] = ot.ECPoint{X: x, Y: y}
+		}
+		encrypted, e := ot.EncryptCOCiphertexts(curve, setups[peer], points, b.wires)
+		if e != nil {
+			return e
+		}
+		out[peer] = marshal(encrypted)
+	}
+	incoming, err = m.peers("ot-base-labels", out)
+	if err != nil {
+		return err
+	}
+	for peer, b := range m.bases {
+		var encrypted []ot.LabelCiphertext
+		if err = json.Unmarshal(incoming[peer], &encrypted); err != nil {
+			return err
+		}
+		b.labels, err = ot.DecryptCOCiphertexts(curve, bundles[peer], encrypted)
+		if err != nil {
+			return err
+		}
+	}
+	// MASCOT Protocol 1: fix the receiver's MAC-key bits once per session.
+	choices := make([]bool, s.field.prime.BitLen())
+	for i := range choices {
+		choices[i] = s.alpha.Bit(i) == 1
+	}
+	defer clear(choices)
+	send, recv, err := m.rot("cope-initialize", choices)
+	if err != nil {
+		return err
+	}
+	for peer, b := range m.bases {
+		b.copeSend = send[peer]
+		b.copeRecv = recv[peer]
+	}
+	return nil
+}
+
+// rot uses the existing checked extension in every ordered pair. Labels are
+// hashed with its published branch/index convention before use as PRF seeds.
+func (m *mascot) rot(label string, choices []bool) (map[string][][2]ot.Label, map[string][]ot.Label, error) {
+	s := m.s
+	o := s.online
+	out := map[string][]byte{}
+	received := map[string][]ot.Label{}
+	domain := fmt.Sprintf("mpc/%x/%s/%d/%s", o.digest, o.batch, o.sequence, label)
+	for peer, b := range m.bases {
+		labels, u, check, err := checked.ExtendReceiver(b.wires, choices, len(choices), label, domain+"/"+peer+"/"+s.owner)
+		if err != nil {
+			return nil, nil, err
+		}
+		for i := range labels {
+			branch := byte(0)
+			if choices[i] {
+				branch = 1
+			}
+			labels[i] = checked.Pad(labels[i], i, branch)
+		}
+		received[peer] = labels
+		out[peer] = marshal(otRequest{u, check})
+	}
+	incoming, err := m.peers(label+"-checked-ot", out)
+	if err != nil {
+		return nil, nil, err
+	}
+	sent := map[string][][2]ot.Label{}
+	for peer, b := range m.bases {
+		var request otRequest
+		if err = json.Unmarshal(incoming[peer], &request); err != nil {
+			return nil, nil, err
+		}
+		labels, e := checked.ExtendSender(b.labels, b.delta, request.U, len(choices), len(choices), label, domain+"/"+s.owner+"/"+peer, request.Check)
+		if e != nil {
+			return nil, nil, e
+		}
+		pair := make([][2]ot.Label, len(labels))
+		for i, l := range labels {
+			other := l
+			other.Xor(b.delta)
+			pair[i] = [2]ot.Label{checked.Pad(l, i, 0), checked.Pad(other, i, 1)}
+		}
+		clear(labels)
+		sent[peer] = pair
+	}
+	return sent, received, nil
+}
+func (m *mascot) prf(seed ot.Label, counter uint64) *big.Int {
+	var data ot.LabelData
+	var number [8]byte
+	binary.BigEndian.PutUint64(number[:], counter)
+	h := sha3.NewShake256()
+	h.Write([]byte("dsVert MASCOT field PRF v1"))
+	h.Write(seed.Bytes(&data))
+	h.Write(number[:])
+	x, err := rand.Int(h, m.s.field.prime)
+	if err != nil {
+		panic(err)
+	}
+	return x
+}
+func (m *mascot) decode(data []byte, n int) ([]*big.Int, error) {
+	f := m.s.field
+	if len(data) != n*f.width {
+		return nil, errors.New("MASCOT field-vector shape differs")
+	}
+	result := make([]*big.Int, n)
+	for i := range result {
+		var err error
+		result[i], err = f.Decode(data[i*f.width : (i+1)*f.width])
+		if err != nil {
+			return nil, err
+		}
+	}
+	return result, nil
+}
+func (m *mascot) encode(values []*big.Int) []byte {
+	out := make([]byte, 0, len(values)*m.s.field.width)
+	for _, v := range values {
+		b, err := m.s.field.Encode(v)
+		if err != nil {
+			panic(err)
+		}
+		out = append(out, b...)
+	}
+	return out
+}
+
+// cope is MASCOT Protocol 1 Extend. Each call authenticates one owner's vector;
+// only that owner sends correlations, while each peer uses its fixed MAC bits.
+func (m *mascot) cope(source string, x []*big.Int, n int) ([]*big.Int, error) {
+	s := m.s
+	f := s.field
+	k := f.prime.BitLen()
+	out := map[string][]byte{}
+	mac := make([]*big.Int, n)
+	for i := range mac {
+		mac[i] = new(big.Int)
+		if s.owner == source {
+			mac[i] = f.mul(x[i], s.alpha)
+		}
+	}
+	if s.owner == source {
+		for peer, b := range m.bases {
+			values := make([]*big.Int, n*k)
+			for h := 0; h < n; h++ {
+				if b.counter == ^uint64(0) {
+					return nil, errors.New("MASCOT COPE counter exhausted")
+				}
+				for i := 0; i < k; i++ {
+					zero, one := m.prf(b.copeSend[i][0], b.counter), m.prf(b.copeSend[i][1], b.counter)
+					values[h*k+i] = f.add(f.sub(zero, one), x[h])
+					mac[h] = f.sub(mac[h], f.normalize(new(big.Int).Lsh(zero, uint(i))))
+				}
+				b.counter++
+			}
+			out[peer] = m.encode(values)
+		}
+	}
+	incoming, err := m.peers("cope", out)
+	if err != nil {
+		return nil, err
+	}
+	if s.owner != source {
+		b := m.bases[source]
+		values, e := m.decode(incoming[source], n*k)
+		if e != nil {
+			return nil, e
+		}
+		// Receiving and sending COPE directions need independent counters.
+		counter := m.recvCounter[source]
+		for h := 0; h < n; h++ {
+			if counter == ^uint64(0) {
+				return nil, errors.New("MASCOT COPE counter exhausted")
+			}
+			for i := 0; i < k; i++ {
+				v := m.prf(b.copeRecv[i], counter)
+				if s.alpha.Bit(i) == 1 {
+					v = f.add(v, values[h*k+i])
+				}
+				mac[h] = f.add(mac[h], f.normalize(new(big.Int).Lsh(v, uint(i))))
+			}
+			counter++
+		}
+		m.recvCounter[source] = counter
+	}
+	return mac, nil
+}

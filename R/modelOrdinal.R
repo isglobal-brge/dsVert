@@ -7,11 +7,11 @@
   v<-.model_predictor(parent,beta);v$eta<- -v$eta
   if(length(v$sites)==3L) {
     # Redistribute only a public common location. A retains the deviations
-    # between cutpoints; B and C each receive half their midpoint. Their
+    # between cutpoints; C receives their midpoint. The other owners'
     # factors remain shared across cutpoints, and the complete predictor is
     # unchanged. Centering avoids charging A for both location and spread.
     center<-cuts[1L]/2+cuts[k]/2
-    shift<-if(v$site==v$sites[1L])cuts[j]-center else center/2
+    shift<-if(v$site==v$sites[1L])cuts[j]-center else if(v$site==v$sites[3L])center else 0
     v$eta<-v$eta+shift
     v$error<-v$error+8*.Machine$double.eps*(max(abs(cuts))+abs(center)+max(abs(v$eta)))+8*2^-1074
   } else if(v$site==v$sites[1L]) {

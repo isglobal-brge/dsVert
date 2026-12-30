@@ -447,7 +447,8 @@ MPFR. The existing four-epsilon factor allowance covers either path. Series
 construction and coefficient-residual verification retain MPFR.
 
 For three-owner ordinal models, A holds each cutpoint's deviation from the
-public midpoint of the extreme cutpoints; B and C each add half that midpoint.
+public midpoint of the extreme cutpoints; C adds that midpoint and B keeps
+its original predictor.
 Their sum is the original cutpoint, and their factors remain shared across
 cuts. This separates public location from cutpoint spread before selecting
 the dyadic radii, while charging the extra additions in the predictor bound.

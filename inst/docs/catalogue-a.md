@@ -86,3 +86,68 @@ local evaluation as NB. Public rectangles share polynomial caches. Combined
 slope information reuses the cutpoint factors in both transfer paths. The
 joint certificate bounds curvature drift within half the smallest cutpoint
 gap; precision refines until coefficient and standard-error bounds pass.
+
+## Inverse-probability weights
+
+Unstabilized ATE weights are `1/e` for treated and `1/(1-e)` for controls; ATT
+weights `1` and `e/(1-e)`; ATC weights `(1-e)/e` and `1`; stabilized ATE
+multiplies by the treated share `s` or `1-s`. With `eta` the propensity
+predictor at public coefficients, every case is
+`c0(T) + c1(T) exp(-eta) + c2(T) exp(eta)` with coefficients local to the
+treatment owner, so moments, scores and likelihood constants gain at most three
+separable weight factors. The Gaussian likelihood needs `sum(log w)`, which for
+ATE weights is `sum(softplus(eta)) - sum(T*eta)` (ATT and ATC are linear).
+The outcome formula's variables join the propensity admission and the
+propensity variables join the outcome admission, so both stages use one cohort.
+
+The R reference fits `glm(T ~ X, binomial)` on complete cases of both formulas,
+forms the weights from its fitted values and fits `glm(outcome, weights = w)`.
+Its standard errors are glm's model-based ones; no sandwich is claimed.
+
+Both stages admit the same rows; a factor in the propensity on a private cohort
+needs the joint counts of response-by-level cells, which logistic admission now
+computes (each cell zero or at least nfilter.tab).
+
+Our coefficients differ from the exact propensity by a certified radius `r`. By
+the mean-value theorem `|log w - log w*| <= tau = R*r + rho`, with `R` the
+propensity row bound (its derivative along `eta` lies in [-1, 1]) and `rho` the
+local floating and share error, so exact weights are `w*(1+d)`, `|d| <= expm1(tau)`.
+The Gaussian bound follows from weighted least squares,
+`X'WX(b-b*) = X'W*Dr*`. Likelihood outcomes add the exact-weight score shift
+to the certified score and scale the information by `[1/(1+e), 1/(1-e)]`.
+For a binary outcome the shift uses `d = s*x'(a-a*) + O(tau^2) + rho` and
+Cauchy-Schwarz with the released `sum(w*||x_propensity||^2)`; Poisson adds one
+residual pass for `sum(w*(y-mu)^2)`. When only this propagated part blocks the
+outcome certificate, the propensity is refitted with a smaller radius target;
+the target is soft (the smallest reachable radius is accepted when more
+precision stops reducing it) while the 1e-8 certificate stays hard.
+
+## Discrete-time survival
+
+Periods follow `survival::survSplit`: period j is `(b[j-1], b[j]]` and the last
+one is open. A person whose time falls in period J contributes
+`softplus(alpha_j + eta)` for j <= J, minus the event term in period J, so the
+negative log-likelihood is
+`sum_j sum_i w_i R_ij softplus(alpha_j + eta_i) - sum_i w_i E_i eta_i - sum_j alpha_j d_j`
+with at-risk indicators `R_ij` and events `E_i` at the time owner. Period
+effects shift the certified logistic factors at the time owner, like ordinal
+cutpoints; on one rectangle for all periods the other owner's score factors are
+shared by every period, so score passes send one vector per factor. The
+reference is `glm(event ~ factor(period) + terms, binomial)` on survSplit rows;
+reported coefficients are its intercept and period contrasts (or one effect per
+period without an intercept), bounded through `||t||_1` of the transform.
+Curvature drifts at most by `exp(sqrt(R^2+1)*radius)`. glm's null deviance uses
+any offset; with an offset it is fitted on the intercept by protected scores.
+
+## Binomial and Poisson lasso
+
+The objective is glmnet's,
+`-loglik/sum(w) + lambda*sum_j sd_j |beta_j|`, with weighted population
+standard deviations and an unpenalized intercept; on the totals scale the
+penalty is `lambda*sqrt(sum(w)*S_jj)`. Proximal Newton steps solve the local
+penalized quadratic by coordinate descent; a step is taken whole when the model
+decrease is below the objective's resolution. At the returned point the
+minimum-norm subgradient is bounded with the gradient and penalty errors; on the
+ball where curvature at most halves (`radius*R <= log 2`), strong monotonicity
+bounds the distance to the exact minimizer by `2*||s||/lambda_min`, required
+below 1e-8. glmnet's null deviance is the intercept-only model (with offset).

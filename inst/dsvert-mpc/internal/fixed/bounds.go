@@ -104,6 +104,7 @@ func Rescale(a Bound, fraction uint) (Bound, error) {
 	}
 	return New(a.lo, a.hi, e, fraction)
 }
+
 // Binary64Error charges the exact conversion of a released rational value.
 func Binary64Error(x *big.Rat) (float64, *big.Rat, error) {
 	v, _ := x.Float64()
@@ -125,7 +126,7 @@ type Candidate struct {
 // configured prime that fits every intermediate. It never silently lowers the
 // mask margin or changes a family/data specification to obtain a certificate.
 func Adapt(start, increment uint, primes []*big.Int, target *big.Rat, build func(uint) ([]Bound, []Bound, uint64, error)) (Candidate, error) {
-	if increment == 0 || target == nil || target.Sign() <= 0 || len(primes) == 0 {
+	if increment == 0 || target == nil || target.Sign() <= 0 || len(primes) == 0 || build == nil {
 		return Candidate{}, errors.New("invalid adaptive precision request")
 	}
 	maxBits := 0
@@ -137,8 +138,16 @@ func Adapt(start, increment uint, primes []*big.Int, target *big.Rat, build func
 			maxBits = p.BitLen()
 		}
 	}
-	for f := start; f < uint(maxBits); f += increment {
-		all, out, work, err := build(f)
+	for f := start; f < uint(maxBits); {
+		// Saturate at the configured capacity instead of overflowing uint when
+		// a caller supplies a precision step larger than the remaining range.
+		next := uint(maxBits)
+		if increment < uint(maxBits)-f {
+			next = f + increment
+		}
+		current := f
+		f = next
+		all, out, work, err := build(current)
 		if errors.Is(err, ErrPrecision) {
 			continue
 		}
@@ -147,6 +156,14 @@ func Adapt(start, increment uint, primes []*big.Int, target *big.Rat, build func
 		}
 		if len(all) == 0 || len(out) == 0 {
 			return Candidate{}, errors.New("empty numerical graph")
+		}
+		// Outputs are field values too, even when the graph builder lists only
+		// intermediate wires in all. Never omit them from capacity checks.
+		values := append(append([]Bound(nil), all...), out...)
+		for _, v := range values {
+			if v.lo == nil || v.hi == nil || v.error == nil {
+				return Candidate{}, errors.New("missing numerical wire bound")
+			}
 		}
 		accurate := true
 		for _, v := range out {
@@ -157,11 +174,11 @@ func Adapt(start, increment uint, primes []*big.Int, target *big.Rat, build func
 		}
 		for _, p := range primes {
 			fits := true
-			for _, v := range all {
+			for _, v := range values {
 				fits = fits && v.Fits(p, 64)
 			}
 			if fits {
-				return Candidate{f, new(big.Int).Set(p), out, work}, nil
+				return Candidate{current, new(big.Int).Set(p), out, work}, nil
 			}
 		}
 	}

@@ -82,7 +82,7 @@ func Newton(f, steps uint, lower, upper, residual *big.Rat) (Reciprocal, error) 
 		r = add(mul(r, r), mul(upper, mul(add(ymax, R(1, 1)), u)))
 		r = upperBound(r, 2*f+64)
 		if r.Cmp(R(1, 1)) >= 0 {
-			return Reciprocal{}, errors.New("precision cannot certify Newton contraction")
+			return Reciprocal{}, ErrPrecision
 		}
 	}
 	return Reciprocal{Fraction: f, Steps: steps, Error: div(r, lower), Residual: r, Products: uint64(2 * steps), Truncations: uint64(2 * steps), MaxY: maxY}, nil

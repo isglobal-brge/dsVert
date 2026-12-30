@@ -1,6 +1,7 @@
 package fixed
 
 import (
+	"errors"
 	"math/big"
 	"testing"
 )
@@ -148,5 +149,47 @@ func TestAdaptiveReciprocalWidePublicBand(t *testing.T) {
 	plan, e := Adapt(40, 8, []*big.Int{prime, large}, R(1, 100000000), build)
 	if e != nil || plan.Fraction <= 40 || plan.Prime.Cmp(large) != 0 || plan.Work < 20 {
 		t.Fatal("wide-band adaptive reciprocal", plan, e)
+	}
+}
+
+func TestAdaptiveNewtonRaisesPrecisionBeforeContraction(t *testing.T) {
+	prime := new(big.Int).Sub(new(big.Int).Lsh(big.NewInt(1), 256), big.NewInt(189))
+	if _, err := NewtonSchedule(1, R(1, 1), R(2, 1), R(1, 2), ULP(30)); !errors.Is(err, ErrPrecision) {
+		t.Fatal("low precision did not request refinement", err)
+	}
+	build := func(f uint) ([]Bound, []Bound, uint64, error) {
+		profile, err := NewtonSchedule(f, R(1, 1), R(2, 1), R(1, 2), ULP(30))
+		if err != nil {
+			return nil, nil, 0, err
+		}
+		product, _ := New(R(0, 1), mul(R(3, 1), profile.MaxY), R(0, 1), 2*f)
+		output, _ := New(R(1, 2), R(1, 1), profile.Error, f)
+		return []Bound{product}, []Bound{output}, profile.Products, nil
+	}
+	plan, err := Adapt(1, 8, []*big.Int{prime}, ULP(30), build)
+	if err != nil || plan.Fraction <= 30 || plan.Outputs[0].Error().Cmp(ULP(30)) > 0 {
+		t.Fatal("Newton precision was not adapted", plan.Fraction, err)
+	}
+}
+
+func TestAdaptiveOutputCapacityAndPrecisionExhaustion(t *testing.T) {
+	prime := new(big.Int).Sub(new(big.Int).Lsh(big.NewInt(1), 256), big.NewInt(189))
+	large := new(big.Int).Sub(new(big.Int).Lsh(big.NewInt(1), 521), big.NewInt(1))
+	build := func(f uint) ([]Bound, []Bound, uint64, error) {
+		intermediate, _ := New(R(0, 1), R(1, 1), R(0, 1), f)
+		output, _ := New(R(0, 1), new(big.Rat).SetInt(new(big.Int).Lsh(big.NewInt(1), 250)), R(0, 1), f)
+		return []Bound{intermediate}, []Bound{output}, 1, nil
+	}
+	plan, err := Adapt(1, 8, []*big.Int{prime, large}, ULP(30), build)
+	if err != nil || plan.Prime.Cmp(large) != 0 {
+		t.Fatal("output was omitted from field sizing", err)
+	}
+	calls := 0
+	_, err = Adapt(2, ^uint(0), []*big.Int{prime}, ULP(30), func(uint) ([]Bound, []Bound, uint64, error) {
+		calls++
+		return nil, nil, 0, ErrPrecision
+	})
+	if err == nil || calls != 1 {
+		t.Fatal("precision step wrapped instead of exhausting capacity", calls, err)
 	}
 }

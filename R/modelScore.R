@@ -61,7 +61,8 @@
 
 .model_score_bands <- function(parent,request) {
   if(isTRUE(request$design)) {
-    .model_predictor(parent,request$coefficients)
+    v<-.model_predictor(parent,request$coefficients)
+    if(!is.null(parent$plan$ipw)).model_row_band(parent,v)
     return(list(design_radius=parent$design_radius))
   }
   if(isTRUE(request$ipw)) {

@@ -9,18 +9,25 @@
       bound<-max(abs(v$eta))+v$error
       v$radius<-if(bound==0)0 else 2^ceiling(log2(bound));if(v$radius<bound)v$radius<-2*v$radius
     }
-    if(is.null(parent$nb_design_radius)) {
-      owned<-which(vapply(v$cols,function(col)col$site==v$site,logical(1)))
-      top<-if(length(owned))max(vapply(v$x[owned],function(x)max(abs(x)),numeric(1))) else 0
-      norm2<-rep(0,parent$n)
-      if(top>0)for(i in owned)norm2<-norm2+(v$x[[i]]/top)^2
-      maximum<-top*sqrt(max(norm2)/(1-(2*length(owned)+2)*.Machine$double.eps))
-      band<-if(maximum==0)0 else 2^ceiling(log2(maximum));if(band<maximum)band<-2*band
-      parent$nb_design_radius<-band
-    }
-    parent$design_radius<-parent$nb_design_radius
   }
+  if(identical(parent$family,"negative.binomial")||!is.null(parent$plan$ipw)).model_row_band(parent,v)
   v
+}
+
+# Dyadic band of the largest local design-row norm, as released for NB. It is
+# never wider than the column-maximum band and tightens curvature bounds.
+.model_row_band <- function(parent,v) {
+  if(is.null(parent$nb_design_radius)) {
+    owned<-which(vapply(v$cols,function(col)col$site==v$site,logical(1)))
+    top<-if(length(owned))max(vapply(v$x[owned],function(x)max(abs(x)),numeric(1))) else 0
+    norm2<-rep(0,parent$n)
+    if(top>0)for(i in owned)norm2<-norm2+(v$x[[i]]/top)^2
+    maximum<-top*sqrt(max(norm2)/(1-(2*length(owned)+2)*.Machine$double.eps))
+    band<-if(maximum==0)0 else 2^ceiling(log2(maximum));if(band<maximum)band<-2*band
+    parent$nb_design_radius<-band
+  }
+  parent$design_radius<-parent$nb_design_radius
+  invisible(v)
 }
 
 .model_response <- function(parent) {

@@ -476,6 +476,10 @@ log-theta derivative has magnitude
 `theta*(sum_{j=0}^{y-1}1/(theta+j) - log1p(y/theta)) <= y` for integer y.
 Thus deviance error adds `2*sum(w*y)*rt`, with the admitted sum's error,
 besides the joint-objective drift and same-point evaluation bounds.
+The joint information bound is the largest block row sum of its entrywise
+errors. Cross entries explicitly charge `theta*error(meanX)` and dispersion
+entries charge `2*theta*error(mean)` and `theta^2*error(trigamma difference)`;
+unscaled maximum errors alone do not bound these transformations.
 
 Ordinal information is a sum of nonnegative row/cutpoint and adjacent-gap
 weights multiplying fixed rank-one matrices. On the certified root ball,

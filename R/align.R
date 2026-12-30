@@ -21,7 +21,9 @@
   list(data=data, ids=unname(as.list(encoded)), rows=as.list(eligible))
 }
 
-# Fixed conservative transport blocks; no dummy messages or size probes.
+# Fixed conservative transport blocks; no dummy messages or size probes. With
+# three or more owners the matching packets (already base64url) travel as one
+# stream in the same blocks, cut by the lengths in the request and the reply.
 vertAlignDS <- function(session, mode="run", value="", number=1L) {
   .validate_session_id(session)
   owner <- .session_storage()
@@ -39,13 +41,25 @@ vertAlignDS <- function(session, mode="run", value="", number=1L) {
     return(list(value=substr(state$output,(number-1)*131072+1,number*131072)))
   }
   if (mode!="run") stop("Unknown alignment transfer step",call.=FALSE)
-  if (!nzchar(value)) value<-paste0(state$input,collapse="")
+  stream<-paste0(state$input,collapse="")
+  if (!nzchar(value)) {value<-stream;stream<-""}
   state$input<-NULL;state$output<-NULL;owner$.align[[session]]<-state
   request<-.vert_decode(value)
-  allowed<-c("Action","Message","Owner","Ticket","Step","Hop","Messages")
+  allowed<-c("Action","Message","Owner","Ticket","Step","Hop","Messages","Lengths","Budget")
   if (!is.list(request) || any(!names(request)%in%allowed) ||
-      !request$Action%in%c("prepare","mask","forward","finish","collect","select","receipt","ack","ticket"))
+      !request$Action%in%c("prepare","mask","forward","finish","collect","select","receipt","ack","ticket","multi","relay"))
     stop("Unknown alignment operation",call.=FALSE)
+  relay<-request$Action%in%c("multi","relay")
+  if (relay) {
+    lengths<-unlist(request$Lengths)
+    if (is.null(lengths)) lengths<-integer()
+    if (!is.numeric(lengths) || any(lengths<1) || any(lengths!=floor(lengths)) ||
+        sum(lengths)!=nchar(stream,type="bytes") || !grepl("^[A-Za-z0-9_-]*$",stream))
+      stop("Invalid alignment transfer block",call.=FALSE)
+    ends<-cumsum(lengths)
+    request$Packets<-as.list(substring(stream,ends-lengths+1,ends))
+    request$Lengths<-NULL
+  } else if (nzchar(stream)) stop("Invalid alignment transfer block",call.=FALSE)
   request$Session<-session
   if (request$Action=="prepare") {
     source<-.alignment_source(state,parent.frame())
@@ -58,6 +72,15 @@ vertAlignDS <- function(session, mode="run", value="", number=1L) {
     request$Minimum<-.dsvert_disclosure_settings()$nfilter.subset
   }
   result<-.callMpcTool("alignment",request)
+  if (relay) {
+    packets<-as.character(unlist(result$packets))
+    header<-list(to=as.list(as.character(unlist(result$to))),lengths=as.list(nchar(packets,type="bytes")),
+      status=result$status)
+    state$output<-paste0(packets,collapse="");owner$.align[[session]]<-state
+    encoded<-base64_to_base64url(gsub("[\r\n]","",jsonlite::base64_enc(charToRaw(
+      as.character(jsonlite::toJSON(header,auto_unbox=TRUE,null="null"))))))
+    return(list(value=encoded,blocks=ceiling(nchar(state$output,type="bytes")/131072)))
+  }
   encoded<-base64_to_base64url(gsub("[\r\n]","",jsonlite::base64_enc(charToRaw(
     as.character(jsonlite::toJSON(result,auto_unbox=TRUE,null="null"))))))
   if(nchar(encoded,type="bytes")<=131072L) return(list(value=encoded))

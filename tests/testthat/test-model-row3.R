@@ -68,3 +68,43 @@ test_that("three-owner node packing preserves every score and information term",
     }
   }
 })
+
+test_that("large information layouts pack branch families within cohort blocks", {
+  n<-10000L;p<-20L;r<-20L;L<-4L;sites<-c("A","B","C")
+  set.seed(844);x<-cbind(1,matrix(rnorm(n*p),n,p))
+  cols<-c(list(list(name="(Intercept)",site="A",factors=list())),
+    lapply(seq_len(p),function(i)list(name=paste0("x",i),site=sites[(i-1L)%%3L+1L],factors=list(list(id=paste0("x",i))))))
+  parent<-new.env(parent=emptyenv());parent$id<-"parent";parent$n<-n;parent$alignment<-"aligned"
+  parent$plan<-list(keys=as.list(setNames(sites,sites)),parameters=p+1L)
+  testthat::local_mocked_bindings(
+    .model_series3_verify=function(...)list(rank=c(r,L),error=0),
+    .model_series3_factors=function(z,v,site) {
+      count<-switch(site,A=r,B=r*L,C=L);value<-switch(site,A=1/r,B=1/L,C=1)
+      list(value=matrix(value,n,count),error=rep(0,count),amplitude=rep(value,count))
+    },.package="dsVert")
+  outputs<-unlist(lapply(seq_len(p+1L),function(i)lapply(seq_len(i),function(j)
+    list(indices=c(i,j),fun="information"))),recursive=FALSE)
+  request<-list(model="large-row-test",radius=c(0,0,0),tolerance=1e-10,series=list(information=list()))
+  prepared<-list()
+  states<-setNames(lapply(sites,function(site) {
+    v<-list(sites=sites,site=site,cols=cols,radius=0,x=lapply(seq_len(p+1L),function(i)x[,i]))
+    storage<-new.env(parent=emptyenv());storage$.models<-new.env(parent=emptyenv())
+    prepared[[site]]<<-.model_row3_pass(parent,request,storage,v,"information",outputs)
+    storage$.models[[request$model]]
+  }),sites)
+  expect_equal(length(states$A$row_branches),16L)
+  expect_equal(prepared$A$positions,10L)
+  rows<-seq_len(states$A$row_total)
+  branches<-lapply(seq_along(states$B$row_branches),function(b) {
+    br<-states$B$row_branches[[b]]
+    Reduce(`+`,Map(function(i,w)states$C$row_factor(i,rows)*w,br$inputs,states$B$row_combine(b,rows)))
+  })
+  actual<-numeric(length(outputs))
+  for(g in states$A$row_groups) {
+    co<-states$A$row_combos[[g$combo]]
+    combined<-Reduce(`+`,Map(`*`,branches[co$branches],states$A$row_combine2(g$combo,rows)))
+    for(k in g$outputs)actual[k]<-sum(combined*states[[g$owner]]$row_evaluate(k,rows))
+  }
+  h<-crossprod(x);expected<-unlist(lapply(seq_len(p+1L),function(i)h[i,seq_len(i)]))
+  expect_equal(actual,expected,tolerance=1e-10)
+})

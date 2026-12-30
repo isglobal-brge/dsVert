@@ -151,13 +151,25 @@
   # Columns with factors; an intercept needs none.
   real<-function(index)index[vapply(cols[index],function(col)length(col$factors)>0L,logical(1))]
   at<-function(index,s)index[vapply(cols[index],function(col)col$site==s,logical(1))]
-  # Each person fills S slots, one per inner term, so C uploads one row per
-  # function and B forwards one row per node.
+  # Each person fills S slots for one group of inner terms. C uploads each
+  # group and B sums the groups before forwarding its node combinations.
   # k nodes share a forwarded row when a block has room: slot (person, node
   # position j, inner term l); C's basis is repeated over j.
   S<-min(max(vapply(kinds,function(fun)as.integer(series[[fun]]$rank[2]),integer(1))),
     max(1L,as.integer(floor(16384/parent$n))))
-  positions<-max(1L,as.integer(floor(16384/(parent$n*S))));width<-S*positions;total<-parent$n*width
+  positions<-max(1L,as.integer(floor(16384/(parent$n*S))))
+  if(length(outputs)>=128L) {
+    # Information has a branch family for each middle-owner pre-column.
+    # Pack more nodes when necessary to avoid retaining all those expanded
+    # rows simultaneously at A; cohort blocks remain an internal detail.
+    families<-list()
+    for(o in outputs) {
+      index<-real(o$indices);pre<-if(length(at(index,sites[3])))at(index,sites[2]) else integer()
+      families[[paste(o$fun,paste(pre,collapse=","),sep="/")]]<-series[[o$fun]]$rank[1]
+    }
+    positions<-max(positions,ceiling(max(unlist(families))/max(1L,floor(16L/length(families)))))
+  }
+  width<-S*positions;total<-parent$n*width
   person<-function(slots)(slots-1L)%/%width+1L;inner<-function(slots)(slots-1L)%%S+1L
   position<-function(slots)((slots-1L)%%width)%/%S+1L
   inputs<-list();input_of<-list()

@@ -186,7 +186,6 @@ NULL
     storage <- .session_storage()
     s <- storage[[session_id]]
     if (!is.null(s)) {
-      .dsvert_share_close(s, storage)
       tryCatch(.exact_gc_abort_all(s), error = function(e) NULL)
       tryCatch(.session_dir_cleanup(s), error = function(e) NULL)
       .dsvert_resource_unregister(s)

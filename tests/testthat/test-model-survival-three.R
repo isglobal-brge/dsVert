@@ -1,20 +1,20 @@
-survival_three_parents <- function(n,x,time,event,weight=NULL,mask=NULL,eligible=NULL) {
+survival_three_parents <- function(n,x,time,event,weight=NULL,mask=NULL,eligible=NULL,time_site="A") {
   sites<-c("A","B","C");breaks<-c(1,2);periods<-1L+findInterval(time,breaks,left.open=TRUE)
   column<-function(name,site)list(name=name,site=site,factors=list(list(id=name,site=site,code=1L,column=1L)))
   plan<-list(formula="event~x1+x2+x3",keys=as.list(setNames(sites,sites)),parameters=6L,
-    columns=c(list(column("event","A")),lapply(1:3,function(j)column(paste0("x",j),sites[j]))))
+    columns=c(list(column("event",time_site)),lapply(1:3,function(j)column(paste0("x",j),sites[j]))))
   if(!is.null(weight))plan$weight<-list(id="w",site="B",code=1L,column=1L)
   setNames(lapply(1:3,function(j) {
     p<-new.env(parent=emptyenv());p$id<-"parent";p$plan<-plan;p$n<-n;p$site<-sites[j]
     p$done<-which(vapply(.model_pairs(plan$keys),function(pair)p$site%in%pair,logical(1)))
     p$alignment<-"aligned";p$family<-"survival";p$periods<-3L
     id<-paste0("x",j);values<-setNames(list(x[,j]),id);p$roles<-setNames(list("predictor"),id)
-    if(j==1L){values$event<-event;p$roles$event<-"response";p$survival_period<-periods}
+    if(sites[j]==time_site){values$event<-event;p$roles$event<-"response";p$survival_period<-periods}
     if(j==2L&&!is.null(weight)){values$w<-weight;p$roles$w<-"weight"}
     if(!is.null(mask)) {
       p$mask<-mask[[j]];p$admitted<-TRUE;p$eligible<-eligible
       values<-lapply(values,function(v){v[!p$mask]<-0;v})
-      if(j==1L)p$survival_period[!p$mask]<-0L
+      if(sites[j]==time_site)p$survival_period[!p$mask]<-0L
     }
     p$expressions<-lapply(values,function(v)list(one=matrix(v,ncol=1),two=matrix(v,ncol=1)));p
   }),sites)
@@ -122,9 +122,9 @@ test_that("three-owner binomial offsets are chain products of every owner's offs
 test_that("three-owner cloglog gives Fisher and observed information on private cohorts", {
   set.seed(1239);n<-150L;x<-matrix(rnorm(n*3),n,3);time<-rexp(n,.5)+.1;event<-rbinom(n,1,.6)
   w<-runif(n,.7,1.3);masks<-list(A=seq_len(n)%%7!=0,B=seq_len(n)%%11!=0,C=seq_len(n)%%13!=0)
-  for(private in c(FALSE,TRUE)) {
+  for(time_site in c("A","B","C"))for(private in c(FALSE,TRUE)) {
     keep<-if(private)Reduce(`&`,masks) else rep(TRUE,n)
-    parents<-survival_three_parents(n,x,time,event,w,if(private)masks,sum(keep))
+    parents<-survival_three_parents(n,x,time,event,w,if(private)masks,sum(keep),time_site)
     for(p in parents)p$plan$link<-"cloglog"
     beta<-c(0,.1,-.1,.05);alpha<-c(-.7,-.4,-.2);design<-cbind(1,x)
     period<-.model_survival_periods(time,c(1,2));eta<-drop(design%*%beta)

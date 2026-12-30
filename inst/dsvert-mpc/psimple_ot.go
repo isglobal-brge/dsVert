@@ -1,8 +1,6 @@
 package main
 
-// The only place where people matching calls dsVert's OT extension
-// (k2_iknp_ot.go with the KOS consistency check of k2_iknp_kos.go). When those
-// kernels move to internal/ot, only this file changes.
+// People matching uses the shared padded extension in internal/ot.
 //
 // Random OTs, 128-bit strings: 128 base OTs per execution (Chou-Orlandi, roles
 // reversed as in IKNP), then the extension in tiles. Every tile carries 192
@@ -14,17 +12,15 @@ package main
 import (
 	"crypto/elliptic"
 	crand "crypto/rand"
-	"encoding/binary"
+	"encoding/base64"
 	"errors"
+	checked "github.com/isglobal-brge/dsVert/dsvert-mpc/internal/ot"
 	"math/big"
 
 	"github.com/markkurossi/mpc/ot"
 )
 
-const (
-	psiTileRows   = 1 << 16
-	psiKOSPadding = 192
-)
+const psiTileRows = 1 << 16
 
 type psiBaseReceiver struct {
 	setup ot.COSenderSetup
@@ -53,7 +49,7 @@ func psiBaseStart() (*psiBaseReceiver, []byte, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	wires, err := iknpRandomBaseWires()
+	wires, err := checked.RandomBaseWires()
 	if err != nil {
 		return nil, nil, err
 	}
@@ -73,7 +69,7 @@ func psiBaseChoose(message []byte) (*psiBaseSender, []byte, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	bits := make([]bool, iknpK)
+	bits := make([]bool, checked.Security)
 	for i := range bits {
 		bits[i] = delta.Bit(i) == 1
 	}
@@ -81,7 +77,7 @@ func psiBaseChoose(message []byte) (*psiBaseSender, []byte, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	out := make([]byte, 0, 33*iknpK)
+	out := make([]byte, 0, 33*checked.Security)
 	for _, p := range points {
 		out = append(out, psiPoint33(p.X, p.Y)...)
 	}
@@ -90,10 +86,10 @@ func psiBaseChoose(message []byte) (*psiBaseSender, []byte, error) {
 
 // Extension receiver: both labels of every base OT, encrypted (message 3).
 func (r *psiBaseReceiver) encrypt(message []byte) ([]byte, error) {
-	if len(message) != 33*iknpK {
+	if len(message) != 33*checked.Security {
 		return nil, errors.New("Invalid base OT choices")
 	}
-	points := make([]ot.ECPoint, iknpK)
+	points := make([]ot.ECPoint, checked.Security)
 	for i := range points {
 		x, y, err := psiReadPoint(message[33*i : 33*i+33])
 		if err != nil {
@@ -105,7 +101,7 @@ func (r *psiBaseReceiver) encrypt(message []byte) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := make([]byte, 0, 32*iknpK)
+	out := make([]byte, 0, 32*checked.Security)
 	for _, c := range ct {
 		out = append(append(out, c.Zero[:]...), c.One[:]...)
 	}
@@ -113,16 +109,16 @@ func (r *psiBaseReceiver) encrypt(message []byte) ([]byte, error) {
 }
 
 func (s *psiBaseSender) finish(message []byte) error {
-	if len(message) != 32*iknpK {
+	if len(message) != 32*checked.Security {
 		return errors.New("Invalid base OT ciphertexts")
 	}
-	ct := make([]ot.LabelCiphertext, iknpK)
+	ct := make([]ot.LabelCiphertext, checked.Security)
 	for i := range ct {
 		copy(ct[i].Zero[:], message[32*i:32*i+16])
 		copy(ct[i].One[:], message[32*i+16:32*i+32])
 	}
 	labels, err := ot.DecryptCOCiphertexts(ellipticP256(), s.bundle, ct)
-	if err != nil || len(labels) != iknpK {
+	if err != nil || len(labels) != checked.Security {
 		return errors.New("Invalid base OT ciphertexts")
 	}
 	s.base = labels
@@ -132,94 +128,42 @@ func (s *psiBaseSender) finish(message []byte) error {
 
 // psiTileLength is the size of one extension message for a tile of rows real
 // OTs (the extension matrix with its padding, then the 32-byte KOS opener).
-func psiTileLength(rows int) int {
-	rows += psiKOSPadding
-	full := rows / iknpChunkRows
-	rest := rows % iknpChunkRows
-	return iknpK*(full*iknpChunkByteRows+(rest+7)/8) + 32
-}
+func psiTileLength(rows int) int { return checked.MatrixBytes(rows) + 32 }
 
-// Receiver side of one tile: choices holds the tile's real choice bits followed
-// by its psiKOSPadding random ones. Returns the labels t_j of the real rows and
-// the message for the sender.
-func psiExtendTile(r *psiBaseReceiver, choices []bool, domain string) ([]ot.Label, []byte, error) {
-	labels, u, err := iknpReceiverExtend(r.wires, choices, domain)
+func psiExtendTile(r *psiBaseReceiver, tile *checked.ReceiverTile, choices []bool, domain string) ([]ot.Label, []byte, error) {
+	labels, u, check, err := tile.Extend(r.wires, choices, len(choices)+checked.PaddingRows, "psimple", domain)
 	if err != nil {
 		return nil, nil, err
 	}
-	x, t := iknpReceiverKOSCheck(labels, choices, u, len(choices), "psimple", domain)
-	var check [32]byte
-	binary.LittleEndian.PutUint64(check[0:], x.lo)
-	binary.LittleEndian.PutUint64(check[8:], x.hi)
-	binary.LittleEndian.PutUint64(check[16:], t.lo)
-	binary.LittleEndian.PutUint64(check[24:], t.hi)
-	return labels[:len(choices)-psiKOSPadding], append(u, check[:]...), nil
+	raw, err := base64.StdEncoding.DecodeString(check)
+	return labels, append(u, raw...), err
 }
 
-// The receiver's labels of a tile again, from its own seeds (the extension is
-// deterministic; the opener is not needed twice).
-func psiTileLabels(r *psiBaseReceiver, choices []bool, domain string) ([]ot.Label, error) {
-	labels, _, err := iknpReceiverExtend(r.wires, choices, domain)
-	if err != nil {
-		return nil, err
-	}
-	return labels[:len(choices)-psiKOSPadding], nil
+func psiTileLabels(r *psiBaseReceiver, tile *checked.ReceiverTile, choices []bool, domain string) ([]ot.Label, error) {
+	labels, _, err := tile.Regenerate(r.wires, choices, domain)
+	return labels, err
 }
 
-// Sender side of one tile: the labels q_j of the real rows, after the KOS
-// check of the whole tile.
 func psiCheckTile(s *psiBaseSender, message []byte, rows int, domain string) ([]ot.Label, error) {
 	if s.base == nil || len(message) != psiTileLength(rows) {
 		return nil, errors.New("Invalid OT extension tile")
 	}
 	u, check := message[:len(message)-32], message[len(message)-32:]
-	all := rows + psiKOSPadding
-	labels, err := iknpSenderLabels(s.base, s.delta, u, all, domain)
-	if err != nil {
-		return nil, errors.New("Invalid OT extension tile")
-	}
-	x := gfElem{binary.LittleEndian.Uint64(check[0:]), binary.LittleEndian.Uint64(check[8:])}
-	t := gfElem{binary.LittleEndian.Uint64(check[16:]), binary.LittleEndian.Uint64(check[24:])}
-	if !iknpSenderKOSVerify(labels, s.delta, u, all, "psimple", domain, x, t) {
-		return nil, errors.New("The OT extension consistency check failed")
-	}
-	return labels[:rows], nil
+	return checked.ExtendSender(s.base, s.delta, u, rows, rows+checked.PaddingRows, "psimple", domain, base64.StdEncoding.EncodeToString(check))
 }
 
-// The rows u_j of a tile's extension matrix (its message without the opener),
-// transposed with the kernel's own layout: bit i of row j is column i.
+// Called only after psiCheckTile has accepted this same message and shape.
 func psiRowsOfU(u []byte, rows int) []ot.Label {
-	all := rows + psiKOSPadding
-	out := make([]ot.Label, all)
-	pos := 0
-	for ofs := 0; ofs < all; ofs += iknpChunkRows {
-		n := min(iknpChunkRows, all-ofs)
-		byteRows := (n + 7) / 8
-		iknpCreateLabels(out[ofs:], u[pos:pos+iknpK*byteRows], byteRows)
-		pos += iknpK * byteRows
-	}
-	return out[:rows]
+	out, _ := checked.MatrixRows(u, rows)
+	return out
 }
 
-// The receiver's labels and matrix rows of a tile, regenerated from its seeds.
-func psiTileReceiver(r *psiBaseReceiver, choices []bool, domain string) ([]ot.Label, []ot.Label, error) {
-	labels, u, err := iknpReceiverExtend(r.wires, choices, domain)
-	if err != nil {
-		return nil, nil, err
-	}
-	rows := len(choices) - psiKOSPadding
-	return labels[:rows], psiRowsOfU(u, rows), nil
+func psiTileReceiver(r *psiBaseReceiver, tile *checked.ReceiverTile, choices []bool, domain string) ([]ot.Label, []ot.Label, error) {
+	return tile.Regenerate(r.wires, choices, domain)
 }
 
-// The sender's PRG rows g_j of a tile (its labels for an all-zero matrix), so
-// that q_j = g_j + (u_j AND Delta) for rows u_j it receives again.
 func psiSenderTileG(s *psiBaseSender, rows int, domain string) ([]ot.Label, error) {
-	zero := make([]byte, psiTileLength(rows)-32)
-	g, err := iknpSenderLabels(s.base, s.delta, zero, rows+psiKOSPadding, domain)
-	if err != nil {
-		return nil, err
-	}
-	return g[:rows], nil
+	return checked.SenderPRGRows(s.base, s.delta, rows, domain)
 }
 
 func psiSenderOneOfRow(s *psiBaseSender, g, u ot.Label, j int) ot.Label {
@@ -228,23 +172,23 @@ func psiSenderOneOfRow(s *psiBaseSender, g, u ot.Label, j int) ot.Label {
 }
 
 // GF(2^128) of the KOS check, for the sender's fingerprints of re-sent rows.
-type psiField = gfElem
+type psiField = checked.CheckElement
 
-func psiMul(a, b psiField) psiField { return gfMul(a, b) }
-func psiAdd(a, b psiField) psiField { return gfAdd(a, b) }
-func psiGF(l ot.Label) psiField     { return labelToGf(l) }
+func psiMul(a, b psiField) psiField { return checked.CheckMul(a, b) }
+func psiAdd(a, b psiField) psiField { return checked.CheckAdd(a, b) }
+func psiGF(l ot.Label) psiField     { return checked.CheckLabel(l) }
 
 // Random OT strings.
 func psiReceiverString(t ot.Label, j int, choice bool) ot.Label {
 	if choice {
-		return iknpPad(t, j, 1)
+		return checked.Pad(t, j, 1)
 	}
-	return iknpPad(t, j, 0)
+	return checked.Pad(t, j, 0)
 }
 
-func psiSenderZero(q ot.Label, j int) ot.Label { return iknpPad(q, j, 0) }
+func psiSenderZero(q ot.Label, j int) ot.Label { return checked.Pad(q, j, 0) }
 
 func psiSenderOne(s *psiBaseSender, q ot.Label, j int) ot.Label {
 	q.Xor(s.delta)
-	return iknpPad(q, j, 1)
+	return checked.Pad(q, j, 1)
 }

@@ -306,7 +306,7 @@ func handleK2IKNPReceiverExtend() {
 		outputError("k2-iknp-receiver-extend: " + err.Error())
 		return
 	}
-	labels, uMatrix, err := iknpReceiverExtend(wires, choices, input.Domain)
+	labels, uMatrix, check, err := checkedot.ExtendReceiver(wires, choices, input.N, ring, input.Domain)
 	if err != nil {
 		outputError("k2-iknp-receiver-extend: " + err.Error())
 		return
@@ -320,11 +320,10 @@ func handleK2IKNPReceiverExtend() {
 	}
 	// KOS15/SoftSpoken consistency-check openers, bound by Fiat-Shamir to the
 	// U matrix the receiver has just committed to (see k2_iknp_kos.go).
-	xHat, tHat := iknpReceiverKOSCheck(labels, choices, uMatrix, input.N, ring, input.Domain)
 	mpcWriteOutput(iknpReceiverExtendOutput{
 		ReceiverExtendState: encodeJSONB64(extState),
 		UMatrix:             bytesToBase64(uMatrix),
-		Check:               iknpKOSEncode(xHat, tHat),
+		Check:               check,
 	})
 }
 
@@ -363,20 +362,9 @@ func handleK2IKNPSenderEncrypt() {
 		outputError("k2-iknp-sender-encrypt: bad u_matrix base64")
 		return
 	}
-	labels, err := iknpSenderLabels(baseLabels, increment, uMatrix, len(wires), input.Domain)
+	labels, err := checkedot.ExtendSender(baseLabels, increment, uMatrix, len(wires), input.N, ring, input.Domain, input.Check)
 	if err != nil {
 		outputError("k2-iknp-sender-encrypt: " + err.Error())
-		return
-	}
-	// KOS15/SoftSpoken consistency check: the opener is mandatory. There is no
-	// legacy unchecked IKNP downgrade path.
-	xHat, tHat, err := iknpKOSDecodeRequired(input.Check)
-	if err != nil {
-		outputError("k2-iknp-sender-encrypt: " + err.Error())
-		return
-	}
-	if !iknpSenderKOSVerify(labels, increment, uMatrix, input.N, ring, input.Domain, xHat, tHat) {
-		outputError("k2-iknp-sender-encrypt: KOS consistency check FAILED -- aborting OT extension (possible malicious receiver)")
 		return
 	}
 	c0 := make([]ot.Label, len(wires))

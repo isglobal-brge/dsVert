@@ -45,6 +45,7 @@ import (
 	"strconv"
 	"strings"
 
+	checked "github.com/isglobal-brge/dsVert/dsvert-mpc/internal/ot"
 	"github.com/markkurossi/mpc/ot"
 )
 
@@ -127,7 +128,7 @@ type psiExec struct {
 	// receiver
 	rb       *psiBaseReceiver
 	choice   psiBits
-	padding  []psiBits
+	padding  []*checked.ReceiverTile
 	opened   []uint32
 	cont     bool
 	sampler  *psiSampler
@@ -336,12 +337,9 @@ func psiBelow(prg *psiPRG, n uint64) uint64 {
 
 func (s *psiSession) tileChoices(e *psiExec, t int) []bool {
 	rows := s.tileRows(t)
-	out := make([]bool, rows+psiKOSPadding)
+	out := make([]bool, rows)
 	for i := 0; i < rows; i++ {
 		out[i] = e.choice.get(t*psiTileRows + i)
-	}
-	for i := 0; i < psiKOSPadding; i++ {
-		out[rows+i] = e.padding[t].get(i)
 	}
 	return out
 }
@@ -353,13 +351,11 @@ func (s *psiSession) receiverStart(run *psiRun, e *psiExec) error {
 		return err
 	}
 	e.choice = psiSample(prg, s.par.NOT, s.par.N1OT)
-	e.padding = make([]psiBits, s.tileCount())
+	e.padding = make([]*checked.ReceiverTile, s.tileCount())
 	for t := range e.padding {
-		e.padding[t] = newPSIBits(psiKOSPadding)
-		for i := 0; i < psiKOSPadding; i++ {
-			if prg.label().D0&1 == 1 {
-				e.padding[t].set(i)
-			}
+		e.padding[t], err = checked.NewReceiverTile()
+		if err != nil {
+			return err
 		}
 	}
 	rb, message, err := psiBaseStart()
@@ -600,7 +596,7 @@ func (s *psiSession) onBase2(run *psiRun, e *psiExec, plain []byte) error {
 	step := s.step(run.r, e.name+"/ext")
 	s.stream(e.peer, step, func() ([]byte, bool, error) {
 		t := e.tiles
-		_, u, err := psiExtendTile(e.rb, s.tileChoices(e, t), s.domain(run, e, t))
+		_, u, err := psiExtendTile(e.rb, e.padding[t], s.tileChoices(e, t), s.domain(run, e, t))
 		if err != nil {
 			return nil, false, err
 		}
@@ -706,7 +702,7 @@ func (s *psiSession) onChallenge(run *psiRun, e *psiExec, plain []byte) error {
 		if int(opened[next]) >= (t+1)*psiTileRows {
 			continue
 		}
-		labels, err := psiTileLabels(e.rb, s.tileChoices(e, t), s.domain(run, e, t))
+		labels, err := psiTileLabels(e.rb, e.padding[t], s.tileChoices(e, t), s.domain(run, e, t))
 		if err != nil {
 			return err
 		}
@@ -932,7 +928,7 @@ func (s *psiSession) permStream(run *psiRun, e *psiExec, c int) {
 				for _, p := range pairs {
 					j := int(p.j)
 					if t := j / psiTileRows; t != tile {
-						if labels, err = psiTileLabels(e.rb, s.tileChoices(e, t), s.domain(run, e, t)); err != nil {
+						if labels, err = psiTileLabels(e.rb, e.padding[t], s.tileChoices(e, t), s.domain(run, e, t)); err != nil {
 							return nil, false, err
 						}
 						tile = t
@@ -971,7 +967,7 @@ func (s *psiSession) permStream(run *psiRun, e *psiExec, c int) {
 				j := int(p.j)
 				if t := j / psiTileRows; t != tile {
 					var err error
-					if labels, rows, err = psiTileReceiver(e.rb, s.tileChoices(e, t), s.domain(run, e, t)); err != nil {
+					if labels, rows, err = psiTileReceiver(e.rb, e.padding[t], s.tileChoices(e, t), s.domain(run, e, t)); err != nil {
 						return nil, false, err
 					}
 					tile = t
@@ -992,6 +988,9 @@ func (s *psiSession) permStream(run *psiRun, e *psiExec, c int) {
 			e.streamed++
 			if e.streamed == s.chunks {
 				e.done = true
+				for _, tile := range e.padding {
+					tile.Clear()
+				}
 				e.rb, e.choice, e.padding, e.sampler = nil, nil, nil, nil
 			}
 		}
@@ -1427,7 +1426,7 @@ type psiPrint struct {
 }
 
 func newPSIPrint(prg *psiPRG) *psiPrint {
-	p := &psiPrint{a: psiField{lo: 1}, b: psiField{lo: 1}}
+	p := &psiPrint{a: psiField{Lo: 1}, b: psiField{Lo: 1}}
 	for p.alpha == (psiField{}) || p.beta == (psiField{}) {
 		p.alpha, p.beta = psiGF(prg.label()), psiGF(prg.label())
 	}
@@ -1458,4 +1457,4 @@ func (p *psiPrint) at(j int) (psiField, psiField) {
 	return p.aj, p.bj
 }
 
-func (p *psiPrint) restart() { p.j, p.aj, p.bj = 0, psiField{lo: 1}, psiField{lo: 1} }
+func (p *psiPrint) restart() { p.j, p.aj, p.bj = 0, psiField{Lo: 1}, psiField{Lo: 1} }

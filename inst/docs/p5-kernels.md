@@ -57,3 +57,17 @@ Keccak, and 3.26% in transposition. Triple generation accounted for 97.11%
 cumulatively. The 1,024-request batch did not finish within its 870-second
 native deadline. This partial profile identifies remaining CPU work; it does
 not supply an amortized price or establish a runtime lower bound.
+
+The final two-owner native batches completed within the time budget:
+comparison 299.864 s (280.062 process CPU s, 396.927 MB peak RSS), and
+truncation 498.614 s (458.338 CPU s, 590.541 MB peak RSS). Per request,
+comparison is 0.292836 s / 3.753257 native peer MB; truncation is
+0.486928 s / 4.540587 native peer MB. Both include real MASCOT, Tinier,
+checked daBits at both widths, input, online work and final checks.
+Fresh-randomness runs retain the same 42,587 comparison rounds.
+
+Final three-owner comparison and truncation batches were censored at 870 s.
+The final strict-DSLite two-owner comparison retry was censored at its 850 s
+primitive deadline. Their amortized prices remain unknown. Each process tree
+was pinned to one CPU with the same 2 GB watchdog; the shared host had other
+work. These are native observations, not complete fitted-model or DSI prices.

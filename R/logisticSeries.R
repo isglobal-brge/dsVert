@@ -27,9 +27,11 @@
     if(is.null(factors)&&!is.null(saved$candidate))return(saved$candidate)
     if(!is.null(factors)&&identical(saved$factor_signature,factor_signature))return(saved$verified)
   }
-  computed<-if(!is.null(saved)&&identical(saved$signature,signature))saved$computed else
+  # The coefficient matrix depends only on public parameters; a small process
+  # memo shares it between models. Every proposal is still verified against it.
+  computed<-if(!is.null(saved)&&identical(saved$signature,signature))saved$computed else .model_series_memo(signature,function()
     .Call("dsvert_chebyshev",as.double(radius),as.integer(degree),
-      match(kind,c("mean","information","softplus"))-1L,as.integer(precision),PACKAGE="dsVert")
+      match(kind,c("mean","information","softplus"))-1L,as.integer(precision),PACKAGE="dsVert"))
   if(is.null(saved))saved<-list(signature=signature,computed=computed)
   candidate<-is.null(factors)
   matrix_double<-computed[[1]][[1]]
@@ -102,4 +104,18 @@
     current<-2*x*next1-next2+coefficients[j];next2<-next1;next1<-current
   }
   x*next1-next2+coefficients[1]
+}
+
+.dsvert_series_memo <- new.env(parent=emptyenv())
+.model_series_memo <- function(signature,compute) {
+  hit<-.dsvert_series_memo[[signature]]
+  if(!is.null(hit)){hit$used<-Sys.time();assign(signature,hit,envir=.dsvert_series_memo);return(hit$value)}
+  value<-compute()
+  keys<-ls(.dsvert_series_memo)
+  if(length(keys)>=12L) {
+    used<-vapply(keys,function(k)as.numeric(.dsvert_series_memo[[k]]$used),numeric(1))
+    rm(list=keys[order(used)[seq_len(length(keys)-11L)]],envir=.dsvert_series_memo)
+  }
+  assign(signature,list(value=value,used=Sys.time()),envir=.dsvert_series_memo)
+  value
 }

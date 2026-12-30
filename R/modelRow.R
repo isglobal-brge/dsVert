@@ -94,10 +94,12 @@
   if(final) {
     action<-sub("-last$","",action)
     if(!action%in%c("confirm","accept-keys","input","receive","share","ack"))stop("Invalid final row fragment",call.=FALSE)
+    if(isTRUE(state$row_three))stop("Three-owner row fragments name their sender",call.=FALSE)
   }
   raw<-identical(action,"put-raw")
   request<-if(final)list(message=value,peer=unname(state$plan$keys[[setdiff(names(state$plan$keys),state$site)]])) else if(raw)list(value=value) else .vert_decode(value)
   if(raw)action<-"put"
+  three<-isTRUE(state$row_three);nb<-length(state$row_branches)
   native<-list(Action=if(action%in%c("begin","confirm","keys","accept-keys","put","get"))action else paste0("row-",action),
     Session=state$plan$session,Job=paste0(state$id,"-row"),Number=number,Peer=request$peer%||%"",Message=request$message%||%"")
   sites<-names(state$plan$keys)
@@ -109,7 +111,7 @@
     if(!is.null(state$admission_plan)&&!isTRUE(state$admitted))stop("Complete joint admission before protected rows",call.=FALSE)
     counts<-c(unlist(lapply(state$private_counts,function(z)z[-1])),state$category_counts,state$derived_counts)
     if(any(counts>0&counts<settings$nfilter.tab))stop("Model refused: nfilter.tab",call.=FALSE)
-    native$Spec<-list(Name=native$Job,Alignment=state$alignment,Model=.model_encode(state$plan),Route=unname(state$plan$keys[c(2L,1L,2L)]),
+    native$Spec<-list(Name=native$Job,Alignment=state$alignment,Model=.model_encode(state$plan),Route=unname(state$plan$keys[if(three)c(3L,2L,1L) else c(2L,1L,2L)]),
       Factors=as.list(rep("factor",3L)),Totals=as.list(paste0("total",seq_along(state$row_outputs))),Rows=state$n,Fraction=fraction,
       Maximum=as.character(openssl::bignum("2")^fraction),Row=state$row_graph)
     native$Admission<-list(Rows=state$n,Columns=state$plan$parameters,Subset=settings$nfilter.subset,Tab=settings$nfilter.tab,
@@ -117,11 +119,15 @@
     if(isTRUE(state$admitted)){native$Admission$Grant<-state$grant;native$Admission$Eligible<-state$eligible}
     state$chain_jobs<-native$Job
   }
-  if(action%in%c("upload","combine","evaluate")) {
-    rows<-seq.int(state$row_block*state$row_n+1L,min((state$row_block+1L)*state$row_n,state$n))
+  if(action%in%c("upload","combine","combine2","evaluate")) {
+    rows<-seq.int(state$row_block*state$row_n+1L,min((state$row_block+1L)*state$row_n,if(three)state$row_total else state$n))
     if(action=="upload") {
       native$Values<-state$row_factor(state$row_input+1L,rows)/state$row_input_scale
       state$row_input<-state$row_input+1L
+    } else if(action=="combine2") {
+      c<-state$row_branch-nb
+      if(!three||c<1L||c>length(state$row_combos))stop("Unexpected second row combination",call.=FALSE)
+      native$Weights<-lapply(state$row_combine2(c,rows),function(z)z/state$row_combo_scales[c])
     } else if(action=="combine")native$Weights<-lapply(state$row_combine(state$row_branch,rows),function(z)z/state$row_branch_scales[state$row_branch])
     else {
       group<-number+1L
@@ -131,13 +137,15 @@
   }
   if(action=="checked")native$Valid<-isTRUE(request$valid)
   if(action=="put")native$Value<-request$value
-  allowed<-c("begin","confirm","keys","accept-keys","upload","input","combine","evaluate","forward","receive","next","release","share","checked","ack","put","get")
+  allowed<-c("begin","confirm","keys","accept-keys","upload","input","combine","evaluate","forward","receive","next","release","share","checked","ack","put","get",
+    if(three)c("branch","combine2","forward2","receive2"))
   if(!action%in%allowed)stop("Unknown protected-row operation",call.=FALSE)
   out<-.callMpcTool("chain",native,simplify_output=FALSE)
   if(action=="begin")state$row_n<-out$n
   if(action=="next") {
     state$row_branch<-state$row_branch+1L
-    if(state$row_branch>length(state$row_branches)){state$row_branch<-1L;state$row_block<-state$row_block+1L;state$row_input<-0L}
+    steps<-length(state$row_branches)+if(three)length(state$row_combos) else 0L
+    if(state$row_branch>steps){state$row_branch<-1L;state$row_block<-state$row_block+1L;state$row_input<-0L}
   }
   out
 }

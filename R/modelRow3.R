@@ -1,0 +1,229 @@
+# Three-owner separable links (row spec 2) for f(a+b+c), with a, b, c the
+# partial predictors of the owners A, B, C (plan order). Two certified
+# two-owner decompositions are combined; no new certified series is needed:
+#  1. f(a+s) ~ sum_k g_k(a) h_k(s) on radii (R_A, R_B+R_C), rewritten at
+#     skeleton nodes a_m as sum_m lambda_m(a) F_m(s), F_m(s) = sum_k g_k(a_m) h_k(s);
+#  2. f(x+y) ~ sum_l U_l(x) V_l(y) on radii (R_A+R_B, R_C), so that
+#     f(a_m+b+c) ~ sum_l U_l(a_m+b) V_l(c) for every node.
+# Then |f - sum_m lambda_m(a) sum_l U_l(a_m+b) V_l(c)| <= e1 + E + L (e1 + e2),
+# with L >= max_a sum_m |lambda_m(a)| and E the rewriting residual.
+
+.model_series3_radii <- function(radius) {
+  radius<-as.numeric(unlist(radius))
+  if(length(radius)!=3L||any(!is.finite(radius)|radius<0))stop("Invalid three-owner approximation rectangle",call.=FALSE)
+  list(outer=c(radius[1],radius[2]+radius[3]),inner=c(radius[1]+radius[2],radius[3]),radius=radius)
+}
+
+.model_series3_matrix <- function(cols) {
+  value<-do.call(cbind,lapply(cols,function(x)as.numeric(unlist(x))));storage.mode(value)<-"double";value
+}
+
+# Skeleton nodes by pivoted QR of the outer a-factors on a Chebyshev grid.
+.model_series3_nodes <- function(G,R) {
+  r<-ncol(G);grid<-cos((2*seq_len(4L*nrow(G))-1)*pi/(8*nrow(G)))
+  values<-vapply(seq_len(r),function(k).model_series_value(grid,G[,k]),numeric(length(grid)))
+  if(!is.matrix(values))values<-matrix(values,ncol=r)
+  # Singular factors decay geometrically: select and solve on unit-norm columns.
+  norms<-sqrt(colSums(values^2));norms[norms==0]<-1;unit<-sweep(values,2,norms,"/")
+  q<-qr(t(unit),LAPACK=TRUE);nodes<-grid[q$pivot[seq_len(r)]]*R
+  Phi<-vapply(seq_len(r),function(k).model_series_value(nodes/max(R,.Machine$double.xmin),G[,k]),numeric(r))
+  if(!is.matrix(Phi))Phi<-matrix(Phi,nrow=r)
+  list(nodes=nodes,lambda=sweep(G,2,norms,"/")%*%qr.solve(sweep(Phi,2,norms,"/")))
+}
+
+.model_series3_propose <- function(radius,kind,tolerance,cache) {
+  r<-.model_series3_radii(radius)
+  # Split the budget by the skeleton's Lebesgue-type bound L:
+  # e1 (1+L) <= tol/4 and e2 L <= tol/4 leave room for the rewriting residual.
+  # The skeleton bound is typically 30-50: start the outer budget there.
+  t1<-tolerance/256;z1<-.model_logistic_series(r$outer,kind,t1,cache=cache)
+  s<-.model_series3_nodes(z1$a,r$radius[1]);lebesgue<-sum(abs(s$lambda))
+  if(z1$error*(1+lebesgue)>tolerance/2) {
+    t1<-tolerance/(4*(1+lebesgue));z1<-.model_logistic_series(r$outer,kind,t1,cache=cache)
+    s<-.model_series3_nodes(z1$a,r$radius[1]);lebesgue<-sum(abs(s$lambda))
+  }
+  t2<-tolerance/(4*max(1,lebesgue))
+  inner<-NULL
+  if(!is.null(cache)){key<-paste0(kind,"-inner");if(is.null(cache[[key]]))cache[[key]]<-new.env(parent=emptyenv());inner<-cache[[key]]}
+  z2<-.model_logistic_series(r$inner,kind,t2,cache=inner)
+  pack<-function(M)lapply(seq_len(ncol(M)),function(k)as.list(M[,k]))
+  list(a=pack(z1$a),b=pack(z1$b),u=pack(z2$a),v=pack(z2$b),nodes=as.list(s$nodes),lambda=pack(s$lambda),
+    tolerance=c(t1,t2),error=NA_real_)
+}
+
+# Every owner certifies the proposal it uses.
+.model_series3_verify <- function(proposed,radius,kind,tolerance,cache) {
+  r<-.model_series3_radii(radius);m<-.model_series3_matrix
+  G<-m(proposed$a);H<-m(proposed$b);U<-m(proposed$u);V<-m(proposed$v);Lambda<-m(proposed$lambda)
+  nodes<-as.numeric(unlist(proposed$nodes))
+  if(length(nodes)!=ncol(G)||!all(dim(Lambda)==dim(G))||any(!is.finite(c(nodes,Lambda)))||any(abs(nodes)>r$radius[1]))
+    stop("Invalid three-owner skeleton",call.=FALSE)
+  t<-as.numeric(unlist(proposed$tolerance))
+  if(length(t)!=2L||any(!is.finite(t)|t<=0|t>tolerance))stop("Invalid three-owner approximation budget",call.=FALSE)
+  z1<-.model_logistic_series(r$outer,kind,t[1],list(a=G,b=H),cache)
+  key<-paste0(kind,"-inner");inner<-new.env(parent=emptyenv())
+  if(!is.null(cache)){if(is.null(cache[[key]]))cache[[key]]<-new.env(parent=emptyenv());inner<-cache[[key]]}
+  z2<-.model_logistic_series(r$inner,kind,t[2],list(a=U,b=V),inner)
+  eps<-.Machine$double.eps;d<-nrow(G)
+  scaled<-if(r$radius[1]>0)nodes/r$radius[1] else nodes*0
+  Phi<-vapply(seq_len(ncol(G)),function(k).model_series_value(scaled,G[,k]),numeric(length(nodes)))
+  if(!is.matrix(Phi))Phi<-matrix(Phi,nrow=length(nodes))
+  # Lebesgue-type bound of the skeleton weights, and the rewriting residual
+  # sum_k ||(Lambda Phi - G)_k||_1 ||H_k||_1 with Phi's Clenshaw rounding.
+  lebesgue<-sum(abs(Lambda))*(1+4*d*eps)
+  dphi<-4*(d+1)*eps*colSums(abs(G))
+  rewrite<-sum((colSums(abs(Lambda%*%Phi-G))+lebesgue*dphi)*colSums(abs(H)))*(1+1e-10)
+  error<-z1$error+rewrite+lebesgue*(z1$error+z2$error)
+  list(lambda=Lambda,nodes=nodes,u=U,v=V,radius=r$radius,error=error,lebesgue=lebesgue,
+    outer=z1$error,inner=z2$error,rank=c(ncol(G),ncol(U)))
+}
+
+# Local role factors of one function at this owner: A's skeleton weights,
+# B's node-shifted inner factors, C's inner basis, with rounding bounds.
+.model_series3_factors <- function(z,v,site) {
+  role<-match(site,v$sites);R<-z$radius;eps<-.Machine$double.eps
+  values<-function(input,coefficients)vapply(seq_len(ncol(coefficients)),function(k).model_series_value(input,coefficients[,k]),numeric(length(input)))
+  if(role==1L) {
+    input<-if(R[1]>0)v$eta/R[1] else v$eta*0;ie<-if(R[1]>0)v$error/R[1] else 0
+    value<-values(input,z$lambda)*v$weight
+    return(list(value=matrix(value,nrow=length(input)),error=vapply(seq_len(ncol(z$lambda)),function(k).model_series_error(z$lambda[,k],ie),numeric(1)),
+      amplitude=colSums(abs(z$lambda))*(1+4*nrow(z$lambda)*eps)))
+  }
+  if(role==3L) {
+    input<-if(R[3]>0)v$eta/R[3] else v$eta*0;ie<-if(R[3]>0)v$error/R[3] else 0
+    value<-values(input,z$v)*v$weight
+    return(list(value=matrix(value,nrow=length(input)),error=vapply(seq_len(ncol(z$v)),function(k).model_series_error(z$v[,k],ie),numeric(1)),
+      amplitude=colSums(abs(z$v))*(1+4*nrow(z$v)*eps)))
+  }
+  # B: U_l((a_m+b)/(R_A+R_B)) for every node m (columns ordered m-major).
+  span<-R[1]+R[2];r<-length(z$nodes);L<-ncol(z$u)
+  out<-matrix(0,length(v$eta),r*L);err<-numeric(r*L)
+  for(m in seq_len(r)) {
+    shifted<-z$nodes[m]+v$eta
+    input<-if(span>0)shifted/span else shifted*0
+    ie<-if(span>0)(v$error+eps*(abs(z$nodes[m])+max(abs(v$eta))))/span else 0
+    cols<-(m-1L)*L+seq_len(L)
+    out[,cols]<-values(input,z$u)*v$weight
+    err[cols]<-vapply(seq_len(L),function(l).model_series_error(z$u[,l],ie),numeric(1))
+  }
+  list(value=out,error=err,amplitude=rep(colSums(abs(z$u))*(1+4*nrow(z$u)*eps),r))
+}
+
+# The three-owner graph for one pass: C uploads every function's inner basis;
+# B forwards, per function, node and B-side pre-columns, the node-shifted
+# combination; A combines each function's nodes with its skeleton weights (and
+# its pre-columns) and evaluates or passes the row on to the column owner.
+.model_row3_pass <- function(parent,request,storage,v,kinds,outputs,multipliers=list()) {
+  sites<-v$sites;site<-v$site;cols<-v$cols
+  if(length(sites)!=3L)stop("The three-owner row producer requires three owners",call.=FALSE)
+  .validate_session_id(request$model)
+  if(!is.null(storage$.models[[request$model]]))stop("Use a fresh score pass",call.=FALSE)
+  if(is.null(parent$series_cache))parent$series_cache<-new.env(parent=emptyenv())
+  radius<-as.numeric(unlist(request$radius));own<-match(site,sites)
+  if(length(radius)!=3L||any(!is.finite(radius))||radius[own]<v$radius)
+    stop("The approximation rectangle does not contain the local predictor",call.=FALSE)
+  series<-factors<-list();approximation<-numeric()
+  for(fun in kinds) {
+    z<-.model_series3_verify(request$series[[fun]],radius,fun,as.numeric(request$tolerance),parent$series_cache)
+    series[[fun]]<-z;approximation[fun]<-z$error
+    factors[[fun]]<-.model_series3_factors(z,v,site)
+    if(!is.null(multipliers[[fun]]))factors[[fun]]$value<-factors[[fun]]$value*multipliers[[fun]]
+  }
+  # Columns with factors; an intercept needs none.
+  real<-function(index)index[vapply(cols[index],function(col)length(col$factors)>0L,logical(1))]
+  at<-function(index,s)index[vapply(cols[index],function(col)col$site==s,logical(1))]
+  # Each person fills S slots, one per inner term, so C uploads one row per
+  # function and B forwards one row per node.
+  # k nodes share a forwarded row when a block has room: slot (person, node
+  # position j, inner term l); C's basis is repeated over j.
+  S<-max(vapply(kinds,function(fun)as.integer(series[[fun]]$rank[2]),integer(1)))
+  k<-max(1L,as.integer(floor(16384/(parent$n*S))));width<-S*k;total<-parent$n*width
+  person<-function(slots)(slots-1L)%/%width+1L;inner<-function(slots)(slots-1L)%%S+1L
+  position<-function(slots)((slots-1L)%%width)%/%S+1L
+  inputs<-list();input_of<-list()
+  for(fun in kinds){inputs[[length(inputs)+1L]]<-list(fun=fun);input_of[[fun]]<-length(inputs)}
+  branches<-list();combos<-list();outs<-list()
+  find<-function(list,label)which(vapply(list,function(x)identical(x$label,label),logical(1)))
+  for(k in seq_along(outputs)) {
+    index<-real(outputs[[k]]$indices);fun<-outputs[[k]]$fun
+    owner<-if(length(at(index,sites[3])))sites[3] else if(length(at(index,sites[2])))sites[2] else sites[1]
+    bpre<-if(owner==sites[3])at(index,sites[2]) else integer()
+    apre<-if(owner!=sites[1])at(index,sites[1]) else integer()
+    label<-paste(fun,paste(bpre,collapse=","),paste(apre,collapse=","),sep="/")
+    c<-find(combos,label)
+    if(!length(c)) {
+      members<-integer()
+      for(g in seq_len(ceiling(series[[fun]]$rank[1]/k))) {
+        nodes<-(g-1L)*k+seq_len(k);nodes[nodes>series[[fun]]$rank[1]]<-NA_integer_
+        bl<-paste(fun,g,paste(bpre,collapse=","),sep="/");b<-find(branches,bl)
+        if(!length(b)){branches[[length(branches)+1L]]<-list(label=bl,fun=fun,m=g,nodes=nodes,pre=bpre,inputs=input_of[[fun]]);b<-length(branches)}
+        members<-c(members,b)
+      }
+      combos[[length(combos)+1L]]<-list(label=label,fun=fun,pre=apre,branches=members,send=character());c<-length(combos)
+    }
+    if(owner!=sites[1])combos[[c]]$send<-unique(c(combos[[c]]$send,owner))
+    outs[[k]]<-list(combo=c,owner=owner,indices=at(index,owner))
+  }
+  groups<-list()
+  for(c in seq_along(combos))for(owner in sites) {
+    selected<-which(vapply(outs,function(o)o$combo==c&&o$owner==owner,logical(1)))
+    if(length(selected))for(start in seq.int(1L,length(selected),by=16L))
+      groups[[length(groups)+1L]]<-list(combo=c,owner=owner,outputs=selected[seq.int(start,min(start+15L,length(selected)))])
+  }
+  product<-function(indices,rows){z<-rep(1,length(rows));for(i in indices)z<-z*v$x[[i]][rows];z}
+  L<-function(fun)as.integer(series[[fun]]$rank[2])
+  # Factor values on slot indices (person, inner term); terms beyond a
+  # function's inner rank are zero.
+  input_factor<-function(i,slots){fun<-inputs[[i]]$fun;p<-person(slots);l<-inner(slots);out<-numeric(length(slots))
+    ok<-l<=L(fun);out[ok]<-factors[[fun]]$value[cbind(p[ok],l[ok])];out}
+  branch_weights<-function(b,slots){br<-branches[[b]];p<-person(slots);l<-inner(slots);m<-br$nodes[position(slots)]
+    out<-numeric(length(slots));ok<-l<=L(br$fun)&!is.na(m)
+    out[ok]<-factors[[br$fun]]$value[cbind(p[ok],(m[ok]-1L)*L(br$fun)+l[ok])]*product(br$pre,p[ok]);list(out)}
+  combo_weights<-function(c,slots){co<-combos[[c]];p<-person(slots);q<-product(co$pre,p);j<-position(slots)
+    lapply(seq_along(co$branches),function(t){m<-branches[[co$branches[t]]]$nodes[j];out<-numeric(length(slots));ok<-!is.na(m)
+      out[ok]<-factors[[co$fun]]$value[cbind(p[ok],m[ok])]*q[ok];out})}
+  evaluate<-function(k,slots)product(outs[[k]]$indices,person(slots))
+  scale<-function(f) {
+    top<-0
+    for(start in seq.int(1L,total,by=8192L))top<-max(top,abs(unlist(f(seq.int(start,min(start+8191L,total))))))
+    z<-if(top==0)1 else 2^ceiling(log2(top));if(z<top)z<-2*z
+    if(!is.finite(z))stop("A protected-row normalization exceeds numerical range",call.=FALSE)
+    z
+  }
+  input_scale<-if(site==sites[3])scale(function(rows)lapply(seq_along(inputs),function(i)input_factor(i,rows))) else 1
+  # Branches combined at A share one scale per function and B-side columns,
+  # so that A's weights need no knowledge of B's normalization.
+  family_of<-vapply(branches,function(b)paste(b$fun,paste(b$pre,collapse=","),sep="/"),character(1))
+  family_scale<-vapply(unique(family_of),function(f)if(site==sites[2])
+    max(vapply(which(family_of==f),function(b)scale(function(rows)branch_weights(b,rows)),numeric(1))) else 1,numeric(1))
+  branch_scales<-unname(family_scale[family_of])
+  combo_scales<-vapply(seq_along(combos),function(c)if(site==sites[1])scale(function(rows)combo_weights(c,rows)) else 1,numeric(1))
+  output_scales<-vapply(seq_along(outs),function(k)if(outs[[k]]$owner==site)scale(function(rows)evaluate(k,rows)) else 1,numeric(1))
+  band<-function(f,s)min(1,scale(f)/s)
+  input_bands<-vapply(seq_along(inputs),function(i)if(site==sites[3])band(function(rows)input_factor(i,rows),input_scale) else 1,numeric(1))
+  branch_bands<-lapply(seq_along(branches),function(b)
+    if(site==sites[2])band(function(rows)branch_weights(b,rows)[[1]],branch_scales[b]) else 1)
+  combo_bands<-lapply(seq_along(combos),function(c)vapply(seq_along(combos[[c]]$branches),function(j)
+    if(site==sites[1])band(function(rows)combo_weights(c,rows)[[j]],combo_scales[c]) else 1,numeric(1)))
+  state<-new.env(parent=emptyenv());state$id<-request$model;state$n<-parent$n;state$alignment<-parent$alignment
+  state$plan<-parent$plan;state$plan$pass<-request;state$plan$pass$parent<-parent$id
+  state$site<-site;.model_inherit_admission(parent,state)
+  state$row_three<-TRUE;state$row_groups<-groups;state$row_branches<-branches;state$row_combos<-combos;state$row_outputs<-outs
+  state$row_inputs<-inputs;state$row_factor<-input_factor;state$row_combine<-branch_weights;state$row_combine2<-combo_weights
+  state$row_evaluate<-evaluate;state$row_input_scale<-input_scale;state$row_branch_scales<-branch_scales
+  state$row_combo_scales<-combo_scales;state$row_output_scales<-output_scales
+  state$row_block<-0L;state$row_input<-0L;state$row_branch<-1L;state$row_combo<-1L;state$row_total<-total
+  key<-function(s)state$plan$keys[[s]]
+  state$row_graph<-list(Packed=FALSE,PackedOwner="",Inputs=length(inputs),
+    Branches=lapply(branches,function(b)list(Inputs=as.list(b$inputs-1L),Send=TRUE)),
+    Outputs=lapply(groups,function(g)list(Branch=g$combo-1L,Owner=key(g$owner),Totals=as.list(paste0("total",g$outputs)))),
+    Root="",Joint=FALSE,Combos=lapply(combos,function(c)list(Branches=as.list(c$branches-1L),Send=lapply(c$send,key))),Slots=width)
+  .dsvert_guard_matrix_release(state$n,state$plan$parameters)
+  storage$.models[[state$id]]<-state
+  list(three=TRUE,groups=groups,branches=lapply(branches,function(b)list(fun=b$fun,m=b$m,inputs=as.list(b$inputs))),
+    combos=lapply(combos,function(c)list(fun=c$fun,branches=as.list(c$branches),send=as.list(c$send))),inputs=length(inputs),
+    input_scale=input_scale,branch_scales=as.list(branch_scales),combo_scales=as.list(combo_scales),output_scales=as.list(output_scales),
+    input_bands=as.list(input_bands),branch_bands=lapply(branch_bands,as.list),combo_bands=lapply(combo_bands,as.list),
+    function_error=lapply(factors,function(f)as.list(f$error)),function_amplitude=lapply(factors,function(f)as.list(f$amplitude)),
+    approximation=as.list(approximation),ranks=lapply(series,function(z)as.list(z$rank)),slots=width)
+}

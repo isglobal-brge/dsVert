@@ -87,6 +87,15 @@
   if(parent$family=="survival")return(.model_survival_series(parent,request))
   if(!parent$family%in%c("binomial","negative.binomial"))stop("Series require a binomial model",call.=FALSE)
   v<-.model_link_predictor(parent,request);radius<-as.numeric(unlist(request$radius))
+  if(length(v$sites)==3L) {
+    if(length(radius)!=3L||any(!is.finite(radius))||radius[match(v$site,v$sites)]<v$radius)
+      stop("The approximation rectangle does not contain the local predictor",call.=FALSE)
+    if(is.null(parent$series_cache))parent$series_cache<-new.env(parent=emptyenv())
+    kinds<-.model_score_functions(request$kind)
+    out<-lapply(kinds,function(kind).model_series3_propose(radius,kind,as.numeric(request$tolerance),parent$series_cache))
+    names(out)<-kinds
+    return(list(series=out))
+  }
   if(length(radius)!=2L||any(!is.finite(radius))||radius[match(v$site,v$sites)]<v$radius)
     stop("The approximation rectangle does not contain the local predictor",call.=FALSE)
   if(is.null(parent$series_cache))parent$series_cache<-new.env(parent=emptyenv())
@@ -123,6 +132,16 @@
   if(!is.null(storage$.models[[request$model]]))stop("Use a fresh score pass",call.=FALSE)
   kind<-request$kind
   if(length(parent$plan$keys)>2L&&parent$family=="poisson")return(.model_chain_pass(parent,request,storage))
+  if(length(parent$plan$keys)==3L&&parent$family=="binomial"&&!identical(kind,"constants")) {
+    if(!kind%in%c("score","gradient","objective","information"))stop("Unknown model pass",call.=FALSE)
+    v<-.model_predictor(parent,request$coefficients);cols<-v$cols
+    indices<-if(kind=="gradient")lapply(seq_along(cols),identity) else if(kind=="objective")list(integer()) else
+      if(kind=="score")c(list(integer()),lapply(seq_along(cols),identity)) else
+      unlist(lapply(seq_along(cols),function(i)lapply(seq_len(i),function(j)c(i,j))),recursive=FALSE)
+    funs<-if(kind=="information")"information" else if(kind=="objective")"softplus" else if(kind=="gradient")"mean" else NULL
+    outputs<-lapply(seq_along(indices),function(k)list(fun=if(is.null(funs))(if(k==1L)"softplus" else "mean") else funs,indices=indices[[k]]))
+    return(.model_row3_pass(parent,request,storage,v,.model_score_functions(kind),outputs))
+  }
   if(identical(kind,"constants"))return(.model_constant_pass(parent,request,storage))
   if(!kind%in%c("score","gradient","objective","information"))stop("Unknown model pass",call.=FALSE)
   v<-.model_predictor(parent,request$coefficients)

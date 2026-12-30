@@ -230,6 +230,33 @@ strips (poles where `exp(t) = 2 pi i k`).
 
 ## Three owners (task 3)
 
+**Step B: information precision and row layout.** The information pass chooses
+its approximation budget from the inverse-covariance/SE sensitivity, using
+the final BFGS metric as a conservative starting proposal. After owners return
+factor magnitude bands, the client chooses the quantization fraction before
+creating the native job. This avoids repeating a protected pass to discover
+its quantization cost. The score approximation schedule remains independent;
+only the full final certificate can accept a fit.
+
+For the certificate, let `V` be the computed inverse, `v_j=V_jj`, and `d` bound
+the same-point inverse error, including the inverse residual and information
+error. Canonical logistic and Poisson information on a coefficient ball of
+radius `r` obeys `exp(-B*r) H <= H* <= exp(B*r) H`. Consequently every exact
+variance is between `exp(-B*r) (v_j-d)` and `exp(B*r) (v_j+d)`. Relative weight
+uncertainty `e` multiplies these endpoints by `1-e` and `1+e`, respectively.
+Taking square roots gives a sharper SE bound than applying matrix condition
+numbers to the coefficient displacement. The existing positivity and radius
+checks, inverse residual, quantization bounds and 1e-8 acceptance limits stay.
+
+For large cohorts, group inner terms into separate uploaded inputs and sum
+them locally at B with the existing `ForwardTerms` operation. Choose the
+number of inner-term slots to fit a cohort in the usual row capacity when
+possible; small cohorts retain packed nodes. No row or new statistic is
+released. Every factor still appears exactly once in the numerical bound,
+and the native graph's existing term counts budget both combination levels.
+Owner preparation computes magnitude bands directly from local factor
+columns, avoiding repeated scans of the expanded slot layout.
+
 **Cost reduction design (row3-speed).** Preserve row spec 2's separate key
 parts, probes, authenticated plan-bound messages, check lanes and 2^64 flooding.
 First measure a complete small fit and an isolated pass, including calls and

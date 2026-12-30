@@ -8,6 +8,10 @@ import (
 	xsum "github.com/isglobal-brge/dsVert/dsvert-mpc/internal/cross"
 )
 
+// forgeAdmission makes the helper play a client that rescales the check copy by the ratio it observes and raises the
+// first count; the owner must refuse it.
+var forgeAdmission bool
+
 func admissionDirection(t *testing.T, fs []*federation, owner int, vectors [][]*big.Int, eligible []*big.Int) []*crossSession {
 	t.Helper()
 	labels := []string{"eligible", "category-0", "category-1"}
@@ -104,6 +108,20 @@ func admissionDirection(t *testing.T, fs []*federation, owner int, vectors [][]*
 	if k.phase != "admission" || e.phase != "admission" {
 		t.Fatal("ordinary acknowledgement bypassed admission")
 	}
+	if forgeAdmission {
+		for lane, p := range k.profile.Params {
+			q := new(big.Int).SetUint64(p.PlaintextModulus())
+			m, tag := new(big.Int).SetUint64(residues[0][lane]), new(big.Int).SetUint64(residues[1][lane])
+			inv := new(big.Int).ModInverse(m, q)
+			if inv == nil {
+				continue
+			}
+			ratio := new(big.Int).Mod(new(big.Int).Mul(tag, inv), q)
+			forged := new(big.Int).Mod(new(big.Int).Add(m, big.NewInt(1)), q)
+			residues[0][lane] = forged.Uint64()
+			residues[1][lane] = new(big.Int).Mod(new(big.Int).Mul(ratio, forged), q).Uint64()
+		}
+	}
 	message, err = k.verifyAdmission(residues)
 	if err != nil {
 		t.Fatal(err)
@@ -113,6 +131,12 @@ func admissionDirection(t *testing.T, fs []*federation, owner int, vectors [][]*
 		t.Fatal(err)
 	}
 	message, err = k.unmaskAdmission(message)
+	if forgeAdmission {
+		if err == nil {
+			t.Fatal("a count forged with the observed ratio was accepted")
+		}
+		return nil
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -229,4 +253,27 @@ func TestJointAdmissionCountsAndDecision(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestJointAdmissionRefusesRatioForgery(t *testing.T) {
+	fs, hs, plan, trust := federationFixture(t, 2)
+	for _, f := range fs {
+		if err := f.bind(hs, plan, trust); err != nil {
+			t.Fatal(err)
+		}
+		f.ready = true
+	}
+	eligible, vectors := make([]*big.Int, 48), make([][]*big.Int, 3)
+	for i := range vectors {
+		vectors[i] = make([]*big.Int, 48)
+	}
+	for row := 0; row < 48; row++ {
+		eligible[row] = big.NewInt(int64(1 - row%5/4))
+		for i := range vectors {
+			vectors[i][row] = big.NewInt(int64((row + i) % 2))
+		}
+	}
+	forgeAdmission = true
+	defer func() { forgeAdmission = false }()
+	admissionDirection(t, fs, 0, vectors, eligible)
 }

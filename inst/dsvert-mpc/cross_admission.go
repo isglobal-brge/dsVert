@@ -60,7 +60,9 @@ func (s *crossSession) addAdmissionUnit(u xsum.Upload) error {
 		return errors.New("Unexpected admission unit")
 	}
 	if s.masks == nil {
-		s.masks = make([]*big.Int, len(s.spec.Counts))
+		// Two independent masks per count: r for the count and r' for its check copy. With one shared mask the client
+		// would see M = c + r and M' = beta*M and could recover beta = M'/M, then forge counts that pass the check.
+		s.masks = make([]*big.Int, 2*len(s.spec.Counts))
 		modulus := s.plaintextModulus()
 		for i := range s.masks {
 			var err error
@@ -70,12 +72,14 @@ func (s *crossSession) addAdmissionUnit(u xsum.Upload) error {
 			}
 		}
 	}
+	// The first unit upload encrypts 1: total 2c receives r_c and total 2c+1 (beta times the count) receives the
+	// independent r'_c. The second unit upload is kept in the wire format but carries no weight.
 	tag := s.count - (s.uploads() - 2)
 	w := make([][]*big.Int, len(s.spec.Totals))
 	for i := range w {
 		x := new(big.Int)
-		if i%2 == tag {
-			x.Set(s.masks[i/2])
+		if tag == 0 {
+			x.Set(s.masks[i])
 		}
 		w[i] = []*big.Int{x}
 	}
@@ -90,18 +94,14 @@ func (s *crossSession) verifyAdmission(residues [][]uint64) (string, error) {
 	if !s.spec.Admission || s.phase != "admission" || s.owner == nil || len(residues) != len(s.spec.Totals) {
 		return "", errors.New("Unexpected admission return")
 	}
-	values, tags := make([][]uint64, len(s.spec.Counts)), make([][]uint64, len(s.spec.Counts))
-	for i := range values {
-		values[i] = residues[2*i]
-		tags[i] = residues[2*i+1]
-	}
-	if err := s.owner.VerifyAdmission(values, tags); err != nil {
-		if recordErr := s.incident(); recordErr != nil {
-			return "", recordErr
+	// The pair is checked after the evaluator's masks arrive (unmaskAdmission): the masked values alone cannot be
+	// checked without revealing beta to the client.
+	for _, r := range residues {
+		if len(r) != len(s.profile.Params) {
+			return "", errors.New("invalid admission lane count")
 		}
-		return "", errors.New("Admission verification failed; this server pair is locked")
 	}
-	s.masked = values
+	s.masked = residues
 	message, err := s.seal("admission-verified", true)
 	if err == nil {
 		s.phase = "admission-mask"
@@ -110,7 +110,7 @@ func (s *crossSession) verifyAdmission(residues [][]uint64) (string, error) {
 }
 
 func (s *crossSession) revealAdmission(message string) (string, error) {
-	if !s.spec.Admission || s.phase != "admission" || s.evaluator == nil || len(s.masks) != len(s.spec.Counts) {
+	if !s.spec.Admission || s.phase != "admission" || s.evaluator == nil || len(s.masks) != 2*len(s.spec.Counts) {
 		return "", errors.New("Unexpected admission mask request")
 	}
 	var verified bool
@@ -140,24 +140,37 @@ func (s *crossSession) unmaskAdmission(message string) (string, error) {
 	if err := s.open("admission-masks", message, &encoded); err != nil {
 		return "", err
 	}
-	if len(encoded) != len(s.masked) {
+	if len(encoded) != len(s.masked) || len(encoded) != 2*len(s.spec.Counts) {
 		return "", errors.New("Incomplete admission masks")
 	}
 	modulus := s.plaintextModulus()
 	width := 2 * ((modulus.BitLen() + 7) / 8)
-	counts := make([]int, len(encoded))
-	text := make([]string, len(encoded))
+	unmasked := make([][]uint64, len(encoded))
 	for i, v := range encoded {
 		r, ok := new(big.Int).SetString(v, 16)
 		if !ok || len(v) != width || r.Sign() < 0 || r.Cmp(modulus) >= 0 || fmt.Sprintf("%0*x", width, r) != v {
 			return "", errors.New("Invalid admission mask encoding")
 		}
-		residues := make([]uint64, len(s.profile.Params))
+		unmasked[i] = make([]uint64, len(s.profile.Params))
 		for lane, p := range s.profile.Params {
 			t := p.PlaintextModulus()
 			mask := new(big.Int).Mod(r, new(big.Int).SetUint64(t)).Uint64()
-			residues[lane] = (s.masked[i][lane] + t - mask) % t
+			unmasked[i][lane] = (s.masked[i][lane] + t - mask) % t
 		}
+	}
+	values, tags := make([][]uint64, len(s.spec.Counts)), make([][]uint64, len(s.spec.Counts))
+	for i := range values {
+		values[i], tags[i] = unmasked[2*i], unmasked[2*i+1]
+	}
+	if err := s.owner.VerifyAdmission(values, tags); err != nil {
+		if recordErr := s.incident(); recordErr != nil {
+			return "", recordErr
+		}
+		return "", errors.New("Admission verification failed; this server pair is locked")
+	}
+	counts := make([]int, len(values))
+	text := make([]string, len(values))
+	for i, residues := range values {
 		count, err := xsum.Reconstruct(s.profile, residues, big.NewInt(int64(s.spec.Rows)))
 		if err != nil || count.Sign() < 0 {
 			return "", errors.New("Admission count is outside the aligned cohort")

@@ -24,6 +24,7 @@ type fixtureMaterial struct {
 }
 type fixtureSetup struct {
 	Owner, Alpha string
+	Primitive    string
 	Owners       []string
 	Count        int
 }
@@ -40,7 +41,7 @@ func (d *fixtureDealer) Init(p mpc.Plan, owner string, alpha *big.Int) error {
 	}
 	defer connection.Close()
 	connection.SetDeadline(time.Now().Add(60 * time.Second))
-	if err = json.NewEncoder(connection).Encode(fixtureSetup{owner, alpha.String(), p.Owners, d.count}); err != nil {
+	if err = json.NewEncoder(connection).Encode(fixtureSetup{Owner: owner, Alpha: alpha.String(), Primitive: os.Getenv("DSVERT_P5_PRIMITIVE"), Owners: p.Owners, Count: d.count}); err != nil {
 		return err
 	}
 	d.owner = owner
@@ -88,6 +89,17 @@ func (d *fixtureDealer) Triple(id string) ([3]mpc.LocalMaterial, error) {
 	return [3]mpc.LocalMaterial{values[0], values[1], values[2]}, nil
 }
 func (d *fixtureDealer) Close() { clear(d.items) }
+func (d *fixtureDealer) RandomBits(id string, width uint) ([]mpc.LocalMaterial, error) {
+	values, _, err := d.take(id)
+	if err != nil || len(values) < int(width) {
+		return nil, errors.New("invalid fixture bit batch")
+	}
+	for _, v := range values[width:] {
+		v.X.SetInt64(0)
+		v.MAC.SetInt64(0)
+	}
+	return values[:width], nil
+}
 func TestP5DealerProcess(t *testing.T) {
 	if os.Getenv("DSVERT_P5_FIXTURE") != "dealer-process" {
 		t.Skip("explicit synthetic test process only")
@@ -160,6 +172,9 @@ func TestP5DealerProcess(t *testing.T) {
 		}
 	}
 	for i, r := range requests {
+		if i == 0 && r.Primitive != "" && r.Primitive != "product" {
+			fixtureNumericMaterial(desk, local, r.Primitive, r.Count)
+		}
 		if err = json.NewEncoder(conns[i]).Encode(local[r.Owner]); err != nil {
 			t.Fatal(err)
 		}
@@ -280,6 +295,10 @@ func TestP5OwnerProcess(t *testing.T) {
 				plan.Wires = append(plan.Wires, mpc.Wire{Name: name, Op: "mul", Inputs: []string{"x", "y"}, Bound: "256"})
 				plan.Releases = append(plan.Releases, name)
 			}
+			primitive := os.Getenv("DSVERT_P5_PRIMITIVE")
+			if primitive != "" && primitive != "product" {
+				fixtureNumericPlan(&plan, primitive, batch)
+			}
 			go func() {
 				var s *mpc.Session
 				run := func() ([][]byte, error) {
@@ -297,7 +316,7 @@ func TestP5OwnerProcess(t *testing.T) {
 					if e != nil {
 						return nil, e
 					}
-					if p, ok := backend.(interface{ PreprocessTriples([]string) error }); ok {
+					if p, ok := backend.(interface{ PreprocessTriples([]string) error }); ok && (primitive == "" || primitive == "product") {
 						ids := make([]string, batch)
 						for h, name := range plan.Releases {
 							ids[h] = "mul/" + name
@@ -305,6 +324,9 @@ func TestP5OwnerProcess(t *testing.T) {
 						if e = p.PreprocessTriples(ids); e != nil {
 							return nil, e
 						}
+					}
+					if primitive != "" && primitive != "product" {
+						return fixtureNumericRun(s, plan, primitive, batch, f.self.Body.Key)
 					}
 					if e = s.Begin("online"); e != nil {
 						return nil, e
@@ -338,6 +360,9 @@ func TestP5OwnerProcess(t *testing.T) {
 					return s.Release(plan.Releases)
 				}
 				shares, e := run()
+				if e != nil {
+					fmt.Fprintln(os.Stderr, "P5_FIXTURE", e)
+				}
 				if s != nil {
 					if e != nil {
 						s.Abort()

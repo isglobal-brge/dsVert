@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/tuneinsight/lattigo/v6/core/rlwe"
+	"github.com/tuneinsight/lattigo/v6/ring"
 	"github.com/tuneinsight/lattigo/v6/schemes/bgv"
 )
 
@@ -567,4 +568,125 @@ func TestChainNoiseBound(t *testing.T) {
 		}
 	}
 	t.Logf("lanes=%d width=%d: chain totals exact with all floods on", len(f.p.Params), new(big.Int).SetUint64(f.p.Params[0].PlaintextModulus()).BitLen())
+}
+
+// The packed chain repacks owner 0's key part with owner 0's Galois keys; the
+// evaluator, owner 1, keeps its own part unpacked. The state read here is what
+// the packed release floods.
+func TestPackedChainNoiseBound(t *testing.T) {
+	const (
+		valueBits = 8
+		rows      = 8192
+		totals    = 2
+		trials    = 3
+	)
+	work := ChainWork{Hops: 1, Terms: 1, Blocks: 2, Packing: totals + 1, FinalTerms: 1}
+	bound := new(big.Int).Lsh(big.NewInt(int64(work.Blocks*rows)), 3*valueBits)
+	f := newChainFixture(t, "packed", bound, work, true)
+	modulus := big.NewInt(1)
+	for _, par := range f.p.Params {
+		modulus.Mul(modulus, new(big.Int).SetUint64(par.PlaintextModulus()))
+	}
+	level := f.p.Params[0].MaxLevel() - work.Hops
+	low, err := levelProfile(f.p, level)
+	require(t, err)
+	r := rand.New(rand.NewSource(20261230))
+	extreme := extremalSlots(t, f.p)
+	limits := make([]*big.Int, len(f.p.Params))
+	for lane, par := range f.p.Params {
+		radii, err := chainBudget(par, work)
+		require(t, err)
+		limits[lane] = new(big.Int).Rsh(radii[work.Hops], FloodBits)
+	}
+	// The last batch is the extremal one.
+	var random, extremal float64
+	for trial := 0; trial <= trials; trial++ {
+		sample := func() []*big.Int {
+			if trial == trials {
+				return extreme
+			}
+			return chainSlots(r, modulus, rows)
+		}
+		batch, err := NewChainTotals(f.p, f.keys, totals)
+		require(t, err)
+		batch.SetEvaluator("1")
+		for block := 0; block < work.Blocks; block++ {
+			row := f.row(1, sample(), sample())
+			require(t, batch.Add(row, [][]*big.Int{sample(), sample()}))
+		}
+		for lane, par := range f.p.Params {
+			rq := par.RingQ().AtLevel(level)
+			q := rq.ModulusAtLevel[level]
+			res := make([]uint64, level+1)
+			at := func(poly ring.Poly, secret string, index int) *big.Int {
+				tmp := rq.NewPoly()
+				rq.MulCoeffsMontgomery(poly, f.owners[secret].secret[lane].Value.Q, tmp)
+				rq.INTT(tmp, tmp)
+				for j := range res {
+					res[j] = tmp.Coeffs[j][index]
+				}
+				return coefficient(low.Params[lane], res)
+			}
+			for _, sums := range []*packedChainLane{batch.packedMain[lane], batch.packedCheck[lane]} {
+				for out := range sums.left {
+					phase := new(big.Int).Set(sums.left[out])
+					phase.Add(phase, at(sums.own[out], "1", 0))
+					phase.Add(phase, at(sums.remote["0"], "0", out))
+					k := phaseNoise(phase.Mod(phase, q), q, par.PlaintextModulus())
+					if new(big.Int).Mul(k, big.NewInt(noiseMargin)).Cmp(limits[lane]) > 0 {
+						t.Fatalf("batch %d, lane %d: packed noise 2^%.2f is within %d times the bound 2^%.2f",
+							trial, lane, log2(k), noiseMargin, log2(limits[lane]))
+					}
+					if lane == 0 && trial == trials {
+						extremal = max(extremal, log2(k))
+					} else if lane == 0 {
+						random = max(random, log2(k))
+					}
+				}
+			}
+		}
+	}
+	t.Logf("packed release: noise 2^%.2f over %d random batches, 2^%.2f extremal, bound 2^%.2f, flood radius 2^%.2f",
+		random, trials, extremal, log2(limits[0]), log2(limits[0])+FloodBits)
+
+	span := int64(1) << valueBits
+	draw := func() []*big.Int {
+		out := make([]*big.Int, rows)
+		for i := range out {
+			out[i] = big.NewInt(r.Int63n(2*span+1) - span)
+		}
+		return out
+	}
+	batch, err := NewChainTotals(f.p, f.keys, totals)
+	require(t, err)
+	batch.SetEvaluator("1")
+	want := []*big.Int{new(big.Int), new(big.Int)}
+	for block := 0; block < work.Blocks; block++ {
+		a, b, w := draw(), draw(), [][]*big.Int{draw(), draw()}
+		require(t, batch.Add(f.row(1, a, b), w))
+		for j := range want {
+			for i := range a {
+				v := new(big.Int).Mul(a[i], b[i])
+				want[j].Add(want[j], v.Mul(v, w[j][i]))
+			}
+		}
+	}
+	requests, left, plan, err := batch.Finish()
+	require(t, err)
+	if len(plan.PackedNames) != 1 || plan.PackedNames[0] != "0" {
+		t.Fatal("release was not packed")
+	}
+	shares, alphas := map[string]Parts{}, map[string][]uint64{}
+	for _, name := range []string{"0", "1"} {
+		shares[name], alphas[name], err = f.owners[name].ShareChain(requests[name], plan)
+		require(t, err)
+	}
+	got, err := OpenChain(f.p, plan, left, shares, alphas, []*big.Int{bound, bound})
+	require(t, err)
+	for j := range want {
+		if got[j].Cmp(want[j]) != 0 {
+			t.Fatalf("flooded packed total %d: got %s want %s", j, got[j], want[j])
+		}
+	}
+	t.Logf("lanes=%d width=%d: packed chain totals exact with all floods on", len(f.p.Params), new(big.Int).SetUint64(f.p.Params[0].PlaintextModulus()).BitLen())
 }

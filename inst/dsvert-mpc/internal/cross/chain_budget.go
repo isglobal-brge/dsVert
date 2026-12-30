@@ -47,18 +47,21 @@ func chainBudgetValues(dimension int, plaintext uint64, primes []uint64, work Ch
 		total.Add(total, new(big.Int).Mul(zero, big.NewInt(int64(zeros))))
 
 		if work.Packing > 0 && hop == work.Hops {
-			// Separate-key coefficient packing: one no-P, base-2^32 switch
-			// per part and automorphism. Include every source ciphertext and
-			// conservatively every later doubling through the full ring degree.
+			// Separate-key coefficient packing repacks each key part of each
+			// accumulated block with Lattigo. Repacking first multiplies by
+			// N^-1 and then doubles a target coefficient at each of its log N
+			// merges, so the noise above returns unchanged and totals are
+			// never added to each other. The no-P, base-2^32 switch of one
+			// merge adds at most digits*N*2^32*20 and is doubled by the merges
+			// after it: below N times that per block and key part.
 			digits := 0
 			for _, q := range primes[:level+1] {
 				digits += (new(big.Int).SetUint64(q-1).BitLen() + 31) / 32
 			}
-			logN := new(big.Int).SetInt64(int64(dimension)).BitLen() - 1
 			switching := new(big.Int).Lsh(big.NewInt(int64(20*digits)), 32)
-			switching.Mul(switching, n).Mul(switching, t)
-			switching.Mul(switching, big.NewInt(int64(work.Packing*(logN+1)*k*work.Blocks*terms)))
-			total.Mul(total, big.NewInt(int64(work.Packing))).Add(total, switching).Mul(total, n)
+			switching.Mul(switching, n).Mul(switching, n).Mul(switching, t)
+			switching.Mul(switching, big.NewInt(int64(k*work.Blocks*terms)))
+			total.Add(total, switching)
 		}
 		// total bounds T times the phase, message included (m < t). A flood is
 		// added to the phase itself, so in the flood's units the noise is at

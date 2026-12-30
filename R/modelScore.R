@@ -1,6 +1,59 @@
 .model_score_functions <- function(kind) {
   switch(kind, information="information", gradient="mean", objective="softplus",
-    score=c("mean","softplus"), meat=c("mean","information"), stop("Unknown model pass",call.=FALSE))
+    score=c("mean","softplus"), meat=c("mean","information"), stack="mean", stop("Unknown model pass",call.=FALSE))
+}
+
+# Cross derivatives for stacked (propensity-aware) standard errors of an
+# ATE-weighted logistic outcome: with v = T(1+exp(-eta)) + (1-T)(1+exp(eta))
+# and u the prior weight, D_k = sum_i u^k (dv/deta)(y - mu) x_i z_i', where
+# dv/deta = -T exp(-eta) + (1-T) exp(eta) has two owner terms, y - mu uses the
+# certified mean series and z is the propensity design. D_1 is the outcome
+# score's derivative in the propensity coefficients and -D_2' the cross meat
+# of the two scores. The pass also returns sum u^k |dv/deta| x_a^2 and
+# sum u^k |dv/deta| z_b^2, which bound every entry's errors.
+.model_stack_pass <- function(parent,request,storage) {
+  spec<-parent$plan$ipw
+  if(!identical(parent$family,"binomial")||!isTRUE(parent$plan$precise)||length(parent$plan$keys)!=2L||is.null(spec))
+    stop("Stacked standard errors need a precise two-owner IPW logistic model",call.=FALSE)
+  if(!identical(spec$estimand %||% "ATE","ATE")||!is.null(spec$share))
+    stop("Stacked standard errors are available for unstabilized ATE weights",call.=FALSE)
+  v<-.model_link_predictor(parent,request);w<-v$weight;site<-v$site;n<-parent$n
+  z<-.model_link_factors(parent,request,v,"mean")
+  own<-parent$plan$columns[[1L]]$site==site;y<-.model_response(parent)
+  local<-function(value)if(own)value else rep(1,n)
+  first<-site==v$sites[1L];sign<-if(first)-1 else 1
+  eta<-parent$ipw_eta;t<-if(isTRUE(parent$ipw_own))parent$ipw_treatment else NULL
+  # dv/deta's two owner terms, and their absolute values.
+  terms<-list(if(is.null(t))exp(-eta) else -t*exp(-eta),if(is.null(t))exp(eta) else (1-t)*exp(eta))
+  magnitude<-list(if(is.null(t))exp(-eta) else t*exp(-eta),terms[[2]])
+  cols<-spec$columns[-1L];if(identical(as.integer(spec$intercept),1L))cols<-c(list(list(name="(Intercept)",site=v$sites[1L],factors=list())),cols)
+  basis<-function(col) {
+    value<-rep(1,n)
+    for(f in col$factors)if(f$site==site) {
+      b<-parent$expressions[[f$id]][[if(f$code==1L)"one" else "two"]]
+      if(is.null(b)||f$column<1L||f$column>ncol(b))stop("Invalid propensity design column",call.=FALSE)
+      value<-value*b[,f$column]
+    }
+    value
+  }
+  zb<-lapply(cols,basis);powers<-if(is.null(parent$plan$weight))1L else 1:2
+  functions<-list();outputs<-list()
+  for(k in powers) {
+    uk<-w^k;mean<-lapply(z$functions$mean,function(f)sign*f*w^(k-1L))
+    for(b in seq_along(cols)) {
+      label<-paste0("stack",k,"_",b)
+      functions[[label]]<-unlist(lapply(terms,function(term)c(list(uk*local(y)*term*zb[[b]]),lapply(mean,function(f)f*term*zb[[b]]))),recursive=FALSE)
+      for(a in seq_along(v$cols))outputs[[length(outputs)+1L]]<-list(fun=label,indices=a)
+    }
+    functions[[paste0("absx",k)]]<-lapply(magnitude,function(term)uk*term)
+    for(a in seq_along(v$cols))outputs[[length(outputs)+1L]]<-list(fun=paste0("absx",k),indices=c(a,a))
+    for(b in seq_along(cols)) {
+      label<-paste0("absz",k,"_",b);functions[[label]]<-lapply(magnitude,function(term)uk*term*zb[[b]]^2)
+      outputs[[length(outputs)+1L]]<-list(fun=label,indices=integer())
+    }
+  }
+  if(any(!is.finite(unlist(functions))))stop("A stacked factor exceeds numerical range",call.=FALSE)
+  .model_factor_pass(parent,request,storage,v,functions,outputs,z$errors,z$amplitudes,z$approximation)
 }
 
 # Robust (HC0) meat of a precise two-owner logistic model, sum_i W_i^2 (y_i -
@@ -154,6 +207,7 @@
   if(!parent$family%in%c("poisson","binomial"))stop("The requested score does not match the admitted family",call.=FALSE)
   if(identical(request$kind,"residual")&&parent$family=="poisson")return(.model_poisson_residual_pass(parent,request,storage))
   if(identical(request$kind,"meat"))return(.model_meat_pass(parent,request,storage))
+  if(identical(request$kind,"stack"))return(.model_stack_pass(parent,request,storage))
   .validate_session_id(request$model)
   if(!is.null(storage$.models[[request$model]]))stop("Use a fresh score pass",call.=FALSE)
   kind<-request$kind

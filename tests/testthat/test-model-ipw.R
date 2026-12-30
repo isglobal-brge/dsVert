@@ -146,3 +146,32 @@ test_that("the robust logistic meat pass gives W^2 (y-mu)^2 x x' and the weighte
   f<-ipw_fixture("ATE",NULL,"binomial")
   expect_error(.model_meat_pass(f$parents$A,list(model="m",coefficients=c(0,0,0,0)),new.env()),"precise two-owner logistic")
 })
+
+test_that("the stacked pass gives the outcome score's propensity derivatives and their magnitudes", {
+  for(weighted in c(FALSE,TRUE)) {
+    f<-ipw_fixture("ATE",NULL,"binomial");n<-f$n;beta<-c(-.1,.3,.2,-.15);design<-cbind(1,f$t,f$x,f$z)
+    sw<-if(weighted)rep(1:3,length.out=n) else rep(1,n)
+    for(p in f$parents) {
+      p$plan$precise<-TRUE
+      if(weighted){p$plan$weight<-list(id="e11",site="B",code=1L,column=1L)
+        if(p$site=="B")p$expressions$e11<-list(one=matrix(sw,ncol=1),two=matrix(sw,ncol=1))}
+    }
+    request<-list(model="stack-pass",kind="stack",coefficients=beta,tolerance=1e-12)
+    request$radius<-vapply(f$parents,function(p).model_score_bands(p,list(coefficients=beta))$radius,numeric(1))
+    request$series<-.model_score_series(f$parents$A,request)$series
+    request<-.vert_decode(.model_encode(request))
+    out<-lapply(f$parents,function(p) {
+      storage<-new.env(parent=emptyenv());storage$.models<-new.env(parent=emptyenv())
+      .model_score_pass(p,request,storage);storage$.models[["stack-pass"]]
+    })
+    mu<-plogis(drop(design%*%beta));zd<-cbind(1,f$x,f$z,f$u);eta<-f$eta
+    dv<- -f$t*exp(-eta)+(1-f$t)*exp(eta);mag<-abs(dv);expected<-numeric()
+    for(k in if(weighted)1:2 else 1L) {
+      D<-crossprod(design*(sw^k*dv*(f$y-mu)),zd)
+      expected<-c(expected,as.vector(D),colSums(sw^k*mag*design^2),colSums(sw^k*mag*zd^2))
+    }
+    expect_equal(unname(ipw_totals(out,n)),unname(expected),tolerance=1e-9)
+  }
+  f<-ipw_fixture("ATT",NULL,"binomial");for(p in f$parents)p$plan$precise<-TRUE
+  expect_error(.model_stack_pass(f$parents$A,list(model="m",coefficients=c(0,0,0,0)),new.env()),"unstabilized ATE")
+})

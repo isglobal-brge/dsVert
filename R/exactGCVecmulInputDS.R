@@ -146,19 +146,6 @@
     stop("The exact-gc vecmul producer/purpose is not allowlisted.", call. = FALSE)
 }
 
-exactGCGLMSoftplusPrepareDS <- function(stage, invocation_id, session_id) {
-    session_id <- .dsvert_relay_validate_session_id(session_id)
-    slots <- .exact_gc_glm_softplus_product(stage, invocation_id)
-    ss <- .S(session_id)
-    if (!identical(ss$k2_numeric_family, "binomial") || !identical(as.integer(ss$k2_ring %||% 63L), 127L) ||
-        !is.numeric(ss$k2_x_n) || length(ss$k2_x_n) != 1L || is.na(ss$k2_x_n) || !is.finite(ss$k2_x_n) ||
-        ss$k2_x_n != floor(ss$k2_x_n) || ss$k2_x_n < 1) {
-        stop("The Ring127 binomial GLM producer state is unavailable.", call. = FALSE)
-    }
-    .exact_gc_vecmul_mint_manifest(ss = ss, session_id = session_id, producer = "glm.binomial-softplus.v1",
-        purpose = slots$purpose, total_n = as.integer(ss$k2_x_n))
-}
-
 .exact_gc_vecmul_manifest_mac <- function(ss, manifest) {
     secret <- .key_get("transport_sk", ss)
     if (!is.character(secret) || length(secret) != 1L || !nzchar(secret)) {

@@ -12,6 +12,18 @@ package main
 // the re-randomised filters and the leader's output (online). An owner starts
 // its online steps when all of its own offline steps are complete.
 //
+// Memory stays bounded whatever the number of owners or people. Nothing of
+// the filter's size is held: every owner treats the filter positions in
+// chunks (permutations, then filters, in lockstep with the leader) and keeps
+// one codeword per own item, the codeword being linear in the filter. A
+// receiver draws its permutation chunk by chunk, uniformly among the
+// injections that Figure 4 allows, and sends it in OT order. A sender keeps its
+// random strings when the leader's m - 1 sets of them fit psiRowBudget;
+// otherwise the receiver sends its committed matrix rows again with the
+// permutation and the sender recomputes the strings, binding the rows to the
+// offline matrix with secret polynomial fingerprints (a changed row passes
+// with probability below N_OT / 2^128).
+//
 // Every message travels through the client inside the federation's
 // authenticated, plan-bound packets (federation.seal/open): sender, recipient,
 // step and number are bound, so a changed, replayed or misdirected packet does
@@ -36,20 +48,28 @@ import (
 	"github.com/markkurossi/mpc/ot"
 )
 
-// The leader's live state must stay below psiMemory, and while matching the
+// The largest owner state must stay below psiMemory, and while matching the
 // worker's Go heap is held below psiHeapLimit (never above a stricter limit
 // set for the process), so that a server with 2 GB keeps room for R.
 const (
-	psiPermTile   = 1 << 18
-	psiFilterTile = 1 << 16
-	psiMemory     = 1280 << 20
-	psiHeapLimit  = 1536 << 20
+	psiPermEntries = 1 << 16
+	psiFilterTile  = 1 << 16
+	psiMemory      = 1280 << 20
+	psiHeapLimit   = 1536 << 20
+)
+
+// Sizes that adapt by themselves; tests lower them to reach every path.
+var (
+	// Filter positions that every owner holds at once.
+	psiChunkMax = 1 << 22
+	// Senders keep their strings while the leader's (m - 1)·16·N_OT bytes fit.
+	psiRowBudget = 1 << 30
 )
 
 // Test hooks: every authenticated plaintext an owner receives, and a leader's
-// complete filter GBF* with its own index sets just before its output.
+// codewords of its own items in GBF_0 (before the filters) with the run's hash.
 var psiObserve func(owner, from int, step string, plain []byte)
-var psiObserveOutput func(owner int, filter []ot.Label, own psiItems)
+var psiObserveOutput func(owner int, base []ot.Label, h psiHash, items [][]byte)
 
 type psiOut struct {
 	to   int
@@ -66,6 +86,9 @@ type psiSession struct {
 	items    [][]byte
 	sizes    map[int]int
 	par      psiParams
+	resend   bool
+	size     int
+	chunks   int
 	run      int
 	cur      *psiRun
 	queue    []psiOut
@@ -80,13 +103,18 @@ type psiRun struct {
 	opens     map[int][]byte
 	opened    bool
 	hash      *psiHash
-	own       psiItems
 	bf        psiBits
-	acc       []ot.Label
 	execs     []*psiExec
 	mine      map[int][]byte
 	theirs    map[int][]byte
 	online    bool
+	chunk     int
+	buf       []ot.Label
+	cw        []ot.Label
+	p1        bool
+	fill      *psiFill
+	asked     int
+	streamed  int
 	filters   map[int]int
 	sent      bool
 }
@@ -97,21 +125,29 @@ type psiExec struct {
 	receiver bool
 	tiles    int
 	// receiver
-	rb      *psiBaseReceiver
-	choice  psiBits
-	padding []psiBits
-	opened  []uint32
-	cont    bool
+	rb       *psiBaseReceiver
+	choice   psiBits
+	padding  []psiBits
+	opened   []uint32
+	cont     bool
+	sampler  *psiSampler
+	queued   int
+	streamed int
 	// sender
 	sb      *psiBaseSender
 	inC     psiBits
-	m0      []ot.Label
-	m1      []ot.Label
+	m0, m1  []ot.Label
 	got     int
 	checked bool
-	used    psiBits
-	filled  int
-	// both
+	fp      *psiPrint
+	chunk   int
+	entries int
+	placed  int
+	nextJ   int
+	seen    psiBits
+	gTile   int
+	g       []ot.Label
+	// both: every chunk sent (receiver) or received and verified (sender)
 	done bool
 }
 
@@ -153,26 +189,39 @@ func newPSISession(f *federation, items [][]byte) (*psiSession, error) {
 	return s, nil
 }
 
-// psiMemoryNeed is the largest matching state of any owner: the leader's
-// (m - 1) sender strings, its filter, one permutation with its inverse and
-// candidate lists at a time, its own index sets.
+// psiResend says whether receivers send their matrix rows again.
+func psiResend(p psiParams, owners int) bool { return (owners-1)*16*p.NOT > psiRowBudget }
+
+// psiMemoryNeed is the largest owner state: the leader's kept sender strings
+// (when rows are not sent again), its per-execution bit sets and opened
+// strings, one chunk with its draws, the codewords of its own items and, at a
+// non-leader, the re-randomised filter's marks.
 func psiMemoryNeed(p psiParams, owners int) int {
-	return (owners-1)*p.NOT*16 + p.NBF*20 + p.NOT*8 + p.N*p.K*4 + p.NOT/4
+	chunk := min(p.NBF, psiChunkMax)
+	// Per non-leader the leader receives (choice and free bits, Fenwick counts,
+	// opened list) and sends (opened strings, opened bits).
+	pair := p.NOT/4 + p.NOT/64 + 4*p.Ncc + 16*p.Ncc + p.NOT/8
+	if !psiResend(p, owners) {
+		pair += 16*p.NOT + p.NOT/8
+	}
+	return 24*chunk + p.NBF/8 + 64*p.N + (owners-1)*pair
 }
 
 // The digest that every owner commits to with its coin: the roster, the
-// declared sizes and the parameters taken from the largest.
+// declared sizes, the parameters taken from the largest and the layout.
 func (s *psiSession) agreement() []byte {
 	sizes := make([]int, len(s.keys))
 	for i := range sizes {
 		sizes[i] = s.sizes[i]
 	}
-	d := sha256.Sum256(append([]byte("dsVert PSImple agreement v1\x00"), canonical(struct {
-		Context []byte
-		Keys    []string
-		Sizes   []int
-		Params  psiParams
-	}{s.f.context, s.keys, sizes, s.par})...))
+	d := sha256.Sum256(append([]byte("dsVert PSImple agreement v2\x00"), canonical(struct {
+		Context      []byte
+		Keys         []string
+		Sizes        []int
+		Params       psiParams
+		Resend       bool
+		Chunk, Tiles int
+	}{s.f.context, s.keys, sizes, s.par, s.resend, s.size, psiTileRows})...))
 	return d[:]
 }
 
@@ -184,6 +233,7 @@ func (s *psiSession) startRun(r int) error {
 		return nil
 	}
 	run := &psiRun{r: r, leader: s.leaderOf(r), commits: map[int][]byte{}, opens: map[int][]byte{}, mine: map[int][]byte{}, theirs: map[int][]byte{}, filters: map[int]int{}}
+	run.cw = make([]ot.Label, len(s.items))
 	s.cur = run
 	if _, err := rand.Read(run.secret[:]); err != nil {
 		return errors.New("Secure randomness is unavailable")
@@ -205,7 +255,7 @@ func (s *psiSession) startRun(r int) error {
 			other = s.me
 		}
 		for _, role := range []string{"A", "B"} {
-			e := &psiExec{name: strconv.Itoa(other) + role, peer: j}
+			e := &psiExec{name: strconv.Itoa(other) + role, peer: j, gTile: -1}
 			e.receiver = (role == "A") == (s.me == run.leader)
 			run.execs = append(run.execs, e)
 		}
@@ -256,6 +306,11 @@ func (s *psiSession) domain(run *psiRun, e *psiExec, tile int) string {
 func (s *psiSession) tileRows(t int) int { return min(psiTileRows, s.par.NOT-t*psiTileRows) }
 func (s *psiSession) tileCount() int     { return (s.par.NOT + psiTileRows - 1) / psiTileRows }
 func (s *psiSession) width() int         { return bits.Len(uint(s.par.NOT - 1)) }
+func (s *psiSession) placeWidth() int    { return bits.Len(uint(s.par.NBF)) }
+func (s *psiSession) bounds(c int) (int, int) {
+	return c * s.size, min((c+1)*s.size, s.par.NBF)
+}
+func (s *psiSession) unused() int { return s.par.NOT - s.par.Ncc - s.par.NBF }
 
 // Exactly `need` of `total` positions, uniformly, in increasing order.
 func psiSample(prg *psiPRG, total, need int) psiBits {
@@ -326,7 +381,7 @@ func (s *psiSession) exec(run *psiRun, name string, peer int, receiver bool) (*p
 }
 
 // receive handles one authenticated packet. Every error it returns is an
-// incident with the sender.
+// incident with the sender, unless it is a psiPlain refusal.
 func (s *psiSession) receive(from int, step string, plain []byte) error {
 	if psiObserve != nil {
 		psiObserve(s.me, from, step, plain)
@@ -350,9 +405,12 @@ func (s *psiSession) receive(from int, step string, plain []byte) error {
 				return psiPlain{err}
 			}
 			if need := psiMemoryNeed(p, len(s.keys)); need > psiMemory {
-				return psiPlain{fmt.Errorf("Matching %d people across %d owners needs about %.1f GB on the leading server, above its %.1f GB budget", largest, len(s.keys), float64(need)/1e9, float64(psiMemory)/1e9)}
+				return psiPlain{fmt.Errorf("Matching %d people across %d owners needs about %.1f GB on one server, above its %.1f GB budget", largest, len(s.keys), float64(need)/1e9, float64(psiMemory)/1e9)}
 			}
 			s.par = p
+			s.resend = psiResend(p, len(s.keys))
+			s.size = min(p.NBF, psiChunkMax)
+			s.chunks = (p.NBF + s.size - 1) / s.size
 			return s.startRun(0)
 		}
 		return nil
@@ -372,6 +430,12 @@ func (s *psiSession) receive(from int, step string, plain []byte) error {
 			return errors.New("Unexpected zero share")
 		}
 		run.theirs[from] = append([]byte(nil), plain...)
+		return s.advance(run)
+	case "go":
+		if s.me == run.leader || from != run.leader || len(plain) != 4 || int(binary.LittleEndian.Uint32(plain)) != run.asked || run.asked >= s.chunks {
+			return errors.New("Unexpected filter request")
+		}
+		run.asked++
 		return s.advance(run)
 	case "filter":
 		return s.onFilter(run, from, plain)
@@ -439,6 +503,8 @@ func (s *psiSession) receive(from int, step string, plain []byte) error {
 // a plain message).
 type psiPlain struct{ error }
 
+func (e psiPlain) Unwrap() error { return e.error }
+
 func (s *psiSession) onCommit(run *psiRun, from int, plain []byte) error {
 	if len(plain) != 64 || run.commits[from] != nil {
 		return errors.New("Unexpected coin commitment")
@@ -489,8 +555,7 @@ func (s *psiSession) onOpen(run *psiRun, from int, plain []byte) error {
 	}
 	run.hash = &psiHash{k: s.par.K, nbf: s.par.NBF}
 	copy(run.hash.seed[:], h.Sum(nil))
-	run.own = newPSIItems(*run.hash, s.items)
-	bf, err := psiBloom(*run.hash, run.own, s.par.N)
+	bf, err := psiBloom(*run.hash, s.items, s.par.N)
 	if err != nil {
 		return err
 	}
@@ -498,7 +563,8 @@ func (s *psiSession) onOpen(run *psiRun, from int, plain []byte) error {
 	return s.offline(run)
 }
 
-// Figure 4, step 1, sender: base OT choices and its secret challenge set C.
+// Figure 4, step 1, sender: base OT choices, its secret challenge set C and the
+// secret points of its fingerprints.
 func (s *psiSession) onBase1(run *psiRun, e *psiExec, plain []byte) error {
 	if e.sb != nil {
 		return errors.New("Unexpected base OT setup")
@@ -514,7 +580,10 @@ func (s *psiSession) onBase1(run *psiRun, e *psiExec, plain []byte) error {
 	}
 	e.inC = psiSample(prg, s.par.NOT, s.par.Ncc)
 	e.m0 = make([]ot.Label, 0, s.par.Ncc)
-	e.m1 = make([]ot.Label, s.par.NOT)
+	if !s.resend {
+		e.m1 = make([]ot.Label, s.par.NOT)
+	}
+	e.fp = newPSIPrint(prg)
 	s.send(e.peer, s.step(run.r, e.name+"/base2"), message)
 	return nil
 }
@@ -541,7 +610,8 @@ func (s *psiSession) onBase2(run *psiRun, e *psiExec, plain []byte) error {
 	return nil
 }
 
-// Extension tiles at the sender: KOS check, then the random strings.
+// Extension tiles at the sender: KOS check, then the opened strings, the kept
+// strings or the fingerprints of the rows, in OT order.
 func (s *psiSession) onTile(run *psiRun, e *psiExec, plain []byte) error {
 	if e.sb == nil || e.sb.base == nil || e.got >= s.tileCount() {
 		return errors.New("Unexpected OT extension tile")
@@ -552,10 +622,20 @@ func (s *psiSession) onTile(run *psiRun, e *psiExec, plain []byte) error {
 	if err != nil {
 		return err
 	}
+	var u []ot.Label
+	if s.resend {
+		u = psiRowsOfU(plain[:len(plain)-32], rows)
+	}
 	for i, label := range q {
 		j := t*psiTileRows + i
+		a, b := e.fp.step()
 		if e.inC.get(j) {
 			e.m0 = append(e.m0, psiSenderZero(label, j))
+			continue
+		}
+		e.fp.wantG = psiAdd(e.fp.wantG, b)
+		if s.resend {
+			e.fp.wantF = psiAdd(e.fp.wantF, psiMul(a, psiGF(u[i])))
 		} else {
 			e.m1[j] = psiSenderOne(e.sb, label, j)
 		}
@@ -572,9 +652,17 @@ func (s *psiSession) onTile(run *psiRun, e *psiExec, plain []byte) error {
 				pos += w
 			}
 		}
+		if s.resend {
+			e.inC = nil
+		}
 		s.send(e.peer, s.step(run.r, e.name+"/challenge"), out)
 	}
 	return nil
+}
+
+// psiPadded says whether bits past the first n of b are set.
+func psiPadded(b []byte, n int) bool {
+	return len(b) != (n+7)/8 || n&7 != 0 && b[len(b)-1]>>uint(n&7) != 0
 }
 
 func psiPut(b []byte, pos, w int, v uint64) {
@@ -665,11 +753,11 @@ func (s *psiSession) onResponse(run *psiRun, e *psiExec, plain []byte) error {
 	return s.advance(run)
 }
 
-func (s *psiSession) accumulator(run *psiRun) []ot.Label {
-	if run.acc == nil {
-		run.acc = make([]ot.Label, s.par.NBF)
+func (s *psiSession) buffer(run *psiRun) []ot.Label {
+	if run.buf == nil {
+		run.buf = make([]ot.Label, s.size)
 	}
-	return run.acc
+	return run.buf
 }
 
 func (s *psiSession) offlineDone(run *psiRun) bool {
@@ -684,75 +772,405 @@ func (s *psiSession) offlineDone(run *psiRun) bool {
 	return true
 }
 
-// advance starts the online phase and finishes what can be finished.
+// The receiver of exec e may send chunk c once the leader has reached it: the
+// leader always, a non-leader when the leader's own chunk c is arriving.
+func (s *psiSession) mayStream(run *psiRun, e *psiExec) bool {
+	if s.me == run.leader || run.chunk == 0 {
+		return true
+	}
+	for _, x := range run.execs {
+		if !x.receiver && (x.chunk > run.chunk || x.chunk == run.chunk && x.entries > 0) {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *psiSession) chunkDone(run *psiRun) bool {
+	for _, e := range run.execs {
+		if e.receiver && e.streamed <= run.chunk || !e.receiver && e.chunk <= run.chunk {
+			return false
+		}
+	}
+	return true
+}
+
+// fold adds a chunk of the filter to the codewords of the owner's own items.
+func (s *psiSession) fold(run *psiRun, c int) {
+	p0, p1 := s.bounds(c)
+	buf := s.buffer(run)
+	var idx []uint32
+	for i, item := range s.items {
+		idx = run.hash.indices(item, idx)
+		for _, r := range idx {
+			if int(r) >= p0 && int(r) < p1 {
+				run.cw[i].Xor(buf[int(r)-p0])
+			}
+		}
+	}
+	clear(buf)
+}
+
+// advance moves the run on as far as the owner's state allows.
 func (s *psiSession) advance(run *psiRun) error {
 	if !run.online && s.offlineDone(run) {
 		run.online = true
-		s.accumulator(run)
 		for _, e := range run.execs {
 			if e.receiver {
-				s.permuteStream(run, e)
+				e.sampler = newPSISampler(e.choice, e.opened, s.par.NOT)
 			}
 		}
 	}
 	if !run.online {
 		return nil
 	}
+	// Online, first part: permutation chunks in lockstep, folded one by one.
+	for run.chunk < s.chunks {
+		for _, e := range run.execs {
+			if e.receiver && e.queued == run.chunk && s.mayStream(run, e) {
+				s.permStream(run, e, run.chunk)
+				e.queued++
+			}
+		}
+		if !s.chunkDone(run) {
+			return nil
+		}
+		s.fold(run, run.chunk)
+		run.chunk++
+	}
 	for _, e := range run.execs {
 		if !e.done {
 			return nil
 		}
 	}
-	if s.me != run.leader {
-		if run.sent || len(run.theirs) != len(s.keys)-2 {
-			return nil
+	if !run.p1 {
+		run.p1 = true
+		if s.me == run.leader {
+			if psiObserveOutput != nil {
+				psiObserveOutput(s.me, append([]ot.Label(nil), run.cw...), *run.hash, s.items)
+			}
+			s.ask(run, 0)
 		}
-		// Steps 6 and 7: re-randomise over the owner's own items, add the zero
-		// shares and send the result to the leader, tile by tile.
-		if err := psiReRandomise(run.acc, run.own); err != nil {
-			return psiPlain{err}
-		}
-		run.sent = true
-		pos := 0
-		s.stream(run.leader, s.step(run.r, "filter"), func() ([]byte, bool, error) {
-			end := min(pos+psiFilterTile, s.par.NBF)
-			tile := append([]ot.Label(nil), run.acc[pos:end]...)
-			for _, l := range s.others() {
-				if l == run.leader {
-					continue
-				}
-				psiShareTile(run.mine[l], pos, tile)
-				psiShareTile(run.theirs[l], pos, tile)
-			}
-			out := make([]byte, 16*len(tile))
-			var b ot.LabelData
-			for i, v := range tile {
-				copy(out[16*i:], v.Bytes(&b))
-			}
-			pos = end
-			if pos == s.par.NBF {
-				run.acc = nil
-			}
-			return out, pos < s.par.NBF, nil
-		})
+	}
+	if s.me == run.leader {
 		return nil
 	}
+	// Non-leader, second part: steps 6 and 7, re-randomised over the owner's
+	// own items with the zero shares added, one chunk per request.
+	if run.fill == nil {
+		if len(run.theirs) != len(s.keys)-2 {
+			return nil
+		}
+		fill, err := psiReRandomise(*run.hash, s.items, run.cw, s.par.NBF)
+		if err != nil {
+			return psiPlain{err}
+		}
+		run.fill, run.cw, run.buf = fill, nil, nil
+	}
+	for run.streamed < run.asked {
+		s.filterStream(run, run.streamed)
+		run.streamed++
+	}
+	run.sent = run.streamed == s.chunks
+	return nil
+}
+
+func (s *psiSession) ask(run *psiRun, c int) {
+	var b [4]byte
+	binary.LittleEndian.PutUint32(b[:], uint32(c))
 	for _, j := range s.others() {
-		if run.filters[j] != s.par.NBF {
+		s.send(j, s.step(run.r, "go"), b[:])
+	}
+	run.asked = c
+	clear(run.filters)
+}
+
+// Figure 4, step 4, receiver, one chunk: draws pi on the chunk's positions,
+// adds its own strings m*_{pi(r)} to the chunk (regenerating its tiles in OT
+// order) and sends pi. Senders that keep their strings get pi in position
+// order, one OT index per position. Otherwise pi goes in increasing OT index,
+// as pairs (OT index, position) with the matrix rows, and the last chunk also
+// lists the unopened OTs that pi leaves unused, so that the sender can check
+// its fingerprints. Every message length follows from the parameters alone.
+func (s *psiSession) permStream(run *psiRun, e *psiExec, c int) {
+	type pair struct{ j, r uint32 }
+	var pairs []pair
+	var js []uint32
+	pos := 0
+	p0, p1 := s.bounds(c)
+	wj, wr := s.width(), s.placeWidth()
+	s.stream(e.peer, s.step(run.r, e.name+"/perm"), func() ([]byte, bool, error) {
+		if pairs == nil {
+			prg, err := newPSIPRG()
+			if err != nil {
+				return nil, false, err
+			}
+			pairs = make([]pair, 0, p1-p0)
+			for r := p0; r < p1; r++ {
+				j, ok := e.sampler.take(prg, run.bf.get(r))
+				if !ok {
+					return nil, false, psiPlain{errors.New("Too few random OTs of one choice for this filter; match people again")}
+				}
+				pairs = append(pairs, pair{uint32(j), uint32(r)})
+			}
+			if !s.resend {
+				js = make([]uint32, len(pairs))
+				for i, p := range pairs {
+					js[i] = p.j
+				}
+			} else if c == s.chunks-1 {
+				for _, j := range e.sampler.rest() {
+					pairs = append(pairs, pair{j, uint32(s.par.NBF)})
+				}
+			}
+			slices.SortFunc(pairs, func(a, b pair) int { return int(a.j) - int(b.j) })
+			if !s.resend {
+				// Own strings now, in OT order; pi then leaves in position order.
+				buf := s.buffer(run)
+				tile := -1
+				var labels []ot.Label
+				for _, p := range pairs {
+					j := int(p.j)
+					if t := j / psiTileRows; t != tile {
+						if labels, err = psiTileLabels(e.rb, s.tileChoices(e, t), s.domain(run, e, t)); err != nil {
+							return nil, false, err
+						}
+						tile = t
+					}
+					buf[int(p.r)-p0].Xor(psiReceiverString(labels[j-tile*psiTileRows], j, e.choice.get(j)))
+				}
+				pairs = []pair{}
+			}
+		}
+		var out []byte
+		var more bool
+		if !s.resend {
+			count := min(psiPermEntries, len(js)-pos)
+			out = make([]byte, 12+(count*wj+7)/8)
+			binary.LittleEndian.PutUint32(out[0:], uint32(c))
+			binary.LittleEndian.PutUint32(out[4:], uint32(p0+pos))
+			binary.LittleEndian.PutUint32(out[8:], uint32(count))
+			for k := 0; k < count; k++ {
+				psiPut(out[12:], k*wj, wj, uint64(js[pos+k]))
+			}
+			pos += count
+			more = pos < len(js)
+		} else {
+			count := min(psiPermEntries, len(pairs)-pos)
+			packed := (count*(wj+wr) + 7) / 8
+			out = make([]byte, 12+packed+16*count)
+			binary.LittleEndian.PutUint32(out[0:], uint32(c))
+			binary.LittleEndian.PutUint32(out[4:], uint32(pos))
+			binary.LittleEndian.PutUint32(out[8:], uint32(count))
+			buf := s.buffer(run)
+			var b ot.LabelData
+			tile := -1
+			var labels, rows []ot.Label
+			for k := 0; k < count; k++ {
+				p := pairs[pos+k]
+				j := int(p.j)
+				if t := j / psiTileRows; t != tile {
+					var err error
+					if labels, rows, err = psiTileReceiver(e.rb, s.tileChoices(e, t), s.domain(run, e, t)); err != nil {
+						return nil, false, err
+					}
+					tile = t
+				}
+				i := j - tile*psiTileRows
+				if int(p.r) < s.par.NBF {
+					buf[int(p.r)-p0].Xor(psiReceiverString(labels[i], j, e.choice.get(j)))
+				}
+				psiPut(out[12:], k*(wj+wr), wj, uint64(p.j))
+				psiPut(out[12:], k*(wj+wr)+wj, wr, uint64(p.r))
+				copy(out[12+packed+16*k:], rows[i].Bytes(&b))
+			}
+			pos += count
+			more = pos < len(pairs)
+		}
+		if !more {
+			pairs, js = []pair{}, nil
+			e.streamed++
+			if e.streamed == s.chunks {
+				e.done = true
+				e.rb, e.choice, e.padding, e.sampler = nil, nil, nil, nil
+			}
+		}
+		return out, more, nil
+	})
+}
+
+// The sender's side of a permutation chunk. A sender that keeps its strings
+// checks that pi is an injection into the unopened OTs as it comes; otherwise
+// it recomputes its strings from the rows sent again and, after the last
+// chunk, checks that the OT indices were exactly the unopened ones and the
+// rows those of the offline matrix.
+func (s *psiSession) onPerm(run *psiRun, e *psiExec, plain []byte) error {
+	if !e.checked || e.done || len(plain) < 12 {
+		return errors.New("Unexpected permutation")
+	}
+	c, first, count := int(binary.LittleEndian.Uint32(plain)), int(binary.LittleEndian.Uint32(plain[4:])), int(binary.LittleEndian.Uint32(plain[8:]))
+	p0, p1 := s.bounds(c)
+	expect := p1 - p0
+	if s.resend && c == s.chunks-1 {
+		expect += s.unused()
+	}
+	wj, wr := s.width(), s.placeWidth()
+	width := wj
+	if s.resend {
+		width += wr
+	}
+	packed := (count*width + 7) / 8
+	size := 12 + packed
+	if s.resend {
+		size += 16 * count
+	}
+	start := p0
+	if s.resend {
+		start = 0
+	}
+	if c != e.chunk || first != start+e.entries || count < 1 || count > psiPermEntries ||
+		e.entries+count > expect || len(plain) != size || psiPadded(plain[12:12+packed], count*width) {
+		return errors.New("Invalid permutation tile")
+	}
+	if c != run.chunk {
+		if err := s.advance(run); err != nil {
+			return err
+		}
+		if c != run.chunk {
+			return errors.New("Invalid permutation tile")
+		}
+	}
+	if s.resend && e.entries == 0 {
+		e.seen, e.nextJ = newPSIBits(p1-p0), 0
+	}
+	if !s.resend && e.seen == nil {
+		e.seen = newPSIBits(s.par.NOT)
+	}
+	buf := s.buffer(run)
+	for k := 0; k < count; k++ {
+		j := int(psiGet(plain[12:], k*width, wj))
+		if j >= s.par.NOT {
+			return errors.New("The permutation is not an injection into the unopened OTs")
+		}
+		if !s.resend {
+			// Position order: the OT must be unopened and not used before.
+			if e.inC.get(j) || e.seen.get(j) {
+				return errors.New("The permutation is not an injection into the unopened OTs")
+			}
+			e.seen.set(j)
+			buf[first+k-p0].Xor(e.m1[j])
+			continue
+		}
+		r := int(psiGet(plain[12:], k*width+wj, wr))
+		if j < e.nextJ {
+			return errors.New("The permutation is not an injection into the unopened OTs")
+		}
+		e.nextJ = j + 1
+		a, b := e.fp.at(j)
+		e.fp.gotG = psiAdd(e.fp.gotG, b)
+		e.fp.count++
+		var u ot.Label
+		u.SetBytes(plain[12+packed+16*k:])
+		e.fp.gotF = psiAdd(e.fp.gotF, psiMul(a, psiGF(u)))
+		if t := j / psiTileRows; t != e.gTile {
+			g, err := psiSenderTileG(e.sb, s.tileRows(t), s.domain(run, e, t))
+			if err != nil {
+				return err
+			}
+			e.g, e.gTile = g, t
+		}
+		switch {
+		case r == s.par.NBF && c == s.chunks-1:
+		case r >= p0 && r < p1 && !e.seen.get(r-p0):
+			e.seen.set(r - p0)
+			e.placed++
+			buf[r-p0].Xor(psiSenderOneOfRow(e.sb, e.g[j-e.gTile*psiTileRows], u, j))
+		default:
+			return errors.New("The permutation is not an injection into the unopened OTs")
+		}
+	}
+	e.entries += count
+	if e.entries < expect {
+		return s.advance(run)
+	}
+	if s.resend && e.placed != p1-p0 {
+		return errors.New("The permutation misses filter positions")
+	}
+	e.chunk++
+	e.entries, e.placed = 0, 0
+	if s.resend {
+		e.seen, e.nextJ = nil, 0
+		e.fp.restart()
+	}
+	if e.chunk == s.chunks {
+		if s.resend && (e.fp.count != s.par.NOT-s.par.Ncc || e.fp.gotG != e.fp.wantG || e.fp.gotF != e.fp.wantF) {
+			return errors.New("The permutation or its rows differ from the committed OTs")
+		}
+		e.done = true
+		e.m1, e.g, e.fp, e.inC, e.seen = nil, nil, nil, nil, nil
+	}
+	return s.advance(run)
+}
+
+// The non-leader's re-randomised filter, chunk by chunk, tile by tile.
+func (s *psiSession) filterStream(run *psiRun, c int) {
+	p0, p1 := s.bounds(c)
+	pos := p0
+	s.stream(run.leader, s.step(run.r, "filter"), func() ([]byte, bool, error) {
+		end := min(pos+psiFilterTile, p1)
+		tile := make([]ot.Label, end-pos)
+		run.fill.tile(pos, tile)
+		for _, l := range s.others() {
+			if l == run.leader {
+				continue
+			}
+			psiShareTile(run.mine[l], pos, tile)
+			psiShareTile(run.theirs[l], pos, tile)
+		}
+		out := make([]byte, 16*len(tile))
+		var b ot.LabelData
+		for i, v := range tile {
+			copy(out[16*i:], v.Bytes(&b))
+		}
+		pos = end
+		return out, pos < p1, nil
+	})
+}
+
+// Steps 8 and 9 at the leader, chunk by chunk: GBF* is GBF_0 plus every
+// non-leader's filter, and an own item whose codeword vanishes is held by all.
+func (s *psiSession) onFilter(run *psiRun, from int, plain []byte) error {
+	if s.me != run.leader || !run.p1 || run.asked >= s.chunks {
+		return errors.New("Unexpected garbled filter")
+	}
+	p0, p1 := s.bounds(run.asked)
+	pos := p0 + run.filters[from]
+	count := min(psiFilterTile, p1-pos)
+	if count <= 0 || len(plain) != 16*count {
+		return errors.New("Invalid garbled filter tile")
+	}
+	buf := s.buffer(run)
+	for i := 0; i < count; i++ {
+		var l ot.Label
+		l.SetBytes(plain[16*i:])
+		buf[pos-p0+i].Xor(l)
+	}
+	run.filters[from] += count
+	for _, j := range s.others() {
+		if run.filters[j] != p1-p0 {
 			return nil
 		}
 	}
-	// Steps 8 and 9: an own item whose codeword in GBF* is zero is held by all.
-	if psiObserveOutput != nil {
-		psiObserveOutput(s.me, run.acc, run.own)
+	s.fold(run, run.asked)
+	if run.asked+1 < s.chunks {
+		s.ask(run, run.asked+1)
+		return nil
 	}
-	for i := 0; i < run.own.len(); i++ {
-		y := psiCodeword(run.acc, run.own.of(i))
-		if y.D0 == 0 && y.D1 == 0 {
+	for i := range s.items {
+		if run.cw[i].D0 == 0 && run.cw[i].D1 == 0 {
 			s.common = append(s.common, i)
 		}
 	}
-	run.acc = nil
 	run.sent = true
 	for _, j := range s.others() {
 		s.send(j, s.step(run.r, "done"), []byte{})
@@ -762,182 +1180,46 @@ func (s *psiSession) advance(run *psiRun) error {
 	return s.startRun(run.r + 1)
 }
 
-// Figure 4, step 4, receiver: a random injection of the filter's positions into
-// the unopened OTs with B[i] = c_pi(i), sent in tiles; its own strings go into
-// the accumulator.
-// The permutation is computed when the client first asks for it, so that a
-// leader holds one permutation at a time.
-func (s *psiSession) permuteStream(run *psiRun, e *psiExec) {
-	w := s.width()
-	pos := 0
-	var pi []uint32
-	s.stream(e.peer, s.step(run.r, e.name+"/perm"), func() ([]byte, bool, error) {
-		if pi == nil {
-			var err error
-			if pi, err = s.permute(run, e); err != nil {
-				return nil, false, err
-			}
-		}
-		end := min(pos+psiPermTile, s.par.NBF)
-		out := make([]byte, ((end-pos)*w+7)/8)
-		for r := pos; r < end; r++ {
-			psiPut(out, (r-pos)*w, w, uint64(pi[r]))
-		}
-		pos = end
-		if pos == s.par.NBF {
-			pi = []uint32{}
-		}
-		return out, pos < s.par.NBF, nil
-	})
-}
-
-func (s *psiSession) permute(run *psiRun, e *psiExec) ([]uint32, error) {
-	prg, err := newPSIPRG()
-	if err != nil {
-		return nil, err
-	}
-	open := newPSIBits(s.par.NOT)
-	for _, j := range e.opened {
-		open.set(int(j))
-	}
-	var ones, zeros []uint32
-	for j := 0; j < s.par.NOT; j++ {
-		if open.get(j) {
-			continue
-		}
-		if e.choice.get(j) {
-			ones = append(ones, uint32(j))
-		} else {
-			zeros = append(zeros, uint32(j))
-		}
-	}
-	for _, list := range [][]uint32{ones, zeros} {
-		for i := len(list) - 1; i > 0; i-- {
-			k := psiBelow(prg, uint64(i+1))
-			list[i], list[k] = list[k], list[i]
-		}
-	}
-	pi := make([]uint32, s.par.NBF)
-	inv := make([]uint32, s.par.NOT)
-	for r := 0; r < s.par.NBF; r++ {
-		var j uint32
-		if run.bf.get(r) {
-			if len(ones) == 0 {
-				return nil, psiPlain{errors.New("Too few random OTs with choice one for this filter; match people again")}
-			}
-			j, ones = ones[0], ones[1:]
-		} else {
-			if len(zeros) == 0 {
-				return nil, psiPlain{errors.New("Too few random OTs with choice zero for this filter; match people again")}
-			}
-			j, zeros = zeros[0], zeros[1:]
-		}
-		pi[r] = j
-		inv[j] = uint32(r) + 1
-	}
-	acc := s.accumulator(run)
-	for t := 0; t < s.tileCount(); t++ {
-		labels, err := psiTileLabels(e.rb, s.tileChoices(e, t), s.domain(run, e, t))
-		if err != nil {
-			return nil, err
-		}
-		for i, label := range labels {
-			j := t*psiTileRows + i
-			if r := inv[j]; r != 0 {
-				acc[r-1].Xor(psiReceiverString(label, j, e.choice.get(j)))
-			}
-		}
-	}
-	e.done = true
-	e.rb, e.choice, e.padding = nil, nil, nil
-	return pi, nil
-}
-
-// The sender's strings at the permuted positions go into its accumulator.
-func (s *psiSession) onPerm(run *psiRun, e *psiExec, plain []byte) error {
-	if !e.checked || e.done {
-		return errors.New("Unexpected permutation")
-	}
-	w := s.width()
-	count := min(psiPermTile, s.par.NBF-e.filled)
-	if len(plain) != (count*w+7)/8 || (count*w)&7 != 0 && plain[len(plain)-1]>>uint((count*w)&7) != 0 {
-		return errors.New("Invalid permutation tile")
-	}
-	if e.used == nil {
-		e.used = newPSIBits(s.par.NOT)
-	}
-	acc := s.accumulator(run)
-	for i := 0; i < count; i++ {
-		j := int(psiGet(plain, i*w, w))
-		if j >= s.par.NOT || e.inC.get(j) || e.used.get(j) {
-			return errors.New("The permutation is not an injection into the unopened OTs")
-		}
-		e.used.set(j)
-		acc[e.filled+i].Xor(e.m1[j])
-	}
-	e.filled += count
-	if e.filled == s.par.NBF {
-		e.done = true
-		e.m1, e.used, e.inC = nil, nil, nil
-		return s.advance(run)
-	}
-	return nil
-}
-
-func (s *psiSession) onFilter(run *psiRun, from int, plain []byte) error {
-	if s.me != run.leader {
-		return errors.New("Unexpected garbled filter")
-	}
-	pos := run.filters[from]
-	count := min(psiFilterTile, s.par.NBF-pos)
-	if count <= 0 || len(plain) != 16*count {
-		return errors.New("Invalid garbled filter tile")
-	}
-	acc := s.accumulator(run)
-	for i := 0; i < count; i++ {
-		var l ot.Label
-		l.SetBytes(plain[16*i:])
-		acc[pos+i].Xor(l)
-	}
-	run.filters[from] = pos + count
-	return s.advance(run)
-}
-
 // pull returns sealed packets up to about budget bytes, producing tiles on
-// demand.
+// demand and moving the run on when a stream completes part of it.
 func (s *psiSession) pull(budget int) ([]string, []string, error) {
 	var to, out []string
 	size := 0
-	for len(s.queue) > 0 && (size < budget || len(out) == 0) {
-		q := &s.queue[0]
-		data, more := q.data, false
-		if q.next != nil {
-			var err error
-			if data, more, err = q.next(); err != nil {
+	for {
+		for len(s.queue) > 0 && (size < budget || len(out) == 0) {
+			q := &s.queue[0]
+			data, more := q.data, false
+			if q.next != nil {
+				var err error
+				if data, more, err = q.next(); err != nil {
+					return nil, nil, err
+				}
+			}
+			p, err := s.f.seal(s.keys[q.to], q.step, data)
+			if err != nil {
 				return nil, nil, err
 			}
+			to = append(to, s.keys[q.to])
+			out = append(out, p)
+			size += len(p)
+			if !more {
+				s.queue = s.queue[1:]
+			}
 		}
-		p, err := s.f.seal(s.keys[q.to], q.step, data)
-		if err != nil {
-			return nil, nil, err
+		if len(s.queue) == 0 {
+			s.queue = nil
 		}
-		to = append(to, s.keys[q.to])
-		out = append(out, p)
-		size += len(p)
-		if !more {
-			s.queue = s.queue[1:]
+		if s.cur == nil || size >= budget {
+			return to, out, nil
 		}
-	}
-	if len(s.queue) == 0 {
-		s.queue = nil
-	}
-	// A permutation computed above may complete this owner's part of the run.
-	if s.cur != nil {
+		queued := len(s.queue)
 		if err := s.advance(s.cur); err != nil {
 			return nil, nil, err
 		}
+		if len(s.queue) == queued {
+			return to, out, nil
+		}
 	}
-	return to, out, nil
 }
 
 // relay delivers the client's packets in order and returns this owner's next
@@ -964,10 +1246,15 @@ func (s *psiSession) relay(packets []string, budget int) ([]string, []string, er
 			return nil, nil, s.incident(from, err, nil)
 		}
 	}
-	return s.pull(budget)
+	to, out, err := s.pull(budget)
+	if err != nil {
+		var plainErr psiPlain
+		if errors.As(err, &plainErr) {
+			return nil, nil, plainErr.error
+		}
+	}
+	return to, out, err
 }
-
-func (e psiPlain) Unwrap() error { return e.error }
 
 // close restores the worker's memory limit and drops the matching state.
 func (s *psiSession) close() {
@@ -1030,3 +1317,145 @@ func (s *psiSession) order() ([]int, string) {
 	}
 	return order, hex.EncodeToString(d.Sum(nil))
 }
+
+// psiSampler draws pi of Figure 4, step 4, position by position: each draw is
+// uniform among the unopened, unused OTs whose choice matches the filter bit,
+// so pi is uniform among the injections the figure allows. Counts per block
+// of 512 OTs in a Fenwick tree find the k-th candidate in logarithmic time.
+type psiSampler struct {
+	avail, choice psiBits
+	tree          [2][]int32
+	left          [2]int
+}
+
+func newPSISampler(choice psiBits, opened []uint32, total int) *psiSampler {
+	p := &psiSampler{avail: newPSIBits(total), choice: choice}
+	for j := 0; j < total; j++ {
+		p.avail.set(j)
+	}
+	for _, j := range opened {
+		p.avail[j>>6] &^= 1 << (j & 63)
+	}
+	blocks := (len(p.avail) + 7) / 8
+	for b := 0; b < 2; b++ {
+		p.tree[b] = make([]int32, blocks+1)
+		for k := 0; k < blocks; k++ {
+			n := p.count(k, b)
+			p.left[b] += n
+			p.tree[b][k+1] += int32(n)
+			if up := (k + 1) + ((k + 1) & -(k + 1)); up <= blocks {
+				p.tree[b][up] += p.tree[b][k+1]
+			}
+		}
+	}
+	return p
+}
+
+func (p *psiSampler) word(w, b int) uint64 {
+	if b == 1 {
+		return p.avail[w] & p.choice[w]
+	}
+	return p.avail[w] &^ p.choice[w]
+}
+
+func (p *psiSampler) count(block, b int) int {
+	n := 0
+	for w := 8 * block; w < min(8*block+8, len(p.avail)); w++ {
+		n += bits.OnesCount64(p.word(w, b))
+	}
+	return n
+}
+
+func (p *psiSampler) take(prg *psiPRG, one bool) (int, bool) {
+	b := 0
+	if one {
+		b = 1
+	}
+	if p.left[b] == 0 {
+		return 0, false
+	}
+	k := int(psiBelow(prg, uint64(p.left[b])))
+	t := p.tree[b]
+	block, step := 0, 1<<bits.Len(uint(len(t)-1))
+	for ; step > 0; step >>= 1 {
+		if next := block + step; next < len(t) && int(t[next]) <= k {
+			block, k = next, k-int(t[next])
+		}
+	}
+	for w := 8 * block; ; w++ {
+		x := p.word(w, b)
+		if n := bits.OnesCount64(x); k >= n {
+			k -= n
+			continue
+		}
+		for ; k > 0; k-- {
+			x &= x - 1
+		}
+		bit := bits.TrailingZeros64(x)
+		p.avail[w] &^= 1 << uint(bit)
+		for i := block + 1; i < len(t); i += i & -i {
+			t[i]--
+		}
+		p.left[b]--
+		return 64*w + bit, true
+	}
+}
+
+// rest lists the unopened OTs that no position took, in increasing order.
+func (p *psiSampler) rest() []uint32 {
+	var out []uint32
+	for w, x := range p.avail {
+		for ; x != 0; x &= x - 1 {
+			out = append(out, uint32(64*w+bits.TrailingZeros64(x)))
+		}
+	}
+	return out
+}
+
+// psiPrint holds a sender's secret fingerprints: sum of beta^j over the
+// unopened OT indices j, and sum of alpha^j u_j over their matrix rows, in
+// GF(2^128), against which the indices and rows received again are checked.
+type psiPrint struct {
+	alpha, beta  psiField
+	a, b         psiField
+	wantF, wantG psiField
+	gotF, gotG   psiField
+	count        int
+	j            int
+	aj, bj       psiField
+	ta, tb       [32]psiField
+}
+
+func newPSIPrint(prg *psiPRG) *psiPrint {
+	p := &psiPrint{a: psiField{lo: 1}, b: psiField{lo: 1}}
+	for p.alpha == (psiField{}) || p.beta == (psiField{}) {
+		p.alpha, p.beta = psiGF(prg.label()), psiGF(prg.label())
+	}
+	p.ta[0], p.tb[0] = p.alpha, p.beta
+	for i := 1; i < 32; i++ {
+		p.ta[i], p.tb[i] = psiMul(p.ta[i-1], p.ta[i-1]), psiMul(p.tb[i-1], p.tb[i-1])
+	}
+	p.restart()
+	return p
+}
+
+// step returns alpha^j and beta^j for consecutive j = 0, 1, 2, ...
+func (p *psiPrint) step() (psiField, psiField) {
+	a, b := p.a, p.b
+	p.a, p.b = psiMul(p.a, p.alpha), psiMul(p.b, p.beta)
+	return a, b
+}
+
+// at returns alpha^j and beta^j for increasing j within a chunk.
+func (p *psiPrint) at(j int) (psiField, psiField) {
+	gap := j - p.j
+	for i := 0; gap > 0; i, gap = i+1, gap>>1 {
+		if gap&1 == 1 {
+			p.aj, p.bj = psiMul(p.aj, p.ta[i]), psiMul(p.bj, p.tb[i])
+		}
+	}
+	p.j = j
+	return p.aj, p.bj
+}
+
+func (p *psiPrint) restart() { p.j, p.aj, p.bj = 0, psiField{lo: 1}, psiField{lo: 1} }

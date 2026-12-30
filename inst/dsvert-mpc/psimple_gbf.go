@@ -53,38 +53,20 @@ func newPSIBits(n int) psiBits   { return make(psiBits, (n+63)/64) }
 func (b psiBits) get(i int) bool { return b[i>>6]>>(uint(i)&63)&1 == 1 }
 func (b psiBits) set(i int)      { b[i>>6] |= 1 << (uint(i) & 63) }
 
-// psiItems holds an owner's own items with their index sets.
-type psiItems struct {
-	offsets []int
-	index   []uint32
-}
-
-func newPSIItems(h psiHash, items [][]byte) psiItems {
-	s := psiItems{offsets: make([]int, 1, len(items)+1)}
+// Step 4 of Figure 5: the Bloom filter of the owner's items and n - n_i
+// random dummy items.
+func psiBloom(h psiHash, items [][]byte, n int) (psiBits, error) {
+	bf := newPSIBits(h.nbf)
 	var buf []uint32
 	for _, item := range items {
 		buf = h.indices(item, buf)
-		s.index = append(s.index, buf...)
-		s.offsets = append(s.offsets, len(s.index))
-	}
-	return s
-}
-func (s psiItems) of(i int) []uint32 { return s.index[s.offsets[i]:s.offsets[i+1]] }
-func (s psiItems) len() int          { return len(s.offsets) - 1 }
-
-// Step 4 of Figure 5: the Bloom filter of the owner's items and n - n_i
-// random dummy items.
-func psiBloom(h psiHash, own psiItems, n int) (psiBits, error) {
-	bf := newPSIBits(h.nbf)
-	for i := 0; i < own.len(); i++ {
-		for _, r := range own.of(i) {
+		for _, r := range buf {
 			bf.set(int(r))
 		}
 	}
 	dummy := make([]byte, 40)
 	copy(dummy, "dummy\x00\x00\x00")
-	var buf []uint32
-	for i := own.len(); i < n; i++ {
+	for i := len(items); i < n; i++ {
 		if _, err := crand.Read(dummy[8:]); err != nil {
 			return nil, errors.New("Secure randomness is unavailable")
 		}
@@ -126,47 +108,6 @@ func (p *psiPRG) label() ot.Label {
 	return l
 }
 
-// Algorithm ReRandGBF (B.1), in place: a uniformly random garbled filter that
-// keeps the codewords of the owner's own items (no dummies).
-func psiReRandomise(g []ot.Label, own psiItems) error {
-	prg, err := newPSIPRG()
-	if err != nil {
-		return err
-	}
-	codewords := make([]ot.Label, own.len())
-	for i := range codewords {
-		codewords[i] = psiCodeword(g, own.of(i))
-	}
-	clear(g)
-	filled := newPSIBits(len(g))
-	for i := range codewords {
-		final := -1
-		share := codewords[i]
-		for _, j := range own.of(i) {
-			if !filled.get(int(j)) {
-				if final == -1 {
-					final = int(j)
-					continue
-				}
-				g[j] = prg.label()
-				filled.set(int(j))
-			}
-			share.Xor(g[j])
-		}
-		if final == -1 {
-			return errors.New("The garbled filter could not be re-randomised; match people again")
-		}
-		g[final] = share
-		filled.set(final)
-	}
-	for i := range g {
-		if !filled.get(i) {
-			g[i] = prg.label()
-		}
-	}
-	return nil
-}
-
 // A zero share S_il, position by position: AES-128 under the seed, counter =
 // position, so any tile can be produced on its own.
 func psiShareTile(seed []byte, from int, out []ot.Label) {
@@ -181,4 +122,79 @@ func psiShareTile(seed []byte, from int, out []ot.Label) {
 		l.SetBytes(buf[16*i : 16*i+16])
 		out[i].Xor(l)
 	}
+}
+
+// psiFill is a non-leader's re-randomised filter (Algorithm ReRandGBF, B.1):
+// the positions it draws at random take values of a freshly keyed AES PRF, so
+// only one final share per own item is kept.
+type psiFill struct {
+	prf    cipher.Block
+	pos    []uint32
+	shares []ot.Label
+}
+
+func (f *psiFill) value(r uint32) ot.Label {
+	var in, out [16]byte
+	binary.BigEndian.PutUint32(in[12:], r)
+	f.prf.Encrypt(out[:], in[:])
+	var l ot.Label
+	l.SetBytes(out[:])
+	return l
+}
+
+func (f *psiFill) tile(from int, out []ot.Label) {
+	for i := range out {
+		out[i] = f.value(uint32(from + i))
+	}
+	k, _ := slices.BinarySearch(f.pos, uint32(from))
+	for ; k < len(f.pos) && int(f.pos[k]) < from+len(out); k++ {
+		out[int(f.pos[k])-from] = f.shares[k]
+	}
+}
+
+func psiReRandomise(h psiHash, items [][]byte, codewords []ot.Label, nbf int) (*psiFill, error) {
+	var key [16]byte
+	if _, err := crand.Read(key[:]); err != nil {
+		return nil, errors.New("Secure randomness is unavailable")
+	}
+	prf, _ := aes.NewCipher(key[:])
+	clear(key[:])
+	f := &psiFill{prf: prf}
+	filled := newPSIBits(nbf)
+	finals := make(map[uint32]ot.Label, len(items))
+	var idx []uint32
+	for i, item := range items {
+		idx = h.indices(item, idx)
+		final := -1
+		share := codewords[i]
+		for _, j := range idx {
+			if !filled.get(int(j)) {
+				if final == -1 {
+					final = int(j)
+					continue
+				}
+				filled.set(int(j))
+				share.Xor(f.value(j))
+			} else if v, ok := finals[j]; ok {
+				share.Xor(v)
+			} else {
+				share.Xor(f.value(j))
+			}
+		}
+		if final == -1 {
+			return nil, errors.New("The garbled filter could not be re-randomised; match people again")
+		}
+		filled.set(final)
+		finals[uint32(final)] = share
+	}
+	f.pos = make([]uint32, 0, len(finals))
+	for r := range finals {
+		f.pos = append(f.pos, r)
+	}
+	slices.Sort(f.pos)
+	f.shares = make([]ot.Label, len(f.pos))
+	for k, r := range f.pos {
+		f.shares[k] = finals[r]
+	}
+	return f, nil
 }

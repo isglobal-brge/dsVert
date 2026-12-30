@@ -78,20 +78,23 @@ func TestPSImpleParametersSatisfyClaimC1(t *testing.T) {
 	}
 }
 
-// At n = 100,000 the leader's state fits the worker budget with three owners;
-// four are refused before matching starts (they fit up to about 85,000).
+// Whatever the number of owners, the largest owner state stays within the
+// budget at 100,000 and 1,000,000 people; at 100,000 senders keep their
+// strings with up to four owners and receive rows again with five.
 func TestPSImpleMemoryBudget(t *testing.T) {
-	p, err := psimpleParameters(100000)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for owners, fits := range map[int]bool{3: true, 4: false} {
-		if need := psiMemoryNeed(p, owners); (need <= psiMemory) != fits {
-			t.Fatalf("%d owners: %d bytes against the %d budget", owners, need, psiMemory)
+	for _, n := range []int{100000, 1000000} {
+		p, err := psimpleParameters(n)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for owners := 3; owners <= 10; owners++ {
+			if need := psiMemoryNeed(p, owners); need > psiMemory {
+				t.Fatalf("n=%d, %d owners: %d bytes against the %d budget", n, owners, need, psiMemory)
+			}
 		}
 	}
-	q, err := psimpleParameters(85000)
-	if err != nil || psiMemoryNeed(q, 4) > psiMemory {
-		t.Fatal("four owners of 85,000 people exceed the budget", err)
+	p, _ := psimpleParameters(100000)
+	if psiResend(p, 4) || !psiResend(p, 5) {
+		t.Fatal("unexpected row layout at n = 100,000")
 	}
 }

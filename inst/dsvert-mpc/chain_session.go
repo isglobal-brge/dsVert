@@ -104,7 +104,16 @@ func newChainSession(f *federation, spec chainSpec, a crossAdmission) (*chainSes
 	bound := new(big.Int).Exp(maximum, big.NewInt(int64(len(spec.Route))), nil)
 	bound.Mul(bound, big.NewInt(int64(spec.Rows)))
 	work := xsum.ChainWork{Hops: len(spec.Route) - 2, Terms: 1, Blocks: (spec.Rows-1)/8192 + 1}
-	if spec.Row != nil {
+	if spec.Row != nil && spec.Row.three() {
+		// Three owners: C's input times B's and A's combination weights and the
+		// evaluator's weight, summed over both combination levels.
+		first, second := spec.Row.levelTerms()
+		bound.Mul(bound, maximum)
+		bound.Mul(bound, big.NewInt(int64(first*second)))
+		work.Hops = 2
+		work.Terms = max(spec.Row.Inputs, first, second)
+		work.FinalTerms = 1
+	} else if spec.Row != nil {
 		work.Terms = spec.Row.Inputs
 		// A certified expansion may reuse one uploaded basis factor in several
 		// distinct terms. Budget the terms, without uploading that factor again.

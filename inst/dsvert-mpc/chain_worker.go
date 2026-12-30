@@ -171,8 +171,24 @@ func handleChain() {
 		var m string
 		m, err = j.row.forward()
 		if err == nil {
-			messages[s.spec.Route[0]] = m
+			messages[j.row.forwardTarget()] = m
 		}
+	case "row-branch":
+		err = j.row.receiveBranch(message)
+	case "row-combine2":
+		weights := make([][]*big.Int, len(in.Weights))
+		for i, w := range in.Weights {
+			weights[i] = quantize(w)
+		}
+		err = j.row.combine2(weights)
+	case "row-forward2":
+		var m string
+		m, err = j.row.forwardCombo(in.Peer)
+		if err == nil {
+			messages[in.Peer] = m
+		}
+	case "row-receive2":
+		err = j.row.receiveCombo(message)
 	case "row-receive":
 		err = j.row.receiveRow(message)
 	case "row-next":

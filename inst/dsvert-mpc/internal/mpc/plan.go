@@ -14,6 +14,7 @@ type Wire struct {
 	Owner                     string
 	Inputs                    []string
 	Fraction                  uint
+	IntegerBits, Drop         uint
 }
 type Source struct{ Owner, Revision string }
 type Resource struct {
@@ -86,7 +87,11 @@ func (p Plan) validate() (*Field, map[string]Wire, error) {
 			if len(w.Inputs) != 2 {
 				return nil, nil, bad
 			}
-		case "scale":
+		case "truncpr", "ltz", "eqz":
+			if len(w.Inputs) != 1 || w.IntegerBits < 2 || w.IntegerBits > uint(f.prime.BitLen()) {
+				return nil, nil, bad
+			}
+		case "scale", "affine":
 			if len(w.Inputs) != 1 {
 				return nil, nil, bad
 			}

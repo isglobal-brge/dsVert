@@ -85,10 +85,18 @@
 # Series kinds of a pass for the model's link. With the complementary log-log
 # link the non-event person-periods contribute exact exponentials exp(t), and
 # only the event rows (score, event term) and the information need series.
+# The observed-information pass (cloglog only) adds the event rows' series of
+# u((u-1)e^u+1)/expm1(u)^2 to the Fisher information: the coefficient
+# certificate needs the score's Jacobian, which differs from Fisher's.
 .model_survival_link <- function(parent)if(is.null(parent$plan$link))"logit" else parent$plan$link
 .model_survival_kinds <- function(parent,kind) {
+  cloglog<-identical(.model_survival_link(parent),"cloglog")
+  if(identical(kind,"observed")) {
+    if(!cloglog)stop("The observed-information pass is for the complementary log-log link",call.=FALSE)
+    return(c("cinformation","cobserved"))
+  }
   kinds<-.model_score_functions(kind)
-  if(identical(.model_survival_link(parent),"cloglog"))kinds<-unname(c(mean="cmean",information="cinformation",softplus="csoftplus")[kinds])
+  if(cloglog)kinds<-unname(c(mean="cmean",information="cinformation",softplus="csoftplus")[kinds])
   kinds
 }
 
@@ -207,7 +215,7 @@
 
 .model_survival_pass <- function(parent,request,storage) {
   k<-parent$periods;kind<-request$kind
-  if(!kind%in%c("constants","gradient","objective","information"))stop("Unknown survival pass",call.=FALSE)
+  if(!kind%in%c("constants","gradient","objective","information","observed"))stop("Unknown survival pass",call.=FALSE)
   if(length(parent$plan$keys)==3L)return(.model_survival_three(parent,request,storage))
   if(length(parent$plan$keys)>3L)stop("Discrete-time survival across four or more owners needs a wider separable-link producer",call.=FALSE)
   size<-length(parent$plan$columns)
@@ -232,6 +240,7 @@
     }
   } else {
     kinds<-.model_survival_kinds(parent,kind);cloglog<-identical(.model_survival_link(parent),"cloglog")
+    exact<-cloglog&&kind!="information"
     for(j in seq_len(k)) {
       .model_ordinal_cache(parent,request$radius[[j]])
       request_j<-request;request_j$radius<-request$radius[[j]]
@@ -242,40 +251,52 @@
       for(fun in kinds) {
         label<-paste0(fun,j)
         # Complementary log-log event functions act on the period's event rows.
-        rows<-if(fun%in%c("cmean","csoftplus"))event else active
+        rows<-if(fun%in%c("cmean","csoftplus","cobserved"))event else active
         functions[[label]]<-lapply(z$functions[[fun]],function(value)value*rows)
         errors[[label]]<-z$errors[[fun]];amplitudes[[label]]<-z$amplitudes[[fun]];approximation[label]<-z$approximation[fun]
       }
-      if(cloglog&&kind!="information") {
+      if(exact) {
         # exp(t) on the period's at-risk rows without an event: exact, rank one.
         value<-exp(vj$eta)*v$weight*if(own)active-event else 1
         if(any(!is.finite(value)))stop("The local exponential exceeds numerical range",call.=FALSE)
         functions[[paste0("cexp",j)]]<-list(value)
       }
+      if(kind=="observed") {
+        # The observed information's weight is u on rows without the event and
+        # the series on event rows: one label, so each entry is one cross sum.
+        label<-paste0("observed",j)
+        functions[[label]]<-c(functions[[paste0("cexp",j)]],functions[[paste0("cobserved",j)]])
+        functions[[paste0("cexp",j)]]<-NULL;functions[[paste0("cobserved",j)]]<-NULL
+      }
     }
     # One rectangle and one series for every period: the other owner keeps one
     # vector per factor instead of one per period. Joint information totals sum
     # periods, so their components stay distinct.
-    common<-kind!="information"&&all(vapply(seq_len(k),function(j)identical(request$radius[[j]],request$radius[[1]])&&
+    common<-kind%in%c("gradient","objective")&&all(vapply(seq_len(k),function(j)identical(request$radius[[j]],request$radius[[1]])&&
       all(vapply(kinds,function(fun)identical(request$series[[paste0(fun,j)]]$b,request$series[[paste0(fun,1)]]$b),logical(1))),logical(1)))
     if(common) {
-      base<-unlist(lapply(c(kinds,if(cloglog&&kind!="information")"cexp"),function(fun)setNames(as.list(rep(fun,k)),paste0(fun,seq_len(k)))),recursive=FALSE)
+      base<-unlist(lapply(c(kinds,if(exact)"cexp"),function(fun)setNames(as.list(rep(fun,k)),paste0(fun,seq_len(k)))),recursive=FALSE)
       shared<-list(site=setdiff(v$sites,parent$plan$columns[[1]]$site),base=base)
     } else shared<-NULL
     # Cloglog: exact exponential totals first, then the event-row series totals.
-    if(cloglog&&kind!="information")for(j in seq_len(k)) {
+    if(exact&&kind!="observed")for(j in seq_len(k)) {
       if(kind=="gradient")for(i in seq_len(size))add(paste0("cexp",j),i) else add(paste0("cexp",j))
     }
     information<-if(cloglog)"cinformation" else "information"
     if(kind=="gradient")for(j in seq_len(k))for(i in seq_len(size))add(paste0(if(cloglog)"cmean" else "mean",j),i)
     if(kind=="objective")for(j in seq_len(k))add(paste0(if(cloglog)"csoftplus" else "softplus",j))
-    if(kind=="information") {
-      functions$joint_information<-unlist(functions[paste0(information,seq_len(k))],recursive=FALSE)
-      attr(functions,"aliases")<-list(joint_information=unlist(lapply(seq_len(k),function(j)
-        lapply(seq_along(functions[[paste0(information,j)]]),function(rank)list(paste0(information,j),rank))),recursive=FALSE))
-      slopes<-if(size>1L)seq.int(2L,size) else integer()
-      for(i in seq_along(slopes))for(j in seq_len(i))add("joint_information",c(slopes[i],slopes[j]))
-      for(j in seq_len(k))for(i in seq_len(size))add(paste0(information,j),i)
+    if(kind%in%c("information","observed")) {
+      # Fisher's totals first; the observed pass then repeats the layout.
+      slopes<-if(size>1L)seq.int(2L,size) else integer();aliases<-list()
+      for(set in c(information,if(kind=="observed")"observed")) {
+        joint<-if(set=="observed")"joint_observed" else "joint_information";members<-paste0(set,seq_len(k))
+        functions[[joint]]<-unlist(functions[members],recursive=FALSE)
+        aliases[[joint]]<-unlist(lapply(members,function(label)
+          lapply(seq_along(functions[[label]]),function(rank)list(label,rank))),recursive=FALSE)
+        for(i in seq_along(slopes))for(j in seq_len(i))add(joint,c(slopes[i],slopes[j]))
+        for(j in seq_len(k))for(i in seq_len(size))add(members[j],i)
+      }
+      attr(functions,"aliases")<-aliases
     }
     attr(functions,"shared")<-shared
   }

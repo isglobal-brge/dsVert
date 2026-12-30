@@ -186,7 +186,8 @@ func (s *psiSession) startRun(r int) error {
 		s.send(j, s.step(r, "commit"), append(append([]byte(nil), commit...), s.agreement()...))
 	}
 	// Executions of this run: (A) the leader receives from j, (B) j receives
-	// from the leader. Non-leaders take part only in their own two.
+	// from the leader. Non-leaders take part only in their own two. They start
+	// once the coin toss is complete (Figure 5, step 1 before steps 2 and 3).
 	for _, j := range s.others() {
 		if s.me != run.leader && j != run.leader {
 			continue
@@ -199,10 +200,19 @@ func (s *psiSession) startRun(r int) error {
 			e := &psiExec{name: strconv.Itoa(other) + role, peer: j}
 			e.receiver = (role == "A") == (s.me == run.leader)
 			run.execs = append(run.execs, e)
-			if e.receiver {
-				if err := s.receiverStart(run, e); err != nil {
-					return err
-				}
+		}
+	}
+	return nil
+}
+
+// Figure 5, steps 2 and 3: both approximate OTs with every non-leader (as
+// receiver here; the sender answers the receiver's first message) and the
+// zero shares among the non-leaders.
+func (s *psiSession) offline(run *psiRun) error {
+	for _, e := range run.execs {
+		if e.receiver {
+			if err := s.receiverStart(run, e); err != nil {
+				return err
 			}
 		}
 	}
@@ -216,7 +226,7 @@ func (s *psiSession) startRun(r int) error {
 				return errors.New("Secure randomness is unavailable")
 			}
 			run.mine[l] = seed
-			s.send(l, s.step(r, "share"), seed)
+			s.send(l, s.step(run.r, "share"), seed)
 		}
 	}
 	return nil
@@ -477,7 +487,7 @@ func (s *psiSession) onOpen(run *psiRun, from int, plain []byte) error {
 		return err
 	}
 	run.bf = bf
-	return s.advance(run)
+	return s.offline(run)
 }
 
 // Figure 4, step 1, sender: base OT choices and its secret challenge set C.

@@ -213,7 +213,6 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
       stop("A private cohort across three or more owners needs every owner's completed admission and a Gaussian or Poisson model",call.=FALSE)
     if(multi||!is.null(p$ipw)||(!is.null(state$mask)&&state$eligible!=state$n)||identical(p$mode,"totals")||any(vapply(p$columns,function(x)x$site=="joint"||!is.null(x$components),logical(1)))||!is.null(p$weight)) {
       if(length(p$keys)>2L) {
-        if(!is.null(p$ipw))stop("Propensity weights across three or more owners need the multi-owner logistic producer",call.=FALSE)
         out<-.model_chain_products(state);state$planned<-TRUE
         return(c(list(ready=TRUE),out))
       }
@@ -258,7 +257,7 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
   }
   if(startsWith(action,"row-"))return(.model_row_action(state,sub("^row-","",action),value,number,attr(parent.frame(),"name",exact=TRUE)))
   if(startsWith(action,"achain-"))return(.model_admission_chain(state,sub("^achain-","",action),value,number))
-  if(startsWith(action,"chain-"))return(.model_chain_action(state,sub("^chain-","",action),value,number))
+  if(startsWith(action,"chain-"))return(.model_chain_action(state,sub("^chain-","",action),value,number,attr(parent.frame(),"name",exact=TRUE)))
   if(action=="close") {
     chains<-c(state$chain_jobs,if(!is.null(state$admission_chains))state$admission_jobs)
     if(length(chains))for(j in chains)try(.callMpcTool("chain",list(Action="close",Job=j)),silent=TRUE)

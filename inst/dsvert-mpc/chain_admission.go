@@ -43,7 +43,7 @@ type chainAdmissionState struct {
 	eligible int
 }
 
-// Two CRT lanes below 2^31 at least: a count changed without beta passes with
+// At least two CRT lanes: a count changed without beta passes with
 // probability below 2^-40 at every honest key holder.
 var admissionFloor = new(big.Int).Lsh(big.NewInt(1), 40)
 

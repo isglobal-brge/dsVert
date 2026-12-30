@@ -446,3 +446,15 @@ public midpoint of the extreme cutpoints; B and C each add half that midpoint.
 Their sum is the original cutpoint, and their factors remain shared across
 cuts. This separates public location from cutpoint spread before selecting
 the dyadic radii, while charging the extra additions in the predictor bound.
+
+**NB parameter-wise inference.** After establishing the joint root ball of
+radius r, Taylor's formula with the computed inverse V gives the component
+bound `abs(V*g) + abs(V)*score_error + ||I-V*H||inf*r +
+||V||inf*(information_error*r + L*r^2/2)`, with matrix-product rounding
+allowances. Intersect these component bounds with the joint ball. Let rt be
+the bound for log(theta), and rb the Euclidean bound for the slopes/intercept.
+Then the earlier theta-information envelope becomes
+`Dupper*expm1(2*rt) + Aupper*expm1(3*rt + 2*B*rb)`, plus same-point error.
+The expected-information drift uses `expm1(rt + B*rb)`. This avoids treating
+an uncertainty mostly in dispersion as a worst-case predictor displacement.
+The joint root-existence test and all 1e-8 inference thresholds still apply.

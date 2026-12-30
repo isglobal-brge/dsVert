@@ -92,3 +92,21 @@ All of C remains marked for outside review by chain draft 1. Registration,
 production chain entry and the accepted cases are unchanged. Piece A is left
 untouched. The earlier quadratic algebra oracle remains historical test
 coverage, not a release route or a dependency of piece C.
+
+## Step E: piece B
+
+`Session.ExitIntegers` derives k from each declared absolute wire bound and
+requires `k + MaskBits + ceil(log2 owners) + 2 <= floor(log2 p)` before
+preprocessing. Field sizing includes this condition. Each owner draws its own
+uniform integer mask, inputs it through the same SPDZ input implementation,
+and the owners open `x + sum(mask) + 2^k`. Echo, MAC check and journal completion
+all precede access to any integer factor. Owner 1 subtracts its mask and the
+offset; others negate their masks. The resulting integer shares add exactly,
+including at negative endpoints. A wire exits once; opaque native handles
+provide reusable copies and expire when the session closes. No share can be
+formatted or serialized as a value. The older `Exit` fixture returns only
+field residues and is explicitly not the integer-chain adapter.
+
+Two-/three-owner tests cover signed endpoints, zero, repeated use, teardown,
+serialization refusal and the exact B1 capacity boundary. Step 11 remains
+unavailable outside the test dealer; no registry or command was added.

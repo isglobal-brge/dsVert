@@ -242,52 +242,72 @@ func (s *Session) Input(owner, out string, clear []*big.Int) ([]Share, error) {
 	if (s.owner == owner && (len(clear) != 1 || clear[0] == nil)) || (s.owner != owner && len(clear) != 0) {
 		return nil, errors.New("MPC input is owner local")
 	}
-	id := "input/" + out
+	bound, _ := new(big.Int).SetString(w.Bound, 10)
+	var minimum *big.Int
+	if w.Minimum != "" {
+		var ok bool
+		minimum, ok = new(big.Int).SetString(w.Minimum, 10)
+		if !ok {
+			return nil, s.fail(errors.New("invalid MPC input minimum"))
+		}
+	}
+	var input *big.Int
+	if s.owner == owner {
+		input = clear[0]
+	}
+	v, err := s.inputValue(owner, "input/"+out, input, bound, minimum)
+	if err != nil {
+		return nil, err
+	}
+	return []Share{s.store(out, v)}, nil
+}
+
+// inputValue is the single SPDZ input implementation, also used for the
+// owner-local random masks specified by chain piece B.
+func (s *Session) inputValue(owner, id string, clear, bound, minimum *big.Int) (value, error) {
 	if s.online.used[id] {
-		return nil, ErrPreprocessing
+		return value{}, ErrPreprocessing
 	}
 	s.online.used[id] = true
 	material, mask, err := s.online.backend.Mask(id, owner)
 	if err != nil {
-		return nil, s.fail(err)
+		return value{}, s.fail(err)
 	}
 	defer material.clear()
 	defer wipe(mask)
 	r, err := s.local(material)
 	if err != nil {
-		return nil, s.fail(err)
+		return value{}, s.fail(err)
 	}
 	var payload []byte
 	if s.owner == owner {
-		bound, _ := new(big.Int).SetString(w.Bound, 10)
-		if new(big.Int).Abs(clear[0]).Cmp(bound) > 0 || mask == nil {
-			return nil, s.fail(errors.New("MPC input exceeds declared range or has no mask"))
+		if new(big.Int).Abs(clear).Cmp(bound) > 0 || mask == nil {
+			return value{}, s.fail(errors.New("MPC input exceeds declared range or has no mask"))
 		}
-		if w.Minimum != "" {
-			minimum, ok := new(big.Int).SetString(w.Minimum, 10)
-			if !ok || clear[0].Cmp(minimum) < 0 {
-				return nil, s.fail(errors.New("MPC input is below its declared minimum"))
+		if minimum != nil {
+			if clear.Cmp(minimum) < 0 {
+				return value{}, s.fail(errors.New("MPC input is below its declared minimum"))
 			}
 		}
-		payload, _ = s.field.Encode(s.field.sub(clear[0], mask))
+		payload, _ = s.field.Encode(s.field.sub(clear, mask))
 	} else if mask != nil {
-		return nil, s.fail(errors.New("input mask delivered to the wrong owner"))
+		return value{}, s.fail(errors.New("input mask delivered to the wrong owner"))
 	}
 	messages, err := s.exchange(id, payload)
 	if err != nil {
-		return nil, err
+		return value{}, err
 	}
 	for _, peer := range s.plan.Owners {
 		if peer != owner && len(messages[peer]) != 0 {
-			return nil, s.fail(errors.New("unexpected input contribution"))
+			return value{}, s.fail(errors.New("unexpected input contribution"))
 		}
 	}
 	delta, err := s.field.Decode(messages[owner])
 	if err != nil {
-		return nil, s.fail(err)
+		return value{}, s.fail(err)
 	}
 	s.online.openings = append(s.online.openings, opening{new(big.Int).Set(delta), s.field.mul(s.alpha, delta)})
-	return []Share{s.store(out, s.plus(r, s.public(delta)))}, nil
+	return s.plus(r, s.public(delta)), nil
 }
 func (s *Session) Mul(out string, a, b Share) (Share, error) {
 	values, err := s.MulMany([]string{out}, []Share{a}, []Share{b})
@@ -526,7 +546,8 @@ func (s *Session) Release(names []string) ([][]byte, error) {
 }
 
 // Exit is an owner-local adapter input. These bytes must never be returned by a
-// registered aggregate method. The integer-chain adapter awaits specification.
+// registered aggregate method. These are FIELD residues, retained for the
+// existing arithmetic fixture only. Chain factors use ExitIntegers instead.
 func (s *Session) Exit(names []string) ([][]byte, error) {
 	return s.finish(names, s.plan.Exits, "exit")
 }

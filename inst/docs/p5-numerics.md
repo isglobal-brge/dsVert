@@ -1,0 +1,63 @@
+# Phase 5 numerical certificates
+
+The engine implements secret sign/integer/fraction reduction for exp/exp2 and
+leading-bit normalization for log/log2. The public graph carries exact rational
+ranges, coefficient and conversion errors, every intermediate integer scale,
+and the worst-case error of each truncation. Field sizing traverses that graph.
+Only the sign, mantissa and exponent shares determine the answer; they are not
+opened to select a schedule.
+
+The corrected Aly–Smart exp table and printed rational log table remain the
+first choices. When their proved approximation floors prevent a tighter budget,
+the scheduler increases precision and the public Horner degree using the series
+in [DLMF 4.2.19](https://dlmf.nist.gov/4.2.E19) and
+[4.6.1](https://dlmf.nist.gov/4.6.E1). Whole-interval remainders include dyadic
+coefficient rounding. `Wire.Terms` binds the selection in the plan.
+
+An input wire's optional `ErrorBound` measures its distance from the mathematical
+input. Bit operations act on the represented integer; a separate mean-value
+bound propagates that uncertainty across sign and exponent boundaries. The
+scheduler adds half an ulp for nearest owner quantization at the selected scale.
+Log uncertainty must remain strictly above zero. If upstream uncertainty alone
+exhausts the requested budget, the caller must refine its upstream computation.
+
+`NonlinearCertificate` complements the linear residual certificate. The caller
+must prove a Jacobian enclosure throughout a declared ball around the estimate.
+For `T(x)=x-B*F(x)`, the library computes a contraction bound `q<1` and a center
+residual `eta`. The condition `eta/(1-q)<=radius` proves a unique root within that
+distance. A Neumann bound encloses the inverse at the root and its diagonal
+square roots. This covariance interpretation applies only when the inverse
+Jacobian is the model's covariance; sandwich covariance needs its own graph.
+These are public synthetic certificates, not a way to disclose private matrices.
+`NonlinearObjectiveError` uses the objective's own gradient and whole-ball
+curvature enclosure to bound likelihood/deviance error at that root. An exact
+synthetic polynomial test passes the assembled coefficient, SE and objective
+budget; its zero chain/input contributions apply only to that analytic fixture.
+
+Whole-fit assembly requires every named error contribution: input quantization,
+local factors, chain reduction, MPC arithmetic, approximation, solver conditioning
+and release conversion. Missing contributions cannot pass; unrecognized ones
+are rejected instead of silently discarded. Binary64 release error is separate.
+
+Milestone 4 remains incomplete for actual protected fits. Family graph builders,
+whole-neighborhood conditioning bounds on protected information, and complete
+entry/exit and release error accounting have not been supplied. A scalar bound
+or a conditional solver theorem does not establish those missing contributions.
+# Breslow family enclosure (step D)
+
+`fixed.BreslowCertificate` supplies a whole-ball Jacobian enclosure for fixed
+risk sets, including Breslow ties, strata and start-stop intervals. If every
+covariate has magnitude at most X, the total weighted event count is at most D,
+and the coefficient ball has infinity radius r, its information changes in
+infinity norm by at most 8 D p^2 X^3 r. This follows from the third central
+moment of each risk-set distribution and |x-E(x)| <= 2X. The likelihood's
+entrywise absolute curvature sum is at most 4 D p^2 X^2. No sampled Hessian or
+finite-difference evidence replaces these bounds.
+
+The caller must supply proved centre-point information, score and likelihood
+evaluation errors. The function transports those errors to the certified root,
+inverse, standard errors and objective using the existing rational library.
+It does not fill missing entry, exit, local-factor or release contributions,
+and does not implement the influence guard or certify the plaintext Cox oracle
+as a protected fit. `TestBreslowWholeBallCertificate` covers a tied-event exact
+root, an excessive residual and an uncontractive ball.

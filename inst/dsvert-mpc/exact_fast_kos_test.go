@@ -17,19 +17,19 @@ func exactFastGFReference(a, b gfElem) gfElem {
 	for i := 0; i < 128; i++ {
 		var bit uint64
 		if i < 64 {
-			bit = (b.lo >> uint(i)) & 1
+			bit = (b.Lo >> uint(i)) & 1
 		} else {
-			bit = (b.hi >> uint(i-64)) & 1
+			bit = (b.Hi >> uint(i-64)) & 1
 		}
 		if bit == 1 {
-			z.lo ^= v.lo
-			z.hi ^= v.hi
+			z.Lo ^= v.Lo
+			z.Hi ^= v.Hi
 		}
-		carry := v.hi >> 63
-		v.hi = (v.hi << 1) | (v.lo >> 63)
-		v.lo <<= 1
+		carry := v.Hi >> 63
+		v.Hi = (v.Hi << 1) | (v.Lo >> 63)
+		v.Lo <<= 1
 		if carry == 1 {
-			v.lo ^= 0x87
+			v.Lo ^= 0x87
 		}
 	}
 	return z
@@ -46,13 +46,13 @@ func TestExactFastKOSField(t *testing.T) {
 			t.Fatalf("portable product %x * %x = %x; want %x", a, b, got, want)
 		}
 	}
-	values := []gfElem{{}, {1, 0}, {^uint64(0), ^uint64(0)}}
+	values := []gfElem{{}, {Lo: 1, Hi: 0}, {Lo: ^uint64(0), Hi: ^uint64(0)}}
 	for bit := 0; bit < 128; bit++ {
 		v := gfElem{}
 		if bit < 64 {
-			v.lo = uint64(1) << uint(bit)
+			v.Lo = uint64(1) << uint(bit)
 		} else {
-			v.hi = uint64(1) << uint(bit-64)
+			v.Hi = uint64(1) << uint(bit-64)
 		}
 		values = append(values, v)
 	}
@@ -63,7 +63,7 @@ func TestExactFastKOSField(t *testing.T) {
 	}
 	rng := rand.New(rand.NewSource(20261205))
 	for i := 0; i < 100000; i++ {
-		check(gfElem{rng.Uint64(), rng.Uint64()}, gfElem{rng.Uint64(), rng.Uint64()})
+		check(gfElem{Lo: rng.Uint64(), Hi: rng.Uint64()}, gfElem{Lo: rng.Uint64(), Hi: rng.Uint64()})
 	}
 }
 
@@ -90,7 +90,7 @@ func exactFastChiReference(seed [32]byte, i int) gfElem {
 	binary.LittleEndian.PutUint64(idx[:], uint64(i))
 	h.Write(idx[:])
 	sum := h.Sum(nil)
-	return gfElem{binary.LittleEndian.Uint64(sum[:8]), binary.LittleEndian.Uint64(sum[8:16])}
+	return gfElem{Lo: binary.LittleEndian.Uint64(sum[:8]), Hi: binary.LittleEndian.Uint64(sum[8:16])}
 }
 
 func TestExactFastHashTranscripts(t *testing.T) {
@@ -149,8 +149,8 @@ func BenchmarkExactFastKOSField(b *testing.B) {
 	rng := rand.New(rand.NewSource(20261205))
 	x, y := make([]gfElem, 1024), make([]gfElem, 1024)
 	for i := range x {
-		x[i] = gfElem{rng.Uint64(), rng.Uint64()}
-		y[i] = gfElem{rng.Uint64(), rng.Uint64()}
+		x[i] = gfElem{Lo: rng.Uint64(), Hi: rng.Uint64()}
+		y[i] = gfElem{Lo: rng.Uint64(), Hi: rng.Uint64()}
 	}
 	for _, impl := range []struct {
 		name string

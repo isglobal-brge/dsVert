@@ -1,5 +1,5 @@
 .DSVERT_MPC_RUNTIME_VERSION <- "1.4.2.9002"
-.DSVERT_MPC_API_VERSION <- "4.12.0"
+.DSVERT_MPC_API_VERSION <- "4.13.0"
 .DSVERT_MPC_RUNTIME_PROTOCOL <- "dsvert-mpc-runtime-v1"
 .DSVERT_MPC_RUNTIME_SCHEMA <- 1L
 .DSVERT_MPC_PACKAGED_PATHS <- c(
@@ -261,23 +261,6 @@
   TRUE
 }
 
-#' Resolve a data frame by name, checking session storage first
-#' @param data_name Character. Name of the data frame to find.
-#' @param env Environment to search if not found in session storage (typically parent.frame() of caller).
-#' @param session_id Character or NULL. Session identifier for session-scoped storage.
-#' @return The data frame
-#' @keywords internal
-.resolveData <- function(data_name, env, session_id = NULL) {
-  .validate_data_name(data_name)
-  ss <- .S(session_id)
-  if (!is.null(ss$std_data_name) &&
-      data_name == ss$std_data_name &&
-      !is.null(ss$std_data)) {
-    return(ss$std_data)
-  }
-  get(data_name, envir = env)
-}
-
 #' Convert base64url to standard base64
 #' @description Converts base64url encoding (URL-safe) to standard base64.
 #'   This is needed because R's parser on Opal/Rock has issues with "/" and "+"
@@ -513,79 +496,6 @@ base64_to_base64url <- function(x) {
 }
 
 #' @keywords internal
-.dsvert_mpc_invocation_root <- function() {
-  root <- file.path(.dsvert_session_storage_root(), "mpc-invocations-v1")
-  if (!dir.exists(root) && !dir.create(root, recursive = FALSE,
-                                       showWarnings = FALSE, mode = "0700")) {
-    stop("Could not create the private dsvert-mpc invocation root",
-         call. = FALSE)
-  }
-  if (.dsvert_path_is_link(root)) {
-    stop("The private dsvert-mpc invocation root must not be a symbolic link",
-         call. = FALSE)
-  }
-  Sys.chmod(root, mode = "0700")
-  if (!.dsvert_private_mode(root, directory = TRUE)) {
-    stop("The private dsvert-mpc invocation root must be owner-only",
-         call. = FALSE)
-  }
-  normalizePath(root, winslash = "/", mustWork = TRUE)
-}
-
-#' @keywords internal
-.dsvert_mpc_private_file <- function(path) {
-  if (.dsvert_path_is_link(path) || !file.exists(path) ||
-      isTRUE(file.info(path)$isdir) ||
-      !.dsvert_private_mode(path, directory = FALSE)) {
-    return(FALSE)
-  }
-  if (identical(.Platform$OS.type, "unix") && !identical(
-      tryCatch(.dsvert_link_count(path), error = function(e) NA_real_),
-      1)) {
-    return(FALSE)
-  }
-  TRUE
-}
-
-#' @keywords internal
-#' @keywords internal
-.dsvert_mpc_private_invocation_dir <- function(
-    root = .dsvert_mpc_invocation_root()) {
-  for (attempt in seq_len(8L)) {
-    path <- tempfile("call-", tmpdir = root)
-    if (!dir.create(path, showWarnings = FALSE, mode = "0700")) next
-    Sys.chmod(path, mode = "0700")
-    if (!.dsvert_path_is_link(path) &&
-        .dsvert_private_mode(path, directory = TRUE) &&
-        identical(dirname(normalizePath(path, winslash = "/", mustWork = TRUE)),
-                  root)) {
-      return(path)
-    }
-    if (!.dsvert_path_is_link(path)) unlink(path, force = TRUE)
-    stop("Could not create a safe private dsvert-mpc invocation directory",
-         call. = FALSE)
-  }
-  stop("Could not create a private dsvert-mpc invocation directory",
-       call. = FALSE)
-}
-
-#' @keywords internal
-.dsvert_mpc_remove_private_invocation_dir <- function(path, root) {
-  if (!is.character(path) || length(path) != 1L || is.na(path) ||
-      !is.character(root) || length(root) != 1L || is.na(root) ||
-      !dir.exists(path) || .dsvert_path_is_link(path) ||
-      !.dsvert_private_mode(path, directory = TRUE)) {
-    return(invisible(NULL))
-  }
-  if (!identical(dirname(normalizePath(path, winslash = "/", mustWork = TRUE)),
-                 root)) {
-    return(invisible(NULL))
-  }
-  unlink(path, recursive = TRUE, force = TRUE)
-  invisible(NULL)
-}
-
-#' @keywords internal
 .callMpcTool <- function(command, input_data, simplify_output = TRUE) {
   if (!is.character(command) || length(command) != 1L || is.na(command) ||
       !grepl("^[a-z0-9][a-z0-9-]{0,63}$", command)) {
@@ -665,35 +575,6 @@ dsvertColNamesDS <- function(data_name) {
   list(columns = names(data))
 }
 
-#' Legacy in-place NA omission helper
-#'
-#' Compatibility helper that performs `complete.cases()` on selected columns
-#' and mutates the named server-side data frame. It is retained for existing
-#' deployments but is no longer registered as a product AggregateMethod and is
-#' not used by `ds.psiAlign()`. PSI now applies its explicit missing-data policy
-#' inside the protocol without modifying the source table.
-#'
-#' Equivalent to R's na.action = na.omit in glm().
-#'
-#' @param data_name Character. Name of the data frame.
-#' @param vars Character vector. Column names to check for NAs.
-#'   If NULL, checks all columns except id/patient_id.
-#' @return List with n_before, n_after, n_dropped.
-dsvertNaOmitDS <- function(data_name, vars = NULL) {
-  .validate_data_name(data_name)
-  d <- get(data_name, envir = parent.frame(), inherits = TRUE)
-  if (!is.data.frame(d)) stop(paste0("'", data_name, "' is not a data frame"), call. = FALSE)
-  n_before <- nrow(d)
-  check_vars <- if (!is.null(vars)) intersect(vars, names(d))
-                else setdiff(names(d), c("id", "patient_id"))
-  if (length(check_vars) > 0) {
-    complete <- complete.cases(d[, check_vars, drop = FALSE])
-    d <- d[complete, , drop = FALSE]
-  }
-  assign(data_name, d, envir = parent.frame())
-  list(n_before = n_before, n_after = nrow(d), n_dropped = n_before - nrow(d))
-}
-
 # ============================================================================
 # Ed25519 Identity (Pinned Peers)
 # ============================================================================
@@ -705,100 +586,3 @@ dsvertNaOmitDS <- function(data_name, vars = NULL) {
   FALSE
 }
 
-# Private signing takes place inside the native worker.
-.get_identity_keypair <- function() {
-  value <- .callMpcTool("service-key", list(root = .dsvert_state_root()))
-  list(identity_pk = value$identity_pk)
-}
-
-.sign_transport_pk <- function(transport_pk_b64, identity_sk_b64 = NULL) {
-  .callMpcTool("service-key", list(root = .dsvert_state_root(),
-    message = transport_pk_b64))$signature
-}
-
-#' Verify a peer's transport PK signature
-#' @return Logical.
-#' @keywords internal
-.verify_peer_identity <- function(transport_pk_b64, identity_pk_b64, signature_b64) {
-  result <- .callMpcTool("verify-transport", list(
-    transport_pk = transport_pk_b64, identity_pk = identity_pk_b64,
-    signature = signature_b64))
-  isTRUE(result$valid)
-}
-
-#' Parse a security-sensitive Boolean option without fail-open coercion
-#' @keywords internal
-.dsvert_security_boolean <- function(value, what, default) {
-  if (is.null(value)) return(default)
-  if (length(value) != 1L || is.na(value))
-    stop("Invalid ", what, ": expected TRUE or FALSE.", call. = FALSE)
-  if (is.logical(value)) return(value)
-  if (is.numeric(value) && is.finite(value) && value %in% c(0, 1))
-    return(as.logical(value))
-  if (is.character(value) && value %in% c("TRUE", "FALSE"))
-    return(identical(value, "TRUE"))
-  stop("Invalid ", what, ": expected TRUE or FALSE.", call. = FALSE)
-}
-
-#' Validate a consortium logical peer name
-#' @keywords internal
-.dsvert_validate_logical_peer_name <- function(name) {
-  if (!is.character(name) || length(name) != 1L || is.na(name) ||
-      nchar(name, type = "bytes") > 128L ||
-      !grepl("^[A-Za-z0-9][A-Za-z0-9._-]*$", name)) {
-    stop("Invalid logical peer name in trusted-peer configuration.",
-         call. = FALSE)
-  }
-  name
-}
-
-# Read the custodian-configured local logical peer name, when present.
-.dsvert_normalize_crypto_b64 <- function(value, expected_bytes, what) {
-  if (!is.character(value) || length(value) != 1L || is.na(value) ||
-      !nzchar(value) || grepl("[[:space:]]", value)) {
-    stop("Invalid ", what, ".", call. = FALSE)
-  }
-  if (grepl("[+/]", value) && grepl("[-_]", value))
-    stop("Invalid mixed-alphabet ", what, ".", call. = FALSE)
-  if (!grepl("^[A-Za-z0-9+/_-]+={0,2}$", value) ||
-      nchar(sub("=+$", "", value)) %% 4L == 1L) {
-    stop("Invalid ", what, ".", call. = FALSE)
-  }
-  unpadded_url <- sub("=+$", "", value)
-  unpadded_url <- gsub("+", "-", unpadded_url, fixed = TRUE)
-  unpadded_url <- gsub("/", "_", unpadded_url, fixed = TRUE)
-  decoded <- tryCatch(
-    jsonlite::base64_dec(.base64url_to_base64(unpadded_url)),
-    error = function(e) NULL
-  )
-  if (is.null(decoded) || length(decoded) != expected_bytes) {
-    stop("Invalid ", what, " length.", call. = FALSE)
-  }
-  canonical <- base64_to_base64url(gsub(
-    "[\r\n]", "", jsonlite::base64_enc(decoded)))
-  if (!identical(canonical, unpadded_url))
-    stop("Invalid or non-canonical ", what, ".", call. = FALSE)
-  gsub("[\r\n]", "", jsonlite::base64_enc(decoded))
-}
-
-.DSVERT_PEER_NOT_RECOGNIZED_VERSION <-
-  "DSVERT_PEER_NOT_RECOGNIZED_V1"
-
-.dsvert_identity_fingerprint <- function(identity_pk) {
-  canonical <- .dsvert_normalize_crypto_b64(
-    identity_pk, 32L, "Ed25519 identity public key")
-  digest::digest(
-    jsonlite::base64_dec(canonical), algo = "sha256", serialize = FALSE)
-}
-
-.k2_enforce_K <- function(ss, expected_K, fn_name = NULL) {
-  if (!is.null(ss$peer_transport_pks) &&
-      length(ss$peer_transport_pks) + 1L != as.integer(expected_K)) {
-    stop("K mismatch \u2014 server refuses cross-K primitive (",
-         if (!is.null(fn_name)) paste0(fn_name, ": ") else "",
-         "expected K=", as.integer(expected_K),
-         ", got K=", length(ss$peer_transport_pks) + 1L, ")",
-         call. = FALSE)
-  }
-  invisible(TRUE)
-}

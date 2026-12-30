@@ -16,7 +16,6 @@ import (
 	"runtime/debug"
 	"sort"
 	"strings"
-	"syscall"
 	"time"
 
 	xsum "github.com/isglobal-brge/dsVert/dsvert-mpc/internal/cross"
@@ -87,7 +86,7 @@ func incidentPath(f *federation, peer string) string {
 }
 
 func (s *crossSession) pendingPath() string {
-	return incidentPath(s.f, s.peer) + "." + hex.EncodeToString(s.digest[:]) + ".pending"
+	return verificationPendingPath(s.f, s.peer, s.digest)
 }
 
 func newCrossSession(f *federation, p crossSpec, a crossAdmission) (*crossSession, error) {
@@ -527,51 +526,10 @@ func (s *crossSession) incident() error {
 	return s.record("cross-sum consistency check failed")
 }
 func (s *crossSession) record(reason string) error {
-	record := struct{ Time, Peer, Plan, Reason string }{time.Now().UTC().Format(time.RFC3339), s.peer, hex.EncodeToString(s.digest[:]), "cross-sum consistency check failed"}
-	record.Reason = reason
-	// The lock is created before either share leaves the worker. A lost client
-	// cannot silently reset an unfinished consistency check by reconnecting.
-	path := incidentPath(s.f, s.peer)
-	if reason == "verification pending" {
-		path = s.pendingPath()
-	}
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL|syscall.O_NOFOLLOW, 0600)
-	if os.IsExist(err) {
-		return s.audit(record)
-	}
-	if err != nil {
-		return errors.New("Cannot persist the cross-sum incident; keep this service offline")
-	}
-	if err = json.NewEncoder(f).Encode(record); err != nil {
-		f.Close()
-		return err
-	}
-	err = f.Sync()
-	f.Close()
-	if err != nil {
-		return err
-	}
-	d, err := os.Open(s.f.root)
-	if err != nil {
-		return err
-	}
-	err = d.Sync()
-	d.Close()
-	if err != nil {
-		return err
-	}
-	return s.audit(record)
+	return recordVerification(s.f, s.peer, s.digest, reason)
 }
 func (s *crossSession) audit(record interface{}) error {
-	f, err := os.OpenFile(filepath.Join(s.f.root, "cross-incidents.jsonl"), os.O_WRONLY|os.O_APPEND|os.O_CREATE|syscall.O_NOFOLLOW, 0600)
-	if err != nil {
-		return errors.New("Cannot write the cross-sum incident log")
-	}
-	defer f.Close()
-	if err = json.NewEncoder(f).Encode(record); err != nil {
-		return err
-	}
-	return f.Sync()
+	return auditVerification(s.f.root, record)
 }
 func (s *crossSession) checked(valid bool) (string, error) {
 	if s.phase != "check" {

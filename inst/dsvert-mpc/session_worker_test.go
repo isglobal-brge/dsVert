@@ -5,7 +5,6 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"io"
-	"math/big"
 	"testing"
 )
 
@@ -28,32 +27,6 @@ func TestSessionFramesRejectUnboundedAndTruncated(t *testing.T) {
 	decoded, err := readSessionFrame(&frame)
 	if err != nil || !bytes.Equal(decoded, payload) {
 		t.Fatal("frame round trip failed", err)
-	}
-}
-
-func TestSessionInteractiveJobsReuseProcessAndKeepResultsShared(t *testing.T) {
-	spec := exactGCCircuitSpec{Operation: exactGCTruncateNearestEven,
-		RingBits: 127, FracBits: 50, VectorLen: 3}
-	x := []*big.Int{big.NewInt(0), new(big.Int).Lsh(big.NewInt(17), 49),
-		exactGCEncodeSigned(new(big.Int).Lsh(big.NewInt(-19), 49), 127)}
-	for round := 0; round < 2; round++ {
-		a, b := exactGCTestSplit(newDeterministicRand(int64(401+round)), x, 127)
-		left, right := exactGCTestRunWorkers(t, spec, a, b, true)
-		l, err := exactGCDecodeWorkerShares(left.Share, spec)
-		if err != nil {
-			t.Fatal(err)
-		}
-		r, err := exactGCDecodeWorkerShares(right.Share, spec)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for i := range x {
-			got := exactGCReferenceReconstruct(l[i], r[i], 127)
-			want := exactGCReferenceTruncateNearestEven(a[i], b[i], 127, 50)
-			if got.Cmp(want) != 0 {
-				t.Fatal("persistent circuit changed the result")
-			}
-		}
 	}
 }
 

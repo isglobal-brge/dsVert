@@ -136,8 +136,8 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
     for(i in seq_along(request$expressions)) {
       z<-request$expressions[[i]]
       x<-.model_expression(z$text,d);guard[[z$id]]<-x
-      if(identical(z$role,"response")&&request$family%in%c("poisson","negative.binomial")&&
-         (!is.numeric(x)||any(x<0|x!=floor(x))))stop("Poisson responses must be nonnegative integer counts",call.=FALSE)
+      if(identical(z$role,"response")&&isTRUE(request$family%in%c("poisson","negative.binomial"))&&
+         (!is.numeric(x)||any(x<0|x!=floor(x))))stop("Poisson and negative binomial responses must be nonnegative integer counts",call.=FALSE)
       if(identical(z$role,"response")&&identical(request$family,"binomial")) {
         if(is.factor(x))x<-as.numeric(as.integer(x)!=1L)
         if(!is.numeric(x)||NCOL(x)!=1L||any(!x%in%c(0,1)))stop("This binomial producer requires a binary response; grouped outcomes need their normalization producer",call.=FALSE)
@@ -244,8 +244,10 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
     # Three or more owners with a joint admission: every total of the model is a
     # chain product through every owner, each multiplying in its own eligibility.
     multi<-length(p$keys)>2L&&!is.null(state$admission_plan)
-    if(multi&&(!isTRUE(state$admitted)||!state$family%in%c("gaussian","poisson")))
-      stop("A private cohort across three or more owners needs every owner's completed admission and a Gaussian or Poisson model",call.=FALSE)
+    # Survival admits its period counts with any cohort; on three owners its
+    # protected-row factors carry every owner's eligibility.
+    if(multi&&(!isTRUE(state$admitted)||!(state$family%in%c("gaussian","poisson")||(state$family=="survival"&&length(p$keys)==3L))))
+      stop("A private cohort across three or more owners needs every owner's completed admission and a Gaussian, Poisson or (three owners) survival model",call.=FALSE)
     if(multi||!is.null(p$ipw)||(!is.null(state$mask)&&state$eligible!=state$n)||identical(p$mode,"totals")||any(vapply(p$columns,function(x)x$site=="joint"||!is.null(x$components),logical(1)))||!is.null(p$weight)) {
       if(length(p$keys)>2L) {
         out<-.model_chain_products(state);state$planned<-TRUE

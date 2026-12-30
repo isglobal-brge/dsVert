@@ -7,25 +7,18 @@
 package main
 
 import (
-	"crypto/aes"
-	"crypto/cipher"
 	"crypto/elliptic"
 	crand "crypto/rand"
-	"crypto/sha256"
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
 
+	checkedot "github.com/isglobal-brge/dsVert/dsvert-mpc/internal/ot"
 	"github.com/markkurossi/mpc/ot"
 )
 
-const (
-	iknpK             = 128
-	iknpChunkSize     = 8 * 1024
-	iknpChunkByteRows = iknpChunkSize / iknpK
-	iknpChunkRows     = iknpChunkByteRows * 8
-)
+const iknpK = checkedot.Security
 
 type iknpBaseReceiverSetupOutput struct {
 	PublicSetup   string `json:"public_setup"`
@@ -43,7 +36,7 @@ type iknpBaseSenderChoicesInput struct {
 }
 
 type iknpBaseSenderStateWire struct {
-	Increment        string `json:"increment"`
+	Increment    string `json:"increment"`
 	ChoiceBundle string `json:"choice_bundle"`
 	BaseLabels   string `json:"base_labels,omitempty"`
 }
@@ -201,7 +194,7 @@ func handleK2IKNPBaseSenderChoices() {
 		pw[i] = otPointWire{X: b64Big(p.X), Y: b64Big(p.Y)}
 	}
 	state := iknpBaseSenderStateWire{
-		Increment:        iknpEncodeLabels([]ot.Label{increment}),
+		Increment:    iknpEncodeLabels([]ot.Label{increment}),
 		ChoiceBundle: encodeJSONB64(bw),
 	}
 	mpcWriteOutput(iknpBaseSenderChoicesOutput{
@@ -313,7 +306,7 @@ func handleK2IKNPReceiverExtend() {
 		outputError("k2-iknp-receiver-extend: " + err.Error())
 		return
 	}
-	labels, uMatrix, err := iknpReceiverExtend(wires, choices, input.Domain)
+	labels, uMatrix, check, err := checkedot.ExtendReceiver(wires, choices, input.N, ring, input.Domain)
 	if err != nil {
 		outputError("k2-iknp-receiver-extend: " + err.Error())
 		return
@@ -327,11 +320,10 @@ func handleK2IKNPReceiverExtend() {
 	}
 	// KOS15/SoftSpoken consistency-check openers, bound by Fiat-Shamir to the
 	// U matrix the receiver has just committed to (see k2_iknp_kos.go).
-	xHat, tHat := iknpReceiverKOSCheck(labels, choices, uMatrix, input.N, ring, input.Domain)
 	mpcWriteOutput(iknpReceiverExtendOutput{
 		ReceiverExtendState: encodeJSONB64(extState),
 		UMatrix:             bytesToBase64(uMatrix),
-		Check:               iknpKOSEncode(xHat, tHat),
+		Check:               check,
 	})
 }
 
@@ -370,20 +362,9 @@ func handleK2IKNPSenderEncrypt() {
 		outputError("k2-iknp-sender-encrypt: bad u_matrix base64")
 		return
 	}
-	labels, err := iknpSenderLabels(baseLabels, increment, uMatrix, len(wires), input.Domain)
+	labels, err := checkedot.ExtendSender(baseLabels, increment, uMatrix, len(wires), input.N, ring, input.Domain, input.Check)
 	if err != nil {
 		outputError("k2-iknp-sender-encrypt: " + err.Error())
-		return
-	}
-	// KOS15/SoftSpoken consistency check: the opener is mandatory. There is no
-	// legacy unchecked IKNP downgrade path.
-	xHat, tHat, err := iknpKOSDecodeRequired(input.Check)
-	if err != nil {
-		outputError("k2-iknp-sender-encrypt: " + err.Error())
-		return
-	}
-	if !iknpSenderKOSVerify(labels, increment, uMatrix, input.N, ring, input.Domain, xHat, tHat) {
-		outputError("k2-iknp-sender-encrypt: KOS consistency check FAILED -- aborting OT extension (possible malicious receiver)")
 		return
 	}
 	c0 := make([]ot.Label, len(wires))
@@ -466,22 +447,6 @@ func handleK2IKNPReceiverDecrypt() {
 
 func ellipticP256() elliptic.Curve {
 	return elliptic.P256()
-}
-
-func iknpRandomBaseWires() ([]ot.Wire, error) {
-	wires := make([]ot.Wire, iknpK)
-	for i := range wires {
-		l0, err := ot.NewLabel(crand.Reader)
-		if err != nil {
-			return nil, err
-		}
-		l1, err := ot.NewLabel(crand.Reader)
-		if err != nil {
-			return nil, err
-		}
-		wires[i] = ot.Wire{L0: l0, L1: l1}
-	}
-	return wires, nil
 }
 
 func iknpEncodeWireLabels(wires []ot.Wire) (string, string) {
@@ -575,88 +540,6 @@ func iknpSenderBaseLabels(state iknpBaseSenderStateWire) (ot.Label, []ot.Label, 
 	return incrementLabels[0], baseLabels, nil
 }
 
-func iknpReceiverExtend(wires []ot.Wire, choices []bool, domain string) ([]ot.Label, []byte, error) {
-	var g0 [iknpK]cipher.Stream
-	var g1 [iknpK]cipher.Stream
-	var err error
-	for i := 0; i < iknpK; i++ {
-		g0[i], err = iknpNewPrg(iknpDeriveSeed(wires[i].L0, domain))
-		if err != nil {
-			return nil, nil, err
-		}
-		g1[i], err = iknpNewPrg(iknpDeriveSeed(wires[i].L1, domain))
-		if err != nil {
-			return nil, nil, err
-		}
-	}
-
-	labels := make([]ot.Label, len(choices))
-	uMatrix := make([]byte, 0, ((len(choices)+7)/8)*iknpK)
-	var chunk [iknpChunkSize]byte
-	var tmp [iknpChunkByteRows]byte
-
-	for ofs := 0; ofs < len(choices); {
-		rows := iknpChunkRows
-		if rows > len(choices)-ofs {
-			rows = len(choices) - ofs
-		}
-		byteRows := (rows + 7) / 8
-		choiceBytes := iknpPackChoiceChunk(choices[ofs:ofs+rows], byteRows)
-
-		for i := 0; i < iknpK; i++ {
-			col := chunk[i*byteRows : (i+1)*byteRows]
-			iknpPrg(g0[i], col)
-			iknpPrg(g1[i], tmp[:byteRows])
-			iknpXor(tmp[:byteRows], col)
-			iknpXor(tmp[:byteRows], choiceBytes)
-			uMatrix = append(uMatrix, tmp[:byteRows]...)
-		}
-		iknpCreateLabels(labels[ofs:], chunk[:], byteRows)
-		ofs += rows
-	}
-	return labels, uMatrix, nil
-}
-
-func iknpSenderLabels(baseLabels []ot.Label, increment ot.Label, uMatrix []byte, n int, domain string) ([]ot.Label, error) {
-	var g0 [iknpK]cipher.Stream
-	var err error
-	for i := 0; i < iknpK; i++ {
-		g0[i], err = iknpNewPrg(iknpDeriveSeed(baseLabels[i], domain))
-		if err != nil {
-			return nil, err
-		}
-	}
-	labels := make([]ot.Label, n)
-	var t [iknpChunkSize]byte
-	pos := 0
-	for ofs := 0; ofs < n; {
-		rows := iknpChunkRows
-		if rows > n-ofs {
-			rows = n - ofs
-		}
-		byteRows := (rows + 7) / 8
-		chunkLen := byteRows * iknpK
-		if pos+chunkLen > len(uMatrix) {
-			return nil, fmt.Errorf("u_matrix too short")
-		}
-		uChunk := uMatrix[pos : pos+chunkLen]
-		for i := 0; i < iknpK; i++ {
-			col := t[i*byteRows : (i+1)*byteRows]
-			iknpPrg(g0[i], col)
-			if increment.Bit(i) == 1 {
-				iknpXor(col, uChunk[i*byteRows:(i+1)*byteRows])
-			}
-		}
-		iknpCreateLabels(labels[ofs:], t[:], byteRows)
-		ofs += rows
-		pos += chunkLen
-	}
-	if pos != len(uMatrix) {
-		return nil, fmt.Errorf("u_matrix trailing bytes: got %d want %d", len(uMatrix), pos)
-	}
-	return labels, nil
-}
-
 func iknpEncodeCiphertexts(c0, c1 []ot.Label) string {
 	if len(c0) != len(c1) || len(c0) > (int(^uint(0)>>1)-16)/32 {
 		panic("invalid IKNP ciphertext shape")
@@ -720,90 +603,15 @@ func iknpDecodeCiphertexts(s string, expected int) ([]ot.Label, []ot.Label, erro
 	return c0, c1, nil
 }
 
-func iknpPad(label ot.Label, index int, branch byte) ot.Label {
-	const prefix = "dsvert-iknp-v1"
-	var data ot.LabelData
-	var input [len(prefix) + 16 + 8 + 1]byte
-	copy(input[:len(prefix)], prefix)
-	copy(input[len(prefix):len(prefix)+16], label.Bytes(&data))
-	binary.LittleEndian.PutUint64(input[len(prefix)+16:len(prefix)+24], uint64(index))
-	input[len(input)-1] = branch
-	sum := sha256.Sum256(input[:])
-	var out ot.Label
-	out.SetBytes(sum[:16])
-	return out
-}
-
-func iknpDeriveSeed(label ot.Label, domain string) ot.Label {
-	var data ot.LabelData
-	h := sha256.New()
-	h.Write([]byte("dsvert-iknp-seed-v1"))
-	h.Write(label.Bytes(&data))
-	h.Write([]byte(domain))
-	sum := h.Sum(nil)
-	var out ot.Label
-	out.SetBytes(sum[:16])
-	return out
-}
-
-func iknpNewPrg(key ot.Label) (cipher.Stream, error) {
-	var data ot.LabelData
-	block, err := aes.NewCipher(key.Bytes(&data))
-	if err != nil {
-		return nil, err
-	}
-	var iv [16]byte
-	return cipher.NewCTR(block, iv[:]), nil
-}
-
-func iknpPrg(c cipher.Stream, buf []byte) {
-	clear(buf)
-	c.XORKeyStream(buf, buf)
-}
-
-func iknpXor(dst, src []byte) {
-	for i := range dst {
-		dst[i] ^= src[i]
-	}
-}
-
-func iknpPackChoiceChunk(bits []bool, byteRows int) []byte {
-	out := make([]byte, byteRows)
-	for i, b := range bits {
-		if b {
-			out[i/8] |= 1 << uint(i%8)
-		}
-	}
-	return out
-}
-
-func iknpCreateLabels(labels []ot.Label, buf []byte, w int) {
-	end := w * 8
-	if end > len(labels) {
-		end = len(labels)
-	}
-	for row := 0; row < w; row++ {
-		var out [8]ot.Label
-		for j := 0; j < iknpK; j++ {
-			b := buf[j*w+row]
-			mask := uint64(1) << (uint(j) & 63)
-			for bit := 0; bit < 8; bit++ {
-				if (b>>bit)&1 != 0 {
-					if j < 64 {
-						out[bit].D0 |= mask
-					} else {
-						out[bit].D1 |= mask
-					}
-				}
-			}
-		}
-		base := row * 8
-		for bit := 0; bit < 8; bit++ {
-			i := base + bit
-			if i >= end {
-				return
-			}
-			labels[i] = out[bit]
-		}
-	}
-}
+// Compatibility bindings for the existing ring handlers. New MPC code uses
+// the checked prime-field-independent extension API in internal/ot.
+var (
+	iknpRandomBaseWires   = checkedot.RandomBaseWires
+	iknpReceiverExtend    = checkedot.ReceiverExtend
+	iknpSenderLabels      = checkedot.SenderLabels
+	iknpPad               = checkedot.Pad
+	iknpReceiverKOSCheck  = checkedot.ReceiverCheck
+	iknpSenderKOSVerify   = checkedot.VerifyCheck
+	iknpKOSEncode         = checkedot.EncodeCheck
+	iknpKOSDecodeRequired = checkedot.DecodeCheckRequired
+)

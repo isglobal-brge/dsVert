@@ -89,10 +89,3 @@
   invisible(.dsvert_cluster_min_size())
 }
 
-.dsvert_guard_share_aggregate <- function(value, ring = "ring63") {
-  raw <- tryCatch(jsonlite::base64_dec(.base64url_to_base64(value)),
-    error = function(e) stop("Invalid aggregate share", call. = FALSE))
-  width <- if (identical(ring, "ring127")) 16L else 8L
-  if (length(raw) %% width) stop("Invalid aggregate share width", call. = FALSE)
-  .dsvert_guard_min_agg_count(length(raw) / width)
-}

@@ -160,30 +160,32 @@
 # B forwards, per function, node and B-side pre-columns, the node-shifted
 # combination; A combines each function's nodes with its skeleton weights (and
 # its pre-columns) and evaluates or passes the row on to the column owner.
-.model_row3_links <- function(parent,request,v,kinds) {
+.model_row3_links <- function(parent,request,v,kinds,predictors=list(),bases=NULL) {
   if(is.null(parent$series_cache))parent$series_cache<-new.env(parent=emptyenv())
   radius<-as.numeric(unlist(request$radius));own<-match(v$site,v$sites)
-  if(length(radius)!=3L||any(!is.finite(radius))||radius[own]<v$radius)
+  base<-function(fun)if(is.null(bases))fun else bases[[fun]]
+  predictor<-function(fun)if(is.null(predictors[[fun]]))v else predictors[[fun]]
+  if(length(radius)!=3L||any(!is.finite(radius))||any(vapply(kinds,function(fun)radius[own]<predictor(fun)$radius,logical(1))))
     stop("The approximation rectangle does not contain the local predictor",call.=FALSE)
   series<-factors<-list();approximation<-numeric()
   for(fun in kinds) {
-    z<-.model_series3_verify(request$series[[fun]],radius,fun,as.numeric(request$tolerance),parent$series_cache)
+    z<-.model_series3_verify(request$series[[fun]],radius,base(fun),as.numeric(request$tolerance),parent$series_cache)
     series[[fun]]<-z;approximation[fun]<-z$error
-    factors[[fun]]<-.model_series3_factors(z,v,v$site)
+    factors[[fun]]<-.model_series3_factors(z,predictor(fun),v$site)
   }
   # Predictor arithmetic perturbs the argument of the complete link. Charging
   # its derivative once preserves cancellation between the skeleton terms.
   # Division/node-addition errors above still belong to the individual factors.
   derivative<-c(mean=.25,information=.25,softplus=1)
   list(series=series,factors=factors,approximation=approximation,
-    predictor_error=setNames(v$error*derivative[kinds],kinds))
+    predictor_error=setNames(vapply(kinds,function(fun)predictor(fun)$error*derivative[base(fun)],numeric(1)),kinds))
 }
 
 # A function with no link is one product of local factors. It uses the same
 # three-owner graph, including both remote key parts, with ranks (1, 1).
 .model_row3_local <- function(value)list(value=matrix(value,ncol=1L),error=0,amplitude=max(abs(value)))
 
-.model_row3_pass <- function(parent,request,storage,v,kinds,outputs,multipliers=list(),prepared=NULL) {
+.model_row3_pass <- function(parent,request,storage,v,kinds,outputs,multipliers=list(),predictors=list(),bases=NULL,joint=list(),vary=NULL,prepared=NULL) {
   sites<-v$sites;site<-v$site;cols<-v$cols
   if(length(sites)!=3L)stop("The three-owner row producer requires three owners",call.=FALSE)
   .validate_session_id(request$model)
@@ -202,7 +204,7 @@
     old<-parent$row3_link_cache
     if(!is.null(request$outputs)&&!is.null(old)&&identical(old$site,site)&&identical(old$request,signature)&&identical(old$kinds,kinds))
       prepared<-old$value else {
-      prepared<-.model_row3_links(parent,request,v,kinds)
+      prepared<-.model_row3_links(parent,request,v,kinds,predictors,bases)
       if(!is.null(request$outputs))parent$row3_link_cache<-list(request=signature,kinds=kinds,site=site,value=prepared)
     }
   }
@@ -210,6 +212,30 @@
   for(fun in kinds)if(!is.null(multipliers[[fun]])) {
     factors[[fun]]$value<-factors[[fun]]$value*multipliers[[fun]]
     factors[[fun]]$error<-factors[[fun]]$error+4*.Machine$double.eps*(factors[[fun]]$amplitude+factors[[fun]]$error)
+  }
+  # Every owner's local eligibility stays in the protected product. A local
+  # function on a private cohort still needs all remote eligibility factors.
+  private<-.model_private_cohort(parent)
+  if(private)for(fun in names(factors))factors[[fun]]$value<-factors[[fun]]$value*parent$mask
+  proposal<-vapply(kinds,function(fun)digest::digest(request$series[[fun]],algo="sha256"),character(1))
+  base<-function(fun)if(is.null(bases))fun else bases[[fun]]
+  for(fun in names(joint)) {
+    members<-joint[[fun]]
+    if(!length(members)||!all(members%in%kinds)||length(unique(proposal[members]))!=1L||is.null(vary))
+      stop("A joint function needs members of one series",call.=FALSE)
+    series[[fun]]<-series[[members[1]]];approximation[fun]<-max(approximation[members]);proposal[fun]<-proposal[members[1]]
+    if(!is.null(bases))bases[[fun]]<-base(members[1])
+    factors[[fun]]<-factors[[members[1]]]
+    if(identical(site,vary))for(field in c("value","error","amplitude"))
+      factors[[fun]][[field]]<-Reduce(`+`,lapply(members,function(m)factors[[m]][[field]]))
+    prepared$predictor_error[fun]<-sum(prepared$predictor_error[members])
+    kinds<-c(kinds,fun)
+  }
+  # Period labels share inputs and branches only upstream of the varying owner.
+  if(!is.null(vary))for(fun in kinds) {
+    alias<-paste(base(fun),proposal[[fun]])
+    if(!identical(vary,sites[3]))prepared$aliases[[sites[3]]][[fun]]<-alias
+    if(identical(vary,sites[1]))prepared$aliases[[sites[2]]][[fun]]<-alias
   }
   source<-function(fun,owner) {
     alias<-prepared$aliases[[owner]][[fun]]
@@ -224,6 +250,7 @@
   first<-match(canonical,canonical);duplicates<-setNames(as.list(first[first!=seq_along(first)]),which(first!=seq_along(first)))
   kept<-which(first==seq_along(first))
   local_owner<-vapply(outputs,function(o) {
+    if(private)return("")
     owners<-unlist(prepared$local_owners[o$fun],use.names=FALSE)
     if(length(owners)!=length(o$fun)||length(unique(owners))!=1L)return("")
     if(any(vapply(cols[o$indices],function(col)length(col$factors)>0L&&col$site!=owners[1L],logical(1))))return("")
@@ -406,7 +433,7 @@
     Outputs=lapply(groups,function(g)list(Branch=g$combo-1L,Owner=key(g$owner),Totals=as.list(paste0("total",g$outputs)))),
     Root="",Joint=FALSE,Combos=lapply(combos,function(c)list(Branches=as.list(c$branches-1L),Send=lapply(c$send,key))),Slots=width)
   if(isTRUE(request$adaptive_outputs))state$row_graph$AdaptiveOutputs<-TRUE
-  .dsvert_guard_matrix_release(state$n,state$plan$parameters)
+  .dsvert_guard_matrix_release(if(private)parent$eligible else state$n,state$plan$parameters)
   if(length(local_values)) {
     counts<-c(unlist(lapply(parent$private_counts,function(z)z[-1])),parent$category_counts,parent$derived_counts)
     if(any(counts>0&counts<.dsvert_disclosure_settings()$nfilter.tab))stop("Model refused: nfilter.tab",call.=FALSE)

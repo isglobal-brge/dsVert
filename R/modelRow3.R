@@ -156,7 +156,7 @@
   # k nodes share a forwarded row when a block has room: slot (person, node
   # position j, inner term l); C's basis is repeated over j.
   S<-max(vapply(kinds,function(fun)as.integer(series[[fun]]$rank[2]),integer(1)))
-  k<-max(1L,as.integer(floor(16384/(parent$n*S))));width<-S*k;total<-parent$n*width
+  positions<-max(1L,as.integer(floor(16384/(parent$n*S))));width<-S*positions;total<-parent$n*width
   person<-function(slots)(slots-1L)%/%width+1L;inner<-function(slots)(slots-1L)%%S+1L
   position<-function(slots)((slots-1L)%%width)%/%S+1L
   inputs<-list();input_of<-list()
@@ -172,8 +172,8 @@
     c<-find(combos,label)
     if(!length(c)) {
       members<-integer()
-      for(g in seq_len(ceiling(series[[fun]]$rank[1]/k))) {
-        nodes<-(g-1L)*k+seq_len(k);nodes[nodes>series[[fun]]$rank[1]]<-NA_integer_
+      for(g in seq_len(ceiling(series[[fun]]$rank[1]/positions))) {
+        nodes<-(g-1L)*positions+seq_len(positions);nodes[nodes>series[[fun]]$rank[1]]<-NA_integer_
         bl<-paste(fun,g,paste(bpre,collapse=","),sep="/");b<-find(branches,bl)
         if(!length(b)){branches[[length(branches)+1L]]<-list(label=bl,fun=fun,m=g,nodes=nodes,pre=bpre,inputs=input_of[[fun]]);b<-length(branches)}
         members<-c(members,b)
@@ -252,7 +252,7 @@
   list(three=TRUE,groups=groups,branches=lapply(branches,function(b)list(fun=b$fun,m=b$m,inputs=as.list(b$inputs))),
     combos=lapply(combos,function(c)list(fun=c$fun,branches=as.list(c$branches),send=as.list(c$send))),inputs=length(inputs),
     input_scale=input_scale,branch_scales=as.list(branch_scales),combo_scales=as.list(combo_scales),output_scales=as.list(output_scales),
-    input_bands=lapply(input_bands,as.list),branch_bands=lapply(branch_bands,as.list),combo_bands=lapply(combo_bands,as.list),positions=k,
+    input_bands=lapply(input_bands,as.list),branch_bands=lapply(branch_bands,as.list),combo_bands=lapply(combo_bands,as.list),positions=positions,
     function_error=lapply(factors,function(f)as.list(f$error)),function_amplitude=lapply(factors,function(f)as.list(f$amplitude)),
     approximation=as.list(approximation),ranks=lapply(series,function(z)as.list(z$rank)),slots=width)
 }

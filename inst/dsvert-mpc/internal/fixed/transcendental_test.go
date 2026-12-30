@@ -77,3 +77,42 @@ func TestNormalizedKernelArithmeticBounds(t *testing.T) {
 		t.Fatal("unnormalized logarithm accepted")
 	}
 }
+
+func TestRefinedKernelRemainders(t *testing.T) {
+	for _, terms := range []uint{16, 48} {
+		for _, kind := range []string{"exp2", "log2"} {
+			p, remainder, err := RefinedKernel(kind, terms)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, x := range []*big.Rat{R(0, 1), R(1, 2), R(1, 1)} {
+				var want, uncertainty, argument *big.Rat
+				if kind == "exp2" {
+					ln2, lnError := LogTwoPrecision(128)
+					z := mul(x, ln2)
+					want, term := R(1, 1), R(1, 1)
+					for i := 1; i <= 128; i++ {
+						term = div(mul(term, z), R(int64(i), 1))
+						want.Add(want, term)
+					}
+					uncertainty = add(mul(R(3, 1), div(mul(term, z), R(129, 1))), mul(R(3, 1), lnError))
+					argument = x
+					delta := abs(sub(evaluate(p, argument), want))
+					if delta.Cmp(add(remainder, uncertainty)) > 0 {
+						t.Fatal(kind, terms, x, "remainder missed")
+					}
+				} else {
+					argument = div(sub(x, R(1, 1)), R(2, 1))
+					value := add(argument, R(1, 1))
+					natural, tail := logSeries(div(sub(value, R(1, 1)), add(value, R(1, 1))), 128)
+					ln2, lnError := LogTwoPrecision(128)
+					want = div(natural, ln2)
+					uncertainty = add(div(tail, sub(ln2, lnError)), div(lnError, mul(sub(ln2, lnError), sub(ln2, lnError))))
+					if abs(sub(evaluate(p, argument), want)).Cmp(add(remainder, uncertainty)) > 0 {
+						t.Fatal(kind, terms, x, "remainder missed")
+					}
+				}
+			}
+		}
+	}
+}

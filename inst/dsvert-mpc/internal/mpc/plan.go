@@ -17,6 +17,7 @@ type Wire struct {
 	IntegerBits, Drop         uint
 	Minimum, ErrorBound       string
 	Steps                     uint
+	Terms                     uint // zero selects the published coefficient table
 	Power                     int
 }
 type Source struct{ Owner, Revision string }

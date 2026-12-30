@@ -76,7 +76,11 @@ func (g *numericGraph) cut(a int, f uint) int {
 	if e != nil {
 		g.err = e
 	}
-	return g.node(numericNode{op: "cut", a: a, bound: b, k: uint(in.IntegerBound().BitLen() + 1), drop: in.Fraction() - f})
+	drop := in.Fraction() - f
+	// Small polynomial terms may lie below one output ulp. TruncPr still
+	// needs a signed mask width strictly larger than the number of dropped bits.
+	k := max(uint(in.IntegerBound().BitLen()+1), drop+1)
+	return g.node(numericNode{op: "cut", a: a, bound: b, k: k, drop: drop})
 }
 func (g *numericGraph) product(a, b int) int { return g.cut(g.mul(a, b), g.fraction) }
 func (g *numericGraph) shift(a int, power int) int {
@@ -108,6 +112,9 @@ func (g *numericGraph) horner(x int, kind string) int {
 		g.err = e
 		return x
 	}
+	return g.polynomial(x, p)
+}
+func (g *numericGraph) polynomial(x int, p []*big.Rat) int {
 	y := g.public(p[len(p)-1], g.fraction)
 	for i := len(p) - 2; i >= 0; i-- {
 		y = g.add(g.product(y, x), g.public(p[i], g.fraction))

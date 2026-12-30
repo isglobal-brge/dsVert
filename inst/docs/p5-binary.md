@@ -63,3 +63,14 @@ real preprocessing. Native Tinier AND and cold DSLite edaBit observations are
 kept separate from arithmetic-bit prices in the client ledger. A cold edaBit
 request must pay for its entire minimum batch; unused items stay only in the
 session and are discarded on close. Arithmetic bits remain the default.
+
+## Numerical coefficient refinement
+
+The secret Aly–Smart range-reduction graph now increases public polynomial
+terms when the corrected exp table or printed log table cannot meet the error
+budget. The fallback coefficients use the exponential and logarithm series in
+[DLMF 4.2.19](https://dlmf.nist.gov/4.2.E19) and
+[DLMF 4.6.1](https://dlmf.nist.gov/4.6.E1), in the same Horner evaluator.
+The plan binds the degree. Exact rational whole-interval remainders include
+constant conversion, dyadic coefficient rounding and fixed-point operations.
+No observed error on a test grid is substituted for those remainders.

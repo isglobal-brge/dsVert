@@ -34,7 +34,69 @@ func KernelCoefficients(kind string) ([]*big.Rat, error) {
 	}
 	return nil, errors.New("unknown normalized kernel")
 }
-func LogTwo() (*big.Rat, *big.Rat) { return logSeries(R(1, 3), 48) }
+func LogTwo() (*big.Rat, *big.Rat) { return LogTwoPrecision(48) }
+
+// LogTwoPrecision encloses the public conversion constant, with a tail that
+// decreases as the numerical precision grows. No binary64 constants enter it.
+func LogTwoPrecision(bits uint) (*big.Rat, *big.Rat) {
+	if bits < 48 {
+		bits = 48
+	}
+	return logSeries(R(1, 3), int(bits))
+}
+
+// RefinedKernel supplies public Taylor coefficients when the printed tables
+// cannot meet a caller's budget. They use the same normalized Horner circuit;
+// terms, coefficients and remainder are public plan data, never secret tests.
+// Sources: DLMF 4.2.19 (exp) and 4.6.1 (log). The latter uses u=x-1 in [-1/2,0].
+// Every remainder is an enclosure over the entire normalized interval.
+func RefinedKernel(kind string, terms uint) ([]*big.Rat, *big.Rat, error) {
+	if terms < 2 {
+		return nil, nil, errors.New("kernel refinement needs at least two terms")
+	}
+	ln2, lnError := LogTwoPrecision(terms + 32)
+	// Dyadic public constants keep the rational graph small. Charge this
+	// rounding in addition to the series tail and runtime quantization.
+	rounded := upperBound(ln2, terms+32)
+	lnError = add(lnError, sub(rounded, ln2))
+	ln2 = rounded
+	p := make([]*big.Rat, terms+1)
+	finish := func(remainder *big.Rat) ([]*big.Rat, *big.Rat, error) {
+		for i, coefficient := range p {
+			p[i] = upperBound(coefficient, terms+32)
+			// Both normalized arguments have magnitude at most one.
+			remainder = add(remainder, abs(sub(p[i], coefficient)))
+		}
+		return p, upperBound(remainder, terms+32), nil
+	}
+	switch kind {
+	case "exp2":
+		p[0] = R(1, 1)
+		factorial := big.NewInt(1)
+		for i := uint(1); i <= terms; i++ {
+			p[i] = div(mul(p[i-1], ln2), R(int64(i), 1))
+			factorial.Mul(factorial, new(big.Int).SetUint64(uint64(i)))
+		}
+		factorial.Mul(factorial, new(big.Int).SetUint64(uint64(terms+1)))
+		// 0<=ln(2)*x<1, exp(1)<3; the constant error has Lipschitz bound 3.
+		return finish(add(div(R(3, 1), new(big.Rat).SetInt(factorial)), mul(R(3, 1), lnError)))
+	case "log2":
+		p[0] = R(0, 1)
+		for i := uint(1); i <= terms; i++ {
+			sign := int64(1)
+			if i%2 == 0 {
+				sign = -1
+			}
+			p[i] = div(R(sign, int64(i)), ln2)
+		}
+		lower := sub(ln2, lnError)
+		// Sum of absolute omitted terms <= 2^-terms/(terms+1).
+		tail := div(ULP(terms), mul(R(int64(terms+1), 1), lower))
+		// |log(x)|<=ln(2)<1 bounds conversion-constant uncertainty.
+		return finish(add(tail, div(lnError, mul(lower, lower))))
+	}
+	return nil, nil, errors.New("unknown refined kernel")
+}
 
 func decimals(table []string) []*big.Rat {
 	out := make([]*big.Rat, len(table))

@@ -16,6 +16,9 @@ func transcendentalGraph(input Wire, w Wire, memory uint64) (*numericGraph, erro
 	if f == 0 || f != input.Fraction || w.Steps == 0 {
 		return nil, errors.New("invalid transcendental precision")
 	}
+	if uint64(w.Terms) > memory/4096 || uint64(f) > memory/4096 {
+		return nil, errors.New("numerical precision or terms exceed the working budget")
+	}
 	maximum, ok := new(big.Int).SetString(input.Bound, 10)
 	if !ok {
 		return nil, ErrSchedule
@@ -37,7 +40,7 @@ func transcendentalGraph(input Wire, w Wire, memory uint64) (*numericGraph, erro
 	case "exp2", "exp":
 		conversionError := fixed.R(0, 1)
 		if w.Op == "exp" {
-			ln2, e := fixed.LogTwo()
+			ln2, e := fixed.LogTwoPrecision(f)
 			inv := new(big.Rat).Inv(ln2)
 			constant := g.public(inv, f)
 			b := g.bound(constant)
@@ -78,8 +81,17 @@ func transcendentalGraph(input Wire, w Wire, memory uint64) (*numericGraph, erro
 			factor = g.mul(factor, term)
 			factor = g.rebound(factor, exactBound(fixed.R(1, 1), new(big.Rat).SetInt(pow2(power)), 0))
 		}
-		kernel := g.horner(fraction, "exp2")
+		var kernel int
 		ep, _ := fixed.NormalizedApproximationErrors()
+		if w.Terms == 0 {
+			kernel = g.horner(fraction, "exp2")
+		} else {
+			coefficients, error, err := fixed.RefinedKernel("exp2", w.Terms)
+			if err != nil {
+				return nil, err
+			}
+			kernel, ep = g.polynomial(fraction, coefficients), error
+		}
 		bound := g.bound(kernel)
 		l, h := bound.Range()
 		b, _ := fixed.New(l, h, new(big.Rat).Add(bound.Error(), ep), f)
@@ -124,14 +136,24 @@ func transcendentalGraph(input Wire, w Wire, memory uint64) (*numericGraph, erro
 		}
 		normalizedBound, _ := fixed.New(fixed.R(1, 2), fixed.R(1, 1), normalError, f)
 		normalized = g.rebound(normalized, normalizedBound)
-		numerator := g.horner(normalized, "log2-p")
-		denominator := g.horner(normalized, "log2-q")
-		inverse := g.inverse(denominator, w.Steps)
-		if g.err != nil {
-			return nil, g.err
-		}
-		ratio := g.product(numerator, inverse)
+		var ratio int
 		_, approx := fixed.NormalizedApproximationErrors()
+		if w.Terms == 0 {
+			numerator := g.horner(normalized, "log2-p")
+			denominator := g.horner(normalized, "log2-q")
+			inverse := g.inverse(denominator, w.Steps)
+			if g.err != nil {
+				return nil, g.err
+			}
+			ratio = g.product(numerator, inverse)
+		} else {
+			coefficients, error, err := fixed.RefinedKernel("log2", w.Terms)
+			if err != nil {
+				return nil, err
+			}
+			ratio = g.polynomial(g.sub(normalized, g.public(fixed.R(1, 1), f)), coefficients)
+			approx = error
+		}
 		// The exponent is selected from the exact integer's leading bit. It has
 		// no rounding error. Only the normalized kernel has approximation error.
 		exponent = g.rebound(exponent, exactBound(fixed.R(int64(ceilLog2(lo)), 1), fixed.R(int64(ceilLog2(hi)+1), 1), 0))
@@ -139,7 +161,7 @@ func transcendentalGraph(input Wire, w Wire, memory uint64) (*numericGraph, erro
 		result, _ := fixed.New(fixed.R(int64(ceilLog2(lo)-1), 1), fixed.R(int64(ceilLog2(hi)), 1), new(big.Rat).Add(g.bound(sum).Error(), approx), f)
 		sum = g.rebound(sum, result)
 		if w.Op == "log" {
-			ln2, error := fixed.LogTwo()
+			ln2, error := fixed.LogTwoPrecision(f)
 			constant := g.public(ln2, f)
 			b := g.bound(constant)
 			l, h := b.Range()
@@ -171,8 +193,8 @@ func TranscendentalBound(input Wire, op string, fraction, steps uint, memory uin
 // TranscendentalSchedule raises precision and the public reciprocal schedule
 // before any input is quantized or preprocessing starts. It returns the input
 // scale that the owner must use. WithSizedField then sizes the complete graph.
-// A fixed coefficient table can require refinement; increasing precision does
-// not silently remove its approximation error.
+// If the published table reaches its approximation floor, the scheduler uses
+// public Taylor coefficients of increasing degree in the same Horner graph.
 func TranscendentalSchedule(input Wire, output, op string, target *big.Rat, memory uint64) (Wire, Wire, error) {
 	if op != "exp" && op != "exp2" && op != "log" && op != "log2" {
 		return Wire{}, Wire{}, errors.New("unknown transcendental operation")
@@ -197,6 +219,7 @@ func TranscendentalSchedule(input Wire, output, op string, target *big.Rat, memo
 		return Wire{}, Wire{}, errors.New("logarithm requires a declared positive input range")
 	}
 	var previous *big.Rat
+	refine := false
 	for f := max(uint(32), input.Fraction); ; f += 8 {
 		if uint64(f)*4096 > memory {
 			return Wire{}, Wire{}, errors.New("numerical precision exceeds its working budget")
@@ -217,28 +240,35 @@ func TranscendentalSchedule(input Wire, output, op string, target *big.Rat, memo
 			}
 			in.Minimum = integer.String()
 		}
+		terms := uint(0)
+		if refine {
+			terms = f
+		}
 		var best *big.Rat
 		for steps := uint(1); ; steps++ {
 			if uint64(steps)*4096 > memory {
 				return Wire{}, Wire{}, errors.New("reciprocal schedule exceeds its working budget")
 			}
-			bound, err := TranscendentalBound(in, op, f, steps, memory)
+			operation := Wire{Name: output, Op: op, Inputs: []string{in.Name}, Fraction: f, Steps: steps, Terms: terms}
+			graph, err := transcendentalGraph(in, operation, memory)
 			if err != nil {
 				break
 			}
+			bound := graph.bound(graph.output)
 			error := bound.Error()
 			if error.Cmp(target) <= 0 {
-				return in, Wire{Name: output, Op: op, Inputs: []string{in.Name}, Fraction: f, Steps: steps, Bound: bound.IntegerBound().String(), ErrorBound: error.RatString()}, nil
+				operation.Bound, operation.ErrorBound = bound.IntegerBound().String(), error.RatString()
+				return in, operation, nil
 			}
 			if best != nil && error.Cmp(best) >= 0 {
 				break
 			}
 			best = error
 		}
-		if best != nil && previous != nil {
+		if !refine && best != nil && previous != nil {
 			improvement := new(big.Rat).Sub(previous, best)
 			if improvement.Cmp(new(big.Rat).Quo(target, fixed.R(1024, 1))) <= 0 {
-				return Wire{}, Wire{}, errors.New("the published coefficient table needs refinement for this error budget")
+				refine = true
 			}
 		}
 		previous = best

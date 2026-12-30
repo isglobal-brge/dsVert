@@ -188,7 +188,24 @@
   if(length(sites)!=3L)stop("The three-owner row producer requires three owners",call.=FALSE)
   .validate_session_id(request$model)
   if(!is.null(storage$.models[[request$model]]))stop("Use a fresh score pass",call.=FALSE)
-  if(is.null(prepared))prepared<-.model_row3_links(parent,request,v,kinds)
+  if(!is.null(request$outputs)) {
+    ids<-unlist(request$outputs,use.names=FALSE)
+    if(!identical(request$kind,"information")||!is.numeric(ids)||!length(ids)||
+       any(!is.finite(ids)|ids!=floor(ids)|ids<1L|ids>length(outputs))||anyDuplicated(ids))
+      stop("Invalid information output selection",call.=FALSE)
+    outputs<-outputs[ids]
+  }
+  if(is.null(prepared)) {
+    # Information batches use the same local link factors. Retain one exact
+    # request in the admitted model; no row values leave their owner.
+    signature<-request[setdiff(names(request),c("model","outputs"))]
+    old<-parent$row3_link_cache
+    if(!is.null(request$outputs)&&!is.null(old)&&identical(old$site,site)&&identical(old$request,signature)&&identical(old$kinds,kinds))
+      prepared<-old$value else {
+      prepared<-.model_row3_links(parent,request,v,kinds)
+      if(!is.null(request$outputs))parent$row3_link_cache<-list(request=signature,kinds=kinds,site=site,value=prepared)
+    }
+  }
   series<-prepared$series;factors<-prepared$factors;approximation<-prepared$approximation
   for(fun in kinds)if(!is.null(multipliers[[fun]])) {
     factors[[fun]]$value<-factors[[fun]]$value*multipliers[[fun]]
@@ -240,7 +257,7 @@
   S<-min(max(vapply(kinds,function(fun)as.integer(series[[fun]]$rank[2]),integer(1))),
     max(1L,as.integer(floor(16384/parent$n))))
   positions<-max(1L,as.integer(floor(16384/(parent$n*S))))
-  if(length(outputs)>=128L) {
+  if(length(outputs)>=128L||!is.null(request$outputs)) {
     # Information has a branch family for each middle-owner pre-column.
     # Pack more nodes when necessary to avoid retaining all those expanded
     # rows simultaneously at A; cohort blocks remain an internal detail.
@@ -249,7 +266,8 @@
       index<-real(o$indices);pre<-if(length(at(index,sites[3])))at(index,sites[2]) else integer()
       for(fun in o$fun)families[[paste(fun,paste(pre,collapse=","),sep="/")]]<-series[[fun]]$rank[1]
     }
-    positions<-max(positions,ceiling(max(unlist(families))/max(1L,floor(16L/length(families)))))
+    branch_budget<-if(is.null(request$outputs))16L else 32L
+    positions<-max(positions,ceiling(max(unlist(families))/max(1L,floor(branch_budget/length(families)))))
   }
   # A constant or null-model function has a single node. Extra node positions
   # only pad zeros and can needlessly force a much larger native ring.

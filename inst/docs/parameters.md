@@ -24,6 +24,15 @@ functional noise/flooding inequality. They do not enlarge QP. The exact
 moduli, QP size, secret/error distribution and table identifier are carried
 in every native public profile and bound into the authenticated model plan.
 
+Lattigo's BGV requires the plaintext modulus below the first Q prime, which
+caps those lanes at 49 nominal bits. Where it makes the polynomials of one
+value smaller in total, the cross sum instead uses wide lanes of 53 nominal
+bits with their own ciphertext modulus: the four NTT-friendly primes just
+above 2^53, each above every wide lane, log2(Q) just above 212. That modulus
+fits the same table row, with the same N, distributions and inequality; it is
+a second profile for the outside review, not a new hardness assessment. Lane
+residues stay below 2^53, and the check multipliers travel as decimal text.
+
 The separate-key chain must additionally select a profile from its complete
 operation/noise/flooding budget. The table does not supply that budget, or
 approve the scratch prototype's depth heuristic. Do not equate compliance

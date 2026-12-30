@@ -274,13 +274,17 @@ func TestCrossNoiseBound(t *testing.T) {
 		valueBits               uint // exact runs fill |value| <= 2^valueBits
 		trials                  int
 		small                   bool // also read every coefficient and open extremal totals
+		lanes, width            int  // the profile that the bound selects
 	}{
-		{"direct", 3, 3, 1, 16, 6, true},
-		{"strided", 3, 6, 4, 16, 6, true},
-		{"repacked", 3, 3, 0, 16, 3, true},
+		{"direct", 3, 3, 1, 16, 6, true, 1, 49},
+		{"strided", 3, 6, 4, 16, 6, true, 1, 49},
+		{"repacked", 3, 3, 0, 16, 3, true, 1, 49},
+		// One wide lane instead of two standard ones, with Galois keys over
+		// the wide ciphertext modulus.
+		{"wide repacked", 3, 3, 0, 18, 3, true, 1, 53},
 		// The shape of one logistic score pass at n = 10,000, p = 20 with 40
-		// fractional bits: 21 uploads, 12 totals and the probe, three lanes.
-		{"logistic", 21, 12, 1, 41, 1, false},
+		// fractional bits: 21 uploads, 12 totals and the probe, two wide lanes.
+		{"logistic", 21, 12, 1, 41, 1, false, 2, 53},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			if testing.Short() && !c.small {
@@ -293,6 +297,9 @@ func TestCrossNoiseBound(t *testing.T) {
 			rows := 8192 / max(1, c.stride)
 			bound := new(big.Int).Lsh(big.NewInt(int64(c.uploads*rows)), 2*c.valueBits)
 			f := newNoiseFixture(t, c.name, bound, layout)
+			if len(f.p.Params) != c.lanes || new(big.Int).SetUint64(f.p.Params[0].PlaintextModulus()).BitLen() != c.width {
+				t.Fatalf("selected %d lanes of %d bits", len(f.p.Params), new(big.Int).SetUint64(f.p.Params[0].PlaintextModulus()).BitLen())
+			}
 			modulus := big.NewInt(1)
 			for _, par := range f.p.Params {
 				modulus.Mul(modulus, new(big.Int).SetUint64(par.PlaintextModulus()))

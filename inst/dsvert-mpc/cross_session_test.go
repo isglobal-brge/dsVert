@@ -2,6 +2,7 @@ package main
 
 import (
 	"math/big"
+	"math/bits"
 	"os"
 	"reflect"
 	"strings"
@@ -317,5 +318,92 @@ func TestCrossPublicMultipliersAreText(t *testing.T) {
 	fields, ok := got.(map[string]interface{})
 	if !ok || !reflect.DeepEqual(fields["alpha"], want) {
 		t.Fatal(got)
+	}
+}
+
+// Integers up to 2^46 need three standard lanes or two wide ones. The whole
+// authenticated session then runs over the wide ciphertext modulus.
+func TestCrossWideLanes(t *testing.T) {
+	fs, hs, alignment, trust := federationFixture(t, 2)
+	for _, f := range fs {
+		if err := f.bind(hs, alignment, trust); err != nil {
+			t.Fatal(err)
+		}
+		f.ready = true
+	}
+	spec := crossSpec{Name: "wide", Owner: fs[0].self.Body.Key, Evaluator: fs[1].self.Body.Key,
+		Rows: 129, Inputs: []string{"v"}, Totals: []crossTotal{{"vw", []string{"w"}}}, Maximum: "70368744177664", Direct: true}
+	admission := crossAdmission{Rows: 129, Columns: 2, Subset: 3, Tab: 3, GLM: .33, Variables: map[string]bool{"v": true, "w": true}}
+	k, err := newCrossSession(fs[0], spec, admission)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer k.close()
+	e, err := newCrossSession(fs[1], spec, admission)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer e.close()
+	if len(k.profile.Params) != 2 || bits.Len64(k.profile.Params[0].PlaintextModulus()) != 53 || bits.Len64(k.profile.Params[0].Q()[0]) != 54 {
+		t.Fatal("the session did not select two wide lanes")
+	}
+	km, err := k.agreement()
+	if err != nil {
+		t.Fatal(err)
+	}
+	em, err := e.agreement()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = k.confirm(em); err != nil {
+		t.Fatal(err)
+	}
+	if err = e.confirm(km); err != nil {
+		t.Fatal(err)
+	}
+	var message string
+	for lane := range k.profile.Params {
+		message, err = k.keyPart(lane)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = e.acceptKeyPart(lane, message); err != nil {
+			t.Fatal(err)
+		}
+	}
+	top := new(big.Int).Lsh(big.NewInt(1), 46)
+	v, w, want := make([]*big.Int, 129), make([]*big.Int, 129), new(big.Int)
+	for i := range v {
+		v[i] = new(big.Int).Sub(top, big.NewInt(int64(i)))
+		w[i] = new(big.Int).Sub(top, big.NewInt(int64(3*i)))
+		if i%3 == 1 {
+			v[i].Neg(v[i])
+		}
+		if i%5 == 2 {
+			w[i].Neg(w[i])
+		}
+		want.Add(want, new(big.Int).Mul(v[i], w[i]))
+	}
+	message, err = k.upload(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = e.add(message, map[string][]*big.Int{"w": w}); err != nil {
+		t.Fatal(err)
+	}
+	message, left, err := e.finish()
+	if err != nil {
+		t.Fatal(err)
+	}
+	right, alpha, err := k.share(message)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := xsum.Open(k.profile, k.plan, left, right, alpha, []*big.Int{k.bound})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got[0].Cmp(want) != 0 {
+		t.Fatal(got, want)
 	}
 }

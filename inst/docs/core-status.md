@@ -45,7 +45,9 @@ clearance with service operation; this is not an analyst configuration option.
 The functional profile uses N=8192, four nominal 50-bit Q primes, no auxiliary
 P modulus, base-2^20 packing decomposition and adaptive plaintext CRT lanes
 chosen between 31 and 49 nominal bits by the functional noise inequality.
-The planner rejects candidates that do not fit; it does not change N or Q.
+The planner rejects candidates that do not fit; it does not change N. It
+replaces Q only by the wide profile of parameters.md (53-bit lanes, four Q
+primes just above 2^53), and only where that needs fewer lanes.
 The native packing planner uses the same scalar lane-selection function as ring
 construction, comparing all coefficient strides and the Galois layout under a
 384 MiB working-state estimate. This remains a heuristic, not a process-memory

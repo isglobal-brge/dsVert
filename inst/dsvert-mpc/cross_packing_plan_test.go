@@ -9,18 +9,21 @@ import (
 )
 
 func TestPackingUsesConstructedCapacity(t *testing.T) {
-	cases := []struct{ rows, inputs, outputs, fraction, terms, stride, lanes int }{
-		{10000, 143, 176, 44, 13, 2, 3},
-		{100000, 143, 176, 40, 13, 2, 3},
-		{100000, 143, 176, 44, 13, 2, 3},
-		{1000, 143, 176, 40, 13, 4, 2},
+	cases := []struct{ rows, inputs, outputs, fraction, terms, stride, lanes, width int }{
+		{10000, 143, 176, 44, 13, 2, 3, 49},
+		{100000, 143, 176, 40, 13, 2, 2, 53},
+		{100000, 143, 176, 44, 13, 2, 3, 49},
+		{1000, 143, 176, 40, 13, 4, 2, 49},
+		// A logistic score pass, p = 20: two wide lanes instead of three standard ones.
+		{10000, 17, 12, 40, 17, 1, 2, 53},
+		{100000, 17, 12, 40, 17, 1, 2, 53},
 	}
 	for _, c := range cases {
 		choice, err := chooseCrossPacking(c.rows, c.inputs, c.outputs, c.fraction, c.terms)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if choice.Stride != c.stride || choice.Lanes != c.lanes || !choice.Direct || choice.Resident > crossResidentBudget {
+		if choice.Stride != c.stride || choice.Lanes != c.lanes || int(choice.Width) != c.width || !choice.Direct || choice.Resident > crossResidentBudget {
 			t.Fatalf("shape=%+v choice=%+v", c, choice)
 		}
 		bound := new(big.Int).Lsh(big.NewInt(int64(c.rows*c.terms)), uint(2*c.fraction+2))

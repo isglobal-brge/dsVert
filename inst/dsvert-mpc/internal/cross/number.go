@@ -29,6 +29,58 @@ var capacityReference struct {
 	err error
 }
 
+// wideWidth is the nominal width of the wide plaintext lanes. Lattigo's BGV
+// requires the plaintext modulus below the first ciphertext prime, so the
+// 49-bit ceiling of the standard lanes comes from the 50-bit ciphertext
+// primes, not from the noise inequality. Wide lanes therefore have their own
+// ciphertext modulus: the four NTT-friendly primes just above 2^53, each above
+// every wide lane as the 50-bit primes are above every standard lane. Their
+// product is below 2^213, inside the published rule for this N. N, both
+// sampling distributions and the flooding inequality are the same. Lane
+// residues stay below 2^53, the largest integers a binary64 carries exactly.
+const wideWidth uint64 = 53
+
+var wideModulus = sync.OnceValues(func() ([]uint64, error) {
+	g := ring.NewNTTFriendlyPrimesGenerator(wideWidth, 16384)
+	return g.NextUpstreamPrimes(4)
+})
+
+// serializedBits is the size of one packed coefficient, as pack writes it.
+func serializedBits(primes []uint64) int {
+	size := 0
+	for _, q := range primes {
+		size += bits.Len64(q - 1)
+	}
+	return size
+}
+
+// laneCount returns how many lanes of this nominal width hold 2*bound, or an
+// error when one such lane does not fit the noise inequality over primes.
+func laneCount(bound *big.Int, layout Layout, degree int, width uint64, primes []uint64) (int, error) {
+	g := ring.NewNTTFriendlyPrimesGenerator(width, 16384)
+	largest, err := g.NextDownstreamPrime()
+	if err != nil {
+		return 0, err
+	}
+	// Reject widths using scalar arithmetic before allocating their RNS
+	// rings. The actual constructed parameters are checked again below.
+	if _, err := noiseRadius(degree, largest, primes, layout); err != nil {
+		return 0, err
+	}
+	modulus := new(big.Int).SetUint64(largest)
+	need := new(big.Int).Lsh(bound, 1)
+	lanes := 1
+	for modulus.Cmp(need) <= 0 {
+		next, err := g.NextDownstreamPrime()
+		if err != nil {
+			return 0, err
+		}
+		modulus.Mul(modulus, new(big.Int).SetUint64(next))
+		lanes++
+	}
+	return lanes, nil
+}
+
 // ProfileCapacity selects only public scalar parameters. Layout planning uses
 // this same function as construction, without allocating a ring per candidate.
 func ProfileCapacity(bound *big.Int, layout Layout) (uint64, int, error) {
@@ -49,36 +101,30 @@ func ProfileCapacity(bound *big.Int, layout Layout) (uint64, int, error) {
 		return 0, 0, capacityReference.err
 	}
 	par := capacityReference.par
-	// Widen only the plaintext CRT lanes. Q, N, all sampling distributions and
-	// the flooding inequality remain unchanged. The ceiling also keeps public
-	// lane residues exactly representable by the R integer interface.
-	// Stay below the 50-bit Q generators so plaintext and ciphertext primes
-	// cannot coincide. Lattigo's parameter validation remains authoritative.
-	for width := uint64(49); width >= 31; width-- {
-		g := ring.NewNTTFriendlyPrimesGenerator(width, 16384)
-		largest, err := g.NextDownstreamPrime()
-		if err != nil {
-			return 0, 0, err
+	// Standard lanes: widen only the plaintext CRT lanes. Q, N, all sampling
+	// distributions and the flooding inequality remain unchanged. Stay below
+	// the 50-bit Q generators so plaintext and ciphertext primes cannot
+	// coincide. Lattigo's parameter validation remains authoritative.
+	width, lanes := uint64(0), 0
+	for w := uint64(49); w >= 31 && lanes == 0; w-- {
+		if count, err := laneCount(bound, layout, par.N(), w, par.Q()); err == nil {
+			width, lanes = w, count
 		}
-		// Reject widths using scalar arithmetic before allocating their RNS
-		// rings. The actual constructed parameters are checked again below.
-		if _, err := noiseRadius(par.N(), largest, par.Q(), layout); err != nil {
-			continue
-		}
-		modulus := new(big.Int).SetUint64(largest)
-		need := new(big.Int).Lsh(bound, 1)
-		lanes := 1
-		for modulus.Cmp(need) <= 0 {
-			next, err := g.NextDownstreamPrime()
-			if err != nil {
-				return 0, 0, err
-			}
-			modulus.Mul(modulus, new(big.Int).SetUint64(next))
-			lanes++
-		}
-		return width, lanes, nil
 	}
-	return 0, 0, errors.New("cross-sum tile exceeds ciphertext correctness budget")
+	// Wide lanes are used only when they make the polynomials of one value
+	// smaller in total, which needs fewer lanes.
+	wide, err := wideModulus()
+	if err != nil {
+		return 0, 0, err
+	}
+	if count, err := laneCount(bound, layout, par.N(), wideWidth, wide); err == nil &&
+		(lanes == 0 || count*serializedBits(wide) < lanes*serializedBits(par.Q())) {
+		return wideWidth, count, nil
+	}
+	if lanes == 0 {
+		return 0, 0, errors.New("cross-sum tile exceeds ciphertext correctness budget")
+	}
+	return width, lanes, nil
 }
 
 func NewProfile(bound *big.Int, layout Layout) (Profile, error) {
@@ -110,10 +156,18 @@ func profileAtWidth(bound *big.Int, width uint64) (Profile, error) {
 		if err != nil {
 			return Profile{}, err
 		}
-		par, err := bgv.NewParametersFromLiteral(bgv.ParametersLiteral{
+		literal := bgv.ParametersLiteral{
 			LogN: 13, LogQ: []int{50, 50, 50, 50}, PlaintextModulus: t,
 			Xs: ring.Ternary{P: 2.0 / 3.0}, Xe: rlwe.DefaultXe,
-		})
+		}
+		if width == wideWidth {
+			wide, err := wideModulus()
+			if err != nil {
+				return Profile{}, err
+			}
+			literal.LogQ, literal.Q = nil, append([]uint64(nil), wide...)
+		}
+		par, err := bgv.NewParametersFromLiteral(literal)
 		if err != nil {
 			return Profile{}, err
 		}

@@ -193,17 +193,22 @@ SEXP dsvert_series_values(SEXP input,SEXP coefficients) {
   SEXP result=PROTECT(allocVector(REALSXP,n));
   mpfr_t x,a,b,c,value;
   mpfr_inits2(128,x,a,b,c,value,(mpfr_ptr)0);
+  mpfr_t *coefficient=values(degree+1,128);
+  for(R_xlen_t k=0;k<=degree;k++)mpfr_set_d(coefficient[k],REAL(coefficients)[k],MPFR_RNDN);
   for(R_xlen_t i=0;i<n;i++) {
-    mpfr_set_d(x,REAL(input)[i],MPFR_RNDN);mpfr_set_zero(a,0);mpfr_set_zero(b,0);
+    mpfr_set_d(x,REAL(input)[i],MPFR_RNDN);mpfr_mul_2ui(x,x,1,MPFR_RNDN);
+    mpfr_set_zero(a,0);mpfr_set_zero(b,0);
     for(R_xlen_t k=degree;k>0;k--) {
-      mpfr_mul(c,x,a,MPFR_RNDN);mpfr_mul_2ui(c,c,1,MPFR_RNDN);
-      mpfr_sub(c,c,b,MPFR_RNDN);mpfr_add_d(c,c,REAL(coefficients)[k],MPFR_RNDN);
-      mpfr_set(b,a,MPFR_RNDN);mpfr_set(a,c,MPFR_RNDN);
+      mpfr_mul(c,x,a,MPFR_RNDN);
+      mpfr_sub(c,c,b,MPFR_RNDN);mpfr_add(c,c,coefficient[k],MPFR_RNDN);
+      mpfr_swap(b,a);mpfr_swap(a,c);
     }
+    mpfr_div_2ui(x,x,1,MPFR_RNDN);
     mpfr_mul(value,x,a,MPFR_RNDN);mpfr_sub(value,value,b,MPFR_RNDN);
-    mpfr_add_d(value,value,REAL(coefficients)[0],MPFR_RNDN);
+    mpfr_add(value,value,coefficient[0],MPFR_RNDN);
     REAL(result)[i]=mpfr_get_d(value,MPFR_RNDN);
   }
+  release(coefficient,degree+1);
   mpfr_clears(x,a,b,c,value,(mpfr_ptr)0);UNPROTECT(1);return result;
 }
 static const R_CallMethodDef methods[] = {

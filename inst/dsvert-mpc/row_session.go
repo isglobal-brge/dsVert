@@ -34,14 +34,15 @@ type rowCombo struct {
 	Send     []string
 }
 type rowGraph struct {
-	PackedOwner string
-	Packed      bool
-	Inputs      int
-	Branches    []rowBranch
-	Outputs     []rowOutput
-	Root        string
-	Joint       bool
-	Combos      []rowCombo
+	AdaptiveOutputs bool `json:",omitempty"`
+	PackedOwner     string
+	Packed          bool
+	Inputs          int
+	Branches        []rowBranch
+	Outputs         []rowOutput
+	Root            string
+	Joint           bool
+	Combos          []rowCombo
 	// Slots per aligned row (three-owner graphs): each person's factors fill
 	// that many consecutive slots, so an inner expansion travels in one row.
 	Slots int
@@ -72,6 +73,33 @@ func (g *rowGraph) packs(owner string) bool {
 	return g.Packed && (g.PackedOwner == "" || g.PackedOwner == owner)
 }
 func (g *rowGraph) three() bool { return len(g.Combos) > 0 }
+
+// Subdivide existing output tiles before a plan is committed. Every requested
+// total keeps its owner, combination and order; legacy callers retain their
+// original graph unless they explicitly opt in.
+func smallerRowOutputs(g *rowGraph) (*rowGraph, bool) {
+	if g == nil || !g.AdaptiveOutputs || !g.three() {
+		return nil, false
+	}
+	size := 0
+	for _, o := range g.Outputs {
+		size = max(size, len(o.Totals))
+	}
+	if size <= 1 {
+		return nil, false
+	}
+	size /= 2
+	next := *g
+	next.Outputs = nil
+	for _, o := range g.Outputs {
+		for first := 0; first < len(o.Totals); first += size {
+			part := o
+			part.Totals = append([]string(nil), o.Totals[first:min(first+size, len(o.Totals))]...)
+			next.Outputs = append(next.Outputs, part)
+		}
+	}
+	return &next, true
+}
 
 // Term counts of the two combination levels of a three-owner graph.
 func (g *rowGraph) levelTerms() (int, int) {
@@ -208,7 +236,7 @@ func (r *rowSession) probeStage() int {
 	}
 	return 0
 }
-func (r *rowSession) comboIndex() int { return r.branch - len(r.graph().Branches) }
+func (r *rowSession) comboIndex() int  { return r.branch - len(r.graph().Branches) }
 func (r *rowSession) self() string     { return r.s.f.self.Body.Key }
 func (r *rowSession) graph() *rowGraph { return r.s.spec.Row }
 func (r *rowSession) tag() string {

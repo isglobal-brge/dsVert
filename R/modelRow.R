@@ -149,11 +149,34 @@
     if(three)c("branch","combine2","forward2","receive2"))
   if(!action%in%allowed)stop("Unknown protected-row operation",call.=FALSE)
   out<-.callMpcTool("chain",native,simplify_output=FALSE)
-  if(action=="begin")state$row_n<-out$n
+  if(action=="begin") {
+    state$row_n<-out$n
+    if(three&&!is.null(out$row_outputs)) {
+      if(!isTRUE(state$row_graph$AdaptiveOutputs))stop("Unexpected output subdivision",call.=FALSE)
+      state$row_groups<-.model_row_output_groups(state$row_groups,out$row_outputs,state$plan$keys)
+      state$row_graph$Outputs<-out$row_outputs
+      out$groups<-state$row_groups;out$row_outputs<-NULL
+    }
+  }
   if(action=="next") {
     state$row_branch<-state$row_branch+1L
     steps<-length(state$row_branches)+if(three)length(state$row_combos) else 0L
     if(state$row_branch>steps){state$row_branch<-1L;state$row_block<-state$row_block+1L;state$row_input<-0L}
   }
   out
+}
+
+.model_row_output_groups <- function(groups,outputs,keys) {
+  adjusted<-lapply(outputs,function(o) {
+    combo<-as.integer(o$Branch)+1L; owner<-match(o$Owner,unlist(keys))
+    ids<-as.integer(sub("^total","",unlist(o$Totals)))
+    if(length(combo)!=1L||is.na(combo)||combo<1L||length(owner)!=1L||is.na(owner)||
+       !length(ids)||anyNA(ids)||any(ids<1L))
+      stop("Invalid output subdivision",call.=FALSE)
+    list(combo=combo,owner=names(keys)[owner],outputs=ids)
+  })
+  totals<-function(gs)unlist(lapply(gs,function(g)paste(g$combo,g$owner,unlist(g$outputs),sep="/")),use.names=FALSE)
+  if(!length(adjusted)||!identical(totals(groups),totals(adjusted)))
+    stop("Output subdivision changed the requested totals",call.=FALSE)
+  adjusted
 }

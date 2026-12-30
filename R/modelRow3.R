@@ -387,6 +387,7 @@
     Branches=lapply(branches,function(b)list(Inputs=as.list(b$inputs-1L),Send=TRUE)),
     Outputs=lapply(groups,function(g)list(Branch=g$combo-1L,Owner=key(g$owner),Totals=as.list(paste0("total",g$outputs)))),
     Root="",Joint=FALSE,Combos=lapply(combos,function(c)list(Branches=as.list(c$branches-1L),Send=lapply(c$send,key))),Slots=width)
+  if(isTRUE(request$adaptive_outputs))state$row_graph$AdaptiveOutputs<-TRUE
   .dsvert_guard_matrix_release(state$n,state$plan$parameters)
   if(length(local_values)) {
     counts<-c(unlist(lapply(parent$private_counts,function(z)z[-1])),parent$category_counts,parent$derived_counts)

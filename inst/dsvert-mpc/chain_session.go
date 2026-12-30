@@ -171,6 +171,12 @@ func newChainSession(f *federation, spec chainSpec, a crossAdmission) (*chainSes
 	}
 	for _, size := range sizes {
 		if _, err = xsum.NewChainTotals(p, nil, size); err != nil {
+			if err.Error() == "chain output tile exceeds the resident budget" {
+				if next, ok := smallerRowOutputs(spec.Row); ok {
+					spec.Row = next
+					return newChainSession(f, spec, a)
+				}
+			}
 			return nil, err
 		}
 	}
@@ -208,6 +214,12 @@ func newChainSession(f *federation, spec chainSpec, a crossAdmission) (*chainSes
 			return nil, e
 		}
 		if !fits(raw*(outputs+1), outputs+1) {
+			if hop == work.Hops {
+				if next, ok := smallerRowOutputs(spec.Row); ok {
+					spec.Row = next
+					return newChainSession(f, spec, a)
+				}
+			}
 			return nil, errors.New("Chain release exceeds the available transfer buffer before work can begin")
 		}
 	}

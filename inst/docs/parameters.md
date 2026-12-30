@@ -135,6 +135,15 @@ closure and worker shutdown remove this working storage. It is not a recovery
 journal. The output-tile bound is not a whole-worker memory proof; measured
 fits retain their process-tree memory record.
 
+Three-owner row callers can request automatic subdivision of output tiles.
+Before a session is committed or uploads begin, the runtime halves an oversized
+tile until each part satisfies the existing resident and transfer budgets.
+Every total retains its evaluator, combination and order. The normalized graph
+is included in the existing plan agreement and returned to the R scheduler;
+the client checks agreement between owners and equality of the flattened total
+list before proceeding. This changes neither the requested totals nor the
+budgets. Callers that omit the opt-in flag retain their original plan behavior.
+
 ## Live chain keys
 
 Chain jobs reuse per-owner keys only in the same live federation and exact

@@ -103,6 +103,9 @@ func handleChain() {
 	switch in.Action {
 	case "begin":
 		messages, err = s.agreements()
+		if s.spec.Row != nil && s.spec.Row.AdaptiveOutputs {
+			out["row_outputs"] = s.spec.Row.Outputs
+		}
 		out["n"] = s.profile.Params[0].N()
 		out["blocks"] = s.blocks()
 		out["key_lanes"] = 1

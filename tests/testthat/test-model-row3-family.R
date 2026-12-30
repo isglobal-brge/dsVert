@@ -112,3 +112,17 @@ test_that('fine skeleton proposals retain enough nodes for the uniform bound', {
     for(j in 1:3)expect_true(all(apply(abs(f[[j]]$value),2,max)<=f[[j]]$amplitude))
   }
 })
+test_that('native output subdivisions preserve the planned total order', {
+  groups<-list(list(combo=1L,owner='A',outputs=1:4),list(combo=2L,owner='C',outputs=c(7L,9L)))
+  output<-list(list(Branch=0L,Owner='ka',Totals=list('total1','total2')),
+    list(Branch=0L,Owner='ka',Totals=list('total3','total4')),
+    list(Branch=1L,Owner='kc',Totals=list('total7','total9')))
+  keys<-list(A='ka',B='kb',C='kc')
+  adjusted<-.model_row_output_groups(groups,output,keys)
+  expect_equal(lengths(lapply(adjusted,`[[`,'outputs')),c(2L,2L,2L))
+  expect_equal(unlist(lapply(adjusted,`[[`,'outputs')),c(1:4,7L,9L))
+  changed<-output;changed[[2]]$Totals<-list('total3','total7')
+  expect_error(.model_row_output_groups(groups,changed,keys),'changed the requested totals')
+  changed<-output;changed[[3]]$Owner<-'kb'
+  expect_error(.model_row_output_groups(groups,changed,keys),'changed the requested totals')
+})

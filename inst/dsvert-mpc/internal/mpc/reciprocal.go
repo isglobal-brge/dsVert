@@ -179,30 +179,16 @@ func (s *Session) Newton(out string, d, seed Share) (Share, error) {
 	if !ok || previous.low.Sign() <= 0 || f == 0 || w.Steps == 0 || s.wires[d.name].Fraction != f || s.wires[seed.name].Fraction != f {
 		return Share{}, errors.New("Newton requires a certified live-session seed")
 	}
-	if new(big.Int).Add(pow2(4*f+8+s.plan.MaskBits), pow2(4*f+8)).Cmp(s.field.prime) >= 0 {
-		return Share{}, errors.New("Newton intermediates require a larger field")
-	}
-	damping := uint(0)
-	maxProduct := new(big.Rat).Mul(hi, previous.high)
-	for maxProduct.Cmp(fixed.R(2, 1)) >= 0 {
-		maxProduct.Quo(maxProduct, fixed.R(2, 1))
-		damping++
-	}
-	minProduct := new(big.Rat).Mul(lo, previous.low)
-	minProduct.Mul(minProduct, rat2(-int(damping)))
-	r := new(big.Rat).Abs(new(big.Rat).Sub(fixed.R(1, 1), minProduct))
-	highResidual := new(big.Rat).Abs(new(big.Rat).Sub(fixed.R(1, 1), maxProduct))
-	if highResidual.Cmp(r) > 0 {
-		r = highResidual
-	}
-	if damping > 0 {
-		r.Add(r, new(big.Rat).Mul(hi, fixed.ULP(f)))
-	}
+	damping, r, err := fixed.NewtonSeed(f, lo, hi, previous.low, previous.high)
 	if previous.denominator == d.name {
 		// The same live denominator is the zero-change band, so retain the
 		// previous error relation instead of discarding it into a box bound.
 		damping = 0
 		r = new(big.Rat).Mul(hi, previous.error)
+		err = nil
+	}
+	if err != nil {
+		return Share{}, err
 	}
 	profile, err := fixed.Newton(f, w.Steps, lo, hi, r)
 	if err != nil {
@@ -211,6 +197,17 @@ func (s *Session) Newton(out string, d, seed Share) (Share, error) {
 	claimed, valid := new(big.Rat).SetString(w.ErrorBound)
 	if !valid || profile.Error.Cmp(claimed) > 0 {
 		return Share{}, errors.New("increase warm reciprocal precision or steps before this pass")
+	}
+	// |1-d*y|<1 throughout the certified schedule. Charge the exact product
+	// range before truncation, rather than a blanket 4*f integer width.
+	dyBits := 2*f + 3
+	yMagnitude := new(big.Rat).Mul(profile.MaxY, fixed.R(3, 1))
+	yRange, _ := fixed.New(new(big.Rat), yMagnitude, new(big.Rat), 2*f)
+	yBits := uint(yRange.IntegerBound().BitLen() + 1)
+	for _, k := range []uint{dyBits, yBits} {
+		if new(big.Int).Add(pow2(k+s.plan.MaskBits), pow2(k)).Cmp(s.field.prime) >= 0 {
+			return Share{}, errors.New("Newton intermediates require a larger field")
+		}
 	}
 	y := v[1]
 	if damping > 0 {
@@ -226,7 +223,7 @@ func (s *Session) Newton(out string, d, seed Share) (Share, error) {
 		if e != nil {
 			return Share{}, e
 		}
-		dy, e := s.cut(label+"/dy", p[0], 4*f+8, f)
+		dy, e := s.cut(label+"/dy", p[0], dyBits, f)
 		if e != nil {
 			return Share{}, e
 		}
@@ -234,7 +231,7 @@ func (s *Session) Newton(out string, d, seed Share) (Share, error) {
 		if e != nil {
 			return Share{}, e
 		}
-		y, err = s.cut(label+"/y", p[0], 4*f+8, f)
+		y, err = s.cut(label+"/y", p[0], yBits, f)
 		if err != nil {
 			return Share{}, err
 		}

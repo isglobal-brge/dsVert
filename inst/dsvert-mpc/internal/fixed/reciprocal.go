@@ -73,17 +73,43 @@ func Newton(f, steps uint, lower, upper, residual *big.Rat) (Reciprocal, error) 
 	}
 	r := rat(residual)
 	u := ULP(f)
+	maxY := div(add(R(1, 1), r), lower)
 	for i := uint(0); i < steps; i++ {
 		// y's magnitude follows from |1-dy|<=r, retaining its correlation
 		// with d. Rounding dy perturbs the correction by at most one ulp.
 		ymax := div(add(R(1, 1), r), lower)
+		maxY = max(maxY, ymax)
 		r = add(mul(r, r), mul(upper, mul(add(ymax, R(1, 1)), u)))
 		r = upperBound(r, 2*f+64)
 		if r.Cmp(R(1, 1)) >= 0 {
 			return Reciprocal{}, errors.New("precision cannot certify Newton contraction")
 		}
 	}
-	return Reciprocal{Fraction: f, Steps: steps, Error: div(r, lower), Residual: r, Products: uint64(2 * steps), Truncations: uint64(2 * steps)}, nil
+	return Reciprocal{Fraction: f, Steps: steps, Error: div(r, lower), Residual: r, Products: uint64(2 * steps), Truncations: uint64(2 * steps), MaxY: maxY}, nil
+}
+
+// NewtonSeed fixes public damping and the initial residual from a certified
+// positive seed interval and the next denominator band. No secret chooses a
+// shift or iteration count. The caller can feed this residual to NewtonSchedule.
+func NewtonSeed(f uint, lower, upper, seedLower, seedUpper *big.Rat) (uint, *big.Rat, error) {
+	if f == 0 || lower == nil || upper == nil || seedLower == nil || seedUpper == nil || lower.Sign() <= 0 || lower.Cmp(upper) > 0 || seedLower.Sign() <= 0 || seedLower.Cmp(seedUpper) > 0 {
+		return 0, nil, errors.New("invalid warm reciprocal bands")
+	}
+	damping := uint(0)
+	maxProduct := mul(upper, seedUpper)
+	for maxProduct.Cmp(R(2, 1)) >= 0 {
+		maxProduct.Quo(maxProduct, R(2, 1))
+		damping++
+	}
+	minProduct := mul(mul(lower, seedLower), ULP(damping))
+	r := max(abs(sub(R(1, 1), minProduct)), abs(sub(R(1, 1), maxProduct)))
+	if damping > 0 {
+		r.Add(r, mul(upper, ULP(f)))
+	}
+	if r.Cmp(R(1, 1)) >= 0 {
+		return 0, nil, ErrPrecision
+	}
+	return damping, r, nil
 }
 
 // NewtonSchedule fixes the step count from the public residual band. A stalled

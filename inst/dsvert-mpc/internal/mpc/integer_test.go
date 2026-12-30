@@ -7,6 +7,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/isglobal-brge/dsVert/dsvert-mpc/internal/fixed"
 )
 
 // Test-only correlated material; no production endpoint or constructor can
@@ -344,6 +346,89 @@ func TestDealerReciprocalSingleWideBand(t *testing.T) {
 			error := new(big.Rat).Abs(new(big.Rat).Sub(new(big.Rat).SetFrac(value, pow2(fraction)), new(big.Rat).Inv(point)))
 			if error.Cmp(new(big.Rat).SetFrac64(1, 100000000)) > 0 {
 				t.Fatal("wide-band reciprocal", point, error)
+			}
+		}
+	}
+}
+
+func TestDealerWarmReciprocalChangedDenominator(t *testing.T) {
+	for _, owners := range []int{2, 3} {
+		// exp(1)<4 and exp(4)<64. These public dyadic bands conservatively
+		// enclose predictor-change bands 1 and 4; no data chooses the schedule.
+		for _, band := range []int{1, 4} {
+			shift := 2
+			if band == 4 {
+				shift = 6
+			}
+			for _, direction := range []int{-1, 1} {
+				const f = 64
+				_, residual, err := fixed.NewtonSeed(f, rat2(-shift), rat2(shift+1), new(big.Rat).Sub(fixed.R(1, 2), fixed.R(1, 100000000)), new(big.Rat).Add(fixed.R(1, 1), fixed.R(1, 100000000)))
+				if err != nil {
+					t.Fatal(err)
+				}
+				schedule, err := fixed.NewtonSchedule(f, rat2(-shift), rat2(shift+1), residual, fixed.R(1, 100000000))
+				if err != nil {
+					t.Fatal(err)
+				}
+				t.Logf("owners=%d change-band=%d scheduled-steps=%d", owners, band, schedule.Steps)
+				p := testPlan(owners)
+				p.Prime = new(big.Int).Sub(pow2(521), big.NewInt(1)).String()
+				p.MemoryBytes = 64 << 20
+				p.Wires = []Wire{
+					{Name: "old", Op: "input", Owner: p.Owners[0], Fraction: f, Minimum: pow2(f).String(), Bound: pow2(f + 1).String()},
+					{Name: "new", Op: "input", Owner: p.Owners[owners-1], Fraction: f, Minimum: pow2(uint(f - shift)).String(), Bound: pow2(uint(f + shift + 1)).String()},
+					{Name: "cold", Op: "goldschmidt", Inputs: []string{"old"}, Fraction: f, Bound: pow2(f + 2).String(), Power: 1, Steps: 4, ErrorBound: "1/100000000"},
+					{Name: "warm", Op: "newton", Inputs: []string{"new", "cold"}, Fraction: f, Bound: pow2(uint(f + shift + 1)).String(), Steps: schedule.Steps, ErrorBound: "1/100000000"},
+				}
+				p.Releases = []string{"warm"}
+				old := new(big.Int).Mul(big.NewInt(13), pow2(f-3))
+				current := new(big.Int).Set(old)
+				if direction > 0 {
+					current.Lsh(current, uint(band))
+				} else {
+					current.Rsh(current, uint(band))
+				}
+				got := numericFixture(t, p, func(i int, s *Session) ([][]byte, error) {
+					if e := s.Begin("changed-denominator"); e != nil {
+						return nil, e
+					}
+					var a, b []*big.Int
+					if i == 0 {
+						a = []*big.Int{old}
+					}
+					if i == owners-1 {
+						b = []*big.Int{current}
+					}
+					x, e := s.Input(p.Owners[0], "old", a)
+					if e != nil {
+						return nil, e
+					}
+					y, e := s.Input(p.Owners[owners-1], "new", b)
+					if e != nil {
+						return nil, e
+					}
+					seed, e := s.Goldschmidt("cold", x[0])
+					if e != nil {
+						return nil, e
+					}
+					if _, e = s.Newton("warm", y[0], seed); e != nil {
+						return nil, e
+					}
+					if e = s.Check("changed-denominator"); e != nil {
+						return nil, e
+					}
+					return s.Release(p.Releases)
+				})
+				field, _ := NewField(p.Prime)
+				sum := new(big.Int)
+				for _, v := range got[0] {
+					sum = field.add(sum, v)
+				}
+				sum, _ = field.Signed(sum)
+				error := new(big.Rat).Abs(new(big.Rat).Sub(new(big.Rat).SetFrac(sum, pow2(f)), new(big.Rat).SetFrac(pow2(f), current)))
+				if error.Cmp(new(big.Rat).SetFrac64(1, 100000000)) > 0 {
+					t.Fatal("changed-denominator reciprocal escaped certificate", owners, band, direction)
+				}
 			}
 		}
 	}

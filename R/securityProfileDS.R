@@ -1,7 +1,4 @@
-
-.DSVERT_REMOTE_SURFACE_ID <- "dsvert"
 .DSVERT_REMOTE_SURFACE_CONTRACT <- "dsvert-disclosure-safe-v1"
-.dsvert_service_bootstrap_state <- new.env(parent = emptyenv())
 
 .dsvert_ensure_service_state <- function() {
   invisible(.pin_trusted())
@@ -177,8 +174,3 @@
   invisible(methods)
 }
 
-dsvertSecurityProfileDS <- function() {
-  list(schema_version = 6L, release_mode = "nfilter",
-       disclosure_settings = .dsvert_disclosure_settings(),
-       peer_authentication_required = TRUE)
-}

@@ -22,27 +22,6 @@
   value
 }
 
-.dsvert_secure_random_bytes <- function(n) {
-  if (!is.numeric(n) || length(n) != 1L || is.na(n) || !is.finite(n) ||
-      n < 1 || n != as.integer(n)) {
-    stop("n must be one positive integer", call. = FALSE)
-  }
-  bytes <- tryCatch(
-    openssl::rand_bytes(as.integer(n)),
-    error = function(e) {
-      stop("Secure operating-system entropy is unavailable: ",
-           conditionMessage(e), call. = FALSE)
-    }
-  )
-  if (!is.raw(bytes) || length(bytes) != as.integer(n)) {
-    stop("Secure operating-system entropy returned an invalid result",
-         call. = FALSE)
-  }
-  bytes
-}
-
-.dsvert_initialize_service_state <- function() invisible(NULL)
-
 .onLoad <- function(libname, pkgname) {
   description_path <- system.file("DESCRIPTION", package = pkgname, lib.loc = libname)
   if (!nzchar(description_path)) stop("Cannot locate the remote-method registry", call. = FALSE)

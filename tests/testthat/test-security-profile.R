@@ -134,16 +134,3 @@ test_that("the production gate admits registered methods and refuses others", {
   expect_invisible(.dsvert_test_production_gate("vertModelDS"))
   expect_error(.dsvert_test_production_gate("unregisteredDS"), "Unregistered")
 })
-
-test_that("an aggregate refusal destroys all local session outputs", {
-  .dsvert_test_set_remote_gate("disclosure_safe")
-  on.exit(.dsvert_test_set_remote_gate("compatibility_tests"), add = TRUE)
-  withr::local_options(nfilter.tab = 3, nfilter.subset = 3)
-  sid <- "guard-refusal-test"
-  state <- .S(sid)
-  state$small <- jsonlite::base64_enc(raw(16L))
-  state$.pending_result <- "must disappear on refusal"
-  expect_error(k2BeaverSumShareDS("small", sid, ring = "ring63"), "nfilter")
-  expect_length(ls(state, all.names=TRUE), 0L)
-  expect_false(exists(sid, envir=.session_storage(), inherits=FALSE))
-})

@@ -204,6 +204,20 @@ moment pass whose response carries each owner's partial predictor as an offset,
 so no residual is formed outside its owner. Complete aligned cohort; released
 cluster moments count as parameters for nfilter.glm.
 
+The client certifies the fit against the exact moments, each released one known
+within an entrywise bound. For a given alpha the equation is linear in beta, so
+the only iteration is the scalar map T(alpha) = N Q(beta(alpha))/(K rss),
+Q = sum_c R_c^2 - rss, K = sum n_c(n_c - 1). Bounds of the exact T at
+alpha +- delta (perturbation of the solve, rss, R and Q) show a sign change of
+T(a) - a while A(a) = G - S'W(a)S stays nonsingular and rss positive on the
+interval, so a fixed point lies inside. |beta* - beta| <= (d0 + delta a)/
+(1 - delta b), with d0 the solve's bound at alpha and a, b from
+|dbeta/da| <= ||A^-1|| ||S'W'R||. The sandwich A^-1 M A^-1 (the scale cancels)
+moves with the released cluster scores, the alpha interval and
+X_c'X_c(beta - beta*), whose sum over clusters is bounded through ||G|| by
+Cauchy-Schwarz. Moments start at 52 fractional bits and are repeated at 58 and
+64 when the bound fails.
+
 ## IPW options
 
 User weights multiply the propensity likelihood (`glm(T ~ X, binomial, weights =
@@ -219,14 +233,58 @@ outcome would need Gram passes weighted by the mean and information series and
 is refused for now; the propagation of the propensity estimation into the
 sandwich (M-estimation) is not included.
 
-## Not done: cloglog survival
+## Complementary log-log survival (two owners)
 
-The censored person-periods of a cloglog model contribute `-exp(alpha_j + eta)`,
-exactly separable as `exp(eta_A) exp(eta_B)` times a sum of `exp(alpha_j)` at the
-time owner, but the event term `log(1 - exp(-exp(t)))`, its score
-`e^t/expm1(e^t)` and the information `e^(2t)/expm1(e^t)` need new certified
-two-owner series in the native MPFR code, with bounds on their own analyticity
-strips (poles where `exp(t) = 2 pi i k`).
+With u = exp(t) and t = alpha_j + eta, a person-period at risk without the
+event contributes exp(t) to the negative log-likelihood and the event period
+-log(1 - exp(-u)); glm's Fisher information is u^2/expm1(u) at every
+person-period at risk. The first term is exactly separable (exp(eta_A)
+exp(eta_B), with exp(alpha_j) and the at-risk-without-event indicator at the
+time owner), so those rows use exact exponential factors, like Poisson. The
+event rows use certified two-owner series of u/expm1(u) (score) and
+-log(1 - exp(-u)) (objective), and every at-risk row the series of the
+information, per period on one common rectangle as for the logit.
+
+The three functions are analytic for |Im t| < pi/2 (their singularities sit
+where u = 2 pi i k, k != 0). On the Bernstein ellipses of the interpolation,
+|Im t| <= pi/4, so |arg u| <= pi/4 and Re u >= |u|/sqrt(2): then
+|exp(u) - 1| >= exp(Re u) - 1, and for |u| <= 1/2, |exp(u) - 1| >= 2|u| + 1 -
+exp(|u|). This bounds |u/expm1(u)| and |u^2/expm1(u)| by 2.4 and
+|-log(1 - exp(-u))| by sum sqrt(R^2 + (pi/8)^2) + pi/4 + 2.1 (the derivation
+is in `src/series.c`); these magnitudes enter the analytic remainder exactly as
+the logit's do. The local predictor error moves the functions by at most 1/2,
+1 and 1 times its size.
+
+The link is not canonical, so the score's Jacobian is the observed
+information, not Fisher's: weight u on at-risk rows without the event and
+g(u) = u((u - 1)e^u + 1)/expm1(u)^2 >= 0 on event rows. The final pass
+(`observed`) returns Fisher's totals and then the observed information, whose
+rows without the event are exact exponential cross sums and whose event rows
+use a fourth certified series (kind 6; g = i - m + m^2 with m = u/expm1(u) and
+i = u^2/expm1(u), so its magnitude on the ellipses is at most
+2.4 + 2.4 * 3.4 = 10.56). The coefficient radius uses the observed information
+O: on a ball of radius r every |dt| <= sqrt(R^2 + 1) r, the exact rows move by
+a factor within exp(-|dt|) and g by at most 0.43 |dt|, so O stays above its
+certified smallest eigenvalue minus (1 - exp(-L r)) ||O|| - 0.43 L r ||S||
+(S the event rows' mass, each person contributing at most one event row);
+where that is at least half of it, the score bounds the distance to the
+minimiser. Standard errors keep glm's Fisher matrix: it drifts by at most
+0.63 |dt| per person-period (1 is used), so the certificate bounds its change
+absolutely, by sqrt(R^2 + 1) times the row-summed person-period masses per
+unit of coefficient change. The logit's relative bound exp(|dt|) has no
+cloglog counterpart: |d log I / dt| reaches u/(1 - exp(-u)) - 2, which grows
+like exp(T) over the predictor band.
+
+The slopes in t used above (1/2 for u/expm1(u), whose slope is -g, 0.63 for
+u^2/expm1(u) and 0.43 for g) are certified by `dsvert_cloglog_slope`, a
+directed-rounding MPFR routine run by `test-logistic-series.R`: each slope is
+a ratio of increasing pieces, bounded on log-spaced cells of [e^-3, e^3]
+(numerators at the cell's upper end, denominators at its lower end;
+2 expm1(u) - u e^u, whose derivative is (1 - u) e^u, at the ends and at
+u = 1) and halved until every cell meets the target; the tails are proved by
+hand in `src/series.c`. The suprema are 0.41253, 0.62350 and 0.42605. The null
+deviance without offsets is the logit's (one constant hazard). Three owners
+keep the logit link for now.
 
 ## Three owners (task 3)
 
@@ -367,6 +425,23 @@ row graph (`row_session.go`) implements both combination levels, probes on
 forwarded rows and passing a row to both other owners. Inner terms and, when
 the cohort is small, multiple skeleton nodes occupy separate slots. NB, ordinal, IPW (propensity), discrete-time
 survival and the binomial lasso then reuse it through their factor passes.
+
+**Survival and the binomial lasso on the three-owner graph.** A labelled
+function of the graph may have its own series kind, local predictor and local
+multiplier at one varying owner; the others' factors of equal series are then
+shared. Survival periods are such labels: the time owner shifts its predictor
+by alpha_j and applies its at-risk indicators, so with one rectangle for every
+period C's inputs and B's branches serve all periods (when the time owner is A)
+and only A's combinations differ. The slope information sums the periods at the
+time owner (a joint label whose factor there is the sum of the periods'
+factors), as the two-owner aliases do. Survival constants and the binomial
+lasso's offset constants (sum w y eta_s for every owner s) are content-named
+chain products: each total names its factor at every owner by content, so
+every owner derives the same chains. Each owner multiplies its eligibility
+into its factors of a private cohort, so survival, which always admits its
+period counts, also runs on private cohorts. Three owners start survival series
+k times tighter than the logistic: the score error sums over a person's k
+periods and sets the coefficient radius of the certificate.
 
 **Packed-node quantization bound.** For each node position and inner term,
 let a, b, c be the owners' dyadic magnitude bands of the normalized factors;

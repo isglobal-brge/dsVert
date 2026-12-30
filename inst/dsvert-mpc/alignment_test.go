@@ -6,8 +6,9 @@ import (
 	"testing"
 )
 
+// Two owners keep the P-256 ring; three or more use PSImple (psimple_test.go).
 func TestAlignmentAndSavedRows(t *testing.T) {
-	fs, hs, plan, trust := federationFixture(t, 3)
+	fs, hs, plan, trust := federationFixture(t, 2)
 	for i, f := range fs {
 		if err := f.bind(hs, plan, trust); err != nil {
 			t.Fatal(err)
@@ -32,7 +33,7 @@ func TestAlignmentAndSavedRows(t *testing.T) {
 		}
 	}
 	fs = ordered
-	packets := make([]string, 3)
+	packets := make([]string, 2)
 	for i, f := range fs {
 		p, err := f.mask()
 		if err != nil {
@@ -40,9 +41,9 @@ func TestAlignmentAndSavedRows(t *testing.T) {
 		}
 		packets[i] = p
 	}
-	for hop := 1; hop < 3; hop++ {
+	for hop := 1; hop < 2; hop++ {
 		for i, f := range fs {
-			p, err := fs[(i+hop)%3].forward(f.self.Body.Key, hop, packets[i])
+			p, err := fs[(i+hop)%2].forward(f.self.Body.Key, hop, packets[i])
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -73,7 +74,7 @@ func TestAlignmentAndSavedRows(t *testing.T) {
 		}
 	}
 	for _, f := range fs {
-		if len(f.match.rows) != 18 || f.match.id != fs[0].match.id {
+		if len(f.match.rows) != 19 || f.match.id != fs[0].match.id {
 			t.Fatal("wrong intersection")
 		}
 	}
@@ -103,7 +104,7 @@ func TestAlignmentAndSavedRows(t *testing.T) {
 		}
 		copy := *f
 		copy.match = &alignment{ids: make([]string, 20), fingerprint: f.match.fingerprint, minimum: 3}
-		if !copy.restore(ticket) || len(copy.match.rows) != 18 {
+		if !copy.restore(ticket) || len(copy.match.rows) != 19 {
 			t.Fatal("saved row restoration")
 		}
 		if len(f.match.scalar) != 0 || len(f.match.tokens) != 0 {

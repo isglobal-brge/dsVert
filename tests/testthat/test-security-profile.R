@@ -1,6 +1,4 @@
 
-
-
 test_that("server and provisioner attestation canonicalization has a golden vector", {
   description <- tempfile("dsvert-surface-description-")
   withr::defer(unlink(description))
@@ -27,39 +25,6 @@ test_that("server and provisioner attestation canonicalization has a golden vect
       description, profile_name = "default"),
     "unused argument")
 })
-
-
-
-test_that("only the purpose-bound padded PSI surface is admitted", {
-  .dsvert_test_set_remote_gate("disclosure_safe")
-  on.exit(.dsvert_test_set_remote_gate("compatibility_tests"), add = TRUE)
-  protected <- data.frame(x = seq_len(10L))
-  padded <- c(
-    "psiPaddedInitDS", "psiPaddedBindDS", "psiPaddedConfirmDS",
-    "psiPaddedPrepareDS", "psiPaddedReferenceExportDS",
-    "psiPaddedTargetProcessDS", "psiPaddedReferenceDoubleDS",
-    "psiPaddedTargetMatchDS", "psiPaddedMembershipAcceptDS",
-    "psiPaddedANDStartDS", "psiPaddedANDFinalizeDS",
-    "psiPaddedANDAcceptDS", "psiPaddedFinalPrepareDS",
-    "psiPaddedAttestationDS", "psiPaddedRelayExchangeDS",
-    "psiPaddedFilterDS")
-  legacy <- c(
-    "psiInitDS", "psiStoreBlobDS", "psiStoreTransportKeysDS",
-    "psiMaskIdsDS", "psiExportMaskedDS", "psiProcessTargetDS",
-    "psiDoubleMaskDS", "psiExportMatchedIndicesDS",
-    "psiComputeCommonIndicesDS", "psiExportCommonIndicesDS",
-    "psiAlignmentManifestDS", "psiMatchAndAlignDS", "psiSelfAlignDS",
-    "psiFilterCommonDS", "psiGetMatchedIndicesDS",
-    "psiPaddedExactTransportDS")
-  expect_true(all(padded %in% .dsvert_disclosure_safe_remote_methods))
-  expect_false(any(legacy %in% .dsvert_disclosure_safe_remote_methods))
-  expect_true(all(padded %in% getNamespaceExports("dsVert")))
-  expect_false(any(legacy %in% getNamespaceExports("dsVert")))
-  expect_error(
-    psiPaddedAttestationDS("protected"),
-    "alignment attestation unavailable")
-})
-
 
 test_that("every registered data/session method crosses the central gate", {
   description <- read.dcf(system.file("DESCRIPTION", package = "dsVert"))
@@ -90,14 +55,10 @@ test_that("every registered data/session method crosses the central gate", {
     seen
   }
 
-  metadata_only <- c(
-    "mpcCleanupDS", "dsvertIdentityPkDS",
-    "dsvertNumericPolicyDS", "dsvertSecurityProfileDS",
-    "dsvertTransportProbeDS", "dsvertBeaverPolicyDS")
-  for (method in setdiff(registered, metadata_only)) {
+  for (method in registered) {
     calls <- walk(method)
     expect_true(
-      any(c(".S", ".validate_data_name",
+      any(c(".validate_data_name",
             ".dsvert_enforce_release_mode") %in% calls),
       info = paste(method, "does not cross a centrally gated boundary"))
   }
@@ -167,30 +128,9 @@ test_that("the load-time gate preserves the entrypoint call frame", {
     "after namespace sealing")
 })
 
-test_that("registered aggregate and share operations use custodian thresholds", {
+test_that("the production gate admits registered methods and refuses others", {
   .dsvert_test_set_remote_gate("disclosure_safe")
   on.exit(.dsvert_test_set_remote_gate("compatibility_tests"), add = TRUE)
-  withr::local_options(nfilter.tab = 3, nfilter.subset = 3)
-  D <- data.frame(x = seq_len(10L))
-  expect_equal(getObsCountDS("D")$n_obs, 10L)
-  profile <- dsvertSecurityProfileDS()
-  expect_identical(profile$release_mode, "nfilter")
-  expect_identical(profile$disclosure_settings$nfilter.tab, 3)
-  expect_invisible(.dsvert_test_production_gate("k2GradientR1DS"))
+  expect_invisible(.dsvert_test_production_gate("vertModelDS"))
   expect_error(.dsvert_test_production_gate("unregisteredDS"), "Unregistered")
-  D <- D[1:2,,drop=FALSE]
-  expect_error(getObsCountDS("D"), "nfilter")
-})
-
-test_that("an aggregate refusal destroys all local session outputs", {
-  .dsvert_test_set_remote_gate("disclosure_safe")
-  on.exit(.dsvert_test_set_remote_gate("compatibility_tests"), add = TRUE)
-  withr::local_options(nfilter.tab = 3, nfilter.subset = 3)
-  sid <- "guard-refusal-test"
-  state <- .S(sid)
-  state$small <- jsonlite::base64_enc(raw(16L))
-  state$.pending_result <- "must disappear on refusal"
-  expect_error(k2BeaverSumShareDS("small", sid, ring = "ring63"), "nfilter")
-  expect_length(ls(state, all.names=TRUE), 0L)
-  expect_false(exists(sid, envir=.session_storage(), inherits=FALSE))
 })

@@ -248,6 +248,22 @@
   p<-parent$plan;terms<-stats::terms(stats::as.formula(p$formula,env=baseenv()))
   size<-length(p$columns)-1L+attr(terms,"intercept")
   v<-.model_predictor(parent,rep(0,size));site<-v$site;sites<-v$sites
+  if(length(sites)>2L) {
+    # Binomial offsets across three or more owners: sum w*y*eta_s for every
+    # owner s, as content-named chain products (Poisson runs its own chains).
+    if(parent$family!="binomial"||!is.null(p$ipw))stop("These likelihood constants need two owners",call.=FALSE)
+    response<-p$columns[[1]];w<-if(!is.null(p$weight))p$weight$site else ""
+    y<-rep(1,parent$n)
+    if(response$site==site)for(f in response$factors)y<-y*parent$expressions[[f$id]][[if(f$code==1L)"one" else "two"]][,f$column]
+    outputs<-lapply(seq_along(sites),function(s) {
+      components<-setNames(list("response"),response$site)
+      components[[sites[s]]]<-c(components[[sites[s]]],"offset")
+      if(nzchar(w))components[[w]]<-c(components[[w]],"weight")
+      list(ids=setNames(vapply(sites,function(z)paste(sort(components[[z]]),collapse="*"),character(1)),sites),
+        value=y*(if(site==sites[s])v$eta else 1)*v$weight)
+    })
+    return(.model_chain_outputs(parent,request,storage,outputs))
+  }
   state<-new.env(parent=emptyenv());state$id<-request$model;state$n<-parent$n;state$alignment<-parent$alignment
   state$site<-site;state$generic<-TRUE;state$done<-integer();state$values<-list();state$layout<-list()
   state$expressions<-parent$expressions;state$plan<-p

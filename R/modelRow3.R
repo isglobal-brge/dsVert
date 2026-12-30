@@ -132,22 +132,46 @@
 # B forwards, per function, node and B-side pre-columns, the node-shifted
 # combination; A combines each function's nodes with its skeleton weights (and
 # its pre-columns) and evaluates or passes the row on to the column owner.
-.model_row3_pass <- function(parent,request,storage,v,kinds,outputs,multipliers=list()) {
+# Labelled functions (survival periods) may each have a series kind (`bases`),
+# a local predictor and a local multiplier; only the owner `vary` changes them,
+# so C's inputs and B's branches of equal series are shared by such labels. A
+# `joint` label sums its members' factors at `vary` (and shares the rest).
+# Every owner multiplies its eligibility into its factors of a private cohort.
+.model_row3_pass <- function(parent,request,storage,v,kinds,outputs,multipliers=list(),predictors=list(),bases=NULL,joint=list(),vary=NULL) {
   sites<-v$sites;site<-v$site;cols<-v$cols
   if(length(sites)!=3L)stop("The three-owner row producer requires three owners",call.=FALSE)
   .validate_session_id(request$model)
   if(!is.null(storage$.models[[request$model]]))stop("Use a fresh score pass",call.=FALSE)
   if(is.null(parent$series_cache))parent$series_cache<-new.env(parent=emptyenv())
   radius<-as.numeric(unlist(request$radius));own<-match(site,sites)
-  if(length(radius)!=3L||any(!is.finite(radius))||radius[own]<v$radius)
+  base<-function(fun)if(is.null(bases))fun else bases[[fun]]
+  predictor<-function(fun)if(is.null(predictors[[fun]]))v else predictors[[fun]]
+  if(length(radius)!=3L||any(!is.finite(radius))||any(vapply(kinds,function(fun)radius[own]<predictor(fun)$radius,logical(1))))
     stop("The approximation rectangle does not contain the local predictor",call.=FALSE)
-  series<-factors<-list();approximation<-numeric()
+  private<-.model_private_cohort(parent)
+  series<-factors<-list();approximation<-numeric();proposal<-character()
   for(fun in kinds) {
-    z<-.model_series3_verify(request$series[[fun]],radius,fun,as.numeric(request$tolerance),parent$series_cache)
-    series[[fun]]<-z;approximation[fun]<-z$error
-    factors[[fun]]<-.model_series3_factors(z,v,site)
+    z<-.model_series3_verify(request$series[[fun]],radius,base(fun),as.numeric(request$tolerance),parent$series_cache)
+    series[[fun]]<-z;approximation[fun]<-z$error;proposal[fun]<-digest::digest(request$series[[fun]],algo="sha256")
+    factors[[fun]]<-.model_series3_factors(z,predictor(fun),site)
     if(!is.null(multipliers[[fun]]))factors[[fun]]$value<-factors[[fun]]$value*multipliers[[fun]]
+    if(private)factors[[fun]]$value<-factors[[fun]]$value*parent$mask
   }
+  for(fun in names(joint)) {
+    members<-joint[[fun]]
+    if(!length(members)||!all(members%in%kinds)||length(unique(proposal[members]))!=1L||is.null(vary))
+      stop("A joint function needs members of one series",call.=FALSE)
+    series[[fun]]<-series[[members[1]]];approximation[fun]<-max(approximation[members]);proposal[fun]<-proposal[members[1]]
+    if(!is.null(bases))bases[[fun]]<-base(members[1])
+    factors[[fun]]<-factors[[members[1]]]
+    if(identical(site,vary))for(field in c("value","error","amplitude"))
+      factors[[fun]][[field]]<-Reduce(`+`,lapply(members,function(m)factors[[m]][[field]]))
+    kinds<-c(kinds,fun)
+  }
+  # Labels share C's input and B's branches when only the owners after them in
+  # the route (A, then B) change their factors and the series agree.
+  input_key<-function(fun)if(!is.null(vary)&&!identical(vary,sites[3]))paste(base(fun),proposal[[fun]]) else fun
+  branch_key<-function(fun)if(identical(vary,sites[1]))paste(base(fun),proposal[[fun]]) else fun
   # Columns with factors; an intercept needs none.
   real<-function(index)index[vapply(cols[index],function(col)length(col$factors)>0L,logical(1))]
   at<-function(index,s)index[vapply(cols[index],function(col)col$site==s,logical(1))]
@@ -173,9 +197,14 @@
   person<-function(slots)(slots-1L)%/%width+1L;inner<-function(slots)(slots-1L)%%S+1L
   position<-function(slots)((slots-1L)%%width)%/%S+1L
   inputs<-list();input_of<-list()
-  for(fun in kinds)for(first in seq.int(1L,series[[fun]]$rank[2],by=S)) {
-    inputs[[length(inputs)+1L]]<-list(fun=fun,first=first)
-    input_of[[fun]]<-c(input_of[[fun]],length(inputs))
+  for(fun in kinds) {
+    # A label whose input key is known reuses those inputs (shared periods).
+    known<-which(vapply(inputs,function(x)identical(x$key,input_key(fun)),logical(1)))
+    if(length(known)){input_of[[fun]]<-known;next}
+    for(first in seq.int(1L,series[[fun]]$rank[2],by=S)) {
+      inputs[[length(inputs)+1L]]<-list(fun=fun,first=first,key=input_key(fun))
+      input_of[[fun]]<-c(input_of[[fun]],length(inputs))
+    }
   }
   branches<-list();combos<-list();outs<-list()
   find<-function(list,label)which(vapply(list,function(x)identical(x$label,label),logical(1)))
@@ -190,7 +219,7 @@
       members<-integer()
       for(g in seq_len(ceiling(series[[fun]]$rank[1]/positions))) {
         nodes<-(g-1L)*positions+seq_len(positions);nodes[nodes>series[[fun]]$rank[1]]<-NA_integer_
-        bl<-paste(fun,g,paste(bpre,collapse=","),sep="/");b<-find(branches,bl)
+        bl<-paste(branch_key(fun),g,paste(bpre,collapse=","),sep="/");b<-find(branches,bl)
         if(!length(b)){branches[[length(branches)+1L]]<-list(label=bl,fun=fun,m=g,nodes=nodes,pre=bpre,inputs=input_of[[fun]]);b<-length(branches)}
         members<-c(members,b)
       }
@@ -291,7 +320,7 @@
     Branches=lapply(branches,function(b)list(Inputs=as.list(b$inputs-1L),Send=TRUE)),
     Outputs=lapply(groups,function(g)list(Branch=g$combo-1L,Owner=key(g$owner),Totals=as.list(paste0("total",g$outputs)))),
     Root="",Joint=FALSE,Combos=lapply(combos,function(c)list(Branches=as.list(c$branches-1L),Send=lapply(c$send,key))),Slots=width)
-  .dsvert_guard_matrix_release(state$n,state$plan$parameters)
+  .dsvert_guard_matrix_release(if(private)parent$eligible else state$n,state$plan$parameters)
   storage$.models[[state$id]]<-state
   list(three=TRUE,groups=groups,branches=lapply(branches,function(b)list(fun=b$fun,m=b$m,inputs=as.list(b$inputs))),
     combos=lapply(combos,function(c)list(fun=c$fun,branches=as.list(c$branches),send=as.list(c$send))),inputs=length(inputs),

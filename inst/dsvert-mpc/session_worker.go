@@ -12,52 +12,12 @@ import (
 	"io"
 	"net"
 	"os"
-	"sync"
 	"time"
 )
 
 var commandInput io.Reader = os.Stdin
 var commandOutput io.Writer = os.Stdout
 var commandSessionActive bool
-
-var sessionJobs = struct {
-	sync.Mutex
-	paths map[string]bool
-}{paths: make(map[string]bool)}
-
-// Interactive circuits share the lifetime of the authenticated local worker.
-// Only public compiled circuits survive a job; input keys and shares are erased
-// by handleExactGCWorker before its completion marker becomes visible.
-func handleSessionExactGCStart() {
-	if !commandSessionActive {
-		mpcFatalError("interactive jobs require a session channel")
-	}
-	var input struct {
-		ConfigPath string `json:"config_path"`
-	}
-	mpcReadInput(&input)
-	if _, err := exactGCReadWorkerConfig(input.ConfigPath); err != nil {
-		mpcFatalError("invalid interactive job configuration")
-	}
-	sessionJobs.Lock()
-	if len(sessionJobs.paths) >= 16 || sessionJobs.paths[input.ConfigPath] {
-		sessionJobs.Unlock()
-		mpcFatalError("interactive job unavailable")
-	}
-	sessionJobs.paths[input.ConfigPath] = true
-	sessionJobs.Unlock()
-	go func(path string) {
-		defer func() {
-			sessionJobs.Lock()
-			delete(sessionJobs.paths, path)
-			sessionJobs.Unlock()
-		}()
-		// Operational failures are written to the private spool by the runner.
-		// A panic ends the process, destroying all unfinished jobs together.
-		_ = handleExactGCWorker(path)
-	}(input.ConfigPath)
-	mpcWriteOutput(map[string]interface{}{"started": true, "pid": os.Getpid()})
-}
 
 type commandFailure struct{ message string }
 
@@ -219,11 +179,6 @@ func serveSessionWorker() error {
 	}
 	clear(secret)
 	clear(offered)
-	sessionShares, err = newResidentShareStore()
-	if err != nil {
-		return err
-	}
-	defer func() { sessionShares.close(""); sessionShares = nil }()
 	reader := bufio.NewReaderSize(conn, 64<<10)
 	for {
 		if err = conn.SetDeadline(time.Now().Add(sessionIdleTimeout)); err != nil {

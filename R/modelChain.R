@@ -210,3 +210,54 @@
 
 .model_private_cohort <- function(state)
   !is.null(state$mask)&&isTRUE(state$admitted)&&!is.null(state$eligible)&&state$eligible<state$n
+
+# Totals of products of one local factor per owner, each output named at every
+# owner by the content of its factor there (an empty name is a factor of one).
+# Every output runs through every owner (each multiplying in its eligibility),
+# grouped by the factors of all but the evaluator, as for model products.
+.model_chain_outputs <- function(parent,request,storage,outputs) {
+  .validate_session_id(request$model)
+  if(!is.null(storage$.models[[request$model]]))stop("Use a fresh score pass",call.=FALSE)
+  sites<-names(parent$plan$keys);site<-parent$site;private<-.model_private_cohort(parent)
+  variety<-vapply(sites,function(s)length(unique(vapply(outputs,function(o)o$ids[[s]],character(1)))),integer(1))
+  groups<-list()
+  for(k in seq_along(outputs)) {
+    ids<-outputs[[k]]$ids;active<-sites[nzchar(ids[sites])]
+    if(!length(active))active<-sites[1]
+    last<-active[order(-variety[active],-match(active,sites))[1]];pre<-setdiff(sites,last)
+    label<-paste(c(last,ids[pre]),collapse="|")
+    g<-groups[[label]]
+    if(is.null(g))g<-list(route=c(pre,last),last=last,members=integer())
+    g$members<-c(g$members,k);groups[[label]]<-g
+  }
+  tiled<-list()
+  for(g in groups)for(start in seq.int(1L,length(g$members),by=8L)) {
+    keep<-g$members[seq.int(start,min(start+7L,length(g$members)))]
+    tiled[[length(tiled)+1L]]<-list(route=g$route,last=g$last,members=keep,indices=as.list(seq_along(keep)),outputs=keep)
+  }
+  value<-function(k,rows) {
+    z<-outputs[[k]]$value[rows];if(private)z<-z*parent$mask[rows]
+    if(any(!is.finite(z)))stop("A chain factor exceeds numerical range",call.=FALSE)
+    z
+  }
+  # Members of a group share this owner's factor unless it evaluates them.
+  factor<-function(g,rows,index=NULL)if(site==g$last)(if(is.null(index))rep(1,length(rows)) else value(g$members[[index]],rows)) else value(g$members[[1]],rows)
+  scales<-vapply(tiled,function(g) {
+    top<-0
+    for(start in seq.int(1L,parent$n,by=8192L)) {
+      rows<-seq.int(start,min(start+8191L,parent$n))
+      for(index in if(site==g$last)g$indices else list(NULL))top<-max(top,abs(factor(g,rows,index)))
+    }
+    z<-if(top==0)1 else 2^ceiling(log2(top));if(z<top)z<-2*z
+    if(!is.finite(z))stop("A chain normalization exceeds numerical range",call.=FALSE)
+    z
+  },numeric(1))
+  state<-new.env(parent=emptyenv());state$id<-request$model;state$n<-parent$n;state$alignment<-parent$alignment
+  state$plan<-parent$plan;state$plan$pass<-request;state$plan$pass$parent<-parent$id
+  state$site<-site;state$chain_groups<-tiled;state$chain_scales<-scales;state$chain_factor<-factor
+  state$chain_n<-vector("list",length(tiled));state$chain_jobs<-character();state$chain_count<-integer(length(tiled));state$chain_stage<-integer(length(tiled))
+  .model_inherit_admission(parent,state)
+  .dsvert_guard_matrix_release(if(private)state$eligible else state$n,state$plan$parameters)
+  storage$.models[[state$id]]<-state
+  list(groups=lapply(tiled,function(g)list(route=as.list(g$route),outputs=as.list(g$outputs))),scales=as.list(scales))
+}

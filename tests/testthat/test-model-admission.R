@@ -83,3 +83,22 @@ test_that("one-owner table runs count local level combinations; cross-owner leve
   expect_identical(state$table_ids,c("e1","e2"))
   state$raw$e1<-as.numeric(x);expect_error(.model_table_categories(state),"factors")
 })
+
+test_that("fractional count responses are refused on the complete-cohort and admission paths", {
+  # The negative binomial certificate's third-derivative envelope is proved for
+  # integer counts; Poisson's likelihood constants need them too.
+  storage<-new.env(parent=emptyenv());storage$.models<-new.env(parent=emptyenv())
+  testthat::local_mocked_bindings(.session_storage=function()storage,.package="dsVert")
+  D<-data.frame(y=c(0,1,2.5,3,1,0,2,4),x=seq(-1,1,length.out=8))
+  attr(D,"dsvert.alignment")<-list(id="alignment-test")
+  expressions<-list(list(id="e1",text="y",role="response"),list(id="e2",text="x",role="predictor"))
+  for(family in c("poisson","negative.binomial")) {
+    request<-list(family=family,expressions=expressions)
+    expect_error(vertModelDS("D",paste0("complete-",family),"prepare",.model_encode(request)),
+      "nonnegative integer counts")
+    request$na.action<-"na.omit"
+    expect_error(vertModelDS("D",paste0("joint-",family),"prepare-joint",.model_encode(request)),
+      "nonnegative integer counts")
+  }
+  expect_length(ls(storage$.models),0L)
+})

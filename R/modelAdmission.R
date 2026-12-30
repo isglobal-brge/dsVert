@@ -164,7 +164,7 @@
   for(id in names(state$raw)) {
     x<-state$raw[[id]];role<-state$roles[[id]]
     if(role=="response"&&state$family%in%c("poisson","negative.binomial")&&(!is.numeric(x)||any(x[state$mask]<0|x[state$mask]!=floor(x[state$mask]))))
-      stop("Poisson responses must be nonnegative integer counts",call.=FALSE)
+      stop("Poisson and negative binomial responses must be nonnegative integer counts",call.=FALSE)
     if(role=="response"&&state$family=="ordinal"&&(!is.factor(x)||nlevels(x)<3L))
       stop("An ordinal response needs at least three factor levels",call.=FALSE)
     binary<-(role=="response"&&state$family%in%c("binomial","survival"))||role=="ipw-response"

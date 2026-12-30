@@ -78,7 +78,7 @@
   state$row_input_scale<-input_scale;state$row_branch_scales<-branch_scales;state$row_output_scales<-output_scales
   state$row_block<-0L;state$row_input<-0L;state$row_branch<-1L
   packed_owner<-sites[which.max(vapply(sites,function(s)sum(vapply(outputs,function(o)o$owner==s,logical(1))),integer(1)))]
-  state$row_graph<-list(Packed=kind=="information"&&length(outputs)>=128L,PackedOwner=state$plan$keys[[packed_owner]],Inputs=length(inputs),Branches=lapply(branches,function(b)list(Inputs=as.list(b$inputs-1L),Send=b$send)),
+  state$row_graph<-list(Packed=kind%in%c("information","observed")&&length(outputs)>=128L,PackedOwner=state$plan$keys[[packed_owner]],Inputs=length(inputs),Branches=lapply(branches,function(b)list(Inputs=as.list(b$inputs-1L),Send=b$send)),
     Outputs=lapply(groups,function(g)list(Branch=g$branch-1L,Owner=state$plan$keys[[g$owner]],Totals=as.list(paste0("total",g$outputs)))),
     Root=state$root%||%"",Joint=!is.null(state$admission_plan))
   .dsvert_guard_matrix_release(if(is.null(state$eligible))state$n else state$eligible,state$plan$parameters)

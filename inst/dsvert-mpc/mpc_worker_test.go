@@ -329,7 +329,7 @@ func TestP5OwnerProcess(t *testing.T) {
 						}
 					}
 					if primitive != "" && primitive != "product" {
-						return fixtureNumericRun(s, plan, primitive, batch, f.self.Body.Key)
+						return fixtureNumericRun(s, plan, primitive, batch, f.self.Body.Key, backendCosts)
 					}
 					if e = s.Begin("online"); e != nil {
 						return nil, e

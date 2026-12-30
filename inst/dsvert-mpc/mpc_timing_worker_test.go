@@ -28,13 +28,16 @@ func fixtureCPU() float64 {
 	return float64(usage.Utime.Sec+usage.Stime.Sec) + 1e-6*float64(usage.Utime.Usec+usage.Stime.Usec)
 }
 func (b *fixtureTimedBackend) timing(name string, units uint64) func() {
+	return fixtureTiming(b.costs, name, units)
+}
+func fixtureTiming(costs map[string]fixtureCost, name string, units uint64) func() {
 	start, cpu := time.Now(), fixtureCPU()
 	return func() {
-		v := b.costs[name]
+		v := costs[name]
 		v.Units += units
 		v.CoreSeconds += fixtureCPU() - cpu
 		v.WallSeconds += time.Since(start).Seconds()
-		b.costs[name] = v
+		costs[name] = v
 	}
 }
 func (b *fixtureTimedBackend) Init(p mpc.Plan, owner string, alpha *big.Int) error {

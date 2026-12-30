@@ -116,7 +116,7 @@ func fixtureNumericMaterial(desk *mpcDealer, local map[string]map[string]fixture
 		}
 	}
 }
-func fixtureNumericRun(s *mpc.Session, p mpc.Plan, kind string, n int, owner string) ([][]byte, error) {
+func fixtureNumericRun(s *mpc.Session, p mpc.Plan, kind string, n int, owner string, costs map[string]fixtureCost) ([][]byte, error) {
 	if e := s.Begin("numeric-online"); e != nil {
 		return nil, e
 	}
@@ -134,24 +134,29 @@ func fixtureNumericRun(s *mpc.Session, p mpc.Plan, kind string, n int, owner str
 		return nil, e
 	}
 	for i, name := range p.Releases {
+		measure := func(stage string, call func() error) error {
+			defer fixtureTiming(costs, stage, 1)()
+			return call()
+		}
 		switch kind {
 		case "truncpr":
 			_, e = s.TruncPr(name, a[0])
 		case "compare":
 			_, e = s.LTZ(name, a[0])
 		case "cold":
-			_, e = s.Goldschmidt(name, a[0])
+			e = measure("operation-cold", func() error { _, err := s.Goldschmidt(name, a[0]); return err })
 		case "warm":
 			var seed mpc.Share
-			seed, e = s.Goldschmidt(fmt.Sprintf("cold%d", i), a[0])
+			e = measure("operation-cold", func() error { var err error; seed, err = s.Goldschmidt(fmt.Sprintf("cold%d", i), a[0]); return err })
 			if e == nil {
-				_, e = s.Newton(name, a[0], seed)
+				e = measure("operation-warm", func() error { _, err := s.Newton(name, a[0], seed); return err })
 			}
 		}
 		if e != nil {
 			return nil, e
 		}
 	}
+	defer fixtureTiming(costs, "release-barrier", 1)()
 	if e = s.Check("numeric-online"); e != nil {
 		return nil, e
 	}

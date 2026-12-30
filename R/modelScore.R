@@ -96,6 +96,19 @@
   .model_factor_pass(parent,request,storage,v,functions,outputs,z$errors,z$amplitudes,z$approximation)
 }
 
+# Public range bands for separable links. Quarter-octave dyadic steps have
+# adjacent ratios from 8/7 to 5/4, coarser than dsBase's 5% range disclosure.
+# The certified evaluators already enclose division by non-power-of-two radii.
+.model_predictor_radius <- function(bound,sites) {
+  if(bound==0)return(0)
+  if(length(sites)!=3L)return(2^ceiling(log2(bound)))
+  unit<-2^floor(log2(bound))/4
+  if(unit==0)return(2^ceiling(log2(bound)))
+  radius<-ceiling(bound/unit)*unit
+  if(radius<bound)radius<-radius+unit
+  radius
+}
+
 # Covariate bases stay resident for an optimizer. Every score/information pass
 # is derived from the admitted design and an agreed coefficient vector.
 .model_predictor <- function(parent,coefficients) {
@@ -143,7 +156,7 @@
   gamma<-operations*.Machine$double.eps/(1-operations*.Machine$double.eps)
   error<-gamma*max(magnitude)+operations*2^-1074
   bound<-max(abs(eta))+error
-  radius<-if(bound==0)0 else 2^ceiling(log2(bound))
+  radius<-.model_predictor_radius(bound,sites)
   if(radius<bound)radius<-2*radius
   if(!is.finite(radius))stop("The local linear predictor exceeds numerical range",call.=FALSE)
   weight<-if(!is.null(p$weight)&&p$weight$site==site)basis(list(p$weight)) else rep(1,parent$n)
@@ -185,6 +198,7 @@
   if(!parent$family%in%c("binomial","negative.binomial"))stop("Series require a binomial model",call.=FALSE)
   v<-.model_link_predictor(parent,request);radius<-as.numeric(unlist(request$radius))
   if(length(v$sites)==3L) {
+    v<-.model_row3_order(v,request)
     if(length(radius)!=3L||any(!is.finite(radius))||radius[match(v$site,v$sites)]<v$radius)
       stop("The approximation rectangle does not contain the local predictor",call.=FALSE)
     if(is.null(parent$series_cache))parent$series_cache<-new.env(parent=emptyenv())

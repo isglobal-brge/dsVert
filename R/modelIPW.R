@@ -74,7 +74,7 @@
 .model_ipw_predictor <- function(parent) {
   if(is.null(parent$ipw_eta))stop("This model has no propensity weights",call.=FALSE)
   eta<-parent$ipw_eta;bound<-max(abs(eta))+parent$ipw_error
-  radius<-if(bound==0)0 else 2^ceiling(log2(bound));if(radius<bound)radius<-radius*2
+  radius<-.model_predictor_radius(bound,names(parent$plan$keys));if(radius<bound)radius<-radius*2
   list(eta=eta,error=parent$ipw_error,radius=radius,weight=rep(1,parent$n),
     site=parent$site,sites=names(parent$plan$keys),cols=list(),x=list())
 }

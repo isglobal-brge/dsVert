@@ -73,7 +73,7 @@
     v$error<-v$error+4*.Machine$double.eps*(abs(alpha[j])+max(abs(v$eta)))
   }
   bound<-max(abs(v$eta))+v$error
-  v$radius<-if(bound==0)0 else 2^ceiling(log2(bound));if(v$radius<bound)v$radius<-2*v$radius
+  v$radius<-.model_predictor_radius(bound,v$sites);if(v$radius<bound)v$radius<-2*v$radius
   v
 }
 

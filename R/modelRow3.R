@@ -160,7 +160,18 @@
 # B forwards, per function, node and B-side pre-columns, the node-shifted
 # combination; A combines each function's nodes with its skeleton weights (and
 # its pre-columns) and evaluates or passes the row on to the column owner.
+# Public scheduling choice: put the narrowest partial predictor at the outer
+# skeleton and the widest at the middle owner. The total predictor is unchanged.
+.model_row3_order <- function(v,request) {
+  if(is.null(request$site_order))return(v)
+  order<-as.character(unlist(request$site_order,use.names=FALSE))
+  if(length(order)!=3L||anyDuplicated(order)||!setequal(order,v$sites))
+    stop("Invalid three-owner role order",call.=FALSE)
+  v$sites<-order;v
+}
+
 .model_row3_links <- function(parent,request,v,kinds,predictors=list(),bases=NULL) {
+  v<-.model_row3_order(v,request)
   if(is.null(parent$series_cache))parent$series_cache<-new.env(parent=emptyenv())
   radius<-as.numeric(unlist(request$radius));own<-match(v$site,v$sites)
   base<-function(fun)if(is.null(bases))fun else bases[[fun]]
@@ -186,6 +197,7 @@
 .model_row3_local <- function(value)list(value=matrix(value,ncol=1L),error=0,amplitude=max(abs(value)))
 
 .model_row3_pass <- function(parent,request,storage,v,kinds,outputs,multipliers=list(),predictors=list(),bases=NULL,joint=list(),vary=NULL,prepared=NULL) {
+  v<-.model_row3_order(v,request)
   sites<-v$sites;site<-v$site;cols<-v$cols
   if(length(sites)!=3L)stop("The three-owner row producer requires three owners",call.=FALSE)
   .validate_session_id(request$model)
@@ -420,7 +432,8 @@
   }))
   combo_bands<-lapply(combo_node_bands,function(x)vapply(x,max,numeric(1)))
   state<-new.env(parent=emptyenv());state$id<-request$model;state$n<-parent$n;state$alignment<-parent$alignment
-  state$plan<-parent$plan;state$plan$pass<-request;state$plan$pass$parent<-parent$id
+  state$plan<-parent$plan;state$plan$keys<-state$plan$keys[sites]
+  state$plan$pass<-request;state$plan$pass$parent<-parent$id
   state$site<-site;.model_inherit_admission(parent,state)
   state$row_three<-TRUE;state$row_groups<-groups;state$row_branches<-branches;state$row_combos<-combos;state$row_outputs<-outs
   state$row_inputs<-inputs;state$row_factor<-input_factor;state$row_combine<-branch_weights;state$row_combine2<-combo_weights
@@ -449,7 +462,7 @@
     constant_factors<-lapply(factors[c("mean","softplus")],function(f)as.list(f$value[1L,]))
   }
   storage$.models[[state$id]]<-state
-  list(three=TRUE,duplicates=duplicates,local_values=local_values,local_errors=local_errors,constant_factors=constant_factors,groups=groups,branches=lapply(branches,function(b)list(fun=b$fun,m=b$m,inputs=as.list(b$inputs))),
+  list(three=TRUE,site_order=as.list(sites),duplicates=duplicates,local_values=local_values,local_errors=local_errors,constant_factors=constant_factors,groups=groups,branches=lapply(branches,function(b)list(fun=b$fun,m=b$m,inputs=as.list(b$inputs))),
     combos=lapply(combos,function(c)list(fun=c$fun,branches=as.list(c$branches),send=as.list(c$send))),inputs=length(inputs),
     input_scale=input_scale,branch_scales=as.list(branch_scales),combo_scales=as.list(combo_scales),output_scales=as.list(output_scales),
     input_bands=lapply(input_bands,as.list),branch_bands=lapply(branch_bands,as.list),combo_bands=lapply(combo_bands,as.list),positions=positions,

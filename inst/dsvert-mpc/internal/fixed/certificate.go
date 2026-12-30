@@ -138,6 +138,15 @@ func Assemble(components map[string]ErrorComponent, objectiveMagnitude *big.Rat)
 		return Certificate{}, errors.New("invalid objective magnitude")
 	}
 	out := Certificate{Coefficient: R(0, 1), StandardError: R(0, 1), Objective: R(0, 1)}
+	known := make(map[string]bool, len(coverage))
+	for _, name := range coverage {
+		known[name] = true
+	}
+	for name := range components {
+		if !known[name] {
+			return Certificate{}, errors.New("unrecognized certificate contribution")
+		}
+	}
 	for _, name := range coverage {
 		c, ok := components[name]
 		if !ok {

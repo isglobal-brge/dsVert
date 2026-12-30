@@ -45,6 +45,10 @@ func TestWholeFitCoverageCannotPassWithMissingWork(t *testing.T) {
 	if e != nil || p.Pass {
 		t.Fatal("uncovered local error accepted")
 	}
+	parts["unaccounted-error"] = ErrorComponent{R(1, 1), R(0, 1), R(0, 1)}
+	if _, e = Assemble(parts, R(100, 1)); e == nil {
+		t.Fatal("an unrecognized error contribution was silently discarded")
+	}
 }
 
 func TestObjectiveToleranceUsesTheReferenceInterval(t *testing.T) {

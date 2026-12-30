@@ -1,0 +1,41 @@
+# Phase 5 numerical certificates
+
+The engine implements secret sign/integer/fraction reduction for exp/exp2 and
+leading-bit normalization for log/log2. The public graph carries exact rational
+ranges, coefficient and conversion errors, every intermediate integer scale,
+and the worst-case error of each truncation. Field sizing traverses that graph.
+Only the sign, mantissa and exponent shares determine the answer; they are not
+opened to select a schedule.
+
+The corrected Aly–Smart exp table and printed rational log table remain the
+first choices. When their proved approximation floors prevent a tighter budget,
+the scheduler increases precision and the public Horner degree using the series
+in [DLMF 4.2.19](https://dlmf.nist.gov/4.2.E19) and
+[4.6.1](https://dlmf.nist.gov/4.6.E1). Whole-interval remainders include dyadic
+coefficient rounding. `Wire.Terms` binds the selection in the plan.
+
+An input wire's optional `ErrorBound` measures its distance from the mathematical
+input. Bit operations act on the represented integer; a separate mean-value
+bound propagates that uncertainty across sign and exponent boundaries. The
+scheduler adds half an ulp for nearest owner quantization at the selected scale.
+Log uncertainty must remain strictly above zero. If upstream uncertainty alone
+exhausts the requested budget, the caller must refine its upstream computation.
+
+`NonlinearCertificate` complements the linear residual certificate. The caller
+must prove a Jacobian enclosure throughout a declared ball around the estimate.
+For `T(x)=x-B*F(x)`, the library computes a contraction bound `q<1` and a center
+residual `eta`. The condition `eta/(1-q)<=radius` proves a unique root within that
+distance. A Neumann bound encloses the inverse at the root and its diagonal
+square roots. This covariance interpretation applies only when the inverse
+Jacobian is the model's covariance; sandwich covariance needs its own graph.
+These are public synthetic certificates, not a way to disclose private matrices.
+
+Whole-fit assembly requires every named error contribution: input quantization,
+local factors, chain reduction, MPC arithmetic, approximation, solver conditioning
+and release conversion. Missing contributions cannot pass; unrecognized ones
+are rejected instead of silently discarded. Binary64 release error is separate.
+
+Milestone 4 remains incomplete for actual protected fits. Family graph builders,
+whole-neighborhood conditioning bounds on protected information, and complete
+entry/exit and release error accounting have not been supplied. A scalar bound
+or a conditional solver theorem does not establish those missing contributions.

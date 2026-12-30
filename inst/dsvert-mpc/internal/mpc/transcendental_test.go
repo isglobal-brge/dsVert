@@ -149,3 +149,56 @@ func TestTranscendentalSchedule(t *testing.T) {
 		}
 	}
 }
+
+func TestTranscendentalInputUncertainty(t *testing.T) {
+	epsilon := fixed.R(1, 1000000000000)
+	for _, op := range []string{"exp", "exp2", "log", "log2"} {
+		lo, hi := fixed.R(-4, 1), fixed.R(4, 1)
+		points := []*big.Rat{fixed.R(-1, 1), fixed.R(0, 1), fixed.R(1, 1)}
+		if op == "log" || op == "log2" {
+			lo = fixed.R(1, 4)
+			points = []*big.Rat{lo, fixed.R(1, 1), hi}
+		}
+		bound, err := transcendentalPerturbation(op, lo, hi, epsilon, 128<<20)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, x := range points {
+			center, ce := transcendentalReference(x, op)
+			for _, direction := range []int64{-1, 1} {
+				near := new(big.Rat).Add(x, new(big.Rat).Mul(epsilon, fixed.R(direction, 1)))
+				value, ve := transcendentalReference(near, op)
+				delta := new(big.Rat).Abs(new(big.Rat).Sub(center, value))
+				if delta.Cmp(new(big.Rat).Add(bound, new(big.Rat).Add(ce, ve))) > 0 {
+					t.Fatal("input perturbation escaped", op)
+				}
+			}
+		}
+		in := Wire{Name: "x", Op: "input", Owner: "a", Fraction: 4, Bound: "64", Minimum: "4", ErrorBound: epsilon.RatString()}
+		input, output, err := TranscendentalSchedule(in, "y", op, fixed.R(1, 100000000), 128<<20)
+		if err != nil {
+			t.Fatal(err)
+		}
+		charged, err := declaredInputError(input)
+		if err != nil || charged.Cmp(epsilon) <= 0 {
+			t.Fatal("owner quantization was omitted")
+		}
+		graph, err := transcendentalGraph(input, output, 128<<20)
+		if err != nil {
+			t.Fatal(err)
+		}
+		input.ErrorBound = ""
+		exact, err := transcendentalGraph(input, output, 128<<20)
+		if err != nil || graph.bound(graph.output).Error().Cmp(exact.bound(exact.output).Error()) <= 0 {
+			t.Fatal("upstream uncertainty was omitted")
+		}
+	}
+	in := Wire{Name: "x", Op: "input", Fraction: 4, Bound: "64", Minimum: "4", ErrorBound: "1/4"}
+	if _, _, err := TranscendentalSchedule(in, "y", "log", fixed.R(1, 100000000), 128<<20); err == nil {
+		t.Fatal("uncertain nonpositive logarithm accepted")
+	}
+	in.ErrorBound = "1/100"
+	if _, _, err := TranscendentalSchedule(in, "y", "exp", fixed.R(1, 100000000), 128<<20); err == nil {
+		t.Fatal("unrefinable upstream error accepted")
+	}
+}

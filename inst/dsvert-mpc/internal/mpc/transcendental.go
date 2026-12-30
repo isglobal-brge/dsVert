@@ -35,6 +35,14 @@ func transcendentalGraph(input Wire, w Wire, memory uint64) (*numericGraph, erro
 	if maximum.Sign() < 0 || lo.Cmp(hi) > 0 {
 		return nil, errors.New("invalid transcendental input range")
 	}
+	inputError, err := declaredInputError(input)
+	if err != nil {
+		return nil, err
+	}
+	propagated, err := transcendentalPerturbation(w.Op, lo, hi, inputError, memory)
+	if err != nil {
+		return nil, err
+	}
 	a := g.node(numericNode{op: "input", bound: exactBound(lo, hi, f)})
 	switch w.Op {
 	case "exp2", "exp":
@@ -176,7 +184,66 @@ func transcendentalGraph(input Wire, w Wire, memory uint64) (*numericGraph, erro
 	if g.err != nil {
 		return nil, g.err
 	}
+	// Bit decomposition acts on the exact represented input. Charge the
+	// distance to the mathematical input separately, over the whole band;
+	// uncertainty can cross a sign or exponent boundary without changing the
+	// public schedule or assuming that either secret branch is known.
+	if propagated.Sign() > 0 {
+		result := g.bound(g.output)
+		l, h := result.Range()
+		bound, _ := fixed.New(new(big.Rat).Sub(l, propagated), new(big.Rat).Add(h, propagated), new(big.Rat).Add(result.Error(), propagated), f)
+		g.output = g.rebound(g.output, bound)
+	}
 	return g, nil
+}
+
+func declaredInputError(input Wire) (*big.Rat, error) {
+	if input.ErrorBound == "" {
+		return new(big.Rat), nil
+	}
+	e, ok := new(big.Rat).SetString(input.ErrorBound)
+	if !ok || e.Sign() < 0 {
+		return nil, errors.New("invalid declared input uncertainty")
+	}
+	return e, nil
+}
+
+// Mean-value bounds on the represented interval expanded by the input error.
+// ln(2)>1/2 and ln(2)<1 suffice for conservative dyadic exp bounds.
+func transcendentalPerturbation(op string, lo, hi, epsilon *big.Rat, memory uint64) (*big.Rat, error) {
+	if epsilon.Sign() == 0 {
+		return new(big.Rat), nil
+	}
+	switch op {
+	case "log", "log2":
+		lower := new(big.Rat).Sub(lo, epsilon)
+		if lower.Sign() <= 0 {
+			return nil, errors.New("logarithm input uncertainty reaches zero")
+		}
+		bound := new(big.Rat).Quo(epsilon, lower)
+		if op == "log2" {
+			ln2, error := fixed.LogTwo()
+			bound.Quo(bound, new(big.Rat).Sub(ln2, error))
+		}
+		return bound, nil
+	case "exp", "exp2":
+		exponent := new(big.Rat).Add(hi, epsilon)
+		if op == "exp" {
+			exponent.Mul(exponent, fixed.R(2, 1))
+		}
+		if exponent.Sign() < 0 {
+			exponent.SetInt64(0)
+		}
+		power, remainder := new(big.Int).QuoRem(exponent.Num(), exponent.Denom(), new(big.Int))
+		if remainder.Sign() > 0 {
+			power.Add(power, big.NewInt(1))
+		}
+		if !power.IsUint64() || power.Uint64() > memory*8 {
+			return nil, errors.New("input uncertainty exceeds the exponential working budget")
+		}
+		return new(big.Rat).Mul(epsilon, new(big.Rat).SetInt(pow2(uint(power.Uint64())))), nil
+	}
+	return nil, ErrSchedule
 }
 
 // TranscendentalBound compiles the full public graph, including secret range
@@ -218,6 +285,21 @@ func TranscendentalSchedule(input Wire, output, op string, target *big.Rat, memo
 	if (op == "log" || op == "log2") && (realMin == nil || realMin.Sign() <= 0) {
 		return Wire{}, Wire{}, errors.New("logarithm requires a declared positive input range")
 	}
+	sourceError, err := declaredInputError(input)
+	if err != nil {
+		return Wire{}, Wire{}, err
+	}
+	lower := realMin
+	if lower == nil {
+		lower = new(big.Rat).Neg(realMax)
+	}
+	floor, err := transcendentalPerturbation(op, lower, realMax, sourceError, memory)
+	if err != nil {
+		return Wire{}, Wire{}, err
+	}
+	if floor.Cmp(target) >= 0 {
+		return Wire{}, Wire{}, errors.New("refine upstream input uncertainty before this operation")
+	}
 	var previous *big.Rat
 	refine := false
 	for f := max(uint(32), input.Fraction); ; f += 8 {
@@ -232,6 +314,9 @@ func TranscendentalSchedule(input Wire, output, op string, target *big.Rat, memo
 		in := input
 		in.Fraction = f
 		in.Bound = integer.String()
+		// Owners quantize once, at the selected scale, using nearest rounding.
+		// A supplied source error is additional to this quantization charge.
+		in.ErrorBound = new(big.Rat).Add(sourceError, new(big.Rat).Quo(fixed.ULP(f), fixed.R(2, 1))).RatString()
 		if realMin != nil {
 			scaled = new(big.Rat).Mul(realMin, rat2(int(f)))
 			integer, remainder = new(big.Int).QuoRem(scaled.Num(), scaled.Denom(), new(big.Int))

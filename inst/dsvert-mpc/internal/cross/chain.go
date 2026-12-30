@@ -204,7 +204,7 @@ func (o *Owner) ForwardTerms(rows []*KeyedRow, id uint64, weights [][]*big.Int, 
 					}
 					v[i] = residue(x, par.PlaintextModulus())
 					if check == 1 && fresh {
-						v[i] = v[i] * o.alpha[lane] % par.PlaintextModulus()
+						v[i] = mulMod(v[i], o.alpha[lane], par.PlaintextModulus())
 					}
 				}
 				pt := bgv.NewPlaintext(par, ct.Level())
@@ -650,7 +650,7 @@ func OpenChain(p Profile, plan ChainRelease, left Parts, shares map[string]Parts
 			if !ok || len(a) != len(p.Params) || a[lane] == 0 || a[lane] >= t || len(s.Main) != len(p.Params) || len(s.Check) != len(p.Params) || len(s.Main[lane]) != plan.Outputs+1 || len(s.Check[lane]) != plan.Outputs+1 {
 				return nil, errors.New("incomplete chain release")
 			}
-			alpha = alpha * a[lane] % t
+			alpha = mulMod(alpha, a[lane], t)
 		}
 		for out := 0; out <= plan.Outputs; out++ {
 			decoded := [2]uint64{}
@@ -676,11 +676,11 @@ func OpenChain(p Profile, plan ChainRelease, left Parts, shares map[string]Parts
 					return nil, err
 				}
 			}
-			if decoded[1] != decoded[0]*alpha%t {
+			if decoded[1] != mulMod(decoded[0], alpha, t) {
 				return nil, errors.New("chain consistency check failed")
 			}
 			if out < plan.Outputs {
-				residues[out][lane] = decoded[0] * uint64(par.N()) % t
+				residues[out][lane] = mulMod(decoded[0], uint64(par.N()), t)
 			}
 		}
 	}

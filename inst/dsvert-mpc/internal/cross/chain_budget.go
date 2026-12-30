@@ -89,7 +89,7 @@ func chainBudgetValues(dimension int, plaintext uint64, primes []uint64, work Ch
 }
 
 // ChainProfile chooses the smallest published N with a functional profile.
-// Forward primes have 50 bits; the release modulus is sized bit by bit and
+// Forward primes have 60 bits; the release modulus is sized bit by bit and
 // split into primes of at most 60 bits. At that N, choose the smallest total
 // serialized CRT polynomial size, then the smaller Q product on a tie.
 func ChainProfile(bound *big.Int, work ChainWork) (Profile, error) {
@@ -100,7 +100,7 @@ func ChainProfile(bound *big.Int, work ChainWork) (Profile, error) {
 		limit := modulusLimit(1 << logN)
 		bestSize := int(^uint(0) >> 1)
 		var bestQ, bestT []uint64
-		maximumRelease := limit - 50*work.Hops
+		maximumRelease := limit - 60*work.Hops
 		moduli := map[int][]uint64{}
 		at := func(release int) ([]uint64, error) {
 			if q := moduli[release]; q != nil {
@@ -112,18 +112,12 @@ func ChainProfile(bound *big.Int, work ChainWork) (Profile, error) {
 			}
 			return q, err
 		}
-		for width := 31; width >= logN+2; width-- {
+		// Every individual check lane exceeds 2^40; the largest lane is
+		// below 2^53 so its public residues remain exact in R's binary64.
+		for width := int(wideWidth); width >= 41; width-- {
 			gen := ring.NewNTTFriendlyPrimesGenerator(uint64(width), uint64(2<<logN))
 			t, err := gen.NextDownstreamPrime()
 			if err != nil {
-				continue
-			}
-			// Even the largest allowed release must pass before generating more lanes.
-			q, err := at(maximumRelease)
-			if err != nil {
-				continue
-			}
-			if _, err = chainBudgetValues(1<<logN, t, q, work); err != nil {
 				continue
 			}
 			ts := []uint64{t}
@@ -144,8 +138,17 @@ func ChainProfile(bound *big.Int, work ChainWork) (Profile, error) {
 			// Search increasing release sizes, constructing only public moduli here.
 			// Full Lattigo parameter tables are allocated only for the chosen profile.
 			for release := 50; release <= maximumRelease; release++ {
-				q, err = at(release)
+				q, err := at(release)
 				if err != nil {
+					continue
+				}
+				// Use distinct ciphertext and plaintext prime ranges. Lattigo
+				// also requires t below Q[0]; every release limb is above t.
+				above := true
+				for _, prime := range q[:len(q)-work.Hops] {
+					above = above && prime > t
+				}
+				if !above {
 					continue
 				}
 				if _, err = chainBudgetValues(1<<logN, t, q, work); err != nil {
@@ -199,7 +202,7 @@ func chainPrimes(logN, release, hops int) ([]uint64, error) {
 		}
 	}
 	for i := count; i < len(widths); i++ {
-		widths[i] = 50
+		widths[i] = 60
 	}
 	primes := []uint64{}
 	used := map[uint64]bool{}

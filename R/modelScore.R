@@ -1,5 +1,5 @@
 .model_score_functions <- function(kind) {
-  switch(kind, information="information", gradient="mean", objective="softplus",
+  switch(kind, information="information", gradient="mean", `gradient-sum`="mean", objective="softplus",
     score=c("mean","softplus"), stop("Unknown model pass",call.=FALSE))
 }
 

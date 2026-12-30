@@ -63,10 +63,11 @@
 
 .model_ordinal_pass <- function(parent,request,storage) {
   k<-length(parent$plan$levels)-1L;kind<-request$kind
-  if(!kind%in%c("constants","gradient","objective","score","information"))stop("Unknown ordinal pass",call.=FALSE)
+  if(!kind%in%c("constants","gradient","gradient-sum","objective","score","information"))stop("Unknown ordinal pass",call.=FALSE)
   size<-length(parent$plan$columns)
   v<-.model_predictor(parent,if(kind=="constants")rep(0,size) else request$coefficients)
   three<-length(v$sites)==3L
+  if(kind=="gradient-sum"&&!three)stop("Summed ordinal gradients require three owners",call.=FALSE)
   row3<-list(series=list(),factors=list(),approximation=numeric(),aliases=setNames(rep(list(list()),length(v$sites)),v$sites))
   y<-.model_response(parent);own<-parent$plan$columns[[1]]$site==v$site
   functions<-errors<-amplitudes<-list();approximation<-numeric();outputs<-list()
@@ -114,6 +115,10 @@
       }
     }
     if(kind%in%c("gradient","score"))for(j in seq_len(k))for(i in seq_len(size))add(paste0("mean",j),i)
+    if(kind=="gradient-sum") {
+      if(size>1L)for(i in seq.int(2L,size))add(paste0("mean",seq_len(k)),i)
+      for(j in seq_len(k))add(paste0("mean",j),1L)
+    }
     if(kind%in%c("objective","score"))for(j in seq_len(k))add(paste0("softplus",j))
     if(kind=="information") {
       functions$joint_information<-unlist(functions[paste0("information",seq_len(k))],recursive=FALSE)

@@ -49,7 +49,7 @@ test_that('three-owner NB and ordinal factors include remote responses, weights 
     design<-cbind(1,x,z);eta<-drop(design%*%beta)+o;mu<-plogis(eta-log(theta));sp<-log1p(exp(eta)/theta)
     active<-sapply(1:2,function(j)as.numeric(yo==j|yo==j+1));ord<-sapply(cuts,function(a)a-eta);q<-plogis(ord)
     pack<-function(h)unlist(lapply(seq_len(nrow(h)),function(i)h[i,seq_len(i)]))
-    kinds<-if(family=='ordinal')c('constants','gradient','objective','information') else c('score','information')
+    kinds<-if(family=='ordinal')c('constants','gradient','gradient-sum','objective','information') else c('score','information')
     for(kind in kinds) {
       request<-list(model='row3-family',kind=kind,producer='row',coefficients=beta,theta=theta,cutpoints=cuts,tolerance=1e-10)
       if(kind!='constants') {
@@ -83,6 +83,7 @@ test_that('three-owner NB and ordinal factors include remote responses, weights 
       else expected<-switch(kind,
         constants=c(vapply(1:3,function(j)sum(w*(yo==j)),numeric(1)),drop(crossprod(design,w*(yo<=2))),0,0,sum(w*(yo<=2)*o)),
         gradient=unlist(lapply(1:2,function(j)drop(crossprod(design,w*active[,j]*q[,j])))),
+        `gradient-sum`=c(drop(crossprod(design[,-1],w*rowSums(active*q))),colSums(w*active*q)),
         objective=colSums(w*active*(pmax(ord,0)+log1p(exp(-abs(ord))))),
         information={curvature<-w*active*q*(1-q)
           c(pack(crossprod(design[,-1],design[,-1]*rowSums(curvature))),

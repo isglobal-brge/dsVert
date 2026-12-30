@@ -66,7 +66,9 @@
   beta<-as.numeric(unlist(request$coefficients))
   if(!length(beta)||beta[1L]!=0)stop("The survival intercept is represented by its period effects",call.=FALSE)
   v<-.model_predictor(parent,beta)
-  if(v$site==v$sites[1L]) {
+  # The shift sits with the at-risk indicators, so the other owner's factors
+  # are the same for every period on a common rectangle.
+  if(v$site==parent$plan$columns[[1]]$site) {
     v$eta<-v$eta+alpha[j]
     v$error<-v$error+4*.Machine$double.eps*(abs(alpha[j])+max(abs(v$eta)))
   }
@@ -133,6 +135,15 @@
         errors[[label]]<-z$errors[[fun]];amplitudes[[label]]<-z$amplitudes[[fun]];approximation[label]<-z$approximation[fun]
       }
     }
+    # One rectangle and one series for every period: the other owner keeps one
+    # vector per factor instead of one per period. Joint information totals sum
+    # periods, so their components stay distinct.
+    common<-kind!="information"&&all(vapply(seq_len(k),function(j)identical(request$radius[[j]],request$radius[[1]])&&
+      all(vapply(kinds,function(fun)identical(request$series[[paste0(fun,j)]]$b,request$series[[paste0(fun,1)]]$b),logical(1))),logical(1)))
+    if(common) {
+      base<-unlist(lapply(kinds,function(fun)setNames(as.list(rep(fun,k)),paste0(fun,seq_len(k)))),recursive=FALSE)
+      shared<-list(site=setdiff(v$sites,parent$plan$columns[[1]]$site),base=base)
+    } else shared<-NULL
     if(kind=="gradient")for(j in seq_len(k))for(i in seq_len(size))add(paste0("mean",j),i)
     if(kind=="objective")for(j in seq_len(k))add(paste0("softplus",j))
     if(kind=="information") {
@@ -143,6 +154,7 @@
       for(i in seq_along(slopes))for(j in seq_len(i))add("joint_information",c(slopes[i],slopes[j]))
       for(j in seq_len(k))for(i in seq_len(size))add(paste0("information",j),i)
     }
+    attr(functions,"shared")<-shared
   }
   .model_factor_pass(parent,request,storage,v,functions,outputs,errors,amplitudes,approximation)
 }

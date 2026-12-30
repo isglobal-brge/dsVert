@@ -57,6 +57,7 @@
     if(any(!is.finite(value)))stop("A model product exceeds numerical range",call.=FALSE)
     value
   }
+  shared<-attr(functions,"shared")
   for(k in seq_along(outputs)) {
     index<-outputs[[k]]$indices;fun<-outputs[[k]]$fun
     active<-unique(vapply(v$cols[index],`[[`,character(1),"site"))
@@ -66,7 +67,11 @@
       signature<-if(is.null(alias))list(fun,rank) else alias
       parts<-setNames(lapply(v$sites,function(s) {
         own<-index[vapply(v$cols[index],function(col)length(col$factors)>0L&&col$site==s,logical(1))]
-        list(id=paste0("v",digest::digest(list(signature,sort(own)),algo="sha256")),indices=own)
+        # Factors declared identical at one site (shared series, local
+        # indicators applied elsewhere) keep one vector there.
+        label<-signature
+        if(!is.null(shared)&&identical(s,shared$site)&&!is.null(shared$base[[label[[1]]]]))label<-list(shared$base[[label[[1]]]],label[[2]])
+        list(id=paste0("v",digest::digest(list(label,sort(own)),algo="sha256")),indices=own)
       }),v$sites)
       id<-parts[[v$site]]$id
       state$products[[id]]<-list(fun=fun,rank=rank,indices=parts[[v$site]]$indices);state$values[[id]]<-numeric()

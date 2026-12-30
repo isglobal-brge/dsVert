@@ -40,7 +40,9 @@ test_that("period factors reproduce the person-period logistic likelihood", {
     request<-list(model="survival-test",coefficients=beta,periods=alpha,kind=kind,tolerance=1e-14,producer=producer)
     if(kind!="constants") {
       bands<-lapply(f$parents,function(p).model_score_bands(p,request))
-      request$radius<-lapply(1:k,function(j)lapply(bands,function(b)b$radius[[j]]))
+      # A common rectangle lets the other owner share its period factors.
+      common<-lapply(bands,function(b)max(unlist(b$radius)))
+      request$radius<-lapply(1:k,function(j)common)
       request$series<-.model_score_series(f$parents$A,request)$series
     }
     request<-.vert_decode(.model_encode(request))
@@ -58,6 +60,11 @@ test_that("period factors reproduce the person-period logistic likelihood", {
       }
       expect_identical(out$A$row_graph,out$B$row_graph)
     } else actual<-survival_totals(out,n)
+    if(producer=="totals"&&kind=="gradient") {
+      shared<-unique(unlist(lapply(out$A$layout,function(item)vapply(item$components,function(z)z$B$id,character(1)))))
+      distinct<-unique(unlist(lapply(out$A$layout,function(item)vapply(item$components,function(z)z$A$id,character(1)))))
+      expect_lt(length(shared),length(distinct))
+    }
     events<-as.numeric(f$event==1)
     expected<-switch(kind,
       constants=c(colSums(w*death),colSums(w*risk),sum(f$period),drop(crossprod(design,w*events)),0,sum(w*events*f$o)),

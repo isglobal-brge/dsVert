@@ -161,7 +161,8 @@
       stop("Poisson responses must be nonnegative integer counts",call.=FALSE)
     if(role=="response"&&state$family=="ordinal"&&(!is.factor(x)||nlevels(x)<3L))
       stop("An ordinal response needs at least three factor levels",call.=FALSE)
-    if(role=="response"&&state$family=="binomial"&&!is.factor(x)&&(!is.numeric(x)||NCOL(x)!=1L||any(!x[state$mask]%in%c(0,1))))
+    binary<-(role=="response"&&state$family=="binomial")||role=="ipw-response"
+    if(binary&&!is.factor(x)&&(!is.numeric(x)||NCOL(x)!=1L||any(!x[state$mask]%in%c(0,1))))
       stop("This binomial producer requires a binary response",call.=FALSE)
     if(is.factor(x)) {
       for(k in seq_len(nlevels(x))) {
@@ -174,7 +175,7 @@
         state$eligibility[[paste(id,j,k,sep=":")]]<-as.numeric(state$mask&!is.na(v)&v==levels[k])
       else if(length(levels)>2L)state$numeric_frequencies[[paste(id,j,sep=":")]]<-sum(sort(freq,decreasing=TRUE)[1:2])
     }
-    if(role=="response"&&state$family=="binomial"&&is.factor(x))x<-as.numeric(as.integer(x)!=1L)
+    if(binary&&is.factor(x))x<-as.numeric(as.integer(x)!=1L)
     ordinal<-role=="response"&&state$family=="ordinal"
     levels<-if(ordinal)as.list(paste0("level",seq_len(nlevels(x)))) else NULL
     if(ordinal)x<-as.numeric(x)
@@ -227,7 +228,7 @@
     if(is.factor(x)) {
       present<-counts[paste(id,seq_len(nlevels(x)),sep=":")]>0
       if(!all(present))x<-factor(x,levels=levels(x)[present],ordered=is.ordered(x))
-      if(state$roles[[id]]=="response"&&state$family=="binomial")x<-as.numeric(as.integer(x)!=1L)
+      if((state$roles[[id]]=="response"&&state$family=="binomial")||state$roles[[id]]=="ipw-response")x<-as.numeric(as.integer(x)!=1L)
       else if(nlevels(x)<2L)stop("A factor needs at least two observed levels",call.=FALSE)
     }
     ordinal<-state$roles[[id]]=="response"&&state$family=="ordinal"

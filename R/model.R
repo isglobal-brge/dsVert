@@ -186,7 +186,8 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
       parameters<-parameters+length(p$levels)-2L
     }
     if(p$parameters!=parameters)stop("The parameter count does not match the expanded design",call.=FALSE)
-    if((!is.null(state$mask)&&state$eligible!=state$n)||identical(p$mode,"totals")||any(vapply(p$columns,function(x)x$site=="joint"||!is.null(x$components),logical(1)))||!is.null(p$weight)) {
+    if(!is.null(p$ipw)).model_ipw_prepare(state)
+    if(!is.null(p$ipw)||(!is.null(state$mask)&&state$eligible!=state$n)||identical(p$mode,"totals")||any(vapply(p$columns,function(x)x$site=="joint"||!is.null(x$components),logical(1)))||!is.null(p$weight)) {
       if(length(p$keys)>2L)stop("This product needs the separate-key chain producer",call.=FALSE)
       .model_products(state);state$planned<-TRUE
       return(list(ready=TRUE))
@@ -221,7 +222,7 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
       weight_min<-if(!is.null(w)&&w$site==state$site)2^floor(log2(min(state$expressions[[w$id]]$one[if(is.null(state$mask))rep(TRUE,state$n) else state$mask,1]))) else 1
       return(list(generic=TRUE,n=if(is.null(state$eligible))state$n else state$eligible,means=as.list(state$means),scales=as.list(state$scales),log_weights=log_weights,
         weight_min=weight_min,function_error=state$function_error,function_amplitude=state$function_amplitude,
-        approximation=as.list(state$approximation)))
+        approximation=as.list(state$approximation),ipw_design_radius=state$ipw_design_radius,ipw_error=state$ipw_error))
     }
     x<-do.call(cbind,state$values[paste0("v",state$local)])
     return(list(n=if(is.null(state$eligible))state$n else state$eligible,index=as.list(state$local),means=as.list(unname(state$means)),
@@ -327,6 +328,12 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
         list(coef=a$coef*b$coef,factors=c(a$factors,b$factors))
       components<-next_components
     }
+    if(!is.null(plan$ipw_terms)) {
+      expanded<-list()
+      for(component in components)for(term in plan$ipw_terms)
+        expanded[[length(expanded)+1L]]<-list(coef=component$coef,factors=c(component$factors,term))
+      components<-expanded
+    }
     for(k in seq_along(components)) {
     factors<-components[[k]]$factors
     parts<-lapply(sites,function(s) {
@@ -377,7 +384,7 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
     state$means[id]<-m;state$scales[id]<-scale;state$values[[id]]<-z/scale
   }
   if(!is.null(state$mask)&&!isTRUE(state$admitted))stop("Complete joint admission before preparing moments",call.=FALSE)
-  if(state$family%in%c("negative.binomial","ordinal")) {
+  if(!is.null(state$plan$ipw)||state$family%in%c("negative.binomial","ordinal")) {
     # Admission concerns the fitted design. A sufficient-statistic product
     # such as y times a rare indicator is not an additional model column.
     # The NB score producer only accepts locally held design columns.

@@ -60,6 +60,14 @@
 }
 
 .model_score_bands <- function(parent,request) {
+  if(isTRUE(request$design)) {
+    .model_predictor(parent,request$coefficients)
+    return(list(design_radius=parent$design_radius))
+  }
+  if(isTRUE(request$ipw)) {
+    v<-.model_ipw_predictor(parent)
+    return(list(radius=v$radius,predictor_error=v$error,design_radius=parent$ipw_design_radius))
+  }
   if(parent$family=="ordinal")return(.model_ordinal_bands(parent,request))
   if(!parent$family%in%c("binomial","negative.binomial"))stop("Approximation bands require a binomial model",call.=FALSE)
   v<-.model_link_predictor(parent,request)
@@ -67,6 +75,12 @@
 }
 
 .model_score_series <- function(parent,request) {
+  if(isTRUE(request$ipw)) {
+    radius<-as.numeric(unlist(request$radius))
+    z<-.model_logistic_series(radius,"softplus",as.numeric(request$tolerance))
+    return(list(series=list(softplus=list(a=lapply(seq_len(z$rank),function(k)as.list(z$a[,k])),
+      b=lapply(seq_len(z$rank),function(k)as.list(z$b[,k])),error=z$error))))
+  }
   if(parent$family=="ordinal")return(.model_ordinal_series(parent,request))
   if(!parent$family%in%c("binomial","negative.binomial"))stop("Series require a binomial model",call.=FALSE)
   v<-.model_link_predictor(parent,request);radius<-as.numeric(unlist(request$radius))
@@ -93,6 +107,10 @@
 }
 
 .model_score_pass <- function(parent,request,storage) {
+  # Expanded weight factors share one link basis; the row graph keys inputs by basis.
+  if(identical(request$producer,"row")&&!is.null(parent$plan$ipw))
+    stop("Propensity-weighted scores use the coefficient-total producer",call.=FALSE)
+  if(identical(request$kind,"ipw-log"))return(.model_ipw_log_pass(parent,request,storage))
   if(parent$family=="ordinal")return(.model_ordinal_pass(parent,request,storage))
   if(identical(parent$family,"negative.binomial"))return(.model_nb_pass(parent,request,storage))
   if(!parent$family%in%c("poisson","binomial"))stop("The requested score does not match the admitted family",call.=FALSE)
@@ -108,6 +126,9 @@
   if(parent$family=="poisson") {
     functions$poisson<-list(exp(v$eta)*v$weight)
     if(any(!is.finite(functions$poisson[[1]])))stop("The local exponential exceeds numerical range",call.=FALSE)
+  } else if(isTRUE(p$precise)) {
+    z<-.model_link_factors(parent,request,v,.model_score_functions(kind))
+    functions<-z$functions;errors<-z$errors;amplitudes<-z$amplitudes;approximation<-z$approximation
   } else {
     radius<-as.numeric(unlist(request$radius));own<-match(site,sites)
     if(length(radius)!=2L||any(!is.finite(radius))||radius[own]<v$radius)
@@ -129,6 +150,7 @@
       amplitudes[[fun]]<-colSums(abs(coefficients))*(1+4*nrow(coefficients)*.Machine$double.eps)
     }
   }
+  functions<-.model_ipw_multiply(parent,functions)
   if(identical(request$producer,"row"))return(.model_row_pass(parent,request,storage,v,functions,errors,amplitudes,approximation))
   indices<-if(kind=="gradient")lapply(seq_along(cols),identity) else if(kind=="objective")list(integer()) else
     if(kind=="score")c(list(integer()),lapply(seq_along(cols),identity)) else
@@ -218,6 +240,12 @@
     y*if(site==sites[1])v$eta else 1,
     y*if(site==sites[2])v$eta else 1,
     exp(v$eta)) else list(y*if(site==sites[1])v$eta else 1,y*if(site==sites[2])v$eta else 1)
+  if(!is.null(p$ipw)) {
+    functions<-setNames(lapply(values,function(value)list(value*v$weight)),paste0("constant",seq_along(values)))
+    functions<-.model_ipw_multiply(parent,functions)
+    return(.model_factor_pass(parent,request,storage,v,functions,
+      lapply(names(functions),function(fun)list(fun=fun,indices=integer()))))
+  }
   for(k in seq_along(values)) {
     id<-paste0("constant",k);value<-values[[k]]*v$weight
     if(any(!is.finite(value)))stop("A likelihood constant exceeds numerical range",call.=FALSE)

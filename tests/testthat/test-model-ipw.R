@@ -1,0 +1,111 @@
+ipw_fixture <- function(estimand="ATE",share=NULL,family="gaussian",n=90L) {
+  set.seed(311);x<-rnorm(n);z<-rnorm(n);u<-rnorm(n);o<-rnorm(n,sd=.1)
+  t<-rbinom(n,1,plogis(.2+.5*x-.4*z+.3*u+o))
+  y<-switch(family,gaussian=1+t+x+rnorm(n),binomial=rbinom(n,1,plogis(-.2+.4*t+.3*x)),poisson=rpois(n,exp(.1+.3*t-.2*z)))
+  alpha<-c(.15,.45,-.35,.25)
+  col<-function(name,site,id)list(name=name,site=site,factors=list(list(id=id,site=site,code=1L,column=1L)))
+  spec<-list(columns=list(col("t","A","e6"),col("x","A","e7"),col("z","B","e8"),col("u","B","e9")),intercept=1L,
+    coefficients=as.list(alpha),offsets=list("e10"),estimand=estimand)
+  if(!is.null(share))spec$share<-share
+  plan<-list(formula="y~t+x+z",keys=list(A="A",B="B"),parameters=4L,mode="score-gram",
+    columns=list(col("y","A","e1"),col("t","A","e2"),col("x","A","e3"),col("z","B","e4")),ipw=spec)
+  values<-list(A=list(e1=y,e2=t,e3=x,e6=t,e7=x),B=list(e4=z,e8=z,e9=u,e10=o))
+  parents<-setNames(lapply(c("A","B"),function(site) {
+    p<-new.env(parent=emptyenv());p$id<-"parent";p$plan<-plan;p$n<-n;p$site<-site;p$done<-1:2;p$alignment<-"aligned"
+    p$family<-family
+    p$expressions<-lapply(values[[site]],function(v)list(one=matrix(v,ncol=1),two=matrix(v,ncol=1)))
+    p$roles<-if(site=="A")list(e1="response",e2="predictor",e3="predictor",e6="ipw-response",e7="auxiliary") else
+      list(e4="predictor",e8="auxiliary",e9="auxiliary",e10="auxiliary")
+    .model_ipw_prepare(p);p
+  }),c("A","B"))
+  eta<-drop(cbind(1,x,z,u)%*%alpha)+o;e<-plogis(eta)
+  w<-switch(estimand,ATE=if(is.null(share))ifelse(t==1,1/e,1/(1-e)) else ifelse(t==1,share/e,(1-share)/(1-e)),
+    ATT=ifelse(t==1,1,e/(1-e)),ATC=ifelse(t==1,(1-e)/e,1))
+  list(parents=parents,w=w,y=y,t=t,x=x,z=z,eta=eta,n=n)
+}
+
+ipw_totals <- function(out,n) {
+  actual<-numeric()
+  for(item in out$A$layout) {
+    name<-strsplit(item$name,"#",fixed=TRUE)[[1]][1];if(name=="count")next
+    components<-if(is.null(item$components))list(item$parts) else item$components
+    for(parts in components) {
+      a<-parts$A$id;b<-parts$B$id
+      value<-sum(.model_values(out$A,a,seq_len(n))[[1]]*.model_values(out$B,b,seq_len(n))[[1]])*out$A$scales[[a]]*out$B$scales[[b]]+
+        n*out$A$means[[a]]*out$B$means[[b]]
+      actual[name]<-(if(is.na(actual[name]))0 else actual[name])+value
+    }
+  }
+  actual
+}
+
+test_that("separable propensity weights reproduce weighted moments for every estimand", {
+  for(case in list(list("ATE",NULL),list("ATE",.4),list("ATT",NULL),list("ATC",NULL))) {
+    f<-ipw_fixture(case[[1]],case[[2]]);n<-f$n
+    for(p in f$parents).model_products(p)
+    actual<-ipw_totals(f$parents,n)
+    v<-cbind(f$y,f$t,f$x,f$z);w<-f$w
+    expected<-c(mass=sum(w),setNames(colSums(v*w),paste0("mean:",1:4)))
+    for(i in 1:4)for(j in seq_len(i))expected[paste(i,j,sep=":")]<-sum(w*v[,i]*v[,j])
+    expect_equal(unname(actual[names(expected)]),unname(expected),tolerance=1e-11)
+    expect_lte(length(f$parents$A$ipw_factors),3L)
+    expect_identical(length(f$parents$A$ipw_factors),length(f$parents$B$ipw_factors))
+  }
+})
+
+test_that("propensity-weighted binomial and Poisson scores combine link and weight factors", {
+  for(family in c("binomial","poisson"))for(kind in c("score","information")) {
+    f<-ipw_fixture("ATE",NULL,family);n<-f$n;beta<-c(-.1,.3,.2,-.15);design<-cbind(1,f$t,f$x,f$z)
+    eta<-drop(design%*%beta);w<-f$w
+    request<-list(model="test-pass",kind=kind,coefficients=beta)
+    if(family=="binomial") {
+      radius<-vapply(f$parents,function(p).model_score_bands(p,list(coefficients=beta))$radius,numeric(1))
+      request$radius<-radius;request$tolerance<-1e-12
+      request$series<-.model_score_series(f$parents$A,request)$series
+    }
+    request<-.vert_decode(.model_encode(request))
+    out<-lapply(f$parents,function(p) {
+      storage<-new.env(parent=emptyenv());storage$.models<-new.env(parent=emptyenv())
+      .model_score_pass(p,request,storage);storage$.models[["test-pass"]]
+    })
+    actual<-ipw_totals(out,n)
+    mu<-if(family=="binomial")plogis(eta) else exp(eta)
+    expected<-if(kind=="score")c(if(family=="binomial")sum(w*log1p(exp(eta))) else sum(w*mu),drop(crossprod(design,w*mu))) else {
+      v<-if(family=="binomial")mu*(1-mu) else mu
+      h<-crossprod(design*sqrt(w*v));unlist(lapply(1:4,function(i)h[i,seq_len(i)]))
+    }
+    expect_equal(unname(actual),unname(expected),tolerance=1e-9)
+  }
+})
+
+test_that("the propensity log-weight pass releases only the sum of log weights", {
+  for(case in list(list("ATE",NULL),list("ATT",NULL),list("ATC",NULL))) {
+    f<-ipw_fixture(case[[1]],case[[2]]);n<-f$n
+    request<-list(model="log-pass",kind="ipw-log",coefficients=list(),tolerance=1e-14)
+    if(case[[1]]=="ATE") {
+      bands<-lapply(f$parents,function(p).model_score_bands(p,list(ipw=TRUE)))
+      request$radius<-lapply(bands,`[[`,"radius")
+      request$series<-.model_score_series(f$parents$A,c(request,list(ipw=TRUE)))$series
+      expect_lte(abs(sum(vapply(bands,`[[`,numeric(1),"predictor_error"))),1e-12)
+    }
+    request<-.vert_decode(.model_encode(request))
+    out<-lapply(f$parents,function(p) {
+      storage<-new.env(parent=emptyenv());storage$.models<-new.env(parent=emptyenv())
+      .model_score_pass(p,request,storage);storage$.models[["log-pass"]]
+    })
+    totals<-ipw_totals(out,n)
+    logw<-switch(case[[1]],ATE=totals[["1"]]-totals[["2"]]-totals[["3"]],ATT=totals[["1"]]+totals[["2"]],ATC=-totals[["1"]]-totals[["2"]])
+    expect_equal(logw,sum(log(f$w)),tolerance=1e-11)
+  }
+})
+
+test_that("propensity weights refuse unsupported inputs and the row producer", {
+  f<-ipw_fixture("ATE",NULL,"binomial");beta<-c(-.1,.3,.2,-.15)
+  storage<-new.env(parent=emptyenv());storage$.models<-new.env(parent=emptyenv())
+  expect_error(.model_score_pass(f$parents$A,list(model="row-pass",kind="information",coefficients=beta,producer="row"),storage),
+    "coefficient-total producer")
+  expect_error(.model_ipw_terms(list(estimand="ATT",share=.5),c(0,1),TRUE),"Stabilized")
+  expect_error(.model_ipw_terms(list(estimand="ATX"),c(0,1),TRUE),"estimand")
+  g<-ipw_fixture("ATE");p<-g$parents$A;p$expressions$e6$one[1,1]<-2
+  expect_error(.model_ipw_prepare(p),"binary treatment")
+})

@@ -9,8 +9,6 @@
 \alias{dsvertSecurityProfileDS}
 \alias{exactGCAbortDS}
 \alias{exactGCBindPeersDS}
-\alias{exactGCExchangeDS}
-\alias{exactGCGLMSoftplusPrepareDS}
 \alias{exactGCTransportInitDS}
 \alias{exactGCVecmulBindInputsDS}
 \alias{exactGCVecmulClaimInputsDS}

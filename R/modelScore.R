@@ -70,6 +70,7 @@
     return(list(radius=v$radius,predictor_error=v$error,design_radius=parent$ipw_design_radius))
   }
   if(parent$family=="ordinal")return(.model_ordinal_bands(parent,request))
+  if(parent$family=="survival")return(.model_survival_bands(parent,request))
   if(!parent$family%in%c("binomial","negative.binomial"))stop("Approximation bands require a binomial model",call.=FALSE)
   v<-.model_link_predictor(parent,request)
   list(radius=v$radius,design_radius=parent$design_radius,predictor_error=v$error)
@@ -83,6 +84,7 @@
       b=lapply(seq_len(z$rank),function(k)as.list(z$b[,k])),error=z$error))))
   }
   if(parent$family=="ordinal")return(.model_ordinal_series(parent,request))
+  if(parent$family=="survival")return(.model_survival_series(parent,request))
   if(!parent$family%in%c("binomial","negative.binomial"))stop("Series require a binomial model",call.=FALSE)
   v<-.model_link_predictor(parent,request);radius<-as.numeric(unlist(request$radius))
   if(length(radius)!=2L||any(!is.finite(radius))||radius[match(v$site,v$sites)]<v$radius)
@@ -113,6 +115,7 @@
     stop("Propensity-weighted scores use the coefficient-total producer",call.=FALSE)
   if(identical(request$kind,"ipw-log"))return(.model_ipw_log_pass(parent,request,storage))
   if(parent$family=="ordinal")return(.model_ordinal_pass(parent,request,storage))
+  if(parent$family=="survival")return(.model_survival_pass(parent,request,storage))
   if(identical(parent$family,"negative.binomial"))return(.model_nb_pass(parent,request,storage))
   if(!parent$family%in%c("poisson","binomial"))stop("The requested score does not match the admitted family",call.=FALSE)
   .validate_session_id(request$model)

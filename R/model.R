@@ -146,7 +146,7 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
   if(action=="admitted") {
     if(!isTRUE(state$admitted))stop("Complete both owners admission first",call.=FALSE)
     .model_admission_basis(state)
-    return(list(expressions=state$metadata,n=state$n,alignment=state$alignment,revision=state$revision))
+    return(list(expressions=state$metadata,n=state$n,alignment=state$alignment,revision=state$revision,periods=state$periods))
   }
   if(action=="argument") {
     if(number==1L)state$argument<-character()
@@ -184,6 +184,12 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
       if(!is.null(state$metadata$e1$levels)&&!identical(.model_encode(state$metadata$e1$levels),.model_encode(p$levels)))
         stop("The ordinal levels differ from the admitted response",call.=FALSE)
       parameters<-parameters+length(p$levels)-2L
+    }
+    if(state$family=="survival") {
+      if(is.null(state$periods)||!identical(as.integer(unlist(p$periods)),state$periods)||
+         !identical(.model_encode(as.list(.model_survival_breaks(p$breaks))),.model_encode(as.list(state$breaks)))||attr(terms,"intercept")!=1L)
+        stop("The survival periods differ from the admitted model",call.=FALSE)
+      parameters<-parameters+state$periods-1L
     }
     if(p$parameters!=parameters)stop("The parameter count does not match the expanded design",call.=FALSE)
     if(!is.null(p$ipw)).model_ipw_prepare(state)
@@ -384,7 +390,7 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
     state$means[id]<-m;state$scales[id]<-scale;state$values[[id]]<-z/scale
   }
   if(!is.null(state$mask)&&!isTRUE(state$admitted))stop("Complete joint admission before preparing moments",call.=FALSE)
-  if(!is.null(state$plan$ipw)||state$family%in%c("negative.binomial","ordinal")) {
+  if(!is.null(state$plan$ipw)||state$family%in%c("negative.binomial","ordinal","survival")) {
     # Admission concerns the fitted design. A sufficient-statistic product
     # such as y times a rare indicator is not an additional model column.
     # The NB score producer only accepts locally held design columns.

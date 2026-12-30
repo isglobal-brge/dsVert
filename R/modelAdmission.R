@@ -161,7 +161,7 @@
       stop("Poisson responses must be nonnegative integer counts",call.=FALSE)
     if(role=="response"&&state$family=="ordinal"&&(!is.factor(x)||nlevels(x)<3L))
       stop("An ordinal response needs at least three factor levels",call.=FALSE)
-    binary<-(role=="response"&&state$family=="binomial")||role=="ipw-response"
+    binary<-(role=="response"&&state$family%in%c("binomial","survival"))||role=="ipw-response"
     if(binary&&!is.factor(x)&&(!is.numeric(x)||NCOL(x)!=1L||any(!x[state$mask]%in%c(0,1))))
       stop("This binomial producer requires a binary response",call.=FALSE)
     if(is.factor(x)) {
@@ -173,7 +173,7 @@
       v<-as.matrix(x)[,j];levels<-sort(unique(v[state$mask]));freq<-as.numeric(table(v[state$mask]))
       if(length(levels)==2L)for(k in 1:2)
         state$eligibility[[paste(id,j,k,sep=":")]]<-as.numeric(state$mask&!is.na(v)&v==levels[k])
-      else if(length(levels)>2L)state$numeric_frequencies[[paste(id,j,sep=":")]]<-sum(sort(freq,decreasing=TRUE)[1:2])
+      else if(length(levels)>2L&&role!="time")state$numeric_frequencies[[paste(id,j,sep=":")]]<-sum(sort(freq,decreasing=TRUE)[1:2])
     }
     if(binary&&is.factor(x))x<-as.numeric(as.integer(x)!=1L)
     ordinal<-role=="response"&&state$family=="ordinal"
@@ -185,6 +185,10 @@
       meta$one<-as.list(paste0("contrast",seq_along(meta$one)));meta$two<-as.list(paste0("level",seq_along(meta$two)));meta$contrasts<-NULL
     }
     state$metadata[[id]]<-meta
+  }
+  if(state$family=="survival") {
+    state$breaks<-.model_survival_breaks(request$breaks)
+    .model_survival_admission(state,state$breaks)
   }
   if(is.null(storage$.model_versions))storage$.model_versions<-new.env(parent=emptyenv())
   hash<-digest::digest(list(data=d,contrasts=getOption("contrasts")),algo="sha256");old<-storage$.model_versions[[data]]
@@ -217,6 +221,7 @@
     if(length(response)!=1L)stop("Invalid ordinal response metadata",call.=FALSE)
     parameters<-parameters+sum(byname[paste(response,seq_along(meta[[response]]$levels),sep=":")]>0)-2L
   }
+  if(state$family=="survival")parameters<-parameters+.model_survival_counts(state,state$breaks)-1L
   max(1L,parameters)
 }
 
@@ -228,7 +233,7 @@
     if(is.factor(x)) {
       present<-counts[paste(id,seq_len(nlevels(x)),sep=":")]>0
       if(!all(present))x<-factor(x,levels=levels(x)[present],ordered=is.ordered(x))
-      if((state$roles[[id]]=="response"&&state$family=="binomial")||state$roles[[id]]=="ipw-response")x<-as.numeric(as.integer(x)!=1L)
+      if((state$roles[[id]]=="response"&&state$family%in%c("binomial","survival"))||state$roles[[id]]=="ipw-response")x<-as.numeric(as.integer(x)!=1L)
       else if(nlevels(x)<2L)stop("A factor needs at least two observed levels",call.=FALSE)
     }
     ordinal<-state$roles[[id]]=="response"&&state$family=="ordinal"
@@ -242,6 +247,7 @@
     state$metadata[[id]]<-b$metadata;b$metadata<-NULL
     state$expressions[[id]]<-lapply(b,function(v){v[!state$mask|!stats::complete.cases(v),]<-0;v})
   }
+  if(state$family=="survival"){.model_survival_counts(state,state$breaks);.model_survival_basis(state)}
   invisible(NULL)
 }
 

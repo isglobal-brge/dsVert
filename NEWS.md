@@ -1,3 +1,8 @@
+# dsVert 2 catalogue A (development)
+
+- Inverse-probability weights for ATE, ATT, ATC and stabilized ATE as at most three owner products, `c0(T) + c1(T) exp(-eta) + c2(T) exp(eta)`, with `eta` the propensity predictor at public coefficients. Moment, score and likelihood-constant factors are multiplied by each owner's local weight factors; a log-weight pass releases only `sum(log w)`. The treatment is checked as binary at admission, weighted outcomes release row-norm bands, and the protected-row producer is refused for weighted scores.
+- Discrete-time survival: periods follow `survival::survSplit` intervals from public breaks. Joint admission counts the people at risk, events and survivors of every period against nfilter.tab; trailing empty periods are dropped and a period without events or survivors is refused. Each period shifts the certified logistic factors by its public effect, with at-risk and event indicators kept at the owner of the time and event; one constants pass releases events, weighted people at risk and person-periods.
+
 # dsVert 2 noise bound (development)
 
 - Bound cross-sum and chain noise per released coefficient (plaintext-product carry N·t, no sum over separately released

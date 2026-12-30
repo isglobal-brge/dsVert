@@ -15,13 +15,14 @@ type psiTranscript struct {
 	client  []psiWire
 	owners  [][]string
 	filters map[[2]int][]ot.Label // (leader, sender) -> received GBF_i*
-	outputs map[int][]ot.Label    // leader -> GBF*
-	own     map[int]psiItems
+	base    map[int][]ot.Label    // leader -> codewords of its items in GBF_0
+	hash    map[int]psiHash
+	items   map[int][][]byte
 }
 
 func psiCapture(t *testing.T, sets [][]string) (psiTranscript, []*federation) {
 	t.Helper()
-	tr := psiTranscript{owners: make([][]string, len(sets)), filters: map[[2]int][]ot.Label{}, outputs: map[int][]ot.Label{}, own: map[int]psiItems{}}
+	tr := psiTranscript{owners: make([][]string, len(sets)), filters: map[[2]int][]ot.Label{}, base: map[int][]ot.Label{}, hash: map[int]psiHash{}, items: map[int][][]byte{}}
 	psiObserve = func(owner, from int, step string, plain []byte) {
 		tr.owners[owner] = append(tr.owners[owner], fmt.Sprintf("%d %s %d", from, step, len(plain)))
 		if strings.HasSuffix(step, "/filter") {
@@ -32,9 +33,8 @@ func psiCapture(t *testing.T, sets [][]string) (psiTranscript, []*federation) {
 			}
 		}
 	}
-	psiObserveOutput = func(owner int, filter []ot.Label, own psiItems) {
-		tr.outputs[owner] = append([]ot.Label(nil), filter...)
-		tr.own[owner] = own
+	psiObserveOutput = func(owner int, base []ot.Label, h psiHash, items [][]byte) {
+		tr.base[owner], tr.hash[owner], tr.items[owner] = base, h, items
 	}
 	defer func() { psiObserve, psiObserveOutput = nil, nil }()
 	fs := psiFixture(t, sets)
@@ -54,6 +54,13 @@ func psiCapture(t *testing.T, sets [][]string) (psiTranscript, []*federation) {
 // vanish exactly on the people that every owner holds; without any one
 // owner's filter no codeword vanishes, pairwise overlaps included.
 func TestPSImpleTranscriptShowsNoPairwiseOverlap(t *testing.T) {
+	for _, resend := range []bool{false, true} {
+		psiLayout(t, resend, 4096)
+		psiTranscriptCheck(t)
+	}
+}
+
+func psiTranscriptCheck(t *testing.T) {
 	for _, m := range []int{3, 4} {
 		pairwise, want := psiSets(m, 30, 12, 8)
 		disjoint, _ := psiSets(m, 30, 28, 0)
@@ -77,32 +84,25 @@ func TestPSImpleTranscriptShowsNoPairwiseOverlap(t *testing.T) {
 			common[id] = true
 		}
 		for leader := 0; leader < m; leader++ {
-			full, own := a.outputs[leader], a.own[leader]
-			// The leader's own part GBF_0 = GBF* minus every received filter.
-			base := append([]ot.Label(nil), full...)
+			h, items := a.hash[leader], a.items[leader]
 			var senders []int
 			for j := 0; j < m; j++ {
-				if j == leader {
-					continue
-				}
-				senders = append(senders, j)
-				for r, l := range a.filters[[2]int{leader, j}] {
-					base[r].Xor(l)
+				if j != leader {
+					senders = append(senders, j)
 				}
 			}
 			for subset := 0; subset < 1<<len(senders); subset++ {
-				g := append([]ot.Label(nil), base...)
-				for bit, j := range senders {
-					if subset>>bit&1 == 1 {
-						for r, l := range a.filters[[2]int{leader, j}] {
-							g[r].Xor(l)
-						}
-					}
-				}
 				all := subset == 1<<len(senders)-1
 				zeros := 0
-				for x := 0; x < own.len(); x++ {
-					y := psiCodeword(g, own.of(x))
+				var idx []uint32
+				for x, item := range items {
+					y := a.base[leader][x]
+					idx = h.indices(item, idx)
+					for bit, j := range senders {
+						if subset>>bit&1 == 1 {
+							y.Xor(psiCodeword(a.filters[[2]int{leader, j}], idx))
+						}
+					}
 					if y.D0 == 0 && y.D1 == 0 {
 						zeros++
 						if !all || !common[pairwise[leader][x]] {
@@ -181,8 +181,12 @@ func TestPSImpleChecksRefuseInconsistentContent(t *testing.T) {
 		"perm": nil,
 		// A coin opening that does not match its commitment.
 		"open": func(b []byte) []byte { b[0] ^= 1; return b },
+		// A matrix row sent again that is not the committed one.
+		"perm+rows": func(b []byte) []byte { b[len(b)-3] ^= 8; return b },
 	}
-	for suffix, change := range cases {
+	for name, change := range cases {
+		suffix := strings.TrimSuffix(name, "+rows")
+		psiLayout(t, suffix != name, 0)
 		sets, _ := psiSets(3, 20, 5, 3)
 		fs := psiFixture(t, sets)
 		index := map[string]int{}
@@ -224,12 +228,13 @@ func TestPSImpleChecksRefuseInconsistentContent(t *testing.T) {
 							t.Fatal(err)
 						}
 						if change == nil {
+							// The second position repeats the first position's OT.
 							w := f.match.psi.width()
-							v := psiGet(plain, 0, w)
+							v := psiGet(plain[12:], 0, w)
 							for b := w; b < 2*w; b++ {
-								plain[b>>3] &^= 1 << uint(b&7)
+								plain[12+b>>3] &^= 1 << uint(b&7)
 							}
-							psiPut(plain, w, w, v)
+							psiPut(plain[12:], w, w, v)
 						} else {
 							plain = change(plain)
 						}
@@ -245,12 +250,12 @@ func TestPSImpleChecksRefuseInconsistentContent(t *testing.T) {
 			}
 		}
 		if refused == nil {
-			t.Fatalf("a changed %s message was accepted", suffix)
+			t.Fatalf("a changed %s message was accepted", name)
 		}
-		t.Logf("%s: %v", suffix, refused)
+		t.Logf("%s: %v", name, refused)
 		var plain psiPlain
 		if errors.As(refused, &plain) {
-			t.Fatalf("a changed %s message ended as a plain refusal: %v", suffix, refused)
+			t.Fatalf("a changed %s message ended as a plain refusal: %v", name, refused)
 		}
 	}
 }

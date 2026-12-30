@@ -181,7 +181,33 @@ func psiCheckResult(t *testing.T, fs []*federation, sets [][]string, want []stri
 	}
 }
 
+// psiLayout sets the two sizes that adapt by themselves: whether senders keep
+// their strings and how many filter positions an owner holds at once.
+func psiLayout(t *testing.T, resend bool, chunk int) {
+	t.Helper()
+	rows, positions := psiRowBudget, psiChunkMax
+	t.Cleanup(func() { psiRowBudget, psiChunkMax = rows, positions })
+	if resend {
+		psiRowBudget = 0
+	}
+	if chunk > 0 {
+		psiChunkMax = chunk
+	}
+}
+
 func TestPSImpleThreeAndFourOwners(t *testing.T) {
+	for _, layout := range []struct {
+		resend bool
+		chunk  int
+	}{{false, 0}, {true, 0}, {false, 4096}, {true, 4096}} {
+		t.Run(fmt.Sprintf("resend=%v,chunk=%d", layout.resend, layout.chunk), func(t *testing.T) {
+			psiLayout(t, layout.resend, layout.chunk)
+			psiThreeAndFour(t)
+		})
+	}
+}
+
+func psiThreeAndFour(t *testing.T) {
 	for _, m := range []int{3, 4} {
 		sets, want := psiSets(m, 40, 15, 9)
 		// Unequal sizes: dummies fill the smaller filters.

@@ -186,6 +186,54 @@ func psiCheckTile(s *psiBaseSender, message []byte, rows int, domain string) ([]
 	return labels[:rows], nil
 }
 
+// The rows u_j of a tile's extension matrix (its message without the opener),
+// transposed with the kernel's own layout: bit i of row j is column i.
+func psiRowsOfU(u []byte, rows int) []ot.Label {
+	all := rows + psiKOSPadding
+	out := make([]ot.Label, all)
+	pos := 0
+	for ofs := 0; ofs < all; ofs += iknpChunkRows {
+		n := min(iknpChunkRows, all-ofs)
+		byteRows := (n + 7) / 8
+		iknpCreateLabels(out[ofs:], u[pos:pos+iknpK*byteRows], byteRows)
+		pos += iknpK * byteRows
+	}
+	return out[:rows]
+}
+
+// The receiver's labels and matrix rows of a tile, regenerated from its seeds.
+func psiTileReceiver(r *psiBaseReceiver, choices []bool, domain string) ([]ot.Label, []ot.Label, error) {
+	labels, u, err := iknpReceiverExtend(r.wires, choices, domain)
+	if err != nil {
+		return nil, nil, err
+	}
+	rows := len(choices) - psiKOSPadding
+	return labels[:rows], psiRowsOfU(u, rows), nil
+}
+
+// The sender's PRG rows g_j of a tile (its labels for an all-zero matrix), so
+// that q_j = g_j + (u_j AND Delta) for rows u_j it receives again.
+func psiSenderTileG(s *psiBaseSender, rows int, domain string) ([]ot.Label, error) {
+	zero := make([]byte, psiTileLength(rows)-32)
+	g, err := iknpSenderLabels(s.base, s.delta, zero, rows+psiKOSPadding, domain)
+	if err != nil {
+		return nil, err
+	}
+	return g[:rows], nil
+}
+
+func psiSenderOneOfRow(s *psiBaseSender, g, u ot.Label, j int) ot.Label {
+	q := ot.Label{D0: g.D0 ^ (u.D0 & s.delta.D0), D1: g.D1 ^ (u.D1 & s.delta.D1)}
+	return psiSenderOne(s, q, j)
+}
+
+// GF(2^128) of the KOS check, for the sender's fingerprints of re-sent rows.
+type psiField = gfElem
+
+func psiMul(a, b psiField) psiField { return gfMul(a, b) }
+func psiAdd(a, b psiField) psiField { return gfAdd(a, b) }
+func psiGF(l ot.Label) psiField     { return labelToGf(l) }
+
 // Random OT strings.
 func psiReceiverString(t ot.Label, j int, choice bool) ot.Label {
 	if choice {

@@ -44,3 +44,25 @@ test_that("private derived columns reuse admitted partitions and preserve tab ch
   expect_error(.model_guard_products(state,list(rep(c(2,5),each=6))),"nfilter.tab")
   expect_error(.model_guard_products(state,list(c(rep(0,6),1:6))),"joint derived-category")
 })
+
+test_that("logistic products of local binary indicators are admitted as joint cells", {
+  testthat::local_mocked_bindings(
+    .dsvert_disclosure_settings=function()list(nfilter.tab=3L),
+    .dsvert_guard_matrix_release=function(...)invisible(TRUE),.package="dsVert")
+  n<-24L;y<-rep(c(0,1),12);g<-rep(c(1,1,2,2,2,2),4)
+  state<-new.env(parent=emptyenv());state$n<-n;state$mask<-c(rep(TRUE,20),rep(FALSE,4));state$plan<-list(parameters=2L)
+  state$roles<-list(e1="response",e2="predictor",e3="weight")
+  state$eligibility<-list(eligible=as.numeric(state$mask),`e1:1:1`=as.numeric(state$mask&y==0),`e1:1:2`=as.numeric(state$mask&y==1),
+    `e2:1`=as.numeric(state$mask&g==1),`e2:2`=as.numeric(state$mask&g==2))
+  .model_cross_categories(state)
+  expect_setequal(setdiff(names(state$eligibility),c("eligible","e1:1:1","e1:1:2","e2:1","e2:2")),
+    c("e1:1:1*e2:1","e1:1:1*e2:2","e1:1:2*e2:1","e1:1:2*e2:2"))
+  product<-ifelse(state$mask,y*(g==2),0)
+  counts<-vapply(state$eligibility,function(v)as.integer(sum(v)),integer(1))
+  state$eligible<-counts[["eligible"]];state$private_counts<-list(counts)
+  expect_true(.model_guard_products(state,list(product)))
+  # A cell below nfilter.tab is refused, as for any admitted category.
+  y[1:20]<-0;y[3]<-1;state$eligibility$`e1:1:2*e2:2`<-as.numeric(state$mask&y==1&g==2)
+  counts<-vapply(state$eligibility,function(v)as.integer(sum(v)),integer(1));state$private_counts<-list(counts)
+  expect_error(.model_guard_products(state,list(ifelse(state$mask,y*(g==2),0))),"nfilter.tab")
+})

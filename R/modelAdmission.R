@@ -186,6 +186,7 @@
     }
     state$metadata[[id]]<-meta
   }
+  if(state$family=="binomial").model_cross_categories(state)
   if(state$family=="survival") {
     state$breaks<-.model_survival_breaks(request$breaks)
     .model_survival_admission(state,state$breaks)
@@ -195,6 +196,21 @@
   if(is.null(old)||!identical(old$hash,hash))old<-list(hash=hash,id=paste(format(openssl::rand_bytes(24)),collapse=""))
   storage$.model_versions[[data]]<-old;state$revision<-old$id;storage$.models[[model]]<-state
   list(expressions=state$metadata,n=state$n,alignment=state$alignment,revision=state$revision,counts=as.list(names(state$eligibility)))
+}
+
+# A logistic layout multiplies local binary indicators (the response and factor
+# levels) into binary sufficient statistics. Their joint counts are admitted
+# like any category, so the derived-column check below can find them instead of
+# refusing a private cohort; every such cell is checked against nfilter.tab.
+.model_cross_categories <- function(state) {
+  roles<-unlist(state$roles);ids<-names(roles)[roles%in%c("response","predictor")]
+  names<-names(state$eligibility)
+  groups<-lapply(ids,function(id)names[startsWith(names,paste0(id,":"))]);groups<-groups[lengths(groups)>0L]
+  if(length(groups)<2L)return(invisible(NULL))
+  for(a in seq_len(length(groups)-1L))for(b in seq.int(a+1L,length(groups)))
+    for(u in groups[[a]])for(v in groups[[b]])
+      state$eligibility[[paste(u,v,sep="*")]]<-state$eligibility[[u]]*state$eligibility[[v]]
+  invisible(NULL)
 }
 
 .model_admission_parameters <- function(state) {

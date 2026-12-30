@@ -180,6 +180,51 @@ func TestMASCOTUsableBatches(t *testing.T) {
 		}
 	}
 }
+
+func TestMASCOTNumericProductBatch(t *testing.T) {
+	for _, owners := range []int{2, 3} {
+		parallelMASCOT(t, owners, func(_ int, m *mascot) error {
+			s, err := NewSession(m.s.plan, m.s.owner)
+			if err != nil {
+				return err
+			}
+			wipe(s.alpha)
+			s.alpha = new(big.Int).Set(m.s.alpha)
+			s.online = &online{transport: m.transport, journal: m.journal, backend: m, digest: m.s.online.digest, used: map[string]bool{}}
+			defer s.Close()
+			if err = s.Begin("numeric-batch"); err != nil {
+				return err
+			}
+			a, b := []int64{-13, 0, 7, -4294967296}, []int64{7, -5, 0, 4294967296}
+			left, right := make([]value, len(a)), make([]value, len(a))
+			for i := range a {
+				left[i] = s.public(big.NewInt(a[i]))
+				right[i] = s.public(big.NewInt(b[i]))
+			}
+			values, err := s.products("functional", left, right)
+			if err != nil {
+				return err
+			}
+			opened, err := s.open("functional-values", values)
+			if err != nil {
+				return err
+			}
+			if err = s.Check("numeric-batch"); err != nil {
+				return err
+			}
+			for i, v := range opened {
+				want := s.field.mul(big.NewInt(a[i]), big.NewInt(b[i]))
+				if v.Cmp(want) != 0 {
+					return errors.New("numeric product differs from exact integer reference")
+				}
+			}
+			if !m.used["generate/triples/numeric/functional/0"] || m.used["generate/triples/numeric/functional/1"] {
+				return errors.New("independent products did not share their preprocessing batch")
+			}
+			return nil
+		}, false)
+	}
+}
 func TestMASCOTSacrificeRejectsInvalidFixture(t *testing.T) {
 	for _, k := range []int{2, 3} {
 		parallelMASCOT(t, k, func(i int, m *mascot) error {

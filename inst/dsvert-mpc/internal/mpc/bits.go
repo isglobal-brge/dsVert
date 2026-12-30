@@ -51,12 +51,34 @@ func (s *Session) beaver(label string, a, b []value, material [][3]LocalMaterial
 }
 
 func (s *Session) products(label string, a, b []value) ([]value, error) {
-	t := make([][3]LocalMaterial, len(a))
-	for i := range t {
-		id := fmt.Sprintf("numeric/%s/%d", label, i)
-		if s.online.used[id] {
+	if len(a) == 0 || len(a) != len(b) {
+		return nil, errors.New("internal product shape differs")
+	}
+	ids := make([]string, len(a))
+	for i := range ids {
+		ids[i] = fmt.Sprintf("numeric/%s/%d", label, i)
+		if s.online.used[ids[i]] {
 			return nil, s.fail(ErrPreprocessing)
 		}
+	}
+	// Independent products at one circuit level also share a preprocessing
+	// batch. MASCOT still generates and sacrifices every triple, in bounded
+	// tiles. A dealer without this optional interface is already preloaded.
+	if batch, ok := s.online.backend.(interface{ PreprocessTriples([]string) error }); ok && len(ids) > 1 {
+		if err := batch.PreprocessTriples(ids); err != nil {
+			return nil, s.fail(err)
+		}
+	}
+	t := make([][3]LocalMaterial, len(a))
+	defer func() {
+		for _, row := range t {
+			for _, v := range row {
+				v.clear()
+			}
+		}
+	}()
+	for i := range t {
+		id := ids[i]
 		s.online.used[id] = true
 		var err error
 		t[i], err = s.online.backend.Triple(id)

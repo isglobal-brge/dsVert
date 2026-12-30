@@ -440,3 +440,9 @@ most one binary64 epsilon times the returned magnitude; otherwise use the
 original 128-bit MPFR evaluator. Platforms without extra precision always use
 MPFR. The existing four-epsilon factor allowance covers either path. Series
 construction and coefficient-residual verification retain MPFR.
+
+For three-owner ordinal models, A holds each cutpoint's deviation from the
+public midpoint of the extreme cutpoints; B and C each add half that midpoint.
+Their sum is the original cutpoint, and their factors remain shared across
+cuts. This separates public location from cutpoint spread before selecting
+the dyadic radii, while charging the extra additions in the predictor bound.

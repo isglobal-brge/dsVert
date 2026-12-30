@@ -53,6 +53,14 @@ test_that('three-owner NB and ordinal factors include remote responses, weights 
       request<-list(model='row3-family',kind=kind,producer='row',coefficients=beta,theta=theta,cutpoints=cuts,tolerance=1e-10)
       if(kind!='constants') {
         bands<-lapply(parents,function(p).model_score_bands(p,request))
+        if(family=='ordinal'&&kind=='gradient') {
+          predictors<-lapply(1:2,function(j)lapply(parents,function(p).model_ordinal_predictor(p,request,j)))
+          for(j in 1:2)expect_equal(Reduce(`+`,lapply(predictors[[j]],`[[`,'eta')),cuts[j]-eta,tolerance=1e-14)
+          for(site in c('B','C')) {
+            expect_identical(predictors[[1]][[site]]$eta,predictors[[2]][[site]]$eta)
+            expect_identical(predictors[[1]][[site]]$error,predictors[[2]][[site]]$error)
+          }
+        }
         request$radius<-if(family=='ordinal')lapply(1:2,function(j)lapply(bands,function(b)b$radius[[j]])) else lapply(bands,`[[`,'radius')
         request$series<-.model_score_series(parents$A,request)$series
       }

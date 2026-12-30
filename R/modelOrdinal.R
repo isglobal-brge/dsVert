@@ -5,7 +5,16 @@
   beta<-as.numeric(unlist(request$coefficients))
   if(!length(beta)||beta[1L]!=0)stop("The ordinal location is represented by its cutpoints",call.=FALSE)
   v<-.model_predictor(parent,beta);v$eta<- -v$eta
-  if(v$site==v$sites[1L]) {
+  if(length(v$sites)==3L) {
+    # Redistribute only a public common location. A retains the deviations
+    # between cutpoints; B and C each receive half their midpoint. Their
+    # factors remain shared across cutpoints, and the complete predictor is
+    # unchanged. Centering avoids charging A for both location and spread.
+    center<-cuts[1L]/2+cuts[k]/2
+    shift<-if(v$site==v$sites[1L])cuts[j]-center else center/2
+    v$eta<-v$eta+shift
+    v$error<-v$error+8*.Machine$double.eps*(max(abs(cuts))+abs(center)+max(abs(v$eta)))+8*2^-1074
+  } else if(v$site==v$sites[1L]) {
     v$eta<-v$eta+cuts[j]
     v$error<-v$error+4*.Machine$double.eps*(abs(cuts[j])+max(abs(v$eta)))
   }
@@ -18,7 +27,7 @@
   v<-lapply(seq_len(length(parent$plan$levels)-1L),function(j).model_ordinal_predictor(parent,request,j))
   radius<-lapply(v,`[[`,"radius")
   # One common rectangle covers every cutpoint shift at A and allows reuse of
-  # the other owners' series and local factors. The exact shifts stay at A.
+  # the other owners' series and local factors. Only A's shift varies by cut.
   if(length(v[[1]]$sites)==3L)radius<-rep(list(max(unlist(radius))),length(radius))
   list(radius=radius,predictor_error=lapply(v,`[[`,"error"),design_radius=parent$design_radius)
 }
@@ -92,7 +101,7 @@
           row3$factors[[label]]$value<-z$factors[[fun]]$value*active
           row3$approximation[label]<-z$approximation[fun]
           row3$predictor_error[label]<-z$predictor_error[fun]
-          # Only A's predictor contains the cutpoint; the adjacent-category
+          # Only A's predictor varies with the cutpoint; the adjacent-category
           # indicator changes factors only at the response owner.
           if(j>1L&&identical(request$radius[[j]],request$radius[[1L]])&&
              identical(request$series[[label]],request$series[[paste0(fun,1L)]]))

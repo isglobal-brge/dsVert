@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"slices"
@@ -163,6 +164,93 @@ func TestPSImpleChangedOrReplayedPacketIsAnIncident(t *testing.T) {
 			if fs[victim].match.psi != nil {
 				t.Fatalf("%s packet %d: matching state kept after the incident", mode, at)
 			}
+		}
+	}
+}
+
+// The protocol's own checks refuse inconsistent authenticated content: the
+// recipient opens the packet as usual, the test changes the plaintext, and
+// the check that guards that message must fail.
+func TestPSImpleChecksRefuseInconsistentContent(t *testing.T) {
+	cases := map[string]func([]byte) []byte{
+		// A wrong proof of the opened zeros (Figure 4, step 3).
+		"response": func(b []byte) []byte { b[len(b)-1] ^= 1; return b },
+		// An extension tile that fails the KOS consistency check.
+		"ext": func(b []byte) []byte { b[7] ^= 4; return b },
+		// A permutation that repeats an OT index (width set below).
+		"perm": nil,
+		// A coin opening that does not match its commitment.
+		"open": func(b []byte) []byte { b[0] ^= 1; return b },
+	}
+	for suffix, change := range cases {
+		sets, _ := psiSets(3, 20, 5, 3)
+		fs := psiFixture(t, sets)
+		index := map[string]int{}
+		for i, f := range fs {
+			index[f.self.Body.Key] = i
+		}
+		queues := make([][]string, len(fs))
+		route := func(out interface{}) {
+			o := out.(map[string]interface{})
+			for i, p := range o["packets"].([]string) {
+				j := index[o["to"].([]string)[i]]
+				queues[j] = append(queues[j], p)
+			}
+		}
+		for _, f := range fs {
+			if err := f.psiStart(); err != nil {
+				t.Fatal(err)
+			}
+			out, err := f.psiStep(nil, 1<<20)
+			if err != nil {
+				t.Fatal(err)
+			}
+			route(out)
+		}
+		var refused error
+	relay:
+		for round := 0; round < 1000; round++ {
+			for i, f := range fs {
+				batch := queues[i]
+				queues[i] = nil
+				for _, token := range batch {
+					var p packet
+					if err := untoken(token, &p); err != nil {
+						t.Fatal(err)
+					}
+					if strings.HasSuffix(p.Step, "/"+suffix) {
+						plain, err := f.open(p.Sender, p.Step, token)
+						if err != nil {
+							t.Fatal(err)
+						}
+						if change == nil {
+							w := f.match.psi.width()
+							v := psiGet(plain, 0, w)
+							for b := w; b < 2*w; b++ {
+								plain[b>>3] &^= 1 << uint(b&7)
+							}
+							psiPut(plain, w, w, v)
+						} else {
+							plain = change(plain)
+						}
+						refused = f.match.psi.receive(index[p.Sender], p.Step, plain)
+						break relay
+					}
+					out, err := f.psiStep([]string{token}, 1<<20)
+					if err != nil {
+						t.Fatal(err)
+					}
+					route(out)
+				}
+			}
+		}
+		if refused == nil {
+			t.Fatalf("a changed %s message was accepted", suffix)
+		}
+		t.Logf("%s: %v", suffix, refused)
+		var plain psiPlain
+		if errors.As(refused, &plain) {
+			t.Fatalf("a changed %s message ended as a plain refusal: %v", suffix, refused)
 		}
 	}
 }

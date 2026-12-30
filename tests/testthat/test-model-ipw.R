@@ -169,6 +169,8 @@ test_that("the stacked pass gives the outcome score's propensity derivatives and
     for(k in if(weighted)1:2 else 1L) {
       D<-crossprod(design*(sw^k*dv*(f$y-mu)),zd)
       expected<-c(expected,as.vector(D),colSums(sw^k*mag*design^2),colSums(sw^k*mag*zd^2))
+      for(b in 1:4)for(a in 1:4)for(c in seq_len(a))expected<-c(expected,sum(sw^k*dv*mu*(1-mu)*design[,a]*zd[,b]*design[,c]))
+      for(b in 1:4)for(c in seq_len(b))for(a in 1:4)expected<-c(expected,sum(sw^k*mag*(f$y-mu)*design[,a]*zd[,b]*zd[,c]))
     }
     expect_equal(unname(ipw_totals(out,n)),unname(expected),tolerance=1e-9)
   }

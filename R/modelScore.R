@@ -1,6 +1,6 @@
 .model_score_functions <- function(kind) {
   switch(kind, information="information", gradient="mean", objective="softplus",
-    score=c("mean","softplus"), meat=c("mean","information"), stack="mean", stop("Unknown model pass",call.=FALSE))
+    score=c("mean","softplus"), meat=c("mean","information"), stack=c("mean","information"), stop("Unknown model pass",call.=FALSE))
 }
 
 # Cross derivatives for stacked (propensity-aware) standard errors of an
@@ -10,7 +10,10 @@
 # certified mean series and z is the propensity design. D_1 is the outcome
 # score's derivative in the propensity coefficients and -D_2' the cross meat
 # of the two scores. The pass also returns sum u^k |dv/deta| x_a^2 and
-# sum u^k |dv/deta| z_b^2, which bound every entry's errors.
+# sum u^k |dv/deta| z_b^2, which bound every entry's errors, and the first
+# derivatives of D_k in the outcome and propensity coefficients:
+# T_k[a,b,c] = sum u^k (dv/deta) mu(1-mu) x_a z_b x_c and
+# W_k[a,b,c] = sum u^k |dv/deta| (y - mu) x_a z_b z_c.
 .model_stack_pass <- function(parent,request,storage) {
   spec<-parent$plan$ipw
   if(!identical(parent$family,"binomial")||!isTRUE(parent$plan$precise)||length(parent$plan$keys)!=2L||is.null(spec))
@@ -18,7 +21,7 @@
   if(!identical(spec$estimand %||% "ATE","ATE")||!is.null(spec$share))
     stop("Stacked standard errors are available for unstabilized ATE weights",call.=FALSE)
   v<-.model_link_predictor(parent,request);w<-v$weight;site<-v$site;n<-parent$n
-  z<-.model_link_factors(parent,request,v,"mean")
+  z<-.model_link_factors(parent,request,v,c("mean","information"))
   own<-parent$plan$columns[[1L]]$site==site;y<-.model_response(parent)
   local<-function(value)if(own)value else rep(1,n)
   first<-site==v$sites[1L];sign<-if(first)-1 else 1
@@ -50,6 +53,18 @@
     for(b in seq_along(cols)) {
       label<-paste0("absz",k,"_",b);functions[[label]]<-lapply(magnitude,function(term)uk*term*zb[[b]]^2)
       outputs[[length(outputs)+1L]]<-list(fun=label,indices=integer())
+    }
+    information<-lapply(z$functions$information,function(f)f*w^(k-1L))
+    for(b in seq_along(cols)) {
+      label<-paste0("tens",k,"_",b)
+      functions[[label]]<-unlist(lapply(terms,function(term)lapply(information,function(f)f*term*zb[[b]])),recursive=FALSE)
+      for(a in seq_along(v$cols))for(c in seq_len(a))outputs[[length(outputs)+1L]]<-list(fun=label,indices=c(a,c))
+    }
+    for(b in seq_along(cols))for(c in seq_len(b)) {
+      label<-paste0("wt",k,"_",b,"_",c)
+      functions[[label]]<-unlist(lapply(magnitude,function(term)c(list(uk*local(y)*term*zb[[b]]*zb[[c]]),
+        lapply(mean,function(f)f*term*zb[[b]]*zb[[c]]))),recursive=FALSE)
+      for(a in seq_along(v$cols))outputs[[length(outputs)+1L]]<-list(fun=label,indices=a)
     }
   }
   if(any(!is.finite(unlist(functions))))stop("A stacked factor exceeds numerical range",call.=FALSE)

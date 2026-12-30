@@ -61,6 +61,10 @@
 # Every owner certifies the proposal it uses.
 .model_series3_verify <- function(proposed,radius,kind,tolerance,cache) {
   r<-.model_series3_radii(radius);m<-.model_series3_matrix
+  cache_key<-paste0(kind,"-verified-three")
+  previous<-if(is.null(cache))NULL else cache[[cache_key]]
+  if(!is.null(previous)&&identical(previous$radius,r$radius)&&
+     identical(previous$tolerance,tolerance)&&identical(previous$proposed,proposed))return(previous$value)
   G<-m(proposed$a);H<-m(proposed$b);U<-m(proposed$u);V<-m(proposed$v);Lambda<-m(proposed$lambda)
   nodes<-as.numeric(unlist(proposed$nodes))
   if(!length(nodes)||length(nodes)>ncol(G)||nrow(Lambda)!=nrow(G)||ncol(Lambda)!=length(nodes)||any(!is.finite(c(nodes,Lambda)))||any(abs(nodes)>r$radius[1]))
@@ -91,8 +95,10 @@
   guard<-1-16*eps*(length(Lambda)+length(Phi)+length(H))
   rewrite<-if(guard>0)sum(residual*colSums(abs(H)))/guard else Inf
   error<-z1$error+rewrite+lebesgue*(z1$error+z2$error)
-  list(lambda=Lambda,nodes=nodes,u=U,v=V,radius=r$radius,error=error,lebesgue=lebesgue,
+  value<-list(lambda=Lambda,nodes=nodes,u=U,v=V,radius=r$radius,error=error,lebesgue=lebesgue,
     outer=z1$error,inner=z2$error,rank=c(length(nodes),ncol(U)))
+  if(!is.null(cache))cache[[cache_key]]<-list(radius=r$radius,tolerance=tolerance,proposed=proposed,value=value)
+  value
 }
 
 # Rounding bound of an MPFR Clenshaw value converted to double (as in the

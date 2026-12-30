@@ -90,6 +90,9 @@ test_that('fine skeleton proposals retain enough nodes for the uniform bound', {
     cache<-new.env(parent=emptyenv());proposal<-.model_series3_propose(rep(1,3),fun,1e-13,cache)
     z<-.model_series3_verify(proposal,rep(1,3),fun,1e-13,cache)
     expect_lte(z$error,1e-13)
+    expect_identical(.model_series3_verify(proposal,rep(1,3),fun,1e-13,cache),z)
+    changed<-proposal;changed$lambda[[1]][[1]]<-changed$lambda[[1]][[1]]+1e-4
+    expect_gt(.model_series3_verify(changed,rep(1,3),fun,1e-13,cache)$error,1e-6)
     f<-lapply(1:3,function(j).model_series3_factors(z,list(eta=eta[,j],error=0,weight=1,sites=sites),sites[j]))
     value<-rep(0,nrow(eta));L<-z$rank[2]
     for(m in seq_len(z$rank[1]))value<-value+f[[1]]$value[,m]*rowSums(f[[2]]$value[,(m-1L)*L+seq_len(L),drop=FALSE]*f[[3]]$value)

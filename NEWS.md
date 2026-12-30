@@ -1,3 +1,7 @@
+# dsVert 2 catalogue A, phases 2 to 4 (development)
+
+- Contingency tables across owners: at admission, a `table` request turns the counted owner's level combinations into joint categories and restricts the level owner's eligibility to one combination; every cell is a masked joint count checked by both owners against nfilter.tab (cohort against nfilter.subset) before the new `table` action releases the counts and the labels of present levels. No native change.
+
 # dsVert 2 catalogue A (development)
 
 - Inverse-probability weights for ATE, ATT, ATC and stabilized ATE as at most three owner products, `c0(T) + c1(T) exp(-eta) + c2(T) exp(eta)`, with `eta` the propensity predictor at public coefficients. Moment, score and likelihood-constant factors are multiplied by each owner's local weight factors; a log-weight pass releases only `sum(log w)`. The treatment is checked as binary at admission, weighted outcomes release row-norm bands, and the protected-row producer is refused for weighted scores.

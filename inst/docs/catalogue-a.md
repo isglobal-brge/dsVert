@@ -151,3 +151,79 @@ minimum-norm subgradient is bounded with the gradient and penalty errors; on the
 ball where curvature at most halves (`radius*R <= log 2`), strong monotonicity
 bounds the distance to the exact minimizer by `2*||s||/lambda_min`, required
 below 1e-8. glmnet's null deviance is the intercept-only model (with offset).
+
+Without `lambda`, the path is glmnet's: `lambda_max` is the largest
+`|gradient_j|/(sum(w)*sd_j)` at the null fit, `nlambda` values fall
+geometrically to `lambda.min.ratio*lambda_max` (1e-4, or 1e-2 with fewer rows
+than predictors), and the path stops as glmnet.path does once five values exist:
+deviance explained above 0.999, a binomial gain below 1e-5, or a Poisson gain
+over the last five values below 1e-4 of the deviance explained. The predicted
+decrease of a proximal step sums penalty changes coordinate by coordinate, since
+the difference of two penalty totals loses decreases near the solution.
+
+Cross-validation follows `cv.glmnet(type.measure = "deviance", grouped = TRUE)`
+with folds from a variable at one owner: every fold's complement is fitted on
+its own path (cv.glmnet passes no lambda to the fold fits), the solutions are
+interpolated linearly in lambda at the full-data values as predict.glmnet does,
+and the held-out deviance at each interpolated point is one protected score
+pass on the fold. With fold deviances D_k and weights W_k,
+`cvm = sum D_k / sum W_k` and `cvsd^2 = sum W_k (D_k/W_k - cvm)^2 / sum W_k / (K-1)`.
+cv.glmnet clips binomial probabilities to [1e-5, 1 - 1e-5]; the protected
+deviance is unclipped, which agrees when the released predictor bands keep
+every held-out `|eta|` within 11.5.
+
+## Tables across owners (phase 2)
+
+A table is a joint admission whose `table` request turns the counted owner's
+level combinations into joint categories (`table:e1=i:e3=j`, the product of
+local level indicators and eligibility) while the level owner restricts its
+eligibility to one combination of its levels. The masked joint counts of step 14
+(independent masks r and r') give every cell to both owners, who check zero or
+at least nfilter.tab and the cohort against nfilter.subset; only then does the
+`table` action release the counts. One run per level-side combination; strata
+may sit at either owner. Tests and measures are R's on the released table.
+
+## Inference on released fits (phase 3)
+
+`anova` reproduces anova.glm's analysis of deviance (chi-squared for binomial and
+Poisson, F otherwise) from released deviances and degrees of freedom of nested
+fits on one admitted cohort; Wald intervals, tests and contrasts use the released
+coefficients and covariance. Nothing new is released.
+
+## Gaussian GEE (phase 4)
+
+With a cluster variable at one owner, `groups(id)` builds one indicator per
+cluster (refusing clusters below nfilter.subset and nfilter.tab); its products
+with the design and response give cluster sums S_c of x and s_c of y. The
+design Gram G, X'y, y'y, S and s determine geepack's estimators: scale
+`sum r^2/N`, exchangeable `alpha = (sum_c R_c^2 - sum r^2)/(phi sum n_c(n_c-1))`
+with `R_c = s_c - S_c beta`, and the weighted normal equations
+`(G - S' diag(w) S) beta = X'y - S' diag(w) s`, `w = alpha/(1+(n_c-1) alpha)`,
+iterated locally. The sandwich needs per-cluster scores `X_c' r_c`: one more
+moment pass whose response carries each owner's partial predictor as an offset,
+so no residual is formed outside its owner. Complete aligned cohort; released
+cluster moments count as parameters for nfilter.glm.
+
+## IPW options
+
+User weights multiply the propensity likelihood (`glm(T ~ X, binomial, weights =
+w)`, integer weights as the binomial producer requires) and the outcome (`w *
+ipw`), with glm's Gaussian AIC including `sum(log w)`. The HC0 sandwich of a
+Gaussian or Poisson outcome, `B M B` with `B = (X'WX)^-1`, needs the meat
+`M = sum w_i^2 r_i^2 x_i x_i'`: each column `w r x_j` is a sum of products of one
+local expression per owner (weight terms `c_k(T) exp(k eta)` at the public
+propensity coefficients, residual parts `y - t_Y`, `t_O` or `exp(t_A) exp(t_B)`
+at the released outcome coefficients), so the meat is a linear combination of
+one released Gram of those columns (weights squared for user weights). A binomial
+outcome would need Gram passes weighted by the mean and information series and
+is refused for now; the propagation of the propensity estimation into the
+sandwich (M-estimation) is not included.
+
+## Not done: cloglog survival
+
+The censored person-periods of a cloglog model contribute `-exp(alpha_j + eta)`,
+exactly separable as `exp(eta_A) exp(eta_B)` times a sum of `exp(alpha_j)` at the
+time owner, but the event term `log(1 - exp(-exp(t)))`, its score
+`e^t/expm1(e^t)` and the information `e^(2t)/expm1(e^t)` need new certified
+two-owner series in the native MPFR code, with bounds on their own analyticity
+strips (poles where `exp(t) = 2 pi i k`).

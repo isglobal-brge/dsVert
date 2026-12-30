@@ -227,3 +227,45 @@ time owner, but the event term `log(1 - exp(-exp(t)))`, its score
 `e^t/expm1(e^t)` and the information `e^(2t)/expm1(e^t)` need new certified
 two-owner series in the native MPFR code, with bounds on their own analyticity
 strips (poles where `exp(t) = 2 pi i k`).
+
+## Three owners (task 3)
+
+Complete aligned cohort only: a private cohort (subset, missing values) across
+three owners needs the multi-owner admission lane that the keyed-chain
+specification leaves open, so it is refused.
+
+**Products on the chain.** Every product total of the generic layout (weights,
+offsets, cross-owner interactions, totals) is a single-vector chain through all
+owners, one local factor per owner and row; totals grouped by the factors of all
+but the evaluator, chosen as the active owner with the most distinct factors so
+that it applies many totals as weights. Totals held by one owner are local sums.
+This serves weighted and offset Gaussian and Poisson GLMs, Gaussian GEE (cluster
+sums and per-cluster scores) and inference on their fits. A table whose
+variables and subset sit at two owners runs between those two on the common
+aligned cohort; counts spanning three owners need the admission lane.
+
+Measured cost: a chain group costs about 10-15 s and 200 relay calls at n=500
+whatever the rows, so a three-owner Poisson score pass (three groups) takes
+about 35 s; fits with many passes (lasso paths) exceed the 15-minute test cap.
+
+**Separable links (logistic and the families built on it): design, not built.**
+For f(a+b+c), with A, B, C the owners' partial predictors:
+1. Interpolative decomposition in a: from the certified two-owner Chebyshev
+   coefficients of f(a+s) on radii (R_A, R_B+R_C), choose skeleton nodes a_m
+   (m = 1..r) and coefficient polynomials lambda_m(a) with
+   f(a+s) ~ sum_m lambda_m(a) F_m(s), F_m the interpolant's row at a_m. The
+   residual is certified by the existing `dsvert_series_residual` (factors:
+   lambda coefficients and the rows), plus the interpolation remainder.
+2. One two-owner certified decomposition f(x+y) ~ sum_l U_l(x) V_l(y) on radii
+   (R_B+R_A, R_C) serves every node: f(a_m+b+c) ~ sum_l U_l(a_m+b) V_l(c).
+3. Bound: eps_1 + Lambda (eps_rem + eps_2D), with Lambda = max_a sum_m
+   |lambda_m(a)| bounded by the absolute lambda coefficients.
+No new certified series code is needed. Row graph: C uploads V_l(c) (L inputs)
+to B; B probes, forms r branches sum_l U_l(a_m+b) Enc(V_l) (times its pre
+columns) and forwards them to A; A probes, forms sum_m lambda_m(a) branch_m
+(times its pre columns), evaluates its totals and passes the row on to B and C,
+which evaluate theirs (B-C information entries use B's pre columns). The native
+row graph (`row_session.go`) is two-owner only (route X, Y, X, one combination
+level); it needs a second combination level, probes on forwarded rows and
+passing a row to two owners. NB, ordinal, IPW (propensity), discrete-time
+survival and the binomial lasso then reuse it through their factor passes.

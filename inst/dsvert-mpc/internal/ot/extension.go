@@ -174,33 +174,31 @@ func iknpPackChoiceChunk(bits []bool, byteRows int) []byte {
 	return out
 }
 
+// Transpose 8x8 bit tiles with fixed word shuffles. The byte and bit order
+// is identical to the former bit-at-a-time loop, including partial final rows.
 func iknpCreateLabels(labels []ot.Label, buf []byte, w int) {
-	end := w * 8
-	if end > len(labels) {
-		end = len(labels)
-	}
+	end := min(w*8, len(labels))
+	clear(labels[:end])
 	for row := 0; row < w; row++ {
-		var out [8]ot.Label
-		for j := 0; j < iknpK; j++ {
-			b := buf[j*w+row]
-			mask := uint64(1) << (uint(j) & 63)
-			for bit := 0; bit < 8; bit++ {
-				if (b>>bit)&1 != 0 {
-					if j < 64 {
-						out[bit].D0 |= mask
-					} else {
-						out[bit].D1 |= mask
-					}
+		for col := 0; col < iknpK; col += 8 {
+			var x uint64
+			for j := 0; j < 8; j++ {
+				x |= uint64(buf[(col+j)*w+row]) << uint(8*j)
+			}
+			t := (x ^ (x >> 7)) & 0x00aa00aa00aa00aa
+			x ^= t ^ (t << 7)
+			t = (x ^ (x >> 14)) & 0x0000cccc0000cccc
+			x ^= t ^ (t << 14)
+			t = (x ^ (x >> 28)) & 0x00000000f0f0f0f0
+			x ^= t ^ (t << 28)
+			for bit := 0; bit < 8 && row*8+bit < end; bit++ {
+				v := ((x >> uint(8*bit)) & 255) << uint(col&63)
+				if col < 64 {
+					labels[row*8+bit].D0 |= v
+				} else {
+					labels[row*8+bit].D1 |= v
 				}
 			}
-		}
-		base := row * 8
-		for bit := 0; bit < 8; bit++ {
-			i := base + bit
-			if i >= end {
-				return
-			}
-			labels[i] = out[bit]
 		}
 	}
 }

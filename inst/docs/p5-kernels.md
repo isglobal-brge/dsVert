@@ -1,0 +1,35 @@
+# Step E native kernels
+
+All phase-5 uses remain unregistered and tests-only. These changes preserve
+OT hash domains, padding, message formats, randomness, sacrifice, echo and MAC
+checks. They do not change the protocol, accepted cases, or parameter choices.
+
+The initial MASCOT usable-batch CPU profile attributed 17.7% to Keccak,
+7.9% to OT transposition, 18.8% cumulatively to big-integer division and 24.2%
+cumulatively to allocation (categories overlap). A fresh 1,024-AND Tinier
+profile attributed 33.3% to transposition. Profiles are native; neither is a
+complete-fit price.
+
+* OT transposition now uses 8-by-8 word shuffles. The microbenchmark improved
+  from 270,331 to 27,313 ns per 512-row tile (9.9 times). Random matrices,
+  partial byte rows and the honest checked-OT identity agree with the original
+  bit-at-a-time definition.
+* Field addition/subtraction reduce a canonical sum with one correction;
+  arbitrary signed public operands retain a general modular fallback.
+  Multiplication avoids an extra result allocation. The MASCOT weighted sums
+  reduce once per field element, preserving exactly the same corrections.
+* The MASCOT field PRF reuses its SHAKE workspace and byte buffer. Tests compare
+  the exact previous byte stream and rejection sampling at every tested seed
+  and counter, including a small prime that exercises rejection.
+* Tinier reserves its opening vector once per batch, reuses the MAC challenge
+  buffer, and hoists the public-owner selection outside the AND loop.
+* GF(2^128) already uses feature-gated PCLMULQDQ. Two alternative fused
+  multiplication/reduction kernels measured 15.6 and 15.9 ns, versus 14.3 ns
+  for the existing kernel, so neither is retained. A 10,000-case deterministic
+  comparison with the portable field definition covers the retained kernel.
+
+These microbenchmarks ran on an Intel i7-7700 with Go 1.26.4 and one Go thread.
+They are diagnostics, not substitutes for complete 1,024-item edaBit requests.
+The resource runner retains those observations, including time/memory censors,
+with their binary hashes and whole-process-tree one-core accounting. No partial
+batch is divided by its requested count.

@@ -1,0 +1,80 @@
+package mpc
+
+import (
+	"crypto/rand"
+	"encoding/binary"
+	"math/big"
+	mr "math/rand"
+	"testing"
+
+	"github.com/markkurossi/mpc/ot"
+	"golang.org/x/crypto/sha3"
+)
+
+func TestFieldKernelsMatchIntegers(t *testing.T) {
+	r := mr.New(mr.NewSource(5305))
+	for _, width := range []uint{128, 152, 256, 521} {
+		prime := new(big.Int).Sub(pow2(width), big.NewInt(1))
+		for !prime.ProbablyPrime(32) {
+			prime.Sub(prime, big.NewInt(2))
+		}
+		f, e := NewField(prime.String())
+		if e != nil {
+			t.Fatal(e)
+		}
+		for j := 0; j < 1000; j++ {
+			a := new(big.Int).Rand(r, new(big.Int).Lsh(prime, 2))
+			b := new(big.Int).Rand(r, new(big.Int).Lsh(prime, 2))
+			if j%2 == 0 {
+				a.Neg(a)
+			}
+			for _, p := range [][2]*big.Int{{f.add(a, b), new(big.Int).Add(a, b)}, {f.sub(a, b), new(big.Int).Sub(a, b)}, {f.mul(a, b), new(big.Int).Mul(a, b)}} {
+				if p[0].Cmp(p[1].Mod(p[1], prime)) != 0 {
+					t.Fatal("field kernel differs")
+				}
+			}
+		}
+	}
+}
+func TestMASCOTPRFStreamUnchanged(t *testing.T) {
+	for _, decimal := range []string{"257", new(big.Int).Sub(pow2(128), big.NewInt(159)).String(), testPrime} {
+		f, e := NewField(decimal)
+		if e != nil {
+			t.Fatal(e)
+		}
+		m := &mascot{s: &Session{field: f}}
+		for counter := uint64(0); counter < 1000; counter++ {
+			seed := ot.Label{D0: counter + 13, D1: counter * 17}
+			var data ot.LabelData
+			var number [8]byte
+			binary.BigEndian.PutUint64(number[:], counter)
+			h := sha3.NewShake256()
+			h.Write([]byte("dsVert MASCOT field PRF v1"))
+			h.Write(seed.Bytes(&data))
+			h.Write(number[:])
+			want, e := rand.Int(h, f.prime)
+			if e != nil {
+				t.Fatal(e)
+			}
+			if m.prf(seed, counter).Cmp(want) != 0 {
+				t.Fatal("MASCOT PRF bytes or rejection sampling changed")
+			}
+		}
+	}
+}
+func TestWeightedFieldSumUnchanged(t *testing.T) {
+	f, _ := NewField(testPrime)
+	r := mr.New(mr.NewSource(5305))
+	for j := 0; j < 30; j++ {
+		sum, wide := new(big.Int), new(big.Int)
+		for i := 0; i < f.prime.BitLen(); i++ {
+			v := new(big.Int).Rand(r, f.prime)
+			shifted := new(big.Int).Lsh(v, uint(i))
+			sum = f.add(sum, f.normalize(shifted))
+			wide.Add(wide, shifted)
+		}
+		if sum.Cmp(f.normalize(wide)) != 0 {
+			t.Fatal("weighted sum differs")
+		}
+	}
+}

@@ -15,6 +15,8 @@ import (
 // (Protocol 4). This implementation has no registered or real-data endpoint.
 // Relay checks and output ordering are provisional, for the outside reviewer.
 type mascot struct {
+	prfHash     sha3.ShakeHash
+	prfBuffer   []byte
 	eda         bool
 	edaPool     map[uint][]edaBit
 	edaBytes    uint64
@@ -50,6 +52,12 @@ func (m *mascot) Init(plan Plan, owner string, alpha *big.Int) error {
 	return nil
 }
 func (m *mascot) Close() {
+	if m.prfHash != nil {
+		m.prfHash.Reset()
+		m.prfHash = nil
+	}
+	clear(m.prfBuffer)
+	m.prfBuffer = nil
 	for width, v := range m.edaPool {
 		clearEdaBits(v)
 		delete(m.edaPool, width)
@@ -398,10 +406,15 @@ func (m *mascot) generateTriples(n int) ([][3]LocalMaterial, error) {
 	out := map[string][]byte{}
 	for peer, seeds := range send {
 		corrections := make([]*big.Int, len(seeds))
+		weighted := new(big.Int)
 		for i, pair := range seeds {
 			q0, q1 := m.prf(pair[0], 0), m.prf(pair[1], 0)
 			corrections[i] = f.add(f.sub(q0, q1), b[(i/k)/tau])
-			c[i/k] = f.sub(c[i/k], f.normalize(new(big.Int).Lsh(q0, uint(i%k))))
+			weighted.Add(weighted, q0.Lsh(q0, uint(i%k)))
+			if i%k == k-1 {
+				c[i/k] = f.sub(c[i/k], f.normalize(weighted))
+				weighted.SetInt64(0)
+			}
 		}
 		out[peer] = m.encode(corrections)
 	}
@@ -414,12 +427,17 @@ func (m *mascot) generateTriples(n int) ([][3]LocalMaterial, error) {
 		if e != nil {
 			return nil, e
 		}
+		weighted := new(big.Int)
 		for i, seed := range seeds {
 			t := m.prf(seed, 0)
 			if choices[i] {
 				t = f.add(t, corrections[i])
 			}
-			c[i/k] = f.add(c[i/k], f.normalize(new(big.Int).Lsh(t, uint(i%k))))
+			weighted.Add(weighted, t.Lsh(t, uint(i%k)))
+			if i%k == k-1 {
+				c[i/k] = f.add(c[i/k], f.normalize(weighted))
+				weighted.SetInt64(0)
+			}
 		}
 	}
 	r, err := m.randoms("combine", 2*n*tau)

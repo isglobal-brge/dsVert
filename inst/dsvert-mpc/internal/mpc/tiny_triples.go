@@ -191,6 +191,7 @@ func (t *tiny) and(a, b []binaryValue) ([]binaryValue, error) {
 		return nil, errors.New("binary AND shape differs")
 	}
 	out := make([]binaryValue, len(a))
+	firstOwner := t.m.s.owner == t.m.s.plan.Owners[0]
 	for start := 0; start < len(a); {
 		if len(t.triples) == 0 {
 			if err := t.generate(); err != nil {
@@ -199,9 +200,10 @@ func (t *tiny) and(a, b []binaryValue) ([]binaryValue, error) {
 		}
 		n := min(len(a)-start, len(t.triples))
 		triples := t.triples[:n]
-		diff := make([]binaryValue, 0, 2*n)
+		diff := make([]binaryValue, 2*n)
 		for i, v := range triples {
-			diff = append(diff, binaryXOR(a[start+i], v[0]), binaryXOR(b[start+i], v[1]))
+			diff[2*i] = binaryXOR(a[start+i], v[0])
+			diff[2*i+1] = binaryXOR(b[start+i], v[1])
 		}
 		de, err := t.open(diff)
 		clear(diff)
@@ -210,7 +212,11 @@ func (t *tiny) and(a, b []binaryValue) ([]binaryValue, error) {
 		}
 		for i, v := range triples {
 			d, e := de[2*i], de[2*i+1]
-			out[start+i] = binaryXOR(v[2], binaryXOR(binaryScale(v[1], d), binaryXOR(binaryScale(v[0], e), t.public(d&e))))
+			public := binaryScale(binaryValue{0, t.key}, d&e)
+			if firstOwner {
+				public.bit = d & e
+			}
+			out[start+i] = binaryXOR(v[2], binaryXOR(binaryScale(v[1], d), binaryXOR(binaryScale(v[0], e), public)))
 		}
 		clear(de)
 		clear(triples)

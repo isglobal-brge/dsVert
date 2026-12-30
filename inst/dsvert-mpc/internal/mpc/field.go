@@ -23,13 +23,30 @@ func NewField(decimal string) (*Field, error) {
 	}
 	return &Field{prime: p, width: (p.BitLen() + 7) / 8}, nil
 }
-func (f *Field) Prime() *big.Int               { return new(big.Int).Set(f.prime) }
-func (f *Field) Width() int                    { return f.width }
+func (f *Field) Prime() *big.Int { return new(big.Int).Set(f.prime) }
+func (f *Field) Width() int      { return f.width }
+
+// Linear operations usually stay within one modulus of the canonical range.
+// Keep the general normalization fallback for arbitrary signed public inputs.
 func (f *Field) normalize(x *big.Int) *big.Int { return new(big.Int).Mod(x, f.prime) }
-func (f *Field) add(x, y *big.Int) *big.Int    { return f.normalize(new(big.Int).Add(x, y)) }
-func (f *Field) sub(x, y *big.Int) *big.Int    { return f.normalize(new(big.Int).Sub(x, y)) }
-func (f *Field) mul(x, y *big.Int) *big.Int    { return f.normalize(new(big.Int).Mul(x, y)) }
-func (f *Field) random() (*big.Int, error)     { return rand.Int(rand.Reader, f.prime) }
+func (f *Field) reduce(z *big.Int) *big.Int {
+	if z.Sign() < 0 {
+		z.Add(z, f.prime)
+		if z.Sign() < 0 {
+			z.Mod(z, f.prime)
+		}
+	} else if z.Cmp(f.prime) >= 0 {
+		z.Sub(z, f.prime)
+		if z.Cmp(f.prime) >= 0 {
+			z.Mod(z, f.prime)
+		}
+	}
+	return z
+}
+func (f *Field) add(x, y *big.Int) *big.Int { return f.reduce(new(big.Int).Add(x, y)) }
+func (f *Field) sub(x, y *big.Int) *big.Int { return f.reduce(new(big.Int).Sub(x, y)) }
+func (f *Field) mul(x, y *big.Int) *big.Int { z := new(big.Int).Mul(x, y); return z.Mod(z, f.prime) }
+func (f *Field) random() (*big.Int, error)  { return rand.Int(rand.Reader, f.prime) }
 
 // Encode and Decode are exact unsigned residues. They never use binary64.
 func (f *Field) Encode(x *big.Int) ([]byte, error) {

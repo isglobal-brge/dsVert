@@ -25,61 +25,62 @@
 // reveals remain semi-honest — so it is a defence-in-depth measure, not a
 // malicious-MPC guarantee.
 
-package main
+package ot
 
 import (
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/binary"
 	"fmt"
 
 	"github.com/markkurossi/mpc/ot"
 )
 
-// gfElem is an element of GF(2^128): lo = bits 0..63 (x^0..x^63), hi = bits
+// gfElem is an element of GF(2^128): Lo = bits 0..63 (x^0..x^63), Hi = bits
 // 64..127 (x^64..x^127). Reduction polynomial x^128 + x^7 + x^2 + x + 1.
 type gfElem struct {
-	lo uint64
-	hi uint64
+	Lo uint64
+	Hi uint64
 }
 
 const gfReducePoly = 0x87 // x^7 + x^2 + x + 1
 
-func gfAdd(a, b gfElem) gfElem { return gfElem{a.lo ^ b.lo, a.hi ^ b.hi} }
+func gfAdd(a, b gfElem) gfElem { return gfElem{a.Lo ^ b.Lo, a.Hi ^ b.Hi} }
 
 // gfMulPortable is the fixed-work fallback for GF(2^128) multiplication.
 // Unlike the old shift-and-add loop, no branch depends on either operand.
 func gfMulPortable(a, b gfElem) gfElem {
 	var z gfElem
 	v := a
-	for _, word := range [2]uint64{b.lo, b.hi} {
+	for _, word := range [2]uint64{b.Lo, b.Hi} {
 		for i := 0; i < 64; i++ {
 			mask := uint64(0) - (word & 1)
-			z.lo ^= v.lo & mask
-			z.hi ^= v.hi & mask
-			carry := uint64(0) - (v.hi >> 63)
-			v.hi = (v.hi << 1) | (v.lo >> 63)
-			v.lo = (v.lo << 1) ^ (gfReducePoly & carry)
+			z.Lo ^= v.Lo & mask
+			z.Hi ^= v.Hi & mask
+			carry := uint64(0) - (v.Hi >> 63)
+			v.Hi = (v.Hi << 1) | (v.Lo >> 63)
+			v.Lo = (v.Lo << 1) ^ (gfReducePoly & carry)
 			word >>= 1
 		}
 	}
 	return z
 }
 
-func labelToGf(l ot.Label) gfElem { return gfElem{lo: l.D0, hi: l.D1} }
+func labelToGf(l ot.Label) gfElem { return gfElem{Lo: l.D0, Hi: l.D1} }
 
 // iknpKOSEncode / iknpKOSDecode serialise (x_hat, t_hat) as 32 little-endian
-// bytes: x_hat.lo | x_hat.hi | t_hat.lo | t_hat.hi.
+// bytes: x_hat.Lo | x_hat.Hi | t_hat.Lo | t_hat.Hi.
 func iknpKOSEncode(xHat, tHat gfElem) string {
 	var raw [32]byte
-	binary.LittleEndian.PutUint64(raw[0:8], xHat.lo)
-	binary.LittleEndian.PutUint64(raw[8:16], xHat.hi)
-	binary.LittleEndian.PutUint64(raw[16:24], tHat.lo)
-	binary.LittleEndian.PutUint64(raw[24:32], tHat.hi)
-	return bytesToBase64(raw[:])
+	binary.LittleEndian.PutUint64(raw[0:8], xHat.Lo)
+	binary.LittleEndian.PutUint64(raw[8:16], xHat.Hi)
+	binary.LittleEndian.PutUint64(raw[16:24], tHat.Lo)
+	binary.LittleEndian.PutUint64(raw[24:32], tHat.Hi)
+	return base64.StdEncoding.EncodeToString(raw[:])
 }
 
 func iknpKOSDecode(s string) (xHat, tHat gfElem, ok bool) {
-	raw := base64ToBytes(s)
+	raw, _ := base64.StdEncoding.DecodeString(s)
 	if raw == nil || len(raw) != 32 {
 		return gfElem{}, gfElem{}, false
 	}
@@ -126,8 +127,8 @@ func iknpKOSChi(seed [32]byte, i int) gfElem {
 	binary.LittleEndian.PutUint64(input[32:], uint64(i))
 	sum := sha256.Sum256(input[:])
 	return gfElem{
-		lo: binary.LittleEndian.Uint64(sum[0:8]),
-		hi: binary.LittleEndian.Uint64(sum[8:16]),
+		Lo: binary.LittleEndian.Uint64(sum[0:8]),
+		Hi: binary.LittleEndian.Uint64(sum[8:16]),
 	}
 }
 

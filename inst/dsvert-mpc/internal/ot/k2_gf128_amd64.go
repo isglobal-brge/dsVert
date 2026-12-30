@@ -1,6 +1,6 @@
 //go:build amd64 && gc && !purego
 
-package main
+package ot
 
 // The feature test runs once; older x86-64 CPUs use the portable routine.
 var gf128HasCLMUL = gf128CLMULAvailable()
@@ -26,11 +26,11 @@ func gfMul(a, b gfElem) gfElem {
 // Fold the high half with x^128 = x^7+x^2+x+1, then fold the at-most
 // seven overflow bits once more. This is the existing KOS field, unchanged.
 func gf128Reduce(low, high gfElem) gfElem {
-	overflow := (high.hi >> 63) ^ (high.hi >> 62) ^ (high.hi >> 57)
+	overflow := (high.Hi >> 63) ^ (high.Hi >> 62) ^ (high.Hi >> 57)
 	return gfElem{
-		lo: low.lo ^ high.lo ^ (high.lo << 1) ^ (high.lo << 2) ^ (high.lo << 7) ^
+		Lo: low.Lo ^ high.Lo ^ (high.Lo << 1) ^ (high.Lo << 2) ^ (high.Lo << 7) ^
 			overflow ^ (overflow << 1) ^ (overflow << 2) ^ (overflow << 7),
-		hi: low.hi ^ high.hi ^ (high.hi << 1) ^ (high.lo >> 63) ^
-			(high.hi << 2) ^ (high.lo >> 62) ^ (high.hi << 7) ^ (high.lo >> 57),
+		Hi: low.Hi ^ high.Hi ^ (high.Hi << 1) ^ (high.Lo >> 63) ^
+			(high.Hi << 2) ^ (high.Lo >> 62) ^ (high.Hi << 7) ^ (high.Lo >> 57),
 	}
 }

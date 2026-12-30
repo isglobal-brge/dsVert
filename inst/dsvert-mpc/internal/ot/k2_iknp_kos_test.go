@@ -1,4 +1,4 @@
-package main
+package ot
 
 import (
 	crand "crypto/rand"
@@ -8,8 +8,8 @@ import (
 )
 
 func TestGF128MulIdentity(t *testing.T) {
-	one := gfElem{lo: 1}
-	a := gfElem{lo: 0xdeadbeef12345678, hi: 0xcafebabef00dbaad}
+	one := gfElem{Lo: 1}
+	a := gfElem{Lo: 0xdeadbeef12345678, Hi: 0xcafebabef00dbaad}
 	if gfMul(a, one) != a {
 		t.Fatal("a*1 != a")
 	}
@@ -54,8 +54,8 @@ func TestIKNPKOSOpenerIsMandatory(t *testing.T) {
 	if _, _, err := iknpKOSDecodeRequired("not-base64"); err == nil {
 		t.Fatal("accepted a malformed KOS opener")
 	}
-	x := gfElem{lo: 1, hi: 2}
-	tt := gfElem{lo: 3, hi: 4}
+	x := gfElem{Lo: 1, Hi: 2}
+	tt := gfElem{Lo: 3, Hi: 4}
 	dx, dt, err := iknpKOSDecodeRequired(iknpKOSEncode(x, tt))
 	if err != nil || dx != x || dt != tt {
 		t.Fatalf("required KOS opener round-trip failed: %v", err)

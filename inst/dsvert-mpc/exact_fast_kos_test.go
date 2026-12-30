@@ -17,19 +17,19 @@ func exactFastGFReference(a, b gfElem) gfElem {
 	for i := 0; i < 128; i++ {
 		var bit uint64
 		if i < 64 {
-			bit = (b.lo >> uint(i)) & 1
+			bit = (b.Lo >> uint(i)) & 1
 		} else {
-			bit = (b.hi >> uint(i-64)) & 1
+			bit = (b.Hi >> uint(i-64)) & 1
 		}
 		if bit == 1 {
-			z.lo ^= v.lo
-			z.hi ^= v.hi
+			z.Lo ^= v.Lo
+			z.Hi ^= v.Hi
 		}
-		carry := v.hi >> 63
-		v.hi = (v.hi << 1) | (v.lo >> 63)
-		v.lo <<= 1
+		carry := v.Hi >> 63
+		v.Hi = (v.Hi << 1) | (v.Lo >> 63)
+		v.Lo <<= 1
 		if carry == 1 {
-			v.lo ^= 0x87
+			v.Lo ^= 0x87
 		}
 	}
 	return z
@@ -50,9 +50,9 @@ func TestExactFastKOSField(t *testing.T) {
 	for bit := 0; bit < 128; bit++ {
 		v := gfElem{}
 		if bit < 64 {
-			v.lo = uint64(1) << uint(bit)
+			v.Lo = uint64(1) << uint(bit)
 		} else {
-			v.hi = uint64(1) << uint(bit-64)
+			v.Hi = uint64(1) << uint(bit-64)
 		}
 		values = append(values, v)
 	}

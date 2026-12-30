@@ -56,6 +56,11 @@ func parallelMASCOT(t *testing.T, k int, run func(int, *mascot) error, invalid b
 	t.Helper()
 	p := testPlan(k)
 	p.MemoryBytes = 64 << 20
+	parallelMASCOTPlan(t, p, run, invalid)
+}
+func parallelMASCOTPlan(t *testing.T, p Plan, run func(int, *mascot) error, invalid bool) {
+	t.Helper()
+	k := len(p.Owners)
 	rounds := make(chan memoryRound, k)
 	cancel := make(chan struct{})
 	done := make(chan error, k)
@@ -121,6 +126,51 @@ func parallelMASCOT(t *testing.T, k int, run func(int, *mascot) error, invalid b
 			t.Fatal("pending completed preprocessing")
 		}
 		w.Close()
+	}
+}
+
+func TestMASCOTWiderAdaptiveField(t *testing.T) {
+	for _, owners := range []int{2, 3} {
+		p := testPlan(owners)
+		p.Prime = new(big.Int).Sub(pow2(521), big.NewInt(1)).String()
+		p.MemoryBytes = 64 << 20
+		got := make([][][3]LocalMaterial, owners)
+		parallelMASCOTPlan(t, p, func(i int, m *mascot) error {
+			ids := []string{"wide/0", "wide/1", "wide/2"}
+			if err := m.PreprocessTriples(ids); err != nil {
+				return err
+			}
+			for _, id := range ids {
+				v, err := m.Triple(id)
+				if err != nil {
+					return err
+				}
+				got[i] = append(got[i], v)
+			}
+			return nil
+		}, false)
+		field, _ := NewField(p.Prime)
+		alpha := new(big.Int)
+		for i := 0; i < owners; i++ {
+			alpha.Add(alpha, big.NewInt(int64(i+123)))
+		}
+		for index := 0; index < 3; index++ {
+			values := make([]*big.Int, 3)
+			for part := 0; part < 3; part++ {
+				value, mac := new(big.Int), new(big.Int)
+				for owner := 0; owner < owners; owner++ {
+					value = field.add(value, got[owner][index][part].X)
+					mac = field.add(mac, got[owner][index][part].MAC)
+				}
+				if mac.Cmp(field.mul(alpha, value)) != 0 {
+					t.Fatal("wide-field MAC identity differs")
+				}
+				values[part] = value
+			}
+			if field.mul(values[0], values[1]).Cmp(values[2]) != 0 {
+				t.Fatal("wide-field triple differs")
+			}
+		}
 	}
 }
 func TestMASCOTUsableBatches(t *testing.T) {

@@ -110,6 +110,6 @@ test_that("every production release gate crosses the service bootstrap", {
   # tests. Exercise the saved production closure here so this assertion covers
   # the actual allowlist boundary rather than that test-wide replacement.
   expect_invisible(
-    .dsvert_test_production_gate("dsvertSecurityProfileDS"))
+    .dsvert_test_production_gate("vertModelDS"))
   expect_identical(calls, 1L)
 })

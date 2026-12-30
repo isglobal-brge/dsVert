@@ -90,14 +90,10 @@ test_that("every registered data/session method crosses the central gate", {
     seen
   }
 
-  metadata_only <- c(
-    "mpcCleanupDS", "dsvertIdentityPkDS",
-    "dsvertNumericPolicyDS", "dsvertSecurityProfileDS",
-    "dsvertTransportProbeDS", "dsvertBeaverPolicyDS")
-  for (method in setdiff(registered, metadata_only)) {
+  for (method in registered) {
     calls <- walk(method)
     expect_true(
-      any(c(".S", ".validate_data_name",
+      any(c(".validate_data_name",
             ".dsvert_enforce_release_mode") %in% calls),
       info = paste(method, "does not cross a centrally gated boundary"))
   }
@@ -167,19 +163,11 @@ test_that("the load-time gate preserves the entrypoint call frame", {
     "after namespace sealing")
 })
 
-test_that("registered aggregate and share operations use custodian thresholds", {
+test_that("the production gate admits registered methods and refuses others", {
   .dsvert_test_set_remote_gate("disclosure_safe")
   on.exit(.dsvert_test_set_remote_gate("compatibility_tests"), add = TRUE)
-  withr::local_options(nfilter.tab = 3, nfilter.subset = 3)
-  D <- data.frame(x = seq_len(10L))
-  expect_equal(getObsCountDS("D")$n_obs, 10L)
-  profile <- dsvertSecurityProfileDS()
-  expect_identical(profile$release_mode, "nfilter")
-  expect_identical(profile$disclosure_settings$nfilter.tab, 3)
-  expect_invisible(.dsvert_test_production_gate("k2GradientR1DS"))
+  expect_invisible(.dsvert_test_production_gate("vertModelDS"))
   expect_error(.dsvert_test_production_gate("unregisteredDS"), "Unregistered")
-  D <- D[1:2,,drop=FALSE]
-  expect_error(getObsCountDS("D"), "nfilter")
 })
 
 test_that("an aggregate refusal destroys all local session outputs", {

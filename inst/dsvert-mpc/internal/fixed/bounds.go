@@ -104,15 +104,6 @@ func Rescale(a Bound, fraction uint) (Bound, error) {
 	}
 	return New(a.lo, a.hi, e, fraction)
 }
-func Scale(a Bound, c *big.Rat, fraction uint) Bound {
-	lo, hi := mul(a.lo, c), mul(a.hi, c)
-	if lo.Cmp(hi) > 0 {
-		lo, hi = hi, lo
-	}
-	out, _ := New(lo, hi, mul(a.error, abs(c)), fraction)
-	return out
-}
-
 // Binary64Error charges the exact conversion of a released rational value.
 func Binary64Error(x *big.Rat) (float64, *big.Rat, error) {
 	v, _ := x.Float64()

@@ -505,11 +505,11 @@ func TestExactGuardCircuitPrice(t *testing.T) {
 
 func roster(owners int) error {
 	if owners != 2 {
-		return fmt.Errorf("three-owner layer two refused: three-party circuit specification pending")
+		return fmt.Errorf("two-party backend requires two owners; use the K1-K8 backend for three")
 	}
 	return nil
 }
-func TestThreeOwnerLayerTwoRefused(t *testing.T) {
+func TestTwoPartyBackendRoster(t *testing.T) {
 	if roster(3) == nil || roster(2) != nil {
 		t.Fatal("guard roster boundary")
 	}

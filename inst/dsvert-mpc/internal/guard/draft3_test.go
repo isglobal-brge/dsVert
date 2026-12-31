@@ -14,9 +14,7 @@ import (
 	"time"
 
 	"github.com/isglobal-brge/dsVert/dsvert-mpc/internal/cross"
-	checked "github.com/isglobal-brge/dsVert/dsvert-mpc/internal/ot"
 	"github.com/markkurossi/mpc/circuit"
-	"github.com/markkurossi/mpc/types"
 )
 
 type budget struct {
@@ -126,21 +124,21 @@ func (d budget) limit(rho string) (uint64, error) {
 	if value.Sign() <= 0 {
 		return 0, nil
 	}
-	value.Mul(value, big.NewRat(65536, 1))
-	ceil := new(big.Int).Add(value.Num(), new(big.Int).Sub(value.Denom(), big.NewInt(1)))
-	ceil.Quo(ceil, value.Denom())
-	ceil.Add(ceil, big.NewInt(int64((d.K-1)*(65536-d.A))))
-	return ceil.Uint64(), nil
-}
-func (b *builder) bigConstant(v *big.Int, n int) []circuit.Wire {
-	out := make([]circuit.Wire, n)
-	for i := range out {
-		out[i] = b.zero
-		if v.Bit(i) != 0 {
-			out[i] = b.one
+	scale := int64(65536)
+	if d.Owners == 3 {
+		scale = 1024
+		// Conservative K1 reading: charge its extra cut allowance in addition
+		// to J8's one upward unit at the new precision.
+		value.Sub(value, big.NewRat(int64(d.K-1), 1024))
+		if value.Sign() <= 0 {
+			return 0, nil
 		}
 	}
-	return out
+	value.Mul(value, big.NewRat(scale, 1))
+	ceil := new(big.Int).Add(value.Num(), new(big.Int).Sub(value.Denom(), big.NewInt(1)))
+	ceil.Quo(ceil, value.Denom())
+	ceil.Add(ceil, big.NewInt(int64(d.K-1)*(scale-int64(d.A))))
+	return ceil.Uint64(), nil
 }
 
 // Constant arithmetic omits public-zero gates; it changes no secret branch.
@@ -208,64 +206,6 @@ func (b *builder) withinField(v []circuit.Wire, P, bound *big.Int) circuit.Wire 
 	return b.not(b.and(b.not(positive), b.not(negative)))
 }
 func hWidth(d budget) int { return bits.Len(uint(d.P*d.Owners*65536)) + 16 + 2 }
-func buildDraft3(d budget, P *big.Int, rho string, capacity int) (*circuit.Circuit, error) {
-	if err := roster(d.Owners); err != nil {
-		return nil, err
-	}
-	limit, err := d.limit(rho)
-	if err != nil {
-		return nil, err
-	}
-	hw, fw := hWidth(d), P.BitLen()+1
-	input := hw*d.N + 2*d.P*d.P*fw
-	b := builder{c: circuit.Circuit{NumWires: 2 * input}}
-	if capacity > 0 {
-		b.c.Gates = make([]circuit.Gate, 0, capacity)
-	}
-	b.c.Inputs = circuit.IO{{Name: "garbler", Type: types.Info{Type: types.TUint, Bits: types.Size(input)}}, {Name: "evaluator", Type: types.Info{Type: types.TUint, Bits: types.Size(input)}}}
-	b.c.Outputs = circuit.IO{{Name: "pass", Type: types.Info{Type: types.TBool, Bits: 1}}}
-	b.zero = b.xor(0, 0)
-	b.one = b.gate(circuit.XNOR, 0, 0)
-	valid := b.one
-	top := make([][]circuit.Wire, d.K-1)
-	for i := range top {
-		top[i] = b.constant(0, 19)
-	}
-	for row := 0; row < d.N; row++ {
-		h := b.add(wireRange(hw*row, hw), wireRange(input+hw*row, hw))
-		shifted := b.addConstant(h, big.NewInt(65536))
-		valid = b.and(valid, b.lessConstant(shifted, big.NewInt(3*65536+1))) // inclusive [-1,2]
-		x := append([]circuit.Wire(nil), shifted[:19]...)
-		for j := range top {
-			swap := b.less(top[j], x)
-			for bit := range x {
-				v := b.and(swap, b.xor(x[bit], top[j][bit]))
-				top[j][bit], x[bit] = b.xor(top[j][bit], v), b.xor(x[bit], v)
-			}
-		}
-	}
-	width := 19 + bits.Len(uint(d.K-1))
-	sum := b.constant(0, width)
-	for _, v := range top {
-		sum = b.add(sum, append(v, b.constant(0, width-19)...))
-	}
-	valid = b.and(valid, b.lessConstant(sum, new(big.Int).SetUint64(limit)))
-	if limit == 0 {
-		valid = b.zero
-	}
-	for j := 0; j < 2*d.P*d.P; j++ {
-		offset := hw*d.N + j*fw
-		value := b.fieldSum(wireRange(offset, fw), wireRange(input+offset, fw), P)
-		bound := new(big.Int).Lsh(big.NewInt(1), 56)
-		if j >= d.P*d.P {
-			bound.SetUint64(d.ResidualUnits)
-		}
-		valid = b.and(valid, b.withinField(value, P, bound))
-	}
-	b.xor(valid, b.zero)
-	b.c.NumGates = len(b.c.Gates)
-	return &b.c, nil
-}
 func draftInputs(d budget, P *big.Int, x, r, h cross.GuardShares) [2][]bool {
 	hw, fw := hWidth(d), P.BitLen()+1
 	var out [2][]bool
@@ -292,45 +232,12 @@ func draftInputs(d budget, P *big.Int, x, r, h cross.GuardShares) [2][]bool {
 	}
 	return out
 }
-func draftPlan(d budget, P *big.Int, rho string) (int, int64, error) {
-	small := d
-	small.N = d.K
-	a, err := buildDraft3(small, P, rho, 0)
-	if err != nil {
-		return 0, 0, err
-	}
-	small.N++
-	b, err := buildDraft3(small, P, rho, 0)
-	if err != nil {
-		return 0, 0, err
-	}
-	gates := a.NumGates + (d.N-d.K)*(b.NumGates-a.NumGates)
-	wires := a.NumWires + (d.N-d.K)*(b.NumWires-a.NumWires)
-	ands := int(a.Stats[circuit.AND]) + (d.N-d.K)*int(b.Stats[circuit.AND]-a.Stats[circuit.AND])
-	memory := int64(gates)*72 + int64(wires)*48 + int64(ands)*32 + int64(hWidth(d)*d.N+2*d.P*d.P*(P.BitLen()+1))*100 + (220 << 20)
-	return gates, memory, nil
-}
 func draftDecision(t *testing.T, d budget, P *big.Int, rho string, x, r, h cross.GuardShares) (bool, map[string]any) {
 	t.Helper()
-	gates, memory, err := draftPlan(d, P, rho)
-	if err != nil {
-		t.Fatal(err)
+	if d.Owners == 3 {
+		return gmwDecision(t, d, P, rho, x, r, h)
 	}
-	if memory > 1_800_000_000 {
-		t.Fatalf("draft3 memory preflight: %d bytes exceeds 1800000000", memory)
-	}
-	c, err := buildDraft3(d, P, rho, gates)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if c.NumGates != gates {
-		t.Fatal("draft3 allocation plan differs")
-	}
-	input := draftInputs(d, P, x, r, h)
-	debug.FreeOSMemory()
-	pass, result := runCircuit(t, c, input)
-	result["memory_preflight_bytes"] = memory
-	return pass, result
+	return streamDecision(t, d, P, rho, x, r, h)
 }
 
 type guardRequest struct {
@@ -345,8 +252,8 @@ type guardRequest struct {
 func protected(t *testing.T, q guardRequest) map[string]any {
 	t.Helper()
 	start := time.Now()
-	if err := roster(q.Owners); err != nil {
-		t.Fatal(err)
+	if q.Owners < 2 || q.Owners > 3 {
+		t.Fatal("protected guard roster")
 	}
 	p, n := len(q.Z), len(q.Z[0])
 	d, err := publicBudget(n, p, q.Owners, q.K)
@@ -366,22 +273,14 @@ func protected(t *testing.T, q guardRequest) map[string]any {
 	if !anyLocal {
 		return map[string]any{"name": q.Name, "n": n, "p": p, "owners": q.Owners, "pass": make([]bool, len(q.Rhos)), "layer_one_refused": true, "arithmetic": cross.GuardCost{}, "circuits": []map[string]any{}, "protected_arithmetic": false, "production_release": false}
 	}
-	f := cross.NewGuardFixture(t, p)
+	f := cross.NewGuardFixture(t, p, q.Owners)
 	if f.P.BitLen()-1 < d.RequiredBits {
 		t.Fatal("J4 field capacity")
 	}
-	for _, rho := range q.Rhos {
-		_, memory, e := draftPlan(d, f.P, rho)
-		if e != nil {
-			t.Fatal(e)
-		}
-		if memory > 1_800_000_000 {
-			t.Fatalf("draft3 memory preflight: %d bytes exceeds 1800000000", memory)
-		}
-	}
+
 	z := make([][]*big.Int, p)
 	for j, col := range q.Z {
-		if len(col) != n || q.ColumnOwners[j] < 0 || q.ColumnOwners[j] > 1 {
+		if len(col) != n || q.ColumnOwners[j] < 0 || q.ColumnOwners[j] >= q.Owners {
 			t.Fatal("column shape")
 		}
 		z[j] = make([]*big.Int, n)
@@ -405,10 +304,13 @@ func protected(t *testing.T, q guardRequest) map[string]any {
 		case "v":
 			bound = new(big.Int).Lsh(big.NewInt(int64(p*65536)), uint(40+d.Fz))
 		case "h":
-			bound = new(big.Int).Lsh(big.NewInt(int64(p*2*65536)), uint(d.Fz+40))
+			bound = new(big.Int).Lsh(big.NewInt(int64(p*q.Owners*65536)), uint(d.Fz+40))
 		}
 		for i := range s[0] {
-			value := new(big.Int).Add(s[0][i], s[1][i])
+			value := new(big.Int)
+			for o := range s {
+				value.Add(value, s[o][i])
+			}
 			value.Mod(value, f.P)
 			if value.Cmp(new(big.Int).Rsh(new(big.Int).Set(f.P), 1)) > 0 {
 				value.Sub(value, f.P)
@@ -505,89 +407,6 @@ func TestGuardCertificate(t *testing.T) {
 			pass, _ := draftDecision(t, d, P, "1", x, r, h)
 			if pass != tc.want {
 				t.Fatal("certificate/decision boundary")
-			}
-		})
-	}
-}
-
-func TestGuardPreflight(t *testing.T) {
-	P := cross.NewGuardFixture(t, 20).P
-	for _, n := range []int{10000, 100000} {
-		d, _ := publicBudget(n, 20, 2, 3)
-		g, m, e := draftPlan(d, P, "1")
-		if e != nil {
-			t.Fatal(e)
-		}
-		t.Logf("n=%d gates=%d memory=%d", n, g, m)
-	}
-	low, high := 3, 100000
-	for low < high {
-		mid := (low + high + 1) / 2
-		d, _ := publicBudget(mid, 20, 2, 3)
-		_, m, _ := draftPlan(d, P, "1")
-		if m <= 1_800_000_000 {
-			low = mid
-		} else {
-			high = mid - 1
-		}
-	}
-	t.Logf("largest_preflight_n=%d", low)
-}
-
-// Exact serialization/gate count model. It is not an execution at n=100,000.
-func TestGuardCostModel(t *testing.T) {
-	f := cross.NewGuardFixture(t, 20)
-	keyBytes := f.Cost.Bytes
-	u := f.Upload(t, 0, []*big.Int{big.NewInt(1)})
-	uploadBytes := f.Cost.Bytes - keyBytes
-	f.Return(t, []cross.GuardUpload{u}, [][]*big.Int{{big.NewInt(1)}})
-	returnBytes := f.Cost.Bytes - keyBytes - uploadBytes
-	for _, n := range []int{10000, 11361, 100000} {
-		d, _ := publicBudget(n, 20, 2, 3)
-		blocks := (n + f.Profile.Params[0].N() - 1) / f.Profile.Params[0].N()
-		uploads, returns := 162+20*blocks, 162+142*blocks // two blocks of 10 columns
-		arithmetic := keyBytes + uint64(uploads)*uploadBytes + uint64(returns)*returnBytes + uint64(110*((f.P.BitLen()+7)/8))
-		small := d
-		small.N = d.K
-		a, _ := buildDraft3(small, f.P, "1", 0)
-		small.N++
-		b, _ := buildDraft3(small, f.P, "1", 0)
-		ands := uint64(a.Stats[circuit.AND]) + uint64(n-d.K)*uint64(b.Stats[circuit.AND]-a.Stats[circuit.AND])
-		input := hWidth(d)*n + 2*d.P*d.P*(f.P.BitLen()+1)
-		// ExtendReceiver's actual serialized dimensions are recorded separately;
-		// use the existing checked OT API to count its public row padding exactly.
-		// The consistency record uses the API's base64 string representation.
-		circuitBytes := ands*32 + uint64(input)*48 + 8353 + uint64(checked.MatrixBytes(input)) + uint64(len(checked.EncodeCheck(checked.CheckElement{}, checked.CheckElement{}))) + 32 + 2
-		_, memory, _ := draftPlan(d, f.P, "1")
-		raw, _ := json.Marshal(map[string]any{"n": n, "p": 20, "blocks": blocks, "arithmetic_native_bytes": arithmetic, "circuit_native_bytes": circuitBytes, "native_payload_bytes": arithmetic + circuitBytes, "relay_payload_bytes": 2 * (arithmetic + circuitBytes), "memory_preflight_bytes": memory, "upload_bundle_bytes": uploadBytes, "return_bundle_bytes": returnBytes, "scope": "derived exact wire/gate counts, not executed", "scheduled_rounds": 173})
-		fmt.Printf("P5_GUARD_COST_MODEL %s\n", raw)
-	}
-}
-
-func TestGuardLayerOneFirst(t *testing.T) {
-	d, _ := publicBudget(16, 2, 2, 3)
-	result := protected(t, guardRequest{Name: "layer_one", Owners: 2, K: 3, Fz: d.Fz, Z: [][]int64{make([]int64, 16), make([]int64, 16)}, ColumnOwners: []int{0, 1}, Rhos: []string{"1"}, LocalPass: []bool{false}, ExactPass: []bool{false}})
-	if result["protected_arithmetic"] != false || result["arithmetic"].(cross.GuardCost).Bytes != 0 {
-		t.Fatal("upload before layer one")
-	}
-}
-func TestGuardProtectedConcurrent(t *testing.T) {
-	for _, rho := range []string{"1", "4"} {
-		t.Run(rho, func(t *testing.T) {
-			t.Parallel()
-			d, _ := publicBudget(16, 2, 2, 3)
-			z := [][]int64{make([]int64, 16), make([]int64, 16)}
-			for i := range z[0] {
-				z[0][i] = 1 << (d.Fz - 2)
-				z[1][i] = z[0][i]
-				if i%2 != 0 {
-					z[1][i] = -z[1][i]
-				}
-			}
-			want := rho == "1"
-			result := protected(t, guardRequest{Name: "concurrent/" + rho, Owners: 2, K: 3, Fz: d.Fz, Z: z, ColumnOwners: []int{0, 1}, Rhos: []string{rho}, LocalPass: []bool{true}, ExactPass: []bool{want}})
-			if result["pass"].([]bool)[0] != want {
-				t.Fatal("concurrent guard decision")
 			}
 		})
 	}

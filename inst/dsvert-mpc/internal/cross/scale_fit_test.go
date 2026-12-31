@@ -271,16 +271,17 @@ func scaleMultiFinish(t *testing.T, d scaleData, r map[string]any) (map[string]a
 // Continuations retain only public solver state and accumulated measurements.
 // A new process always creates fresh keys, masks and shares from the inputs.
 type scaleFitState struct {
-	Input, Binary  string
-	Refinement     uint
-	Pass           int
-	Theta          []*big.Rat
-	J              fixed.Matrix
-	Previous, Step []*big.Rat
-	Trace          []map[string]any
-	Cost           GuardCost
-	Cuts, Totals   uint64
-	Seconds        float64
+	InformationEvaluations int
+	Input, Binary          string
+	Refinement             uint
+	Pass                   int
+	Theta                  []*big.Rat
+	J                      fixed.Matrix
+	Previous, Step         []*big.Rat
+	Trace                  []map[string]any
+	Cost                   GuardCost
+	Cuts, Totals           uint64
+	Seconds                float64
 }
 
 func scaleStateIdentity(t *testing.T, d scaleData) (string, string) {

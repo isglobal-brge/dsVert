@@ -24,13 +24,16 @@ reuse retains the actual revisions. No reference coefficient initializes the
 optimizer, and no interrupted native state is reused. Each matching, setup,
 recovery and cleanup invocation contributes its complete elapsed time.
 
-An external 840-second deadline bounds every benchmark invocation. The large
-runner stops starting new work after 240 seconds and checkpoints complete
+An external 840-second deadline bounds every benchmark invocation. The final
+large runner stops starting scores after 240 seconds, information requests
+after 420 seconds and objectives after 600 seconds. It checkpoints complete
 information requests of at most 24 outputs within one middle-owner product
 family. A completed 12-output prefix retains its exact binding. A persistent
 plan fixes every later subdivision. It assembles the actual error
-enclosures from those requests. Production information groups remain at 48
-outputs; weighted moment groups use 24, after larger groups exceeded the
+enclosures from those requests. Production information groups use at most 24
+outputs in one product family for at least 8,192 aligned rows, including
+private cohorts with fewer admitted rows. Smaller cohorts retain 48-output
+groups. Weighted moment groups use 24, after larger groups exceeded the
 scratch watchdog. The watchdog stops at 600 MB to leave headroom below the
 700 MB scratch allowance. Interrupted runs are included in the development
 ledger, with incomplete traffic marked as a lower bound.
@@ -122,15 +125,28 @@ Changing host contention prevents attributing their timing difference to
 that initial proposal alone; both complete measurements are retained.
 
 The full current R suites pass: server 2,738 assertions without skips; client
-5,420 assertions with four expected missing-connector skips; neither has a
+5,438 assertions with four expected missing-connector skips; neither has a
 failure or warning. All five Go packages pass against the unchanged native
 sources. The final server rerun uses the exact configure build flags and
 records its earlier scratch-limited build attempts separately.
 
-The large continuation retains its frozen pre-correction client library;
-its ordinary logistic path is unchanged by the IPW-only correction. The fresh
-IPW correction fixture uses a separate installed library. Build fingerprints
-distinguish them; completed totals are never replayed across these builds.
+The earlier large chain used a frozen pre-correction client library and is
+retained as development work: 2,129.065145 seconds (35.484419 minutes), with
+36 of 231 information outputs complete. Its interruption, fresh matching,
+two repeated moment computations after recovery, and a post-cleanup runner
+parse error are all charged. A competing process was pinned to CPU 0; at
+425 seconds of F5 the entire benchmark tree was paused for 0.001 seconds and
+moved together to CPU 1. No elapsed time is subtracted.
+
+The final large chain starts from fresh identities and matching with the
+production grouping above. Each runner is snapshotted before execution.
+Synthetic moment replay now binds a verified public entry to the current
+signature only after fresh admission and exact fixture/build/request,
+coordinate, column, cohort and precision checks. This benchmark-only recovery
+does not change production cache rules. No native state or private key is
+replayed. Build fingerprints distinguish all libraries, and no completed
+total crosses a build boundary. The n=300 IPW scheduling path is unchanged
+by the later large-cohort grouping.
 
 Final target prices will be recorded after both fixtures complete.
 The inherited certificate scope limitation remains: local floating-point and

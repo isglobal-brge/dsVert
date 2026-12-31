@@ -1,5 +1,6 @@
 invocation,kind,logical_cpu,process_seconds,sampled_cpu_seconds,peak_rss_bytes,scratch_peak_bytes,exit_code,completed,relay_bytes,calls,traffic_lower_bound,memory_limit_stop,scratch_limit_stop,note
 cache-native,validation,1,128.03834092989564,122.87,766271488,299704320,0,False,,,False,False,False,
+client-suite-complete,validation,1,50.85075967386365,50.51,505024512,317100032,0,False,,,False,False,False,"Final full client suite including large-cohort grouping and synthetic recovery checks: 5438 assertions, zero failures or warnings, four connector skips."
 client-suite-final,validation,2,51.0403197593987,50.71,501604352,232460288,0,False,,,False,False,False,
 client-suite-final-2,validation,3,49.32487154006958,48.97,427536384,252293120,0,False,,,False,False,False,Missing shared reference dependencies caused 10 extra numerical skips. Restored and rerun in client-suite-final-3.
 client-suite-final-3,validation,2,53.104432087391615,52.76,508952576,357216256,0,False,,,False,False,False,
@@ -37,6 +38,7 @@ large-f-1,benchmark,1,290.0976133681834,280.29,1327050752,463065088,0,False,3378
 large-f-2,benchmark,0,380.2527947090566,374.87,1714454528,545705984,0,False,3486746036,2803,False,False,False,
 large-f-3,benchmark,0,144.61222469061613,143.57,1677819904,629411840,-9,False,1070431887,914,True,False,True,Scratch watchdog at 629411840 bytes during first information request. No information result completed; service state quarantined and fresh matching charged. New information requests use 12 outputs.
 large-f-4,benchmark,0,352.704400960356,343.84,1655889920,450400256,0,False,3922818165,4117,False,False,False,"Fresh native moments after identity recovery, then four completed public scores replayed and first 12-output information request completed. All recovery work charged."
+large-f-5,benchmark,0,433.0622216425836,342.17,1558351872,573980672,1,False,4190782873,4309,False,False,False,Repeated moments after recovered identities because the benchmark retained the old cache signature. A 24-output information request completed; a live-runner edit caused a parse error only after cleanup. CPU 0 contention; tree paused for 0.001 seconds and moved together to CPU 1 at 425 seconds. All elapsed time charged; 36 information outputs complete in this discontinued chain.
 large-f-align,benchmark,1,339.1203507594764,337.63,1048055808,271507456,0,False,1780233211,2239,False,False,False,Initial matching with CPU 1 SMT sibling contention; charged to the large continuation chain.
 large-f-align-2,benchmark,0,189.21553894877434,188.77,1092034560,334487552,0,False,1780235088,2245,False,False,False,Fresh identities and matching after F3 interruption; charged in full. Full client suite overlapped on another core.
 moment-native-2,validation,1,94.48285007476807,89.16,1105170432,614400000,-9,False,,,False,False,True,Scratch watchdog; interrupted identity state quarantined and never reused.
@@ -48,6 +50,7 @@ moment-probe,validation,3,15.429293636232615,15.07,387674112,240517120,0,False,,
 moment-schedule-n,validation,3,93.33198197185993,90.12,1329729536,528252928,0,False,,,False,False,False,
 private-information-order,validation,1,3.8915583975613117,3.56,188252160,271626240,0,False,,,False,False,False,
 private-moment-final,validation,3,201.52130291983485,148.13,1342509056,535547904,0,False,,,False,False,False,
+restore-final-references,validation,1,267.9536220468581,210.12,1236279296,362184704,0,False,,,False,False,False,Rebuilt the same reference versions for final full-client validation after the production grouping change.
 server-suite-final,validation,3,300.42683282494545,283.46,614641664,526548992,0,False,,,False,False,False,
 server-suite-finish,validation,0,337.15087428689003,317.61,603660288,602365952,-9,False,,,False,False,True,"Scratch watchdog during the configure build test, before suite completion; client suite ran on another physical core. Rerun with a warm configure build cache."
 server-suite-finish-2,validation,0,283.50618962943554,282.71,479346688,416448512,0,False,,,False,False,False,Full current server suite with a warm configure cache; only gmp and Rmpfr reference libraries restored.

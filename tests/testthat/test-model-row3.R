@@ -1,3 +1,49 @@
+test_that("shifted MPFR factors preserve a cancelled argument increment", {
+  value<-.Call("dsvert_series_shifted_values",1,2^-54,2,c(-1,2),PACKAGE="dsVert")
+  expect_identical(value,2^-54)
+  expect_identical(.Call("dsvert_series_shifted_values",c(-2,0,2),0,2,c(0,1),PACKAGE="dsVert"),c(-1,0,1))
+  expect_error(.Call("dsvert_series_shifted_values",3,0,2,c(0,1),PACKAGE="dsVert"),"outside its interval")
+})
+
+test_that("tight three-owner skeletons do not discard small needed directions", {
+  radius<-c(2,2,.125);tolerance<-1e-14
+  proposal<-.model_series3_propose(radius,"mean",tolerance,NULL)
+  z<-.model_series3_verify(proposal,radius,"mean",tolerance,NULL)
+  expect_lt(z$error,1e-13)
+  set.seed(193);a<-runif(200,-2,2);b<-runif(200,-2,2);c<-runif(200,-.125,.125)
+  factors<-lapply(seq_len(3L),function(j).model_series3_factors(z,
+    list(eta=list(a,b,c)[[j]],weight=1,error=0,sites=c("A","B","C")),c("A","B","C")[j]))
+  actual<-numeric(200);bound<-z$error
+  for(m in seq_len(z$rank[1]))for(l in seq_len(z$rank[2])) {
+    k<-(m-1L)*z$rank[2]+l
+    actual<-actual+factors[[1]]$value[,m]*factors[[2]]$value[,k]*factors[[3]]$value[,l]
+    amp<-c(factors[[1]]$amplitude[m],factors[[2]]$amplitude[k],factors[[3]]$amplitude[l])
+    err<-c(factors[[1]]$error[m],factors[[2]]$error[k],factors[[3]]$error[l])
+    bound<-bound+prod(amp+err)-prod(amp)+16*.Machine$double.eps*prod(amp+err)
+  }
+  expect_lte(max(abs(actual-plogis(a+b+c))),bound)
+  bad<-proposal;bad$lambda[[1]][[1]]<-bad$lambda[[1]][[1]]+.01
+  expect_gt(.model_series3_verify(bad,radius,"mean",tolerance,NULL)$error,.001)
+})
+
+test_that("a constant predictor retains all owners without a skeleton", {
+  set.seed(194);eta<-list(runif(100,-1,1),runif(100,-1,1),runif(100,-1,1))
+  for(zero in 1:3) {
+    radius<-rep(1,3);radius[zero]<-0;input<-eta;input[[zero]][]<-0
+    proposal<-.model_series3_propose(radius,"mean",1e-13,NULL)
+    expect_identical(proposal$two,zero)
+    z<-.model_series3_verify(proposal,radius,"mean",1e-13,NULL)
+    f<-lapply(1:3,function(j).model_series3_factors(z,
+      list(eta=input[[j]],weight=1,error=0,sites=c("A","B","C")),c("A","B","C")[j]))
+    actual<-numeric(100)
+    for(m in seq_len(z$rank[1]))for(l in seq_len(z$rank[2]))
+      actual<-actual+f[[1]]$value[,m]*f[[2]]$value[,(m-1L)*z$rank[2]+l]*f[[3]]$value[,l]
+    expect_equal(actual,plogis(Reduce(`+`,input)),tolerance=1e-12)
+    radius[zero]<-1
+    expect_error(.model_series3_verify(proposal,radius,"mean",1e-13,NULL),"zero predictor rectangle")
+  }
+})
+
 test_that("three-owner node packing preserves every score and information term", {
   set.seed(721)
   for(n in c(200L,1000L,2000L)) {

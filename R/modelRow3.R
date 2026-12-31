@@ -21,24 +21,47 @@
 # Skeleton nodes by pivoted QR of the outer a-factors on a Chebyshev grid.
 .model_series3_nodes <- function(G,R) {
   r<-ncol(G);grid<-cos((2*seq_len(4L*nrow(G))-1)*pi/(8*nrow(G)))
-  values<-vapply(seq_len(r),function(k).model_series_value(grid,G[,k]),numeric(length(grid)))
+  values<-vapply(seq_len(r),function(k).Call("dsvert_series_values",grid,G[,k],PACKAGE="dsVert"),numeric(length(grid)))
   if(!is.matrix(values))values<-matrix(values,ncol=r)
   # Singular factors decay geometrically: select and solve on unit-norm columns.
   norms<-sqrt(colSums(values^2));norms[norms==0]<-1;unit<-sweep(values,2,norms,"/")
   # Keep the numerically independent nodes; a least-squares fit of the
   # remaining factors is covered by the certified rewriting residual.
-  q<-qr(t(unit),LAPACK=TRUE);diagonal<-abs(diag(qr.R(q)));keep<-max(1L,sum(diagonal>1e-12*diagonal[1]))
+  q<-qr(t(unit),LAPACK=TRUE);diagonal<-abs(diag(qr.R(q)));keep<-max(1L,sum(diagonal>1e-14*diagonal[1]))
   nodes<-grid[q$pivot[seq_len(keep)]]*R
-  Phi<-vapply(seq_len(r),function(k).model_series_value(nodes/max(R,.Machine$double.xmin),G[,k]),numeric(keep))
+  Phi<-vapply(seq_len(r),function(k).Call("dsvert_series_shifted_values",nodes,0,R,G[,k],PACKAGE="dsVert"),numeric(keep))
   if(!is.matrix(Phi))Phi<-matrix(Phi,nrow=keep)
   # Householder least squares without rank truncation (the nodes are independent).
-  lambda<-t(qr.coef(qr(t(sweep(Phi,2,norms,"/")),LAPACK=TRUE),t(sweep(G,2,norms,"/"))))
+  solve<-qr(t(sweep(Phi,2,norms,"/")),LAPACK=TRUE)
+  lambda<-t(qr.coef(solve,t(sweep(G,2,norms,"/"))))
   if(any(!is.finite(lambda)))stop("The three-owner skeleton is not representable",call.=FALSE)
+  # Correct the candidate using a high-precision residual. Neither the QR
+  # threshold nor this refinement is an acceptance test: every owner still
+  # independently bounds the full rewriting error below.
+  best<-lambda;smallest<-Inf
+  for(iteration in seq_len(3L)) {
+    residual<-.Call("dsvert_series_remainder",list(G),lambda,t(Phi),128L,PACKAGE="dsVert")
+    size<-sum(abs(residual))
+    if(is.finite(size)&&size<smallest){best<-lambda;smallest<-size}
+    correction<-t(qr.coef(solve,t(sweep(residual,2,norms,"/"))))
+    if(any(!is.finite(correction)))break
+    lambda<-lambda+correction
+  }
+  lambda<-best
   list(nodes=nodes,lambda=lambda)
 }
 
 .model_series3_propose <- function(radius,kind,tolerance,cache) {
   r<-.model_series3_radii(radius)
+  pack<-function(M)lapply(seq_len(ncol(M)),function(k)as.list(M[,k]))
+  # A zero partial predictor leaves an ordinary two-variable link. Keep all
+  # three owners in the row graph, including their cohort eligibility, but
+  # avoid an unnecessary skeleton interpolation of a constant argument.
+  if(any(r$radius==0)) {
+    zero<-which(r$radius==0)[1L]
+    z<-.model_logistic_series(r$radius[-zero],kind,tolerance,cache=cache)
+    return(list(two=zero,a=pack(z$a),b=pack(z$b),tolerance=tolerance,error=NA_real_))
+  }
   # Split the budget by the skeleton's Lebesgue-type bound L:
   # e1 (1+L) <= tol/4 and e2 L <= tol/4 leave room for the rewriting residual.
   # The skeleton bound is typically 30-50: start the outer budget there.
@@ -52,7 +75,6 @@
   inner<-NULL
   if(!is.null(cache)){key<-paste0(kind,"-inner");if(is.null(cache[[key]]))cache[[key]]<-new.env(parent=emptyenv());inner<-cache[[key]]}
   z2<-.model_logistic_series(r$inner,kind,t2,cache=inner)
-  pack<-function(M)lapply(seq_len(ncol(M)),function(k)as.list(M[,k]))
   list(a=pack(z1$a),b=pack(z1$b),u=pack(z2$a),v=pack(z2$b),nodes=as.list(s$nodes),lambda=pack(s$lambda),
     tolerance=c(t1,t2),error=NA_real_)
 }
@@ -60,6 +82,14 @@
 # Every owner certifies the proposal it uses.
 .model_series3_verify <- function(proposed,radius,kind,tolerance,cache) {
   r<-.model_series3_radii(radius);m<-.model_series3_matrix
+  if(!is.null(proposed$two)) {
+    zero<-as.integer(proposed$two)
+    if(length(zero)!=1L||is.na(zero)||!zero%in%1:3||r$radius[zero]!=0)
+      stop("A constant link argument needs a zero predictor rectangle",call.=FALSE)
+    z<-.model_logistic_series(r$radius[-zero],kind,tolerance,list(a=m(proposed$a),b=m(proposed$b)),cache)
+    rank<-switch(zero,c(1L,z$rank),c(z$rank,z$rank),c(z$rank,1L))
+    return(list(two=zero,a=z$a,b=z$b,radius=r$radius,error=z$error,rank=rank))
+  }
   G<-m(proposed$a);H<-m(proposed$b);U<-m(proposed$u);V<-m(proposed$v);Lambda<-m(proposed$lambda)
   nodes<-as.numeric(unlist(proposed$nodes))
   if(!length(nodes)||length(nodes)>ncol(G)||nrow(Lambda)!=nrow(G)||ncol(Lambda)!=length(nodes)||any(!is.finite(c(nodes,Lambda)))||any(abs(nodes)>r$radius[1]))
@@ -71,14 +101,18 @@
   if(!is.null(cache)){if(is.null(cache[[key]]))cache[[key]]<-new.env(parent=emptyenv());inner<-cache[[key]]}
   z2<-.model_logistic_series(r$inner,kind,t[2],list(a=U,b=V),inner)
   eps<-.Machine$double.eps;d<-nrow(G)
-  scaled<-if(r$radius[1]>0)nodes/r$radius[1] else nodes*0
-  Phi<-vapply(seq_len(ncol(G)),function(k).model_series_value(scaled,G[,k]),numeric(length(nodes)))
+  Phi<-vapply(seq_len(ncol(G)),function(k)
+    .Call("dsvert_series_shifted_values",nodes,0,r$radius[1],G[,k],PACKAGE="dsVert"),numeric(length(nodes)))
   if(!is.matrix(Phi))Phi<-matrix(Phi,nrow=length(nodes))
   # Lebesgue-type bound of the skeleton weights, and the rewriting residual
   # sum_k ||(Lambda Phi - G)_k||_1 ||H_k||_1 with Phi's Clenshaw rounding.
   lebesgue<-sum(abs(Lambda))*(1+4*d*eps)
-  dphi<-4*(d+1)*eps*colSums(abs(G))
-  rewrite<-sum((colSums(abs(Lambda%*%Phi-G))+lebesgue*dphi)*colSums(abs(H)))*(1+1e-10)
+  dphi<-vapply(seq_len(ncol(G)),function(k).model_series3_error(G[,k],8*2^-127,max(abs(Phi[,k]))),numeric(1))
+  # The matrix residual is accumulated with directed MPFR operations. A
+  # binary64 matrix product here would reintroduce a fixed cancellation floor.
+  residual<-vapply(seq_len(ncol(G)),function(k)
+    .Call("dsvert_series_residual",list(matrix(G[,k],ncol=1)),Lambda,matrix(Phi[,k],nrow=1),128L,PACKAGE="dsVert"),numeric(1))
+  rewrite<-sum((residual+lebesgue*dphi)*colSums(abs(H)))*(1+1e-10)
   error<-z1$error+rewrite+lebesgue*(z1$error+z2$error)
   list(lambda=Lambda,nodes=nodes,u=U,v=V,radius=r$radius,error=error,lebesgue=lebesgue,
     outer=z1$error,inner=z2$error,rank=c(length(nodes),ncol(U)))
@@ -87,12 +121,14 @@
 # Rounding bound of an MPFR Clenshaw value converted to double (as in the
 # precise two-owner factors), plus the argument error through the ell-1 norm
 # of the derivative's Chebyshev coefficients (|T_k| <= 1).
-.model_series3_error <- function(c,input_error) {
+.model_series3_error <- function(c,input_error,amplitude=NULL) {
   degree<-length(c)-1L;j<-0:degree;gamma<-5*2^-127/(1-5*2^-127)
   d<-numeric(degree+2L)
   if(degree>=1L)for(k in degree:1L)d[k]<-d[k+2L]+2*k*c[k+1L]
   derivative<-(sum(abs(d[seq_len(degree)]))-abs(d[1])/2)*(1+1e-6)+degree*4*.Machine$double.eps*sum(abs(c))*degree
-  gamma*sum((2*j^2+2*j+1)*abs(c))/(1-gamma*(degree+1)^2)+4*.Machine$double.eps*sum(abs(c))+(degree+4)*2^-1074+
+  conversion<-if(is.null(amplitude)).Machine$double.eps*sum(abs(c))*(1+4*length(c)*.Machine$double.eps) else
+    .Machine$double.eps*amplitude/(1-.Machine$double.eps)
+  gamma*sum((2*j^2+2*j+1)*abs(c))/(1-gamma*(degree+1)^2)+conversion+(degree+4)*2^-1074+
     derivative*input_error
 }
 
@@ -100,29 +136,43 @@
 # B's node-shifted inner factors, C's inner basis, with rounding bounds.
 .model_series3_factors <- function(z,v,site) {
   role<-match(site,v$sites);R<-z$radius;eps<-.Machine$double.eps
-  values<-function(input,coefficients)vapply(seq_len(ncol(coefficients)),function(k)
-    .Call("dsvert_series_values",as.double(input),as.double(coefficients[,k]),PACKAGE="dsVert"),numeric(length(input)))
+  values<-function(input,shift,span,coefficients)vapply(seq_len(ncol(coefficients)),function(k)
+    .Call("dsvert_series_shifted_values",as.double(input),as.double(shift),as.double(span),as.double(coefficients[,k]),PACKAGE="dsVert"),numeric(length(input)))
+  # The callers charge the original predictor error using the full link's
+  # Lipschitz bound. Charging it through each basis derivative would amplify
+  # that error by the conditioning of an otherwise equivalent decomposition.
+  ie<-8*2^-127
+  if(!is.null(z$two)) {
+    if(role==z$two) {
+      # The middle role is the diagonal selector when A and C hold the two
+      # factors. At either endpoint it contributes the single constant 1.
+      value<-if(role==2L)rep(as.vector(diag(z$rank[1])),each=length(v$eta)) else rep(1,length(v$eta))
+      value<-matrix(value,nrow=length(v$eta))
+      return(list(value=value*v$weight,error=rep(0,ncol(value)),amplitude=if(role==2L)as.vector(diag(z$rank[1])) else 1))
+    }
+    coefficient<-if(role==setdiff(1:3,z$two)[1L])z$a else z$b
+    value<-values(v$eta,0,R[role],coefficient)
+    return(list(value=matrix(value*v$weight,nrow=length(v$eta)),
+      error=vapply(seq_len(ncol(coefficient)),function(k).model_series3_error(coefficient[,k],ie),numeric(1)),
+      amplitude=colSums(abs(coefficient))*(1+4*nrow(coefficient)*eps)))
+  }
   if(role==1L) {
-    input<-if(R[1]>0)v$eta/R[1] else v$eta*0;ie<-if(R[1]>0)v$error/R[1] else 0
-    value<-values(input,z$lambda)*v$weight
-    return(list(value=matrix(value,nrow=length(input)),error=vapply(seq_len(ncol(z$lambda)),function(k).model_series3_error(z$lambda[,k],ie),numeric(1)),
+    value<-values(v$eta,0,R[1],z$lambda)
+    return(list(value=matrix(value*v$weight,nrow=length(v$eta)),error=vapply(seq_len(ncol(z$lambda)),function(k).model_series3_error(z$lambda[,k],ie),numeric(1)),
       amplitude=colSums(abs(z$lambda))*(1+4*nrow(z$lambda)*eps)))
   }
   if(role==3L) {
-    input<-if(R[3]>0)v$eta/R[3] else v$eta*0;ie<-if(R[3]>0)v$error/R[3] else 0
-    value<-values(input,z$v)*v$weight
-    return(list(value=matrix(value,nrow=length(input)),error=vapply(seq_len(ncol(z$v)),function(k).model_series3_error(z$v[,k],ie),numeric(1)),
+    value<-values(v$eta,0,R[3],z$v)
+    return(list(value=matrix(value*v$weight,nrow=length(v$eta)),error=vapply(seq_len(ncol(z$v)),function(k).model_series3_error(z$v[,k],ie),numeric(1)),
       amplitude=colSums(abs(z$v))*(1+4*nrow(z$v)*eps)))
   }
   # B: U_l((a_m+b)/(R_A+R_B)) for every node m (columns ordered m-major).
   span<-R[1]+R[2];r<-length(z$nodes);L<-ncol(z$u)
   out<-matrix(0,length(v$eta),r*L);err<-numeric(r*L)
   for(m in seq_len(r)) {
-    shifted<-z$nodes[m]+v$eta
-    input<-if(span>0)shifted/span else shifted*0
-    ie<-if(span>0)(v$error+eps*(abs(z$nodes[m])+max(abs(v$eta))))/span else 0
     cols<-(m-1L)*L+seq_len(L)
-    out[,cols]<-values(input,z$u)*v$weight
+    value<-values(v$eta,z$nodes[m],span,z$u)
+    out[,cols]<-value*v$weight
     err[cols]<-vapply(seq_len(L),function(l).model_series3_error(z$u[,l],ie),numeric(1))
   }
   list(value=out,error=err,amplitude=rep(colSums(abs(z$u))*(1+4*nrow(z$u)*eps),r))

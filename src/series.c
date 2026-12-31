@@ -230,19 +230,29 @@ SEXP dsvert_series_bound(SEXP radii,SEXP degrees,SEXP kind_) {
 }
 /* Local catalogue factors: evaluate Clenshaw at 128 bits, then round once to
    binary64. The caller budgets that final rounding separately. */
-SEXP dsvert_series_values(SEXP input,SEXP coefficients) {
+static SEXP series_values(SEXP input,SEXP coefficients,double shift,double span,int shifted) {
   if(TYPEOF(input)!=REALSXP||TYPEOF(coefficients)!=REALSXP||XLENGTH(coefficients)<1)
     error("Invalid local series arguments");
   R_xlen_t n=XLENGTH(input),degree=XLENGTH(coefficients)-1;
   for(R_xlen_t k=0;k<=degree;k++)if(!R_FINITE(REAL(coefficients)[k]))error("Invalid local series coefficients");
-  for(R_xlen_t i=0;i<n;i++)if(!R_FINITE(REAL(input)[i])||fabs(REAL(input)[i])>1)error("Local series input is outside its interval");
+  if(shifted&&(!R_FINITE(shift)||!R_FINITE(span)||span<0))error("Invalid local series interval");
+  for(R_xlen_t i=0;i<n;i++)if(!R_FINITE(REAL(input)[i])||(!shifted&&fabs(REAL(input)[i])>1))error("Local series input is outside its interval");
   SEXP result=PROTECT(allocVector(REALSXP,n));
   mpfr_t x,a,b,c,value;
   mpfr_inits2(128,x,a,b,c,value,(mpfr_ptr)0);
   mpfr_t *coefficient=values(degree+1,128);
   for(R_xlen_t k=0;k<=degree;k++)mpfr_set_d(coefficient[k],REAL(coefficients)[k],MPFR_RNDN);
   for(R_xlen_t i=0;i<n;i++) {
-    mpfr_set_d(x,REAL(input)[i],MPFR_RNDN);mpfr_mul_2ui(x,x,1,MPFR_RNDN);
+    mpfr_set_d(x,REAL(input)[i],MPFR_RNDN);
+    if(shifted) {
+      mpfr_add_d(x,x,shift,MPFR_RNDN);
+      if(span>0)mpfr_div_d(x,x,span,MPFR_RNDN);else mpfr_set_zero(x,0);
+    }
+    if(mpfr_cmp_d(x,-1)<0||mpfr_cmp_ui(x,1)>0) {
+      release(coefficient,degree+1);mpfr_clears(x,a,b,c,value,(mpfr_ptr)0);
+      UNPROTECT(1);error("Local series input is outside its interval");
+    }
+    mpfr_mul_2ui(x,x,1,MPFR_RNDN);
     mpfr_set_zero(a,0);mpfr_set_zero(b,0);
     for(R_xlen_t k=degree;k>0;k--) {
       mpfr_mul(c,x,a,MPFR_RNDN);
@@ -256,6 +266,14 @@ SEXP dsvert_series_values(SEXP input,SEXP coefficients) {
   }
   release(coefficient,degree+1);
   mpfr_clears(x,a,b,c,value,(mpfr_ptr)0);UNPROTECT(1);return result;
+}
+SEXP dsvert_series_values(SEXP input,SEXP coefficients) {
+  return series_values(input,coefficients,0,1,0);
+}
+/* Form (input + shift)/span in MPFR too. Its absolute argument error on
+   [-1,1] is at most 8*2^-127, including a possibly inexact addition. */
+SEXP dsvert_series_shifted_values(SEXP input,SEXP shift,SEXP span,SEXP coefficients) {
+  return series_values(input,coefficients,asReal(shift),asReal(span),1);
 }
 /* Directed-rounding interval bounds for the slopes in t of the complementary
    log-log functions of u=exp(t) (d/dt = u d/du; E=expm1(u), e=exp(u)):
@@ -439,6 +457,7 @@ static const R_CallMethodDef methods[] = {
   {"dsvert_series_residual",(DL_FUNC)&dsvert_series_residual,4},
   {"dsvert_series_remainder",(DL_FUNC)&dsvert_series_remainder,4},
   {"dsvert_series_values",(DL_FUNC)&dsvert_series_values,2},
+  {"dsvert_series_shifted_values",(DL_FUNC)&dsvert_series_shifted_values,4},
   {"dsvert_cloglog_slope",(DL_FUNC)&dsvert_cloglog_slope,4},
   {NULL,NULL,0}
 };

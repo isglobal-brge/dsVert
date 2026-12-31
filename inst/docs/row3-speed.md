@@ -128,8 +128,8 @@ After that ball establishes existence, its uniform observed-curvature lower
 bound also sharpens the root distance: with `a` the centre observed lower bound
 and `K` the original ball's Fisher exponent, integration along the segment to
 the root gives `r_new <= g*exp(K)/a`. The client recomputes Fisher drift on this
-smaller established ball. It keeps the original ball when its existence check
-fails. On a traced uncentred n=100, p=3 native point this changes the reported
+smaller established ball. The existing refusal and observed-information fallback
+remain when its existence check fails. On a traced uncentred n=100, p=3 native point this changes the reported
 SE bound from 1.010e-8 to 5.113e-9, without changing the 1e-8 threshold.
 That replay of public certificate inputs is a diagnostic, not a fresh fit price.
 
@@ -208,6 +208,10 @@ counter was not written.
   `traffic_complete=false` identifies a partial traffic counter.
 * [Inclusive profiles](row3-e-profiles.csv) separate native, relay, proposal,
   verification and factor boundaries, with sampled R parsing/string self time.
+* [Verified pass costs](row3-e-pass-costs.csv) group the small target fixtures'
+  unique completed passes by kind. Replayed passes retain their original cost
+  once. Admission, matching, cleanup and repeated invocation costs are excluded
+  from this breakdown and remain included in the complete fit prices.
 * [Validation](row3-e-validation.csv) records the package assertion totals.
   The client CSV was regenerated from the completed suite's saved results after
   its initial list-column CSV export failed; no assertion failed.
@@ -220,6 +224,23 @@ NB 9.54 minutes, cloglog 9.67 minutes and ordinal 8.77 minutes (uncentred).
 The NB and cloglog timing fixtures are centred. The n=100, p=3 uncentred cloglog
 check before the final root-bound sharpening took 28.68 minutes with its
 fallback and precision refinement. These fixture-specific prices do not imply
-a universal latency bound. The final IPW and large-logistic prices are pending;
-the current IPW candidate has already exceeded ten minutes before its outcome
-fit. Earlier partial IPW/large runs do not earn complete fit prices.
+a universal latency bound.
+
+The final uncentred IPW-binomial n=300, p=5 fit passed its comparisons and
+reported bounds in 31.66 minutes, missing the ten-minute target. Its complete
+price includes all four invocations, including a 203.19-second bookkeeping
+failure after completed native admission. The benchmark compared nested formula
+environments; it now compares that formula's exact text while retaining exact
+data, build and other request bindings. Nine checks cover both this equality and
+changed-request refusals. The stored verified records were not rewritten.
+
+IPW used six propensity scores and five outcome scores, one information pass
+for each model, and no precision refinement. Its unique score passes alone cost
+804.51 seconds, information 262.24 seconds and objectives 48.11 seconds. Repeated
+admission and the failed invocation add to these costs; removing bookkeeping
+overhead alone would not meet the target. The unchanged 3e-12 propensity
+coefficient goal is in normalized coordinates; its final reported-coordinate
+bound is 1.17e-11, below the required 1e-8.
+
+The final large-logistic price is pending. Earlier partial IPW/large runs do not
+earn complete fit prices.

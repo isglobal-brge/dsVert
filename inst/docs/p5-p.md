@@ -86,6 +86,21 @@ stages gives 138.06 s and 373.01 s respectively, excluding queue delays.
 
 ## Evidence and reproduction
 
+The complete fixed sample has 126 encrypted arithmetic executions and 252 band
+decisions, all equal to Step N: 186 passes, 52 layer-one refusals and 14
+layer-two refusals. It opens 200 circuit root bits. All nine functional
+fixtures for each roster also match at both bands (36 decisions).
+
+The final sample, named fixtures, sample preparation and watchdogs use
+2.82 CPU hours. Including superseded attempts, the total is 3.23 CPU hours,
+13.5 minutes above the nominal three-hour target. The ledger retains those
+attempts separately. Every completed command meets its 2 GB/15-minute limits.
+
+The client's `p5-p-concurrent.py` also launches ordinary and isolating fixtures
+as two overlapping native processes under the same one-core/2 GB watchdog,
+for each roster. This checks complete protected executions with opposite
+expected decisions, independently of Go's test-parallelism setting.
+
 `p5-p-results.json` records completed runs, their source and binary hashes,
 resource limits and coverage. Prices include key exchange, all encrypted
 arithmetic, share messages, masks, floods, certificate and circuit/OT traffic.
@@ -97,16 +112,18 @@ n=300/1,000/10,000 and p=5/10/20 for both rosters: 126 designs, evaluated at rho
 and 4. All intervening draws among the original 200 replicates are replayed.
 These p labels count predictors before the intercept, as in Steps M and N;
 the n=100,000 price uses 20 final whitened columns. The sample is separate from
-the nine named functional fixtures per roster. The two-owner nine-fixture regression predates the final payload optimisations;
-its original source and binary fingerprints remain in the ledger. Each stratum records its exact source and binary snapshot. The remaining
-three-owner n=1,000/10,000 strata and final prices include buffered OS reads;
-earlier completed strata retain their original fingerprints.
-Layer-one refusals are retained and cause no upload. Protected decisions are checked against Step N's numerical
+the nine named functional fixtures per roster. The two-owner nine-fixture
+regression predates the final payload optimisations; its original fingerprints
+remain in the ledger. Each stratum records its exact source and binary snapshot.
+The three-owner n=1,000/10,000 strata and final prices include buffered OS reads;
+earlier completed strata retain their original fingerprints. An execution
+refused at layer one performs no upload; bands already refused locally do not
+evaluate a circuit. Protected decisions are checked against Step N's numerical
 reference, not substituted with it. No full-grid refusal rate is inferred.
 
 Prepare requests with `tests/p5/protected-guard-sample.R` and the fixture/price
 scripts beside it. Compile the native test executable with
-`go test -c -tags dsvert_p5_test ./internal/guard`. The client's
+`go -C inst/dsvert-mpc test -c -tags dsvert_p5_test ./internal/guard`. The client's
 `tests/p5-p-continue.py` runs a bounded number of requests and checkpoints each
 completed execution. Run each continuation under `tests/p5-run.py`; it enforces
 one CPU from the shared host, nice 10, a 2 GB process-tree RSS limit and 885 seconds. A failed

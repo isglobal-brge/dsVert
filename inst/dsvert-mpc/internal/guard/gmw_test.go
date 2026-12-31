@@ -43,7 +43,8 @@ func newGMW(t *testing.T) *gmw {
 			}
 		}
 	}
-	g.bytes = g.baseBytes + 32
+	// Piggyback the public session nonce on the first base-OT message to each peer.
+	g.bytes = g.baseBytes + 2*32
 	g.messages = 18
 	return g
 }

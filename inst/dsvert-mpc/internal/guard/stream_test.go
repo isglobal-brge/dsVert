@@ -109,14 +109,23 @@ func streamDecision(t *testing.T, d budget, P *big.Int, rho string, x, r, h cros
 		t.Fatal(e)
 	}
 	selected := make([]ot.Label, 2*count+state)
+	var initialData ot.LabelData
+	var initialBytes uint64
+	initialLabel := func(wire int, bit bool) {
+		label := circuit.LabelForBit(stream.GetInput(circuit.Wire(wire)), bit)
+		packet := label.Bytes(&initialData)
+		selected[wire].SetBytes(packet)
+		initialBytes += uint64(len(packet))
+	}
 	for i, v := range input[0] {
-		selected[i] = circuit.LabelForBit(stream.GetInput(circuit.Wire(i)), v)
+		initialLabel(i, v)
 	}
 	for i := 0; i < state; i++ {
-		selected[2*count+i] = circuit.LabelForBit(stream.GetInput(circuit.Wire(2*count+i)), i == 0)
+		initialLabel(2*count+i, i == 0)
 	}
 	base := newBase(t)
-	payload := base.bytes + uint64(count*16) + 64 + 2
+	// The initial public state also needs selected labels at the evaluator.
+	payload := base.bytes + initialBytes + 64 + 2
 	messages := 3
 	for start := 0; start < count; start += 32768 {
 		end := min(count, start+32768)
@@ -240,7 +249,7 @@ func streamDecision(t *testing.T, d budget, P *big.Int, rho string, x, r, h cros
 
 	messages += chunks + 2
 	pass := selected[2*count].S() != stream.GetInput(circuit.Wire(2*count)).L0.S()
-	return pass, map[string]any{"pass": pass, "output_bits": 1, "backend": "streaming half-gates", "and_gates": ands, "gates": gates, "ots": count, "base_ot_bytes": base.bytes, "native_payload_bytes": payload, "scheduled_rounds": 6, "payload_messages": messages, "circuit_chunks": chunks, "rows_per_chunk": 1024, "table_wire_bytes": uint64(ands) * 32, "local_library_stream_bytes": sender.Stats.Sent.Load(), "elapsed_seconds": time.Since(startTime).Seconds()}
+	return pass, map[string]any{"pass": pass, "output_bits": 1, "backend": "streaming half-gates", "and_gates": ands, "gates": gates, "ots": count, "base_ot_bytes": base.bytes, "initial_label_bytes": initialBytes, "native_payload_bytes": payload, "scheduled_rounds": 6, "payload_messages": messages, "circuit_chunks": chunks, "rows_per_chunk": 1024, "table_wire_bytes": uint64(ands) * 32, "local_library_stream_bytes": sender.Stats.Sent.Load(), "elapsed_seconds": time.Since(startTime).Seconds()}
 }
 
 func TestStreamCarry(t *testing.T) {

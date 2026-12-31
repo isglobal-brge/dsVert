@@ -55,7 +55,7 @@ test_that("NB admission checks design categories without treating moments as col
   n<-1000L;rare<-as.numeric(seq_len(n)<=50L)
   col<-function(name,id)list(name=name,site="A",factors=list(list(id=id,site="A",code=1L,column=1L)))
   state<-new.env(parent=emptyenv());state$n<-n;state$site<-"A";state$family<-"negative.binomial"
-  state$plan<-list(columns=list(col("y","y"),col("rare","rare")),keys=list(A="A",B="B"),parameters=2L,mode="score-gram")
+  state$plan<-list(formula="y~rare",columns=list(col("y","y"),col("rare","rare")),keys=list(A="A",B="B"),parameters=2L,mode="score-gram")
   state$expressions<-list(y=list(one=matrix(rep(0:9,100),ncol=1)),rare=list(one=matrix(rare,ncol=1)))
   state$mask<-rep(TRUE,n);state$eligible<-700L;state$admitted<-TRUE
   state$eligibility<-list(eligible=rep(1,n),rare=rare,common=1-rare)

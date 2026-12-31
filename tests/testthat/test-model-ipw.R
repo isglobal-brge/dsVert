@@ -112,6 +112,38 @@ test_that("propensity weights refuse unsupported inputs and the row producer", {
   expect_error(.model_ipw_prepare(p),"binary treatment")
 })
 
+test_that("three-owner Gaussian log-weights are an unweighted likelihood total", {
+  f<-ipw_fixture();sites<-c("A","B","C");parents<-f$parents
+  p<-new.env(parent=emptyenv());p$id<-"parent";p$n<-f$n;p$site<-"C";p$alignment<-"aligned";p$family<-"gaussian"
+  p$expressions<-list(e9=parents$B$expressions$e9);p$roles<-list(e9="auxiliary")
+  parents$B$expressions$e9<-NULL;parents$B$roles$e9<-NULL;parents$C<-p
+  plan<-parents$A$plan;plan$keys<-as.list(setNames(sites,sites))
+  plan$ipw$columns[[4]]$site<-"C";plan$ipw$columns[[4]]$factors[[1]]$site<-"C"
+  for(p in parents) {
+    p$plan<-plan;p$done<-which(vapply(.model_pairs(plan$keys),function(pair)p$site%in%pair,logical(1)))
+    .model_ipw_prepare(p)
+  }
+  request<-list(model="log-three",kind="ipw-log",coefficients=list(),tolerance=1e-12,ipw=TRUE)
+  request$radius<-lapply(parents,function(p).model_score_bands(p,list(ipw=TRUE))$radius)
+  request$series<-.model_score_series(parents$A,request)$series
+  states<-lapply(parents,function(p) {
+    storage<-new.env(parent=emptyenv());storage$.models<-new.env(parent=emptyenv())
+    .model_score_pass(p,request,storage);storage$.models[[request$model]]
+  })
+  rows<-seq_len(states$A$row_total)
+  branches<-lapply(seq_along(states$B$row_branches),function(b) {
+    br<-states$B$row_branches[[b]]
+    Reduce(`+`,Map(function(i,w)states$C$row_factor(i,rows)*w,br$inputs,states$B$row_combine(b,rows)))
+  })
+  total<-0
+  for(g in states$A$row_groups) {
+    co<-states$A$row_combos[[g$combo]]
+    value<-Reduce(`+`,Map(`*`,branches[co$branches],states$A$row_combine2(g$combo,rows)))
+    for(k in g$outputs)total<-total+sum(value*states[[g$owner]]$row_evaluate(k,rows))
+  }
+  expect_equal(total-sum(f$t*f$eta),sum(log(f$w)),tolerance=1e-10)
+})
+
 test_that("the weighted Poisson residual pass releases sum(w*y*mu) and sum(w*mu^2)", {
   f<-ipw_fixture("ATT",NULL,"poisson");n<-f$n;beta<-c(-.1,.3,.2,-.15);design<-cbind(1,f$t,f$x,f$z)
   mu<-exp(drop(design%*%beta));request<-.vert_decode(.model_encode(list(model="residual-pass",kind="residual",coefficients=beta)))

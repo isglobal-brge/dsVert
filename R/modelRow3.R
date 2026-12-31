@@ -219,7 +219,7 @@
     kinds<-c(kinds,fun)
   }
   proof_ranks<-lapply(series,function(z)as.list(z$rank))
-  if(!is.null(parent$plan$ipw)) {
+  if(!is.null(parent$plan$ipw)&&!identical(request$kind,"ipw-log")) {
     # Match the same weight component at all three roles, and sum components
     # inside the existing graph. No component total is released separately.
     # Link-error bands remain unweighted: the client multiplies them by the

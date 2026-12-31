@@ -610,3 +610,6 @@ All additions remain unregistered and tests-only. Entry keeps the dealer; piece 
 | Complete or private cohort, ATE/stabilized/ATT/ATC weights | Share admitted factors on the existing row graph; retain each owner's mask, original local releases and output ordering; `test-model-ipw.R` |
 | Reordered three-owner IPW score | Swapping the first two owners preserves weighted values and private masks; `test-row3-order.R` |
 | External weights or composite columns | Keep the original chain path; no supported formula is retired by the moment optimization |
+| Uncentred binomial inference with two or three owners | Check coefficient, SE, full covariance and deviance errors against R and their enclosures; `dsVertClient/tests/nonlinear-speed.R` |
+| Only the covariance enclosure exceeds 1e-8 | Refine information before returning, even when coefficients and SEs pass; `dsVertClient/tests/testthat/test-logistic-certification-stop.R` |
+| Unequal local-column blocks in IPW information | Put the smallest block in the middle and the largest at the input owner; all owners verify the order, graph and series; `dsVertClient/tests/testthat/test-ipw-information-order.R` and the step F native component comparison |

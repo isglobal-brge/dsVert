@@ -198,3 +198,29 @@ point. Unrefined glmer discrepancies are retained separately. This follows
 [lme4's documented Richardson check](https://lme4.github.io/lme4/reference/convergence.html)
 for its finite-difference gradient and Hessian. It is explicitly a refined
 glmer-deviance reference, not a claim that the default glmer SE met 1e-8.
+
+# Multinomial covariates across owners (step H)
+
+The same three-class tensor now accepts multiple columns with explicit owner
+assignments. Each owner evaluates its local partial predictor for each tensor
+term. Derivative covariates multiply only that owner's factor, and products
+of varying factors from different owners are summed on the existing keyed
+chain. Owner-local reduction remains available when only one owner's factors
+vary by row. An owner with no columns contributes integer one and still keeps
+its key in the chain; it does not add a rounded exponential factor.
+
+For `a` owners with columns, a tensor term has `a` rounded exponential factors
+and one rounded coefficient. If each exact factor is bounded by M and each
+factor's absolute error is at most u, the product error is bounded by
+`(M+u)^a-M^a`. Coefficient rounding contributes `u*M^a`; coefficient magnitude
+times product error is added, with derivative powers for score/information.
+The tensor tail and nonlinear root/covariance certificate are unchanged.
+Every covariate in these fixtures is in `{-1,0,1}`, and the l1 coefficient
+ball for each nonbaseline class must remain inside `1/8`.
+
+The new fixture has 120 rows, an intercept and two varying covariates, with
+those covariates at different owners. The three-owner layout has one column
+per owner. This is a numerical extension, not completion of general
+multinomial support: private cohort admission, the integrated protected guard,
+arbitrary covariate ranges and non-intercept designs for four or more classes
+remain pending. No new production release is authorized.

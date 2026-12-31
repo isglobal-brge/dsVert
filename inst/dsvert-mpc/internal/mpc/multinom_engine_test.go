@@ -6,6 +6,7 @@ package mpc
 // Synthetic owner states only; no worker dispatch or production admission.
 import (
 	"encoding/json"
+	"fmt"
 	"github.com/isglobal-brge/dsVert/dsvert-mpc/internal/cross"
 	"github.com/isglobal-brge/dsVert/dsvert-mpc/internal/fixed"
 	"math"
@@ -19,7 +20,8 @@ const multiFraction uint = 72
 const multiDegree = 14
 
 type multiData struct {
-	X               [][2]int64
+	X               [][]int64
+	ColumnOwners    []int
 	Y               []int
 	Owners, Classes int
 }
@@ -115,6 +117,9 @@ func TestMultinomialTensorEnclosure(t *testing.T) {
 
 // All bounds are on the entire |u|,|v|<=1/8 box, not sampled grids.
 func multiErrors(terms []multiTerm) (e0, e1, e2 *big.Rat) {
+	return multiOwnerErrors(terms, 2)
+}
+func multiOwnerErrors(terms []multiTerm, owners int) (e0, e1, e2 *big.Rat) {
 	q := big.NewRat(2, 21)
 	one := big.NewRat(1, 1)
 	d := new(big.Rat).Sub(one, q)
@@ -123,14 +128,15 @@ func multiErrors(terms []multiTerm) (e0, e1, e2 *big.Rat) {
 	e2 = new(big.Rat).Add(new(big.Rat).Quo(new(big.Rat).Mul(big.NewRat(multiDegree, 1), geeRatPow(q, multiDegree-1)), d), new(big.Rat).Quo(geeRatPow(q, multiDegree), new(big.Rat).Mul(d, d)))
 	e2.Mul(e2, big.NewRat(64, 441))
 	e2.Add(e2, e1)
-	// Each of two rounded owner factors is at most exp(K/8)<3^ceil(K/8).
+	// Each rounded owner factor is at most exp(K/8)<3^ceil(K/8).
 	// Exact lane sums have zero reduction error; coefficient rounding is included.
 	u := fixed.ULP(multiFraction)
 	maxFactor := new(big.Rat).SetInt(new(big.Int).Exp(big.NewInt(3), big.NewInt((multiDegree+7)/8), nil))
-	factorError := new(big.Rat).Add(new(big.Rat).Mul(new(big.Rat).Mul(big.NewRat(2, 1), maxFactor), u), new(big.Rat).Mul(u, u))
+	maxProduct := geeRatPow(maxFactor, owners)
+	factorError := new(big.Rat).Sub(geeRatPow(new(big.Rat).Add(maxFactor, u), owners), maxProduct)
 	for _, term := range terms {
 		err := new(big.Rat).Mul(new(big.Rat).Add(new(big.Rat).Abs(term.c), u), factorError)
-		err.Add(err, new(big.Rat).Mul(u, new(big.Rat).Mul(maxFactor, maxFactor)))
+		err.Add(err, new(big.Rat).Mul(u, maxProduct))
 		e0.Add(e0, err)
 		e1.Add(e1, new(big.Rat).Mul(big.NewRat(int64(max(term.a, term.b)), 1), err))
 		e2.Add(e2, new(big.Rat).Mul(big.NewRat(int64(max(term.a, term.b)*max(term.a, term.b)), 1), err))
@@ -220,29 +226,75 @@ func runMultiTensor(t *testing.T, D multiData) map[string]any {
 	t.Helper()
 	start := time.Now()
 	n := len(D.X)
-	if D.Classes != 3 || D.Owners < 2 || D.Owners > 3 || len(D.Y) != n || n == 0 {
+	if D.Classes != 3 || D.Owners < 2 || D.Owners > 3 || len(D.Y) != n || n == 0 || len(D.X[0]) == 0 {
 		t.Fatal("tensor fixture shape")
 	}
+	p := len(D.X[0])
+	q := 2 * p
+	columns := append([]int{}, D.ColumnOwners...)
+	if len(columns) == 0 {
+		for j := 0; j < p; j++ {
+			columns = append(columns, j%D.Owners)
+		}
+	}
+	if len(columns) != p {
+		t.Fatal("tensor column ownership")
+	}
+	for _, o := range columns {
+		if o < 0 || o >= D.Owners {
+			t.Fatal("tensor column owner")
+		}
+	}
+	varying := make([]bool, D.Owners)
+	active := make([]bool, D.Owners)
+	for _, o := range columns {
+		active[o] = true
+	}
+	activeCount := 0
+	for _, v := range active {
+		if v {
+			activeCount++
+		}
+	}
 	for i, x := range D.X {
-		if x[0] != 1 || (x[1] != -1 && x[1] != 1) || D.Y[i] < 0 || D.Y[i] >= 3 {
+		if len(x) != p || D.Y[i] < 0 || D.Y[i] >= 3 {
 			t.Fatal("tensor fixture domain")
+		}
+		for j, v := range x {
+			if v < -1 || v > 1 {
+				t.Fatal("tensor fixture covariate band")
+			}
+			if v != D.X[0][j] {
+				varying[columns[j]] = true
+			}
+		}
+	}
+	varyingOwner, varyingCount := 0, 0
+	for o, v := range varying {
+		if v {
+			varyingOwner = o
+			varyingCount++
 		}
 	}
 	terms := multiTensor()
-	F := 3 * multiFraction
+	F := uint(activeCount+1) * multiFraction
 	bound := pow2(F + 64)
-	chain := cross.NewSyntheticTotals(t, D.Owners, max(n, len(terms)), bound)
-	outcomes := make([]*big.Rat, 4)
+	blocks := len(terms)
+	if varyingCount > 1 {
+		blocks *= n
+	}
+	chain := cross.NewSyntheticTotals(t, D.Owners, max(n, blocks), bound)
+	outcomes := make([]*big.Rat, q)
 	for j := range outcomes {
 		input := make([][][]*big.Int, n)
 		for r, x := range D.X {
 			row := make([][]*big.Int, D.Owners)
 			for o := range row {
 				z := big.NewInt(1)
-				if o == j%2 {
-					z.SetInt64(x[o])
+				if o == columns[j%p] {
+					z.SetInt64(x[j%p])
 				}
-				if o == D.Owners-1 && D.Y[r] != j/2+1 {
+				if o == D.Owners-1 && D.Y[r] != j/p+1 {
 					z.SetInt64(0)
 				}
 				row[o] = []*big.Int{z}
@@ -251,32 +303,52 @@ func runMultiTensor(t *testing.T, D multiData) map[string]any {
 		}
 		outcomes[j] = new(big.Rat).SetInt(chain.Total(t, input, bound))
 	}
-	beta := make([]float64, 4)
+	beta := make([]float64, q)
 	var score []*big.Rat
 	var info fixed.Matrix
 	var objective *big.Rat
 	pass := func(iter int, final bool) {
 		for c := 0; c < 2; c++ {
-			if math.Abs(beta[2*c])+math.Abs(beta[2*c+1]) > 0.125 {
+			size := 0.0
+			for j := 0; j < p; j++ {
+				size += math.Abs(beta[c*p+j])
+			}
+			if size > 0.125 {
 				t.Fatal("tensor predictor band exceeded")
 			}
 		}
-		// Cache only owner-local factors, by its public column value and tensor index.
+		// Cache only identical owner-local designs. Products across varying
+		// owners stay on the keyed chain; a lone varying owner can reduce locally.
 		factors := make([][][]*big.Int, len(terms))
 		for h, term := range terms {
-			factors[h] = make([][]*big.Int, 2)
-			for o := 0; o < 2; o++ {
+			factors[h] = make([][]*big.Int, D.Owners)
+			for o := 0; o < D.Owners; o++ {
 				factors[h][o] = make([]*big.Int, n)
-				cache := map[int64]*big.Int{}
+				cache := map[string]*big.Int{}
 				for r, x := range D.X {
-					q, ok := cache[x[o]]
-					if !ok {
-						eta := new(big.Rat).Add(new(big.Rat).Mul(new(big.Rat).SetFloat64(beta[o]), big.NewRat(int64(term.a), 1)), new(big.Rat).Mul(new(big.Rat).SetFloat64(beta[2+o]), big.NewRat(int64(term.b), 1)))
-						eta.Mul(eta, big.NewRat(x[o], 1))
-						q = multiExp(t, eta)
-						cache[x[o]] = q
+					local := []int64{}
+					for j, v := range x {
+						if columns[j] == o {
+							local = append(local, v)
+						}
 					}
-					factors[h][o][r] = q
+					key := fmt.Sprint(local)
+					v, ok := cache[key]
+					if !ok {
+						eta := new(big.Rat)
+						for j, xj := range x {
+							if columns[j] == o {
+								c := new(big.Rat).Add(new(big.Rat).Mul(new(big.Rat).SetFloat64(beta[j]), big.NewRat(int64(term.a), 1)), new(big.Rat).Mul(new(big.Rat).SetFloat64(beta[p+j]), big.NewRat(int64(term.b), 1)))
+								eta.Add(eta, new(big.Rat).Mul(c, big.NewRat(xj, 1)))
+							}
+						}
+						v = big.NewInt(1)
+						if active[o] {
+							v = multiExp(t, eta)
+						}
+						cache[key] = v
+					}
+					factors[h][o][r] = v
 				}
 			}
 		}
@@ -286,7 +358,7 @@ func runMultiTensor(t *testing.T, D multiData) map[string]any {
 				c := new(big.Rat).Set(term.c)
 				for _, j := range derivatives {
 					power := term.a
-					if j/2 == 1 {
+					if j/p == 1 {
 						power = term.b
 					}
 					c.Mul(c, big.NewRat(int64(power), 1))
@@ -295,48 +367,55 @@ func runMultiTensor(t *testing.T, D multiData) map[string]any {
 					continue
 				}
 				q := roundRat(c, multiFraction)
-				row := make([][]*big.Int, D.Owners)
-				// The intercept factor is constant across people. The slope
-				// owner sums its own factors locally before the chain.
-				slope := new(big.Int)
-				for r, x := range D.X {
-					z := new(big.Int).Set(factors[h][1][r])
+				localFactor := func(o, r int) *big.Int {
+					z := new(big.Int).Set(factors[h][o][r])
 					for _, j := range derivatives {
-						if j%2 == 1 {
-							z.Mul(z, big.NewInt(x[1]))
+						if columns[j%p] == o {
+							z.Mul(z, big.NewInt(D.X[r][j%p]))
 						}
-					}
-					slope.Add(slope, z)
-				}
-				for o := range row {
-					z := big.NewInt(1)
-					if o == 0 {
-						z.Set(factors[h][0][0])
-					}
-					if o == 1 {
-						z.Set(slope)
 					}
 					if o == D.Owners-1 {
 						z.Mul(z, q)
 					}
-					row[o] = []*big.Int{z}
+					return z
 				}
-				input = append(input, row)
+				if varyingCount <= 1 {
+					row := make([][]*big.Int, D.Owners)
+					for o := range row {
+						z := localFactor(o, 0)
+						if o == varyingOwner {
+							z.SetInt64(0)
+							for r := range D.X {
+								z.Add(z, localFactor(o, r))
+							}
+						}
+						row[o] = []*big.Int{z}
+					}
+					input = append(input, row)
+				} else {
+					for r := range D.X {
+						row := make([][]*big.Int, D.Owners)
+						for o := range row {
+							row[o] = []*big.Int{localFactor(o, r)}
+						}
+						input = append(input, row)
+					}
+				}
 			}
 			return new(big.Rat).SetFrac(chain.Total(t, input, bound), pow2(F))
 		}
-		score = make([]*big.Rat, 4)
-		info = make(fixed.Matrix, 4)
+		score = make([]*big.Rat, q)
+		info = make(fixed.Matrix, q)
 		for j := range score {
 			score[j] = new(big.Rat).Neg(total([]int{j}))
 			score[j].Add(score[j], outcomes[j])
-			info[j] = make([]*big.Rat, 4)
+			info[j] = make([]*big.Rat, q)
 		}
 		if !final {
 			return
 		}
 		for j := range info {
-			for k := j; k < 4; k++ {
+			for k := j; k < q; k++ {
 				info[j][k] = total([]int{j, k})
 				info[k][j] = new(big.Rat).Set(info[j][k])
 			}
@@ -346,17 +425,17 @@ func runMultiTensor(t *testing.T, D multiData) map[string]any {
 			objective.Add(objective, new(big.Rat).Mul(new(big.Rat).SetFloat64(beta[j]), outcomes[j]))
 		}
 	}
-	B := make([][]float64, 4)
+	B := make([][]float64, q)
 	for i := range B {
-		B[i] = make([]float64, 4)
+		B[i] = make([]float64, q)
 		B[i][i] = 6 / float64(n)
-		B[i][(i+2)%4] = 3 / float64(n)
+		B[i][(i+p)%q] = 3 / float64(n)
 	}
 	iter := 0
 	pass(iter, false)
 	for {
 		residual := 0.0
-		current := make([]float64, 4)
+		current := make([]float64, q)
 		for j, v := range score {
 			current[j] = toFloat(v)
 			residual = math.Max(residual, math.Abs(current[j]))
@@ -368,7 +447,7 @@ func runMultiTensor(t *testing.T, D multiData) map[string]any {
 		if iter >= 31 {
 			t.Fatal("tensor score optimizer did not converge")
 		}
-		step := make([]float64, 4)
+		step := make([]float64, q)
 		for j := range step {
 			for k := range step {
 				step[j] += B[j][k] * current[k]
@@ -376,7 +455,11 @@ func runMultiTensor(t *testing.T, D multiData) map[string]any {
 		}
 		damp := 1.0
 		for c := 0; c < 2; c++ {
-			damp = math.Max(damp, 16*(math.Abs(step[2*c])+math.Abs(step[2*c+1])))
+			size := 0.0
+			for j := 0; j < p; j++ {
+				size += math.Abs(step[c*p+j])
+			}
+			damp = math.Max(damp, 16*size)
 		}
 		for j := range beta {
 			step[j] /= damp
@@ -384,16 +467,16 @@ func runMultiTensor(t *testing.T, D multiData) map[string]any {
 		}
 		iter++
 		pass(iter, false)
-		y := make([]float64, 4)
+		y := make([]float64, q)
 		sy := 0.0
 		for j := range y {
 			y[j] = current[j] - toFloat(score[j])
 			sy += step[j] * y[j]
 		}
 		if sy > 0 {
-			V := make([][]float64, 4)
+			V := make([][]float64, q)
 			for j := range V {
-				V[j] = make([]float64, 4)
+				V[j] = make([]float64, q)
 				for k := range V[j] {
 					V[j][k] = -step[j] * y[k] / sy
 					if j == k {
@@ -401,13 +484,13 @@ func runMultiTensor(t *testing.T, D multiData) map[string]any {
 					}
 				}
 			}
-			updated := make([][]float64, 4)
+			updated := make([][]float64, q)
 			for j := range updated {
-				updated[j] = make([]float64, 4)
+				updated[j] = make([]float64, q)
 				for k := range updated[j] {
 					updated[j][k] = step[j] * step[k] / sy
-					for a := 0; a < 4; a++ {
-						for b := 0; b < 4; b++ {
+					for a := 0; a < q; a++ {
+						for b := 0; b < q; b++ {
 							updated[j][k] += V[j][a] * B[a][b] * V[k][b]
 						}
 					}
@@ -419,13 +502,17 @@ func runMultiTensor(t *testing.T, D multiData) map[string]any {
 	pass(iter, true)
 
 	for c := 0; c < 2; c++ {
-		if math.Abs(beta[2*c])+math.Abs(beta[2*c+1])+2e-12 >= 0.125 {
+		size := float64(p) * 1e-12
+		for j := 0; j < p; j++ {
+			size += math.Abs(beta[c*p+j])
+		}
+		if size >= 0.125 {
 			t.Fatal("certificate ball leaves tensor box")
 		}
 	}
-	e0, e1, e2 := multiErrors(terms)
+	e0, e1, e2 := multiOwnerErrors(terms, activeCount)
 	cert, se := multiCertificate(t, info, score, objective, e0, e1, e2, n)
-	return map[string]any{"family": "multinomial", "classes": 3, "owners": D.Owners, "n": n, "coefficients": beta, "se": se, "loglik": toFloat(objective), "certificate": cert, "chain": chain.Measurement(), "passes": iter + 1, "terms": len(terms), "degree": multiDegree, "fraction": multiFraction, "predictor_band": "1/8", "engine_reciprocals": 0, "final_information_passes": 1, "production_release": false, "guard_integrated": false, "wall_seconds": time.Since(start).Seconds(), "scope": "synthetic two-column tensor fit; admission and influence guard pending"}
+	return map[string]any{"family": "multinomial", "classes": 3, "columns": p, "column_owners": columns, "owners": D.Owners, "n": n, "coefficients": beta, "se": se, "loglik": toFloat(objective), "certificate": cert, "chain": chain.Measurement(), "passes": iter + 1, "terms": len(terms), "degree": multiDegree, "fraction": multiFraction, "predictor_band": "1/8", "engine_reciprocals": 0, "final_information_passes": 1, "production_release": false, "guard_integrated": false, "wall_seconds": time.Since(start).Seconds(), "scope": "synthetic tensor fit with covariates across owners; admission and influence guard pending"}
 }
 func TestMultinomEngineFile(t *testing.T) {
 	path := os.Getenv("DSVERT_P5_MULTINOM_INPUT")

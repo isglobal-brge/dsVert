@@ -144,12 +144,23 @@ four-stratum MASCOT variants reach the native deadline and remain unpriced.
 Paired-death 16-row fixtures with two strata exercise the same tie methods.
 The exact optimizer now initializes its score metric from the public tie
 schedule; the paired dealer regression uses ten score passes instead of
-thirteen, with its certificate and coxph comparison still passing. Exact rational interval arithmetic follows every
+thirteen, with its certificate and coxph comparison still passing. The paired
+Efron MASCOT fit completes in 515.60 s on two CPUs: 12.637 GB, 75,233 native
+rounds, 692.85 CPU seconds and 497.59 MB peak RSS. Its coefficient/SE
+certificate bounds are 1.42e-11/4.92e-10; coxph discrepancies are below
+1.45e-13/8.11e-15. The paired exact MASCOT fit completes in 695.76 s
+on two CPUs: 30.364 GB, 86,894 rounds, 980.95 CPU seconds and 494.74 MB peak
+RSS. Its coefficient/SE certificate bounds are 8.02e-12/1.22e-9, with
+coxph discrepancies below 1.95e-16/1e-16. Exact rational interval arithmetic follows every
 local factor, product and cut;
 the likelihood certificate uses the distribution over subset covariate sums.
 Efron, exact and start-stop dealer fixtures match coxph with certificates.
 Their dealer prices are distinct from the completed MASCOT Breslow prices.
-Three-owner Breslow through C also passes with dealer preprocessing.
+Three-owner Breslow through C passes with dealer preprocessing on the
+24-row fixture. The 16-row paired fixture completes with real MASCOT on four
+CPUs: 31.710 GB, 49,671 rounds, 564.84 s, 1037.06 CPU seconds and 1131.11 MB
+peak RSS. Its coefficient/SE certificate bounds are 1.88e-11/5.64e-10; coxph
+discrepancies are below 2.05e-12/1.66e-13.
 The start-stop fixture also completes with MASCOT: 20.344 GB, 115,303 native
 rounds, 762.92 s on two CPUs, 1060.21 CPU seconds and 494.31 MB peak RSS.
 Its coefficient/SE errors against coxph are 9.87e-12/2.55e-13, with certified

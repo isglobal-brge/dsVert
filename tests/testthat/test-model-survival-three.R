@@ -118,3 +118,28 @@ test_that("three-owner binomial offsets are chain products of every owner's offs
   }
   expect_equal(actual,unname(colSums(w*y*o)),tolerance=1e-12)
 })
+
+test_that("cloglog exponential totals reuse unchanged remote period factors", {
+  set.seed(193);n<-120L;x<-matrix(rnorm(n*3),n,3)
+  time<-rexp(n,.5)+.1;event<-rbinom(n,1,.6);w<-runif(n,.7,1.3)
+  parents<-survival_three_parents(n,x,time,event,w)
+  for(p in parents)p$plan$link<-"cloglog"
+  beta<-c(0,.2,-.1,.3);alpha<-c(-1.3,-.6,-.2);prepared<-list()
+  request<-list(model="period-exponentials",kind="cloglog-gradient",coefficients=beta,periods=alpha)
+  states<-lapply(parents,function(p) {
+    storage<-new.env(parent=emptyenv());storage$.models<-new.env(parent=emptyenv())
+    prepared[[p$site]]<<-.model_score_pass(p,request,storage)
+    storage$.models[[request$model]]
+  })
+  actual<-numeric()
+  for(g in states$A$chain_groups)for(j in seq_along(g$outputs)) {
+    factors<-lapply(names(states),function(s)states[[s]]$chain_factor(g,seq_len(n),if(s==g$last)g$indices[[j]] else NULL))
+    actual[g$outputs[j]]<-sum(Reduce(`*`,factors))
+  }
+  X<-cbind(1,x);eta<-drop(X%*%beta);period<-parents$A$survival_period
+  expected<-unlist(lapply(1:3,function(j)drop(crossprod(X,w*exp(eta+alpha[j])*(period>=j&!(period==j&event==1))))))
+  expect_equal(actual,expected,tolerance=1e-12)
+  expect_lte(length(prepared$A$groups),3L)
+  expect_identical(prepared$A$groups,prepared$B$groups)
+  expect_identical(prepared$A$groups,prepared$C$groups)
+})

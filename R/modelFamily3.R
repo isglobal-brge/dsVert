@@ -109,7 +109,9 @@
       predictor<-.model_survival_predictor(parent,request,j)
       value<-exp(predictor$eta)*if(own)as.numeric(period>=j&!(period==j&y==1)) else 1
       if(any(!is.finite(value)))stop("The local exponential exceeds numerical range",call.=FALSE)
-      parts<-setNames(lapply(v$sites,function(s)paste0("exponential",j)),v$sites)
+      # Only the time/event owner adds the period intercept or indicator.
+      # Other owners have exactly the same exponential factor in every period.
+      parts<-setNames(lapply(v$sites,function(s)if(s==owner)paste0("exponential",j) else "exponential"),v$sites)
       outputs[[length(outputs)+1L]]<<-list(value=value,indices=indices,parts=parts)
     }
     if(kind=="gradient")for(j in seq_len(k))for(i in seq_len(size))add(j,i)

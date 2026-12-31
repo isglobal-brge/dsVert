@@ -829,9 +829,10 @@ func TestOuterPQLFile(t *testing.T) {
 }
 
 func TestOuterGraphPreflight(t *testing.T) {
-	for _, structure := range []string{"slope", "crossed"} {
-		t.Run(structure, func(t *testing.T) {
-			m := outerMixed{d: outerMixedData{mixedDesign: mixedDesign{Structure: structure}, Family: "binomial", Repeat: 53}, n: 477, p: 2, q: 6, na: 3, blocks: 9, width: 10, fraction: 256, inputFraction: 3}
+	for _, test := range []struct{ family, structure string }{{"binomial", "slope"}, {"binomial", "crossed"}, {"poisson", "slope"}, {"poisson", "crossed"}} {
+		family, structure := test.family, test.structure
+		t.Run(family+"/"+structure, func(t *testing.T) {
+			m := outerMixed{d: outerMixedData{mixedDesign: mixedDesign{Structure: structure}, Family: family, Repeat: 53}, n: 477, p: 2, q: 6, na: 3, blocks: 9, width: 10, fraction: 256, inputFraction: 3}
 			if structure == "crossed" {
 				m.nb = 2
 				m.q = 5
@@ -870,6 +871,9 @@ func TestOuterGraphPreflight(t *testing.T) {
 			})
 			t.Run("pql", func(t *testing.T) {
 				m.fraction = 640
+				if family == "poisson" {
+					m.fraction = 768
+				}
 				d := m.p + m.q
 				se := make([]*big.Rat, d*d+d+1)
 				for j := range se {

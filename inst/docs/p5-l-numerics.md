@@ -204,7 +204,7 @@ preflight or conditional-only success is never counted as a complete fit.
 ## Reproducing a recorded check
 
 The R drivers require jsonlite, lme4, numDeriv, MASS, nlme and geepack.
-From the client repository, with `P5_SCRATCH` set to a writable scratch directory,
+From the client repository, with `P5_SCRATCH` set to an absolute writable scratch directory,
 build the opt-in binary and run one case per watchdog command:
 
 ```sh

@@ -223,11 +223,59 @@
   .dsvert_guard_matrix_release(if(private)state$eligible else state$n,state$plan$parameters)
   .model_guard_leverage(state)
   state$chain_groups<-tiled;state$chain_scales<-scales;state$chain_factor<-factor
+  network_names<-unlist(lapply(tiled,`[[`,"names"),use.names=FALSE)
+  state$row_moment_layout<-Filter(function(t)t$name%in%network_names,state$layout)
+  moment_columns<-c(state$plan$columns,if(!is.null(state$plan$ipw))
+    (state$plan$ipw$bound_columns %||% state$plan$ipw$columns)[-1L])
+  row_moments<-length(sites)==3L&&identical(state$family,"binomial")&&
+    identical(state$plan$mode,"score-gram")&&is.null(state$plan$weight)&&
+    all(vapply(moment_columns,function(col)col$site%in%sites&&is.null(col$components)&&length(col$factors)<=1L,logical(1)))
+  if(row_moments)state$row_moment_columns<-moment_columns
   state$chain_n<-vector("list",length(tiled));state$chain_jobs<-character();state$chain_count<-integer(length(tiled))
   state$chain_stage<-integer(length(tiled))
   state$done<-which(vapply(.model_pairs(state$plan$keys),function(pair)site%in%pair,logical(1)))
   list(chain=lapply(tiled,function(g)list(route=as.list(g$route),outputs=as.list(g$outputs),names=as.list(g$names))),
-    scales=as.list(scales),local_totals=locals)
+    scales=as.list(scales),local_totals=locals,
+    moment_names=if(row_moments)
+      as.list(unique(sub("#.*$","",vapply(state$row_moment_layout,`[[`,character(1),"name")))) else NULL)
+}
+
+# The already-admitted moment layout can share its repeated local factors on
+# the existing three-owner row graph. Combine only terms of the same requested
+# moment; no additional statistic or component is released.
+.model_row3_moments <- function(parent,request,storage) {
+  sites<-names(parent$plan$keys);site<-parent$site;cols<-parent$row_moment_columns
+  if(length(sites)!=3L||!identical(parent$family,"binomial")||
+     !identical(parent$plan$mode,"score-gram")||!length(cols))stop("This model has no row moment plan",call.=FALSE)
+  required<-which(vapply(.model_pairs(parent$plan$keys),function(pair)site%in%pair,logical(1)))
+  if(!setequal(parent$done,required))stop("Finish model admission before requesting moments",call.=FALSE)
+  layout<-parent$row_moment_layout;names<-sub("#.*$","",vapply(layout,`[[`,character(1),"name"))
+  labels<-unique(names);ids<-as.numeric(unlist(request$outputs))
+  if(!length(ids)||any(!is.finite(ids)|ids!=floor(ids)|ids<1L|ids>length(labels))||anyDuplicated(ids))
+    stop("Invalid moment output selection",call.=FALSE)
+  ones<-rep(1,parent$n)
+  x<-lapply(cols,function(col) {
+    out<-ones
+    for(f in col$factors)if(f$site==site)
+      out<-out*parent$expressions[[f$id]][[if(f$code==1L)"one" else "two"]][,f$column]
+    out
+  })
+  weights<-if(is.null(parent$plan$ipw))list(ones) else parent$ipw_factors
+  funs<-paste0("weight",seq_along(weights))
+  z<-list(series=setNames(lapply(weights,function(w)list(rank=c(1L,1L))),funs),
+    factors=setNames(lapply(weights,.model_row3_local),funs),
+    approximation=setNames(rep(0,length(funs)),funs),predictor_error=setNames(rep(0,length(funs)),funs))
+  outputs<-lapply(labels,function(label) {
+    indices<-if(label=="mass")integer() else if(startsWith(label,"mean:"))as.integer(sub("mean:","",label)) else
+      if(startsWith(label,"ipw:"))rep(length(parent$plan$columns)+as.integer(sub("ipw:","",label))-1L,2L) else
+        as.integer(strsplit(label,":",fixed=TRUE)[[1]])
+    terms<-as.integer(sub("^.*#","",vapply(layout[names==label],`[[`,character(1),"name")))
+    if(anyNA(indices)||anyNA(terms)||any(indices<1L|indices>length(cols))||any(terms<1L|terms>length(funs)))
+      stop("Invalid admitted moment layout",call.=FALSE)
+    list(fun=funs[terms],indices=indices)
+  })
+  v<-list(sites=sites,site=site,cols=cols,x=x)
+  .model_row3_pass(parent,request,storage,v,funs,outputs,prepared=z)
 }
 
 .model_private_cohort <- function(state)

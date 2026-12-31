@@ -230,6 +230,7 @@
 }
 
 .model_score_pass <- function(parent,request,storage) {
+  if(identical(request$kind,"moments"))return(.model_row3_moments(parent,request,storage))
   # Expanded weight factors share one link basis; the row graph keys inputs by basis.
   if(identical(request$producer,"row")&&!is.null(parent$plan$ipw)&&length(parent$plan$keys)!=3L)
     stop("Propensity-weighted scores use the coefficient-total producer",call.=FALSE)

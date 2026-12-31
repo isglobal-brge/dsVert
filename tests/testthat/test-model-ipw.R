@@ -263,3 +263,58 @@ test_that("propensity weights and norm bounds use the same affine coordinates", 
   weights<-Reduce(`+`,Map(`*`,f$parents$A$ipw_factors,f$parents$B$ipw_factors))
   expect_equal(weights,f$w,tolerance=1e-12)
 })
+
+test_that('row moments share admitted factors for complete and private IPW cohorts', {
+  for(case in list(list('ATE',NULL),list('ATE',.4),list('ATT',NULL),list('ATC',NULL)))for(private in c(FALSE,TRUE)) {
+    f<-ipw_fixture(case[[1]],case[[2]],'binomial');parents<-f$parents;sites<-c('A','B','C');n<-f$n
+    p<-new.env(parent=emptyenv());p$n<-n;p$site<-'C';p$family<-'binomial';p$id<-'parent';p$alignment<-'aligned'
+    p$expressions<-list(e9=parents$B$expressions$e9);p$roles<-list(e9='auxiliary')
+    parents$B$expressions$e9<-NULL;parents$B$roles$e9<-NULL;parents$C<-p
+    plan<-parents$A$plan;plan$keys<-as.list(setNames(sites,sites))
+    plan$ipw$columns[[4]]$site<-'C';plan$ipw$columns[[4]]$factors[[1]]$site<-'C'
+    masks<-setNames(lapply(1:3,function(j)if(private)seq_len(n)%%(j+4)!=0 else rep(TRUE,n)),sites)
+    keep<-Reduce(`&`,masks)
+    replies<-lapply(sites,function(site) {
+      p<-parents[[site]];p$plan<-plan;p$mask<-masks[[site]];p$admitted<-TRUE;p$eligible<-sum(keep)
+      p$eligibility<-list(eligible=as.numeric(p$mask),treated=as.numeric(p$mask&f$t==1))
+      p$private_counts<-list(c(eligible=sum(keep),treated=sum(keep&f$t==1)))
+      # Supply the binary cross-cells that real binomial admission verifies.
+      for(y in 0:1)for(t in 0:1) {
+        key<-paste0('cell',y,t);p$eligibility[[key]]<-as.numeric(p$mask&f$y==y&f$t==t)
+        p$private_counts[[1]][key]<-sum(keep&f$y==y&f$t==t)
+      }
+      p$eligibility$response<-as.numeric(p$mask&f$y==1)
+      p$private_counts[[1]]['response']<-sum(keep&f$y==1)
+      .model_ipw_prepare(p);.model_chain_products(p)
+    })
+    labels<-unlist(replies[[1]]$moment_names);prepared<-list()
+    v<-cbind(f$y,f$t,f$x,f$z);w<-f$w*keep
+    expected<-c(mass=sum(w),setNames(colSums(v*w),paste0('mean:',1:4)))
+    for(i in 1:4)for(j in seq_len(i))expected[paste(i,j,sep=':')]<-sum(w*v[,i]*v[,j])
+    for(k in 1:3)expected[paste0('ipw:',k+1L)]<-sum(w*cbind(f$x,f$z,f$u)[,k]^2)
+    for(reply in replies)for(full in names(reply$local_totals)) {
+      name<-sub('#.*$','',full);expected[name]<-expected[name]-unlist(reply$local_totals[[full]])[1]
+    }
+    # Exercise complete and nonconsecutive subdivisions of the admitted layout.
+    for(ids in list(seq_along(labels),c(1L,3L,7L,length(labels)))) {
+      request<-list(model='row-moments',kind='moments',outputs=as.list(ids),series=list())
+      states<-lapply(parents,function(p) {
+        storage<-new.env(parent=emptyenv());storage$.models<-new.env(parent=emptyenv())
+        prepared[[p$site]]<<-.model_score_pass(p,request,storage);storage$.models[[request$model]]
+      })
+      A<-states$A;B<-states$B;C<-states$C;rows<-seq_len(A$row_total)
+      branches<-lapply(seq_along(B$row_branches),function(b)Reduce(`+`,Map(function(i,w)C$row_factor(i,rows)*w,
+        B$row_branches[[b]]$inputs,B$row_combine(b,rows))))
+      actual<-numeric()
+      for(g in A$row_groups) {
+        co<-A$row_combos[[g$combo]];value<-Reduce(`+`,Map(`*`,branches[co$branches],A$row_combine2(g$combo,rows)))
+        for(k in g$outputs)actual[k]<-sum(value*states[[g$owner]]$row_evaluate(k,rows))
+      }
+      expect_equal(actual,unname(expected[labels[ids]]),tolerance=1e-10)
+      expect_lt(length(A$row_inputs),length(parents$A$layout))
+      expect_true(all(vapply(prepared,function(z)!length(z$local_values),logical(1))))
+    }
+    bad<-request;bad$outputs<-list(0)
+    expect_error(.model_score_pass(parents$A,bad,new.env()),'Invalid moment output selection')
+  }
+})

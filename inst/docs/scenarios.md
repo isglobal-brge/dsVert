@@ -601,3 +601,12 @@ All additions remain unregistered and tests-only. Entry keeps the dealer; piece 
 | Nonlinear GEE | all 12 public-structure conditional GEE cases complete; fitted correlation and whole-fit certificate pending. `tests/p5/test-general-gee.R`; completed coverage is in the ledger |
 | Protected dense inverse and guard fallback | `TestGeneralMatrixInverse` and `TestGeneralGuardInverse` check rational enclosures; `TestGeneralPersonGuardBoundary` checks ordinary values, strict threshold equality and rare-class refusal for both rosters, with no fitted output on refusal |
 | Mislabelled evidence | `test-p5-k-designs.py` rejects kernel-to-fit promotion, missing R comparisons, incomplete bounds and missing per-iterate private multinomial guards |
+
+## Three-owner repeated score moments
+
+| Scenario | Behaviour and evidence |
+| --- | --- |
+| Repeated binomial/IPW moments | Reuse public moments only after fresh admission and an exact revision, alignment, plan, coordinate, cohort and precision match; `dsVertClient/tests/row3-moment-reuse.R` and `test-score-moment-cache.R` |
+| Complete or private cohort, ATE/stabilized/ATT/ATC weights | Share admitted factors on the existing row graph; retain each owner's mask, original local releases and output ordering; `test-model-ipw.R` |
+| Reordered three-owner IPW score | Swapping the first two owners preserves weighted values and private masks; `test-row3-order.R` |
+| External weights or composite columns | Keep the original chain path; no supported formula is retired by the moment optimization |

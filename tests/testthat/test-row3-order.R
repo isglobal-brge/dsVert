@@ -13,7 +13,19 @@ test_that('public radius scheduling preserves all three-owner score totals', {
     p$expressions<-lapply(values,function(v)list(one=matrix(v,ncol=1),two=matrix(v,ncol=1)));p
   }),sites)
   beta<-c(.1,.2,-.1,.05);X<-cbind(1,x);eta<-drop(X%*%beta)
-  expected<-c(sum(keep*log1p(exp(eta))),drop(crossprod(X,keep*plogis(eta))))
+  treatment<-rbinom(n,1,.5);alpha<-c(.1,.2,-.3,.1)
+  for(weighted in c(FALSE,TRUE)) {
+  weights<-rep(1,n)
+  if(weighted) {
+    propensity<-drop(X%*%alpha);weights<-1+ifelse(treatment==1,exp(-propensity),exp(propensity))
+    for(p in parents) {
+      p$plan$ipw<-list(columns=c(list(col('treatment','A')),plan$columns[-1]),intercept=1L,
+        coefficients=as.list(alpha),offsets=list(),estimand='ATE')
+      if(p$site=='A')p$expressions$treatment<-list(one=matrix(treatment,ncol=1))
+      .model_ipw_prepare(p)
+    }
+  }
+  expected<-c(sum(keep*weights*log1p(exp(eta))),drop(crossprod(X,keep*weights*plogis(eta))))
   for(order in list(c('B','A','C'),c('C','B','A'))) {
     bands<-lapply(parents,function(p).model_score_bands(p,list(coefficients=beta)))
     request<-list(model='ordered-three',kind='score',coefficients=beta,producer='row',site_order=as.list(order),
@@ -33,6 +45,7 @@ test_that('public radius scheduling preserves all three-owner score totals', {
     }
     expect_equal(actual,unname(expected),tolerance=1e-8)
     for(s in sites){expect_identical(names(states[[s]]$plan$keys),order);expect_identical(prepared[[s]]$site_order,as.list(order))}
+  }
   }
   expect_error(.model_row3_order(list(sites=sites),list(site_order=c('A','B','B'))),'Invalid three-owner role order')
 })

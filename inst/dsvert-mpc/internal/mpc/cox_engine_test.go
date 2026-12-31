@@ -549,13 +549,22 @@ func runCoxEngine(t *testing.T, D coxData) map[string]any {
 		chain.ForgetUploads()
 		factors := make([][]*big.Int, owners)
 		for owner := 0; owner < owners; owner++ {
+			// The fixture already admits only {-1,0,1}. Evaluate the same
+			// certified public exponentials once, then select each local row's
+			// factor. coxMomentTerms copies these read-only integers.
+			basis := [3]*big.Int{S, S, S}
+			if owner < 2 {
+				b := new(big.Rat).SetFloat64(beta[owner])
+				basis[0] = coxExp(t, new(big.Rat).Neg(b), coxFraction)
+				basis[2] = coxExp(t, b, coxFraction)
+			}
 			factors[owner] = make([]*big.Int, n)
 			for i := range D.X {
-				eta := new(big.Rat)
+				x := int64(0)
 				if owner < 2 {
-					eta.Mul(new(big.Rat).SetFloat64(beta[owner]), big.NewRat(D.X[i][owner], 1))
+					x = D.X[i][owner]
 				}
-				factors[owner][i] = coxExp(t, eta, coxFraction)
+				factors[owner][i] = basis[x+1]
 			}
 		}
 		riskShares, alpha := chain.Convert(t, coxMomentTerms(D, events, factors, nil, false))
@@ -593,6 +602,9 @@ func runCoxEngine(t *testing.T, D coxData) map[string]any {
 				}
 				return nil
 			})
+			if E >= 100 && (e+1)%25 == 0 {
+				t.Logf("Cox pass %d protected reciprocals %d/%d", iter, e+1, E)
+			}
 		}
 		runner.run(t, func(owner int, s *Session) error {
 			localErrors[owner] = new(big.Rat)
@@ -702,6 +714,9 @@ func runCoxEngine(t *testing.T, D coxData) map[string]any {
 			}
 			return nil
 		})
+		if E >= 100 && (e+1)%25 == 0 {
+			t.Logf("Cox final protected moments %d/%d", e+1, E)
+		}
 	}
 	runner.run(t, func(owner int, s *Session) error {
 		handles, err := s.ExitIntegers(names)

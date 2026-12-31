@@ -122,6 +122,15 @@ count is opened. The public synthetic n=1,000/E=100 trace needs six score
 passes with this scaling versus thirteen with the row-count scaling. Protected
 trials retain their actual pass counts and must complete before being priced.
 
+Within the existing {-1,0,1} covariate domain, an owner evaluates the certified
+exp(-beta), 1 and exp(beta) factors once per pass and selects each local row's
+factor. The encoded values are identical to the former per-row evaluations;
+the same error budget is charged. At n=1,000/E=100, two completed 72-bit dealer
+fits both take six score passes and pass coxph: CPU falls from 512.819 to
+170.928 seconds (wall 529.383 to 176.830). This is a local CPU improvement,
+not an extrapolation of real preprocessing cost. Public progress markers show
+completed risk-set reciprocals and final moment computations.
+
 The resident benchmark driver pauses all owner sessions at common exchange
 boundaries. It saves only public segment metadata. Shares, masks, seeds,
 session keys and preprocessing queues remain in their original live process;

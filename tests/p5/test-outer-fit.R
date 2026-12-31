@@ -1,19 +1,28 @@
-# Usage: Rscript test-outer-fit.R BINARY SCRATCH KIND FAMILY OWNERS STRUCTURE
+# Usage: Rscript test-outer-fit.R BINARY SCRATCH KIND FAMILY OWNERS STRUCTURE [reference-only]
 # Opt-in native numerical fixtures; no endpoint or production admission.
 args<-commandArgs(TRUE);library(jsonlite)
 binary<-normalizePath(args[1]);root<-normalizePath(args[2],mustWork=FALSE)
 kind<-args[3];family<-args[4];owners<-as.integer(args[5]);structure<-args[6]
+reference_only<-length(args)==7L;stopifnot(length(args)%in%6:7,if(reference_only)args[7]=="reference-only"else TRUE)
 stopifnot(kind%in%c("modes","glmm","pql"),family%in%c("binomial","poisson"),owners%in%2:3,structure%in%c("slope","crossed"))
 dir.create(root,recursive=TRUE,showWarnings=FALSE,mode="0700")
 if(structure=="slope") {base<-expand.grid(x=c(-.75,.625),A=0:2);base$B<-0;replicate<-75L;a<-c(-.6,.6,0);b<-c(-.5,-.2,.7);if(family=="poisson"){a<-a/2;b<-b/2};eta<-.025+.04*base$x+a[base$A+1]+b[base$A+1]*base$x} else {base<-expand.grid(x=c(-.75,.625),A=0:1,B=0:1);replicate<-54L;a<-c(-.45,.45);b<-c(-.35,.35);if(family=="poisson"){a<-a/2;b<-b/2};eta<-.025+.04*base$x+a[base$A+1]+b[base$B+1]}
 mu<-if(family=="binomial")plogis(eta)else exp(eta)
 d<-base[rep(seq_len(nrow(base)),each=replicate),];d$y<-unlist(lapply(mu,function(z){if(family=="binomial"){k<-round(replicate*z);c(rep(1,k),rep(0,replicate-k))}else{k<-round(replicate*z/2);c(rep(2,k),rep(0,replicate-k))}}))
 input<-file.path(root,"input.json");output<-file.path(root,"output.json")
-write_json(list(X=cbind(1,d$x),Y=d$y,A=d$A,B=if(structure=="crossed")d$B else integer(),Slope=d$x,ColumnOwners=c(0L,1L),Owners=owners,YOwner=owners-1L,AOwner=0L,BOwner=owners-1L,SlopeOwner=1L,Structure=structure,Family=family,Kind=kind,Repeat=replicate),input,auto_unbox=TRUE,digits=16)
+fixture<-list(X=cbind(1,d$x),Y=d$y,A=d$A,B=if(structure=="crossed")d$B else integer(),Slope=d$x,ColumnOwners=c(0L,1L),Owners=owners,YOwner=owners-1L,AOwner=0L,BOwner=owners-1L,SlopeOwner=1L,Structure=structure,Family=family,Kind=kind,Repeat=replicate)
+if(reference_only){
+ expected<-file.path(root,"reference-input.json");write_json(fixture,expected,auto_unbox=TRUE,digits=16)
+ hashes<-unname(tools::md5sum(c(input,expected)));unlink(expected);stopifnot(hashes[1]==hashes[2])
+}else write_json(fixture,input,auto_unbox=TRUE,digits=16)
 test<-switch(kind,modes="OuterModes",glmm="OuterLaplace",pql="OuterPQL")
 prefix<-switch(kind,modes="OUTER_MODES",glmm="OUTER_LAPLACE",pql="OUTER_PQL")
+if(!reference_only){
 rc<-system2(binary,c(paste0("-test.run=^Test",test,"File$"),"-test.v","-test.timeout=870s"),env=c(paste0("DSVERT_P5_",prefix,"_INPUT=",input),paste0("DSVERT_P5_",prefix,"_OUTPUT=",output),"GOMEMLIMIT=1250MiB"),stdout=file.path(root,"native.log"),stderr=file.path(root,"native.err"),timeout=880)
-stopifnot(rc==0);actual<-fromJSON(output)
+stopifnot(rc==0)
+}else stopifnot(file.exists(output),any(grepl(paste0("^--- PASS: Test",test,"File "),readLines(file.path(root,"native.log")))))
+actual<-fromJSON(output)
+stopifnot(actual$n==nrow(d),actual$owners==owners,actual$family==family,actual$structure==structure)
 if(kind=="modes") {
  stopifnot(actual$conditional_mode_certificate,!actual$whole_fit_certificate,!actual$production_release,!actual$released_group_values)
  write_json(actual,file.path(root,"mode-results.json"),pretty=TRUE,auto_unbox=TRUE,digits=16)
@@ -27,7 +36,7 @@ if(kind=="glmm") {
  rawVar<-as.data.frame(VarCorr(reference))$vcov
  raw_errors<-c(coefficient=max(abs(actual$coefficients-fixef(reference))),variance=max(abs(actual$variance_components-rawVar)),se=max(abs(actual$se-sqrt(diag(vcov(reference))))),loglik=abs(actual$loglik-as.numeric(logLik(reference))))
  devfun<-update(reference,devFunOnly=TRUE);pars<-unlist(getME(reference,c("theta","fixef")),use.names=FALSE);nt<-length(getME(reference,"theta"));np<-length(pars)
- derivative_args<-list(eps=.005,d=.1,zero.tol=1,r=4)
+ derivative_args<-list(eps=.04,d=.1,zero.tol=1,r=4)
  for(iter in 1:4) {
   gradient<-numDeriv::grad(devfun,pars,method.args=derivative_args)
   H<-numDeriv::hessian(devfun,pars,method.args=derivative_args)
@@ -41,7 +50,12 @@ if(kind=="glmm") {
   variance<-c(pars[1]^2,pars[2]^2+pars[3]^2,pars[1]*pars[2])
   J[3,1]<-2*pars[1];J[4,2:3]<-2*pars[2:3];J[5,1:2]<-c(pars[2],pars[1])
  }else{variance<-pars[1:2]^2;J[3,1]<-2*pars[1];J[4,2]<-2*pars[2]}
- covariance<-J%*%(2*solve(H))%*%t(J);ref<-list(beta=pars[(nt+1):np],variance=variance,se=sqrt(diag(covariance))[1:2],variance_component_se=sqrt(diag(covariance))[-(1:2)],loglik=-devfun(pars)/2)
+ covariance<-J%*%(2*solve(H))%*%t(J)
+ check_args<-derivative_args;check_args$eps<-.03
+ Hcheck<-numDeriv::hessian(devfun,pars,method.args=check_args)
+ reference_stability<-max(abs(sqrt(diag(covariance))-sqrt(diag(J%*%(2*solve(Hcheck))%*%t(J)))))
+ stopifnot(reference_stability<5e-9);actual$reference_se_stability<-reference_stability
+ ref<-list(beta=pars[(nt+1):np],variance=variance,se=sqrt(diag(covariance))[1:2],variance_component_se=sqrt(diag(covariance))[-(1:2)],loglik=-devfun(pars)/2)
  errors<-c(coefficient=max(abs(actual$coefficients-ref$beta)),variance=max(abs(actual$variance_components-ref$variance)),se=max(abs(actual$se-ref$se)),variance_component_se=max(abs(actual$variance_component_se-ref$variance_component_se)),loglik=abs(actual$loglik-ref$loglik))
  actual$unrefined_glmer_errors<-as.list(raw_errors);actual$reference_method<-"glmer nAGQ=1 deviance; independently initialized Richardson gradient/Hessian refinement"
 } else {

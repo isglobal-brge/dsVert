@@ -1,3 +1,8 @@
+# dsVert 2 influence guard, layer one (development)
+
+- Before any cross sum of a fit leaves, each owner computes the leverages of its own design columns with the intercept, over the rows it admits, and refuses the plan when its k - 1 largest leverages sum to tau or more, k = nfilter.subset: "Joint model refused: nfilter.subset leverage". Nothing is released. It stops a column that isolates people at one server whatever its type (an indicator, one large value, a real column plus one person). Factors enter by every level but the first, for every subset of a term's own factors (the span of any coding with its margins); random-effect groups are left out (groups() checks them) and their slopes enter as plain columns; prior weights at their owner scale its rows; an IPW model's propensity design is checked too. A column that lm() would alias must be an exact integer combination of the others, so a smaller difference at one person is refused as well. It runs after the nfilter.tab checks on every plan path, for two owners and for the keyed chain. tau is `.dsvert_leverage_tau`, 0.5 until it is chosen from `bench/leverage/refusals.R`; there is no new option.
+- A new plan voids the completion of an earlier one, so a refused plan leaves no state that a score pass could use.
+
 # dsVert 2 IPW sandwiches for binary outcomes (development)
 
 - New pass kinds of precise two-owner logistic models: `meat` (sum W^2 (y - mu)^2 x x' from the certified mean and information series, W the prior weight times any IPW weight, with the weighted squares that bound its errors) and, for ATE-weighted outcomes, `stack` (the outcome score's derivatives in the propensity coefficients and the |dv/deta|-weighted squares), for robust and stacked standard errors.

@@ -49,6 +49,20 @@ continuation; continuing a benchmark is not free.
 * Information output batches bound retained encrypted accumulators. The client
   restores the complete original total sequence and its component bounds before
   inference. No constituent of a summed total is released by splitting batches.
+  NB separates information and mean families in batches of at most 24 totals.
+  With an intercept, its linear/scalar blocks already occur in the two matrix
+  triangles; one verified value and error are reused for each identical entry.
+  At p=5 this computes 43 unique totals in two batches and restores all 57 entries.
+* NB first tries 50-bit accumulation and a 1e-12 series tolerance, then restores
+  its former 56-bit/1e-14 refinement sequence if any final certificate fails.
+  The former number of full-precision attempts is retained. The null fit keeps
+  its former precision. A tighter score stopping proposal avoids buying a matrix
+  before the theta-SE residual is small enough.
+* NB dispersion drift intersects the joint root ball with its already certified
+  beta and log(theta) component radii. For derivative bounds `B,D`, drift is at
+  most `min(r*sqrt(B^2+D^2), B*r_beta+D*r_theta)`. The denominator's relative
+  change uses `r_theta`. This strengthens the enclosure without changing its
+  1e-8 acceptance threshold; `test-nb-score.R` checks the component bounds.
 
 No protocol, coalition case, disclosure threshold or final acceptance bound was
 changed. Existing certificate scope remains explicit: local floating-point and

@@ -79,6 +79,49 @@ func TestWeightedFieldSumUnchanged(t *testing.T) {
 	}
 }
 
+func TestCOPECorrelationStreamUnchanged(t *testing.T) {
+	for _, width := range []uint{128, 152, 408} {
+		prime := new(big.Int).Sub(pow2(width), big.NewInt(1))
+		for !prime.ProbablyPrime(32) {
+			prime.Sub(prime, big.NewInt(2))
+		}
+		f, err := NewField(prime.String())
+		if err != nil {
+			t.Fatal(err)
+		}
+		m, scalar := &mascot{s: &Session{field: f}}, &mascot{s: &Session{field: f}}
+		defer m.clearPRF()
+		defer scalar.clearPRF()
+		b := &mascotBase{counter: 7, copeSend: make([][2]ot.Label, int(width))}
+		for i := range b.copeSend {
+			b.copeSend[i] = [2]ot.Label{{D0: uint64(i + 1), D1: uint64(i + 9)}, {D0: uint64(i + 1001), D1: uint64(i + 1900)}}
+		}
+		x := []*big.Int{big.NewInt(1), new(big.Int).Sub(prime, big.NewInt(3)), new(big.Int).Quo(prime, big.NewInt(3))}
+		data, weighted, err := m.copeCorrelation(b, x)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if b.counter != 10 {
+			t.Fatal("COPE counter order changed")
+		}
+		for h := range x {
+			sum := new(big.Int)
+			for i := range b.copeSend {
+				a, z := scalar.prf(b.copeSend[i][0], uint64(h+7)), scalar.prf(b.copeSend[i][1], uint64(h+7))
+				want := f.add(f.sub(a, z), x[h])
+				got, e := f.Decode(data[(h*int(width)+i)*f.width : (h*int(width)+i+1)*f.width])
+				if e != nil || got.Cmp(want) != 0 {
+					t.Fatal("COPE correlation stream changed")
+				}
+				sum.Add(sum, new(big.Int).Lsh(a, uint(i)))
+			}
+			if weighted[h].Cmp(f.normalize(sum)) != 0 {
+				t.Fatal("COPE weighted mask changed")
+			}
+		}
+	}
+}
+
 func TestMASCOTFourPRFStreamUnchanged(t *testing.T) {
 	for _, decimal := range []string{"257", new(big.Int).Sub(pow2(128), big.NewInt(159)).String(), testPrime, new(big.Int).Sub(pow2(521), big.NewInt(1)).String()} {
 		f, e := NewField(decimal)

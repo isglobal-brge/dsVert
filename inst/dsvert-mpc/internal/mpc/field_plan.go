@@ -66,6 +66,27 @@ func (p Plan) WithSizedField() (Plan, error) {
 					integer(n.k)
 				}
 			}
+		case "newton":
+			if len(w.Inputs) != 2 {
+				return Plan{}, errors.New("missing Newton inputs")
+			}
+			input, seed := wires[w.Inputs[0]], wires[w.Inputs[1]]
+			lo, ok := new(big.Int).SetString(input.Minimum, 10)
+			if !ok || lo.Sign() <= 0 || w.Fraction == 0 || input.Fraction != w.Fraction || seed.Fraction != w.Fraction {
+				return Plan{}, errors.New("missing Newton positive band")
+			}
+			// The same |1-d*y|<1 invariant as Newton: |d*y|<2 and
+			// |y*(2-d*y)|<6/lower. Charge the products and masked cuts.
+			integer(2*w.Fraction + 3)
+			y := new(big.Rat).SetFrac(new(big.Int).Mul(big.NewInt(6), pow2(3*w.Fraction)), lo)
+			upper := new(big.Int).Quo(y.Num(), y.Denom())
+			upper.Add(upper, big.NewInt(1))
+			integer(uint(upper.BitLen() + 1))
+			seedBound, ok := new(big.Int).SetString(seed.Bound, 10)
+			if !ok {
+				return Plan{}, errors.New("missing Newton seed bound")
+			}
+			integer(uint(seedBound.BitLen() + 1))
 
 		default:
 			return Plan{}, errors.New("field sizing needs the composite operation's intermediate bounds")

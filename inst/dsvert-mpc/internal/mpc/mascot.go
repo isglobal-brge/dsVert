@@ -55,7 +55,7 @@ func (m *mascot) Init(plan Plan, owner string, alpha *big.Int) error {
 	m.s = s
 	return nil
 }
-func (m *mascot) Close() {
+func (m *mascot) clearPRF() {
 	for i := range m.prfValues {
 		wipe(&m.prfValues[i])
 	}
@@ -69,6 +69,9 @@ func (m *mascot) Close() {
 	}
 	clear(m.prfBuffer)
 	m.prfBuffer = nil
+}
+func (m *mascot) Close() {
+	m.clearPRF()
 	for width, v := range m.edaPool {
 		clearEdaBits(v)
 		delete(m.edaPool, width)

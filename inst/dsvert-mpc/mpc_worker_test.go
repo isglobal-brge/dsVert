@@ -202,6 +202,8 @@ type fixtureReply struct {
 	BackendCosts            map[string]fixtureCost
 	Prime                   string
 	FieldBits               int
+	BitBackend              string
+	FieldProfile            string
 	Fraction, WarmSteps     uint
 	MemoryBytes             uint64 `json:",omitempty"`
 }
@@ -237,6 +239,7 @@ func TestP5OwnerProcess(t *testing.T) {
 	var pending *mpcRound
 	var terminal *fixtureReply
 	var plan mpc.Plan
+	fieldSized := false
 	started := false
 	backendCosts := map[string]fixtureCost{}
 	raw, envelope, roundCount := uint64(0), uint64(0), 0
@@ -314,7 +317,8 @@ func TestP5OwnerProcess(t *testing.T) {
 			if primitive != "" && primitive != "product" {
 				fixtureNumericPlan(&plan, primitive, batch)
 			}
-			if os.Getenv("DSVERT_P5_FIELD") == "sized" {
+			if os.Getenv("DSVERT_P5_FIELD") == "sized" || os.Getenv("DSVERT_P5_FIELD") == "" && len(plan.Owners) == 2 && batch >= 1024 && (primitive == "truncpr" || primitive == "compare") {
+				fieldSized = true
 				plan, err = plan.WithSizedField()
 				if err != nil {
 					t.Fatal(err)
@@ -330,9 +334,15 @@ func TestP5OwnerProcess(t *testing.T) {
 					if os.Getenv("DSVERT_P5_BACKEND") == "dealer" {
 						backend = &fixtureDealer{socket: os.Getenv("DSVERT_P5_DEALER_SOCKET"), count: batch}
 					} else {
-						backend = mpc.NewMASCOT(transport, journal)
-						if os.Getenv("DSVERT_P5_BITS") == "edabits" {
+						backend = mpc.NewMASCOTForPlan(plan, transport, journal)
+						switch os.Getenv("DSVERT_P5_BITS") {
+						case "edabits":
 							backend = mpc.NewMASCOTEdaBits(transport, journal)
+						case "arithmetic":
+							backend = mpc.NewMASCOT(transport, journal)
+						case "", "auto":
+						default:
+							return nil, errors.New("unknown synthetic bit backend")
 						}
 					}
 					backend = &fixtureTimedBackend{Backend: backend, costs: backendCosts}
@@ -434,6 +444,14 @@ func TestP5OwnerProcess(t *testing.T) {
 					response.Prime = plan.Prime
 					prime, _ := new(big.Int).SetString(plan.Prime, 10)
 					response.FieldBits = prime.BitLen()
+					response.FieldProfile = "literal"
+					if fieldSized {
+						response.FieldProfile = "sized"
+					}
+					response.BitBackend = os.Getenv("DSVERT_P5_BITS")
+					if response.BitBackend == "" || response.BitBackend == "auto" {
+						response.BitBackend = mpc.DefaultBitBackend(plan)
+					}
 					response.MemoryBytes = plan.MemoryBytes
 					response.Fraction = fixtureFraction()
 					_, response.WarmSteps = fixtureWarmBand()

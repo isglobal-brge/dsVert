@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"math/big"
+	"sync"
 
 	checked "github.com/isglobal-brge/dsVert/dsvert-mpc/internal/ot"
 	"github.com/markkurossi/mpc/ot"
@@ -298,6 +299,40 @@ func (m *mascot) encode(values []*big.Int) []byte {
 	return out
 }
 
+// One independent COPE sending direction. The caller owns b and the PRF
+// workspace for the duration; the byte stream and counter order are unchanged.
+func (m *mascot) copeCorrelation(b *mascotBase, x []*big.Int) ([]byte, []*big.Int, error) {
+	f := m.s.field
+	k, n := f.prime.BitLen(), len(x)
+	values, weighted := make([]byte, n*k*f.width), make([]*big.Int, n)
+	for h := 0; h < n; h++ {
+		if b.counter == ^uint64(0) {
+			clear(values)
+			for _, v := range weighted {
+				wipe(v)
+			}
+			return nil, nil, errors.New("MASCOT COPE counter exhausted")
+		}
+		sum := new(big.Int)
+		for first := 0; first < k; first += 2 {
+			labels := [4]ot.Label{b.copeSend[first][0], b.copeSend[first][1]}
+			if first+1 < k {
+				labels[2], labels[3] = b.copeSend[first+1][0], b.copeSend[first+1][1]
+			}
+			q := m.prf4(labels, b.counter)
+			for j := 0; j < 2 && first+j < k; j++ {
+				i := first + j
+				zero, one := q[2*j], q[2*j+1]
+				m.encodeInto(f.reduce(one.Sub(zero, one).Add(one, x[h])), values[(h*k+i)*f.width:(h*k+i+1)*f.width])
+				sum.Add(sum, zero.Lsh(zero, uint(i)))
+			}
+		}
+		weighted[h] = sum.Mod(sum, f.prime)
+		b.counter++
+	}
+	return values, weighted, nil
+}
+
 // cope is MASCOT Protocol 1 Extend. Each call authenticates one owner's vector;
 // only that owner sends correlations, while each peer uses its fixed MAC bits.
 func (m *mascot) cope(source string, x []*big.Int, n int) ([]*big.Int, error) {
@@ -313,30 +348,58 @@ func (m *mascot) cope(source string, x []*big.Int, n int) ([]*big.Int, error) {
 		}
 	}
 	if s.owner == source {
-		for peer, b := range m.bases {
-			values := make([]byte, n*k*f.width)
-			for h := 0; h < n; h++ {
-				if b.counter == ^uint64(0) {
-					return nil, errors.New("MASCOT COPE counter exhausted")
-				}
-				weighted := new(big.Int)
-				for first := 0; first < k; first += 2 {
-					labels := [4]ot.Label{b.copeSend[first][0], b.copeSend[first][1]}
-					if first+1 < k {
-						labels[2], labels[3] = b.copeSend[first+1][0], b.copeSend[first+1][1]
+		type direction struct {
+			peer     string
+			data     []byte
+			weighted []*big.Int
+			err      error
+		}
+		results := make(chan direction, len(m.bases))
+		var workers sync.WaitGroup
+		jobs := make(chan string, len(m.bases))
+		for peer := range m.bases {
+			jobs <- peer
+		}
+		close(jobs)
+		// At most two kernels per owner, under the process CPU allocation.
+		// Each peer has a distinct base/counter and each worker its own PRF.
+		if len(m.bases) == 1 {
+			peer := <-jobs
+			data, weighted, err := m.copeCorrelation(m.bases[peer], x)
+			results <- direction{peer, data, weighted, err}
+		} else {
+			for i := 0; i < min(2, len(m.bases)); i++ {
+				workers.Add(1)
+				go func() {
+					defer workers.Done()
+					worker := &mascot{s: s}
+					defer worker.clearPRF()
+					for peer := range jobs {
+						data, weighted, err := worker.copeCorrelation(m.bases[peer], x)
+						results <- direction{peer, data, weighted, err}
 					}
-					q := m.prf4(labels, b.counter)
-					for j := 0; j < 2 && first+j < k; j++ {
-						i := first + j
-						zero, one := q[2*j], q[2*j+1]
-						m.encodeInto(f.reduce(one.Sub(zero, one).Add(one, x[h])), values[(h*k+i)*f.width:(h*k+i+1)*f.width])
-						weighted.Add(weighted, zero.Lsh(zero, uint(i)))
-					}
-				}
-				mac[h] = f.reduce(mac[h].Sub(mac[h], weighted.Mod(weighted, f.prime)))
-				b.counter++
+				}()
 			}
-			out[peer] = values
+		}
+		var firstError error
+		for range m.bases {
+			r := <-results
+			if r.err != nil {
+				firstError = r.err
+				continue
+			}
+			for h, v := range r.weighted {
+				mac[h] = f.reduce(mac[h].Sub(mac[h], v))
+				wipe(v)
+			}
+			out[r.peer] = r.data
+		}
+		workers.Wait()
+		if firstError != nil {
+			for _, v := range out {
+				clear(v)
+			}
+			return nil, firstError
 		}
 	}
 	incoming, err := m.peers("cope", out)

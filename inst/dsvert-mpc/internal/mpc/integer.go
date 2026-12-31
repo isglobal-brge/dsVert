@@ -168,26 +168,31 @@ func (s *Session) LTZ(out string, a Share) (Share, error) {
 	if w.Fraction != 0 || w.Bound != "1" {
 		return Share{}, errors.New("comparison requires a bit output")
 	}
-	k, m := w.IntegerBits, w.IntegerBits-1
+	result, err := s.ltzValue(out, v, w.IntegerBits)
+	if err != nil {
+		return Share{}, err
+	}
+	return s.store(out, result), nil
+}
+
+// The fixed family compiler also uses this same comparison on intermediate
+// values whose signed bounds it has already established.
+func (s *Session) ltzValue(out string, v value, k uint) (value, error) {
+	m := k - 1
 	if s.edaBackend() != nil {
-		r, e := s.binaryLTZ(out, v, k)
-		if e != nil {
-			return Share{}, e
-		}
-		return s.store(out, r), nil
+		return s.binaryLTZ(out, v, k)
 	}
 	c, low, bits, err := s.maskedInteger(out, v, k, m)
 	if err != nil {
-		return Share{}, err
+		return value{}, err
 	}
 	c.Mod(c, pow2(m))
 	u, err := s.publicBitLT(out, c, bits)
 	if err != nil {
-		return Share{}, err
+		return value{}, err
 	}
 	rem := s.plus(s.minus(s.public(c), low), s.times(u, pow2(m)))
-	q := s.times(s.minus(rem, v), new(big.Int).ModInverse(pow2(m), s.field.prime))
-	return s.store(out, q), nil
+	return s.times(s.minus(rem, v), new(big.Int).ModInverse(pow2(m), s.field.prime)), nil
 }
 
 func (s *Session) EQZ(out string, a Share) (Share, error) {

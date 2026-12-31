@@ -7,7 +7,12 @@ import (
 
 // BreslowBounds supplies the family-specific whole-ball enclosure required by
 // NonlinearCertificate. It applies to fixed risk sets with nonnegative weights,
-// including Breslow ties, strata and start-stop intervals. It is not a guard or
+// including Breslow ties, strata and start-stop intervals. Efron terms also
+// have fixed nonnegative risk weights, one distribution per death, so the same
+// enclosure applies with those denominators and unit term weights. Exact ties
+// use the distribution over subsets, with subset covariate sums as its points:
+// multiply xBound by the tie size and use one term per tied time.
+// It is not a guard or
 // a certificate for unimplemented entry/exit/local-factor arithmetic.
 type BreslowBounds struct {
 	Root                         NonlinearBounds

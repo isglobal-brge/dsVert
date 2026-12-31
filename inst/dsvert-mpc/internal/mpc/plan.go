@@ -19,6 +19,7 @@ type Wire struct {
 	Steps                     uint
 	Terms                     uint // zero selects the published coefficient table
 	Power                     int
+	ChangeBound               string // public bound c>=1 on d_new/d_old and its inverse
 }
 type Source struct{ Owner, Revision string }
 type Resource struct {
@@ -109,6 +110,12 @@ func (p Plan) validate() (*Field, map[string]Wire, error) {
 			}
 		default:
 			return nil, nil, errors.New("MPC operation is not implemented")
+		}
+		if w.ChangeBound != "" {
+			c, ok := new(big.Rat).SetString(w.ChangeBound)
+			if w.Op != "newton" || !ok || c.Cmp(big.NewRat(1, 1)) < 0 {
+				return nil, nil, errors.New("invalid Newton change band")
+			}
 		}
 		wires[w.Name] = w
 	}

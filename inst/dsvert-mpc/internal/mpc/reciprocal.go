@@ -137,6 +137,17 @@ func (s *Session) Newton(out string, d, seed Share) (Share, error) {
 		return Share{}, errors.New("Newton requires a certified live-session seed")
 	}
 	damping, r, err := fixed.NewtonSeed(f, lo, hi, previous.low, previous.high)
+	if w.ChangeBound != "" {
+		// Family builders establish this bound from their public damped step.
+		// If d/d_old lies in [1/c,c], |1-d*y_old| <= c-1+d*error_old.
+		change, valid := new(big.Rat).SetString(w.ChangeBound)
+		if !valid || change.Cmp(fixed.R(1, 1)) < 0 || previous.denominator == "" {
+			return Share{}, errors.New("invalid live denominator change bound")
+		}
+		damping = 0
+		r = new(big.Rat).Add(new(big.Rat).Sub(change, fixed.R(1, 1)), new(big.Rat).Mul(hi, previous.error))
+		err = nil
+	}
 	if previous.denominator == d.name {
 		// The same live denominator is the zero-change band, so retain the
 		// previous error relation instead of discarding it into a box bound.

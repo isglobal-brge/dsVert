@@ -118,11 +118,12 @@
     if(!is.null(state$admission_plan)&&!isTRUE(state$admitted))stop("Complete joint admission before protected rows",call.=FALSE)
     counts<-c(unlist(lapply(state$private_counts,function(z)z[-1])),state$category_counts,state$derived_counts)
     if(any(counts>0&counts<settings$nfilter.tab))stop("Model refused: nfilter.tab",call.=FALSE)
+    totals<-unlist(lapply(state$row_graph$Outputs,`[[`,"Totals"),use.names=FALSE)
     native$Spec<-list(Name=native$Job,Alignment=state$alignment,Model=.model_encode(state$plan),Route=unname(state$plan$keys[if(three)c(3L,2L,1L) else c(2L,1L,2L)]),
-      Factors=as.list(rep("factor",3L)),Totals=as.list(paste0("total",seq_along(state$row_outputs))),Rows=state$n,Fraction=fraction,
+      Factors=as.list(rep("factor",3L)),Totals=as.list(totals),Rows=state$n,Fraction=fraction,
       Maximum=as.character(openssl::bignum("2")^fraction),Row=state$row_graph)
     native$Admission<-list(Rows=state$n,Columns=state$plan$parameters,Subset=settings$nfilter.subset,Tab=settings$nfilter.tab,
-      GLM=settings$nfilter.glm,Variables=as.list(setNames(rep(TRUE,1L+length(state$row_outputs)),c("factor",paste0("total",seq_along(state$row_outputs))))))
+      GLM=settings$nfilter.glm,Variables=as.list(setNames(rep(TRUE,1L+length(totals)),c("factor",totals))))
     if(isTRUE(state$admitted)){native$Admission$Grant<-state$grant;native$Admission$Eligible<-state$eligible}
     state$chain_jobs<-native$Job
   }
@@ -148,11 +149,34 @@
     if(three)c("branch","combine2","forward2","receive2"))
   if(!action%in%allowed)stop("Unknown protected-row operation",call.=FALSE)
   out<-.callMpcTool("chain",native,simplify_output=FALSE)
-  if(action=="begin")state$row_n<-out$n
+  if(action=="begin") {
+    state$row_n<-out$n
+    if(three&&!is.null(out$row_outputs)) {
+      if(!isTRUE(state$row_graph$AdaptiveOutputs))stop("Unexpected output subdivision",call.=FALSE)
+      state$row_groups<-.model_row_output_groups(state$row_groups,out$row_outputs,state$plan$keys)
+      state$row_graph$Outputs<-out$row_outputs
+      out$groups<-state$row_groups;out$row_outputs<-NULL
+    }
+  }
   if(action=="next") {
     state$row_branch<-state$row_branch+1L
     steps<-length(state$row_branches)+if(three)length(state$row_combos) else 0L
     if(state$row_branch>steps){state$row_branch<-1L;state$row_block<-state$row_block+1L;state$row_input<-0L}
   }
   out
+}
+
+.model_row_output_groups <- function(groups,outputs,keys) {
+  adjusted<-lapply(outputs,function(o) {
+    combo<-as.integer(o$Branch)+1L; owner<-match(o$Owner,unlist(keys))
+    ids<-as.integer(sub("^total","",unlist(o$Totals)))
+    if(length(combo)!=1L||is.na(combo)||combo<1L||length(owner)!=1L||is.na(owner)||
+       !length(ids)||anyNA(ids)||any(ids<1L))
+      stop("Invalid output subdivision",call.=FALSE)
+    list(combo=combo,owner=names(keys)[owner],outputs=ids)
+  })
+  totals<-function(gs)unlist(lapply(gs,function(g)paste(g$combo,g$owner,unlist(g$outputs),sep="/")),use.names=FALSE)
+  if(!length(adjusted)||!identical(totals(groups),totals(adjusted)))
+    stop("Output subdivision changed the requested totals",call.=FALSE)
+  adjusted
 }

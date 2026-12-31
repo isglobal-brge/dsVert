@@ -7,7 +7,7 @@
     if(v$site==v$sites[1L]) {
       v$eta<-v$eta-log(theta);v$error<-v$error+4*.Machine$double.eps*(abs(log(theta))+max(abs(v$eta)))
       bound<-max(abs(v$eta))+v$error
-      v$radius<-if(bound==0)0 else 2^ceiling(log2(bound));if(v$radius<bound)v$radius<-2*v$radius
+      v$radius<-.model_predictor_radius(bound,v$sites);if(v$radius<bound)v$radius<-2*v$radius
     }
   }
   if(identical(parent$family,"negative.binomial")||!is.null(parent$plan$ipw)).model_row_band(parent,v)
@@ -117,12 +117,13 @@
 }
 
 .model_nb_pass <- function(parent,request,storage) {
-  if(length(parent$plan$keys)==3L)return(.model_nb_three(parent,request,storage))
   v<-.model_link_predictor(parent,request);theta<-request$theta;y<-.model_response(parent)
   own<-parent$plan$columns[[1]]$site==v$site;kind<-request$kind
   if(!kind%in%c("score","information"))stop("Unknown negative-binomial pass",call.=FALSE)
   kinds<-if(kind=="score")c("mean","softplus") else c("mean","information")
-  z<-.model_link_factors(parent,request,v,kinds);f<-z$functions
+  three<-length(v$sites)==3L
+  z<-if(three).model_row3_links(parent,request,v,kinds) else .model_link_factors(parent,request,v,kinds)
+  f<-if(three)lapply(z$factors,function(f)lapply(seq_len(ncol(f$value)),function(j)f$value[,j])) else z$functions
   for(fun in kinds)f[[paste0(fun,"Y")]]<-lapply(f[[fun]],function(value)value*if(own)y+theta else 1)
   local<-function(value)list(v$weight*if(own)value else 1)
   if(kind=="score") {
@@ -133,9 +134,11 @@
     eta0<-.model_predictor(parent,rep(0,length(v$cols)))$eta
     f$offset1<-list(v$weight*y*if(v$site==v$sites[1])eta0 else 1)
     f$offset2<-list(v$weight*y*if(v$site==v$sites[2])eta0 else 1)
+    if(three)f$offset3<-list(v$weight*y*if(v$site==v$sites[3])eta0 else 1)
     outputs<-c(list(list(fun="softplusY",indices=integer())),
       lapply(seq_along(v$cols),function(i)list(fun="meanY",indices=i)),
       lapply(c("softplus","meanY","gamma","digamma","offset1","offset2","saturated"),function(fun)list(fun=fun,indices=integer())))
+    if(three)outputs[[length(outputs)-1L]]$fun<-c("offset2","offset3")
   } else {
     f$trigamma<-local(trigamma(theta)-trigamma(y+theta))
     pairs<-unlist(lapply(seq_along(v$cols),function(i)lapply(seq_len(i),function(j)c(i,j))),recursive=FALSE)
@@ -145,6 +148,36 @@
       lapply(seq_along(v$cols),function(i)list(fun="informationY",indices=i)),
       lapply(c("informationY","mean","trigamma"),function(fun)list(fun=fun,indices=integer())))
   }
-  f<-f[unique(vapply(outputs,`[[`,character(1),"fun"))]
+  f<-f[unique(unlist(lapply(outputs,`[[`,"fun")))]
+  if(three) {
+    response<-parent$plan$columns[[1]]$site
+    if(is.null(parent$plan$weight)||parent$plan$weight$site==response)
+      z$local_owners<-setNames(as.list(rep(response,4L)),c("gamma","digamma","trigamma","saturated"))
+    if(kind=="score"&&!is.null(parent$plan$offsets))for(s in seq_along(v$sites)) {
+      if(!any(vapply(parent$plan$offsets,function(e)e$site==v$sites[s],logical(1)))) {
+        fun<-paste0("offset",s);f[[fun]]<-list(rep(if(v$site==v$sites[1L])0 else 1,parent$n))
+        z$local_owners[[fun]]<-v$sites[1L]
+      }
+    }
+    z$aliases<-setNames(lapply(v$sites,function(site)setNames(as.list(kinds),paste0(kinds,"Y"))),v$sites)
+    z$aliases[[parent$plan$columns[[1]]$site]]<-list()
+    for(fun in names(f)) {
+      base<-sub("Y$","",fun)
+      if(base%in%kinds) {
+        z$series[[fun]]<-z$series[[base]]
+        factor<-z$factors[[base]];factor$value<-do.call(cbind,f[[fun]])
+        # The client scales link error by the response/weight moment bound.
+        # Include the additional local multiplier rounding in that base error.
+        if(endsWith(fun,"Y")) {
+          factor$error<-factor$error+4*.Machine$double.eps*(factor$amplitude+factor$error)
+          z$factors[[base]]$error<-factor$error
+        }
+        z$factors[[fun]]<-factor
+      } else {
+        z$series[[fun]]<-list(rank=c(1L,1L));z$factors[[fun]]<-.model_row3_local(f[[fun]][[1L]])
+      }
+    }
+    return(.model_row3_pass(parent,request,storage,v,kinds,outputs,prepared=z))
+  }
   .model_factor_pass(parent,request,storage,v,f,outputs,z$errors,z$amplitudes,z$approximation)
 }

@@ -3,8 +3,54 @@ package main
 import (
 	xsum "github.com/isglobal-brge/dsVert/dsvert-mpc/internal/cross"
 	"math/big"
+	"reflect"
+	"strconv"
 	"testing"
 )
+
+func TestAdaptiveRowOutputPlan(t *testing.T) {
+	fs, hs, alignment, trust := federationFixture(t, 3)
+	chainRequire(t, fs[0].bind(hs, alignment, trust))
+	fs[0].ready = true
+	t.Cleanup(fs[0].closeChainKeys)
+	a, b, c := fs[0].self.Body.Key, fs[1].self.Body.Key, fs[2].self.Body.Key
+	names := make([]string, 512)
+	variables := map[string]bool{"factor": true}
+	for i := range names {
+		names[i] = "total" + strconv.Itoa(i+1)
+		variables[names[i]] = true
+	}
+	graph := &rowGraph{Inputs: 1, Branches: []rowBranch{{Inputs: []int{0}, Send: true}},
+		Combos: []rowCombo{{Branches: []int{0}}}, Outputs: []rowOutput{{Branch: 0, Owner: a, Totals: names}}}
+	spec := chainSpec{Name: "adaptive-row", Alignment: "aligned", Model: "synthetic-model", Route: []string{c, b, a},
+		Factors: []string{"factor", "factor", "factor"}, Totals: names, Rows: 200, Maximum: "4", Row: graph}
+	admission := crossAdmission{Rows: 200, Columns: 3, Subset: 10, Tab: 3, GLM: .33, Variables: variables}
+	if _, err := newChainSession(fs[0], spec, admission); err == nil {
+		t.Fatal("legacy output tile should exceed the working-set or transfer budget")
+	}
+	graph.AdaptiveOutputs = true
+	s, err := newChainSession(fs[0], spec, admission)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.close()
+	if len(s.spec.Row.Outputs) <= 1 || len(graph.Outputs) != 1 || len(graph.Outputs[0].Totals) != len(names) {
+		t.Fatal("subdivision must retain the original graph and split its oversized tile")
+	}
+	var totals []string
+	for _, o := range s.spec.Row.Outputs {
+		if o.Branch != 0 || o.Owner != a {
+			t.Fatal("subdivision changed a total's evaluator or combination")
+		}
+		if _, err := xsum.NewChainTotals(s.profile, nil, len(o.Totals)); err != nil {
+			t.Fatal(err)
+		}
+		totals = append(totals, o.Totals...)
+	}
+	if !reflect.DeepEqual(totals, names) || !reflect.DeepEqual(s.spec.Totals, names) {
+		t.Fatal("subdivision changed the authorized total list")
+	}
+}
 
 // Three owners on route C, B, A: C uploads two basis factors, B forwards two
 // combinations, A combines them twice, evaluates and passes rows on to B and C.

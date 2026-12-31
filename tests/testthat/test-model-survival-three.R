@@ -1,20 +1,20 @@
-survival_three_parents <- function(n,x,time,event,weight=NULL,mask=NULL,eligible=NULL) {
+survival_three_parents <- function(n,x,time,event,weight=NULL,mask=NULL,eligible=NULL,time_site="A") {
   sites<-c("A","B","C");breaks<-c(1,2);periods<-1L+findInterval(time,breaks,left.open=TRUE)
   column<-function(name,site)list(name=name,site=site,factors=list(list(id=name,site=site,code=1L,column=1L)))
   plan<-list(formula="event~x1+x2+x3",keys=as.list(setNames(sites,sites)),parameters=6L,
-    columns=c(list(column("event","A")),lapply(1:3,function(j)column(paste0("x",j),sites[j]))))
+    columns=c(list(column("event",time_site)),lapply(1:3,function(j)column(paste0("x",j),sites[j]))))
   if(!is.null(weight))plan$weight<-list(id="w",site="B",code=1L,column=1L)
   setNames(lapply(1:3,function(j) {
     p<-new.env(parent=emptyenv());p$id<-"parent";p$plan<-plan;p$n<-n;p$site<-sites[j]
     p$done<-which(vapply(.model_pairs(plan$keys),function(pair)p$site%in%pair,logical(1)))
     p$alignment<-"aligned";p$family<-"survival";p$periods<-3L
     id<-paste0("x",j);values<-setNames(list(x[,j]),id);p$roles<-setNames(list("predictor"),id)
-    if(j==1L){values$event<-event;p$roles$event<-"response";p$survival_period<-periods}
+    if(sites[j]==time_site){values$event<-event;p$roles$event<-"response";p$survival_period<-periods}
     if(j==2L&&!is.null(weight)){values$w<-weight;p$roles$w<-"weight"}
     if(!is.null(mask)) {
       p$mask<-mask[[j]];p$admitted<-TRUE;p$eligible<-eligible
       values<-lapply(values,function(v){v[!p$mask]<-0;v})
-      if(j==1L)p$survival_period[!p$mask]<-0L
+      if(sites[j]==time_site)p$survival_period[!p$mask]<-0L
     }
     p$expressions<-lapply(values,function(v)list(one=matrix(v,ncol=1),two=matrix(v,ncol=1)));p
   }),sites)
@@ -119,27 +119,40 @@ test_that("three-owner binomial offsets are chain products of every owner's offs
   expect_equal(actual,unname(colSums(w*y*o)),tolerance=1e-12)
 })
 
-test_that("cloglog exponential totals reuse unchanged remote period factors", {
-  set.seed(193);n<-120L;x<-matrix(rnorm(n*3),n,3)
-  time<-rexp(n,.5)+.1;event<-rbinom(n,1,.6);w<-runif(n,.7,1.3)
-  parents<-survival_three_parents(n,x,time,event,w)
-  for(p in parents)p$plan$link<-"cloglog"
-  beta<-c(0,.2,-.1,.3);alpha<-c(-1.3,-.6,-.2);prepared<-list()
-  request<-list(model="period-exponentials",kind="cloglog-gradient",coefficients=beta,periods=alpha)
-  states<-lapply(parents,function(p) {
-    storage<-new.env(parent=emptyenv());storage$.models<-new.env(parent=emptyenv())
-    prepared[[p$site]]<<-.model_score_pass(p,request,storage)
-    storage$.models[[request$model]]
-  })
-  actual<-numeric()
-  for(g in states$A$chain_groups)for(j in seq_along(g$outputs)) {
-    factors<-lapply(names(states),function(s)states[[s]]$chain_factor(g,seq_len(n),if(s==g$last)g$indices[[j]] else NULL))
-    actual[g$outputs[j]]<-sum(Reduce(`*`,factors))
+test_that("three-owner cloglog gives Fisher and observed information on private cohorts", {
+  set.seed(1239);n<-150L;x<-matrix(rnorm(n*3),n,3);time<-rexp(n,.5)+.1;event<-rbinom(n,1,.6)
+  w<-runif(n,.7,1.3);masks<-list(A=seq_len(n)%%7!=0,B=seq_len(n)%%11!=0,C=seq_len(n)%%13!=0)
+  for(time_site in c("A","B","C"))for(private in c(FALSE,TRUE)) {
+    keep<-if(private)Reduce(`&`,masks) else rep(TRUE,n)
+    parents<-survival_three_parents(n,x,time,event,w,if(private)masks,sum(keep),time_site)
+    for(p in parents)p$plan$link<-"cloglog"
+    beta<-c(0,.1,-.1,.05);alpha<-c(-.7,-.4,-.2);design<-cbind(1,x)
+    period<-.model_survival_periods(time,c(1,2));eta<-drop(design%*%beta)
+    v<-lapply(1:3,function(j) {
+      u<-exp(eta+alpha[j]);E<-expm1(u);ev<-as.numeric(period==j&event==1)*keep*w
+      risk<-as.numeric(period>=j)*keep*w
+      list(exp=(risk-ev)*u,mean=ev*u/E,objective=ev*(-log(-expm1(-u))),
+        fisher=risk*u^2/E,observed=(risk-ev)*u+ev*u*((u-1)*exp(u)+1)/E^2)
+    })
+    radius<-Reduce(pmax,lapply(1:3,function(j)vapply(parents,function(p).model_survival_predictor(p,list(periods=alpha,coefficients=beta),j)$radius,numeric(1))))
+    info<-function(field) {
+      h<-crossprod(x,x*Reduce(`+`,lapply(v,`[[`,field)))
+      c(unlist(lapply(1:3,function(i)h[i,seq_len(i)])),unlist(lapply(v,function(z)drop(crossprod(design,z[[field]])))))
+    }
+    for(kind in c("gradient","objective","observed")) {
+      request<-list(model="cloglog-three",kind=kind,coefficients=beta,periods=alpha,producer="row",radius=rep(list(radius),3),tolerance=1e-10)
+      request$series<-.model_survival_series(parents$A,request)$series;prepared<-list()
+      states<-lapply(parents,function(p) {
+        storage<-new.env(parent=emptyenv());storage$.models<-new.env(parent=emptyenv())
+        prepared[[p$site]]<<-.model_score_pass(p,request,storage);storage$.models[[request$model]]
+      })
+      actual<-survival_three_totals(states,prepared)
+      expected<-switch(kind,gradient=c(unlist(lapply(v,function(z)drop(crossprod(design,z$exp)))),unlist(lapply(v,function(z)drop(crossprod(design,z$mean))))),
+        objective=c(vapply(v,function(z)sum(z$exp),numeric(1)),vapply(v,function(z)sum(z$objective),numeric(1))),
+        observed=c(info("fisher"),info("observed")))
+      expect_equal(actual,unname(expected),tolerance=1e-8)
+      expect_identical(states$A$row_graph,states$B$row_graph);expect_identical(states$A$row_graph,states$C$row_graph)
+      expect_true(all(is.finite(unlist(prepared$A$predictor_error))))
+    }
   }
-  X<-cbind(1,x);eta<-drop(X%*%beta);period<-parents$A$survival_period
-  expected<-unlist(lapply(1:3,function(j)drop(crossprod(X,w*exp(eta+alpha[j])*(period>=j&!(period==j&event==1))))))
-  expect_equal(actual,expected,tolerance=1e-12)
-  expect_lte(length(prepared$A$groups),3L)
-  expect_identical(prepared$A$groups,prepared$B$groups)
-  expect_identical(prepared$A$groups,prepared$C$groups)
 })

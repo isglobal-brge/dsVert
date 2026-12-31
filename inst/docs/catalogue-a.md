@@ -476,3 +476,110 @@ A node band bounds the entire admitted cohort; it is never a person's value.
 This replaces repeated group maxima by their individual node bands, without
 changing the final fit certificate. Exact rational and local factor tests
 cover the bound, including zero factors and unused packed positions.
+
+**Three-owner count and ordinal passes.** NB uses the shifted predictor
+`eta - log(theta)`. Multiplying mean, information or softplus by `y + theta`
+changes factors only at the response owner. Identical factors at the other
+owners share input rows and first-stage branches. Gamma, digamma, trigamma and
+saturated-likelihood terms have rank one. When response and weight are local
+to the same owner, their requested totals are local sums under the existing
+model disclosure guard, as for the local Gram blocks. Other local terms use
+the same three-owner row graph. The public pass layout still has two offset
+slots: the second sums the remaining owners' contributions while protected.
+Public intercept factors are one. Outputs with identical function labels and
+the same remaining design factors therefore share one released value and its
+error bound; the client restores every original result position. For NB with
+two predictors, this removes eight repeated information totals without
+changing the requested statistics or exposing any additional sum.
+
+Ordinal puts `cutpoint[j] - eta_A` at A and `-eta_s` at each other owner. A
+common radius covers every cutpoint, and every owner certifies that rectangle.
+Adjacent-category indicators multiply only the response owner's factors.
+Series and unchanged owner factors are reused across cutpoints. Slope
+information sums the cutpoint rows before release, so its constituent totals
+are not exposed. Branches in one protected sum share the largest required
+normalization; the existing per-term quantization bound charges each term.
+Complete-cohort preparation retains ordered labels, drops absent response
+levels, and uses their numeric codes internally, as joint preparation does.
+Neither family admits private three-owner cohorts through this producer.
+The ordinal optimizer requests `gradient-sum`: slope contributions across
+cutpoints are combined while protected, followed by one scalar for each
+cutpoint. The existing per-cutpoint gradient pass is retained unchanged.
+The slope error still charges at most two active categories per person.
+
+**Rounding and NB theta inference.** Three-owner predictor arithmetic is a
+perturbation of the complete link argument. Its error is therefore charged
+once with the global derivative bounds (mean/information 1/4, softplus 1),
+while node addition and argument division remain in the factor bounds.
+MPFR evaluates the rewriting nodes and certifies each weighted coefficient
+residual; its final conversion errors are multiplied by the corresponding
+lambda-column norms. Local factor amplitudes use dyadic cohort-wide bands
+plus a certified evaluation allowance, never exact extrema. Null functions
+allocate only their actual node positions.
+Admitted local totals use a directed 128-bit sum enclosing the evaluated
+binary64 terms and the final conversion; term-formation errors are separate.
+At an unweighted, offset-free NB intercept model, public constant link
+factors reuse the admitted first/cross moments; response-local terms still
+come from their owner and retain their disclosure checks.
+
+For theta's conditional information, write `I = D - A`, where
+`D = sum w (trigamma(theta) - trigamma(y + theta))` and
+`A = sum w (y/(theta+mu)^2 + mu^2/(theta*(theta+mu)^2))`.
+Both are nonnegative. In a joint coefficient ball of radius r, with design
+row norm at most B and log(theta) as the dispersion parameter, D changes
+by at most `D * expm1(2*r)` and A by at most
+`A * expm1((3+2*B)*r)`. For D this follows term by term from the trigamma
+count identity; the two A terms have log derivatives bounded by
+`2*max(1,B)` and `3+2*B`. Use upper bounds for D and A from the released
+information and its same-point error. Adding that error gives the theta-SE
+certificate; the 1e-8 acceptance threshold is unchanged.
+
+**Enclosed fast local factors.** Where `long double` has more precision than
+binary64, each Clenshaw step records a conservative bound on its multiplication,
+subtraction and addition residuals. A residual in step k contributes `T_k(x)`
+to the final polynomial, so their absolute sum encloses the evaluation error
+on `[-1,1]`. The accumulator inflates outwards and includes underflow. Accept
+the result only if this enclosure plus its binary64 conversion error is at
+most one binary64 epsilon times the returned magnitude; otherwise use the
+original 128-bit MPFR evaluator. Platforms without extra precision always use
+MPFR. The existing four-epsilon factor allowance covers either path. Series
+construction and coefficient-residual verification retain MPFR.
+
+For three-owner ordinal models, A holds each cutpoint's deviation from the
+public midpoint of the extreme cutpoints; C adds that midpoint and B keeps
+its original predictor.
+Their sum is the original cutpoint, and their factors remain shared across
+cuts. This separates public location from cutpoint spread before selecting
+the dyadic radii, while charging the extra additions in the predictor bound.
+
+**NB parameter-wise inference.** After establishing the joint root ball of
+radius r, Taylor's formula with the computed inverse V gives the component
+bound `abs(V*g) + abs(V)*score_error + ||I-V*H||inf*r +
+||V||inf*(information_error*r + L*r^2/2)`, with matrix-product rounding
+allowances. Intersect these component bounds with the joint ball. Let rt be
+the bound for log(theta), and rb the Euclidean bound for the slopes/intercept.
+Then the earlier theta-information envelope becomes
+`Dupper*expm1(2*rt) + Aupper*expm1(3*rt + 2*B*rb)`, plus same-point error.
+The expected-information drift uses `expm1(rt + B*rb)`. This avoids treating
+an uncertainty mostly in dispersion as a worst-case predictor displacement.
+The joint root-existence test and all 1e-8 inference thresholds still apply.
+The returned coefficient and theta bounds use these respective component
+balls; the larger joint ball is retained for root existence and likelihood
+drift. Each returned parameter bound is checked separately against 1e-8.
+NB deviance also contains a saturated likelihood evaluated at theta. Its
+log-theta derivative has magnitude
+`theta*(sum_{j=0}^{y-1}1/(theta+j) - log1p(y/theta)) <= y` for integer y.
+Thus deviance error adds `2*sum(w*y)*rt`, with the admitted sum's error,
+besides the joint-objective drift and same-point evaluation bounds.
+The joint information bound is the largest block row sum of its entrywise
+errors. Cross entries explicitly charge `theta*error(meanX)` and dispersion
+entries charge `2*theta*error(mean)` and `theta^2*error(trigamma difference)`;
+unscaled maximum errors alone do not bound these transformations.
+
+Ordinal information is a sum of nonnegative row/cutpoint and adjacent-gap
+weights multiplying fixed rank-one matrices. On the certified root ball,
+each weight changes by at most `exp(L*r)`, including the gap terms because
+the ball stays above half the minimum gap. Apply the GLM's Loewner-order
+variance/SE enclosure after bounding same-point inversion error. This avoids
+an unnecessary condition-number factor in the coefficient-displacement part
+of the SE bound. Random cutpoint/predictor perturbations exercise the bound.

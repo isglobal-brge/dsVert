@@ -140,7 +140,7 @@ test_that("large information layouts pack branch families within cohort blocks",
   request<-list(model="large-row-test",radius=c(0,0,0),tolerance=1e-10,series=list(information=list()))
   prepared<-list()
   states<-setNames(lapply(sites,function(site) {
-    v<-list(sites=sites,site=site,cols=cols,radius=0,x=lapply(seq_len(p+1L),function(i)x[,i]))
+    v<-list(sites=sites,site=site,cols=cols,radius=0,error=0,x=lapply(seq_len(p+1L),function(i)x[,i]))
     storage<-new.env(parent=emptyenv());storage$.models<-new.env(parent=emptyenv())
     prepared[[site]]<<-.model_row3_pass(parent,request,storage,v,"information",outputs)
     storage$.models[[request$model]]
@@ -160,4 +160,30 @@ test_that("large information layouts pack branch families within cohort blocks",
   }
   h<-crossprod(x);expected<-unlist(lapply(seq_len(p+1L),function(i)h[i,seq_len(i)]))
   expect_equal(actual,expected,tolerance=1e-10)
+  for(ids in list(1:16,54:69,213:231)) {
+    request$model<-"information-batch";request$kind<-"information";request$outputs<-as.list(ids)
+    states<-setNames(lapply(sites,function(site) {
+      v<-list(sites=sites,site=site,cols=cols,radius=0,error=0,x=lapply(seq_len(p+1L),function(i)x[,i]))
+      storage<-new.env(parent=emptyenv());storage$.models<-new.env(parent=emptyenv())
+      .model_row3_pass(parent,request,storage,v,"information",outputs)
+      storage$.models[[request$model]]
+    }),sites)
+    rows<-seq_len(states$A$row_total)
+    branches<-lapply(seq_along(states$B$row_branches),function(b) {
+      br<-states$B$row_branches[[b]]
+      Reduce(`+`,Map(function(i,w)states$C$row_factor(i,rows)*w,br$inputs,states$B$row_combine(b,rows)))
+    })
+    actual<-numeric(length(ids))
+    for(g in states$A$row_groups) {
+      co<-states$A$row_combos[[g$combo]]
+      combined<-Reduce(`+`,Map(`*`,branches[co$branches],states$A$row_combine2(g$combo,rows)))
+      for(k in g$outputs)actual[k]<-sum(combined*states[[g$owner]]$row_evaluate(k,rows))
+    }
+    expect_equal(actual,expected[ids],tolerance=1e-10)
+  }
+  for(ids in list(c(1,1),c(0,1),c(1,232),c(1,1.5))) {
+    request$outputs<-ids;storage<-new.env(parent=emptyenv());storage$.models<-new.env(parent=emptyenv())
+    expect_error(.model_row3_pass(parent,request,storage,list(sites=sites,site='A',cols=cols),'information',outputs),
+      'Invalid information output selection')
+  }
 })

@@ -116,6 +116,7 @@ func (r *coxRunner) Close() {
 }
 func (r *coxRunner) run(t *testing.T, run func(int, *Session) error) {
 	t.Helper()
+	coxSegment(t)
 	var wg sync.WaitGroup
 	err := make(chan error, len(r.sessions))
 	for i, s := range r.sessions {
@@ -535,11 +536,11 @@ func runCoxEngine(t *testing.T, D coxData) map[string]any {
 		}
 		local := make([][]*big.Int, owners)
 		localErrors := make([]*big.Rat, owners)
-		runner.run(t, func(owner int, s *Session) error {
-			names := make([]string, E)
-			for e := range events {
+		names := make([]string, E)
+		for e := range events {
+			names[e] = coxName(iter, e, "A")
+			runner.run(t, func(owner int, s *Session) error {
 				name := coxName(iter, e, "A")
-				names[e] = name
 				if iter == 0 {
 					var input []*big.Int
 					if owner == owners-1 {
@@ -560,7 +561,10 @@ func runCoxEngine(t *testing.T, D coxData) map[string]any {
 					s.store(name, s.values[chosen])
 					s.numeric[name] = s.numeric[chosen]
 				}
-			}
+				return nil
+			})
+		}
+		runner.run(t, func(owner int, s *Session) error {
 			localErrors[owner] = new(big.Rat)
 			for _, name := range names {
 				if s.numeric[name].error.Cmp(localErrors[owner]) > 0 {
@@ -644,9 +648,13 @@ func runCoxEngine(t *testing.T, D coxData) map[string]any {
 		}
 	}
 	final := make([][]*big.Int, owners)
-	runner.run(t, func(owner int, s *Session) error {
-		names := []string{}
-		for e := range events {
+	names := []string{}
+	for e := range events {
+		for j := 0; j < 2; j++ {
+			names = append(names, coxName(iteration, e, fmt.Sprint("M", j)))
+		}
+		names = append(names, coxName(iteration, e, "L"))
+		runner.run(t, func(owner int, s *Session) error {
 			for j := 0; j < 2; j++ {
 				g, a := Share{s, coxName(iteration, e, fmt.Sprint("G", j))}, Share{s, coxName(iteration, e, "A")}
 				prod, err := s.Mul(coxName(iteration, e, fmt.Sprint("GA", j)), g, a)
@@ -657,14 +665,15 @@ func runCoxEngine(t *testing.T, D coxData) map[string]any {
 				if _, err = s.TruncPr(name, prod); err != nil {
 					return err
 				}
-				names = append(names, name)
 			}
 			name := coxName(iteration, e, "L")
 			if _, err := s.Transcendental(name, Share{s, coxName(iteration, e, "R")}); err != nil {
 				return err
 			}
-			names = append(names, name)
-		}
+			return nil
+		})
+	}
+	runner.run(t, func(owner int, s *Session) error {
 		handles, err := s.ExitIntegers(names)
 		if err != nil {
 			return err

@@ -407,7 +407,7 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
     if(!identical(plan$mode,"score-base")||i==j||j==1L)add(paste(i,j,sep=":"),c(i,j))
   # Weighted squares of the propensity design bound how far its coefficient
   # error moves a weighted score; they are not design columns.
-  if(!is.null(plan$ipw_terms))for(k in seq_along(plan$ipw$columns)[-1L])add(paste0("ipw:",k),c(k,k),plan$ipw$columns)
+  if(!is.null(plan$ipw_terms))for(k in seq_along(plan$ipw$columns)[-1L])add(paste0("ipw:",k),c(k,k),plan$ipw$bound_columns %||% plan$ipw$columns)
   layout
 }
 

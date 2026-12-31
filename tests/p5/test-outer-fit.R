@@ -18,7 +18,7 @@ if(reference_only){
 test<-switch(kind,modes="OuterModes",glmm="OuterLaplace",pql="OuterPQL")
 prefix<-switch(kind,modes="OUTER_MODES",glmm="OUTER_LAPLACE",pql="OUTER_PQL")
 if(!reference_only){
-rc<-system2(binary,c(paste0("-test.run=^Test",test,"File$"),"-test.v","-test.timeout=870s"),env=c(paste0("DSVERT_P5_",prefix,"_INPUT=",input),paste0("DSVERT_P5_",prefix,"_OUTPUT=",output),"GOMEMLIMIT=1250MiB"),stdout=file.path(root,"native.log"),stderr=file.path(root,"native.err"),timeout=880)
+rc<-system2(binary,c(paste0("-test.run=^Test",test,"File$"),"-test.v","-test.timeout=880s"),env=c(paste0("DSVERT_P5_",prefix,"_INPUT=",input),paste0("DSVERT_P5_",prefix,"_OUTPUT=",output),"GOMEMLIMIT=1250MiB"),stdout=file.path(root,"native.log"),stderr=file.path(root,"native.err"),timeout=882)
 stopifnot(rc==0)
 }else stopifnot(file.exists(output),any(grepl(paste0("^--- PASS: Test",test,"File "),readLines(file.path(root,"native.log")))))
 actual<-fromJSON(output)

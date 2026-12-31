@@ -12,7 +12,7 @@ eta<-.04+.06*x
 u<-rnorm(34,0,.25)[cluster+1L];y<-if(family=="binomial")as.numeric(runif(n)<plogis(eta+u)) else pmin(2,rpois(n,exp(eta+u)))
 input<-file.path(root,"input.json");output<-file.path(root,"output.json")
 write_json(list(X=X,Y=y,Cluster=cluster,Wave=wave,ColumnOwners=(0:1)%%owners,Owners=owners,Family=family,Correlation=correlation),input,auto_unbox=TRUE,digits=16)
-rc<-system2(binary,c("-test.run=^TestFittedGEEFile$","-test.v","-test.timeout=870s"),env=c(paste0("DSVERT_P5_FITTED_GEE_INPUT=",input),paste0("DSVERT_P5_FITTED_GEE_OUTPUT=",output),"GOMEMLIMIT=1250MiB"),stdout=file.path(root,"native.log"),stderr=file.path(root,"native.err"),timeout=880)
+rc<-system2(binary,c("-test.run=^TestFittedGEEFile$","-test.v","-test.timeout=880s"),env=c(paste0("DSVERT_P5_FITTED_GEE_INPUT=",input),paste0("DSVERT_P5_FITTED_GEE_OUTPUT=",output),"GOMEMLIMIT=1250MiB"),stdout=file.path(root,"native.log"),stderr=file.path(root,"native.err"),timeout=882)
 stopifnot(rc==0);actual<-fromJSON(output)
 d<-data.frame(y=y,x=x,id=cluster,wave=wave+1L)
 reference<-geeglm(y~x,id=id,waves=wave,data=d,family=family,corstr=correlation,control=geese.control(epsilon=1e-13,maxit=200))

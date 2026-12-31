@@ -218,6 +218,25 @@
       factors[[fun]][[field]]<-Reduce(`+`,lapply(members,function(m)factors[[m]][[field]]))
     kinds<-c(kinds,fun)
   }
+  proof_ranks<-lapply(series,function(z)as.list(z$rank))
+  if(!is.null(parent$plan$ipw)) {
+    # Match the same weight component at all three roles, and sum components
+    # inside the existing graph. No component total is released separately.
+    # Link-error bands remain unweighted: the client multiplies them by the
+    # certified weighted design moments. Quantization uses the actual factors.
+    count<-length(parent$ipw_factors)
+    for(fun in kinds) {
+      r<-series[[fun]]$rank[1];L<-series[[fun]]$rank[2];old<-factors[[fun]]$value
+      if(site==sites[2]) {
+        value<-matrix(0,parent$n,r*L*count^2)
+        for(j in seq_len(count))for(m in seq_len(r)) {
+          to<-((j-1L)*r+m-1L)*(L*count)+(j-1L)*L+seq_len(L)
+          value[,to]<-old[,(m-1L)*L+seq_len(L),drop=FALSE]*parent$ipw_factors[[j]]
+        }
+      } else value<-do.call(cbind,lapply(parent$ipw_factors,function(w)old*w))
+      factors[[fun]]$value<-value;series[[fun]]$rank<-c(r*count,L*count)
+    }
+  }
   # Labels share C's input and B's branches when only the owners after them in
   # the route (A, then B) change their factors and the series agree.
   input_key<-function(fun)if(!is.null(vary)&&!identical(vary,sites[3]))paste(base(fun),proposal[[fun]]) else fun
@@ -378,5 +397,5 @@
     input_bands=lapply(input_bands,as.list),branch_bands=lapply(branch_bands,as.list),combo_bands=lapply(combo_bands,as.list),positions=positions,
     branch_node_bands=lapply(branch_node_bands,as.list),combo_node_bands=lapply(combo_node_bands,function(x)lapply(x,as.list)),
     function_error=lapply(factors,function(f)as.list(f$error)),function_amplitude=lapply(factors,function(f)as.list(f$amplitude)),
-    approximation=as.list(approximation),ranks=lapply(series,function(z)as.list(z$rank)),slots=width)
+    approximation=as.list(approximation),ranks=proof_ranks,slots=width)
 }

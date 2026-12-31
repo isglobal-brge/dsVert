@@ -46,20 +46,27 @@ test_that("a constant predictor retains all owners without a skeleton", {
 
 test_that("three-owner node packing preserves every score and information term", {
   set.seed(721)
-  for(n in c(200L,1000L,2000L)) {
+  for(n in c(200L,1000L,2000L))for(ipw in if(n==200L)c(FALSE,TRUE) else FALSE) {
     x<-matrix(rnorm(n*3),n,3);y<-rbinom(n,1,.5);beta<-c(.1,.2,-.15,.1)
     column<-function(name,site)list(name=name,site=site,
       factors=list(list(id=name,site=site,code=1L,column=1L)))
     sites<-c("A","B","C")
     plan<-list(formula="y~x1+x2+x3",keys=as.list(setNames(sites,sites)),parameters=4L,
       columns=c(list(column("y","A")),lapply(1:3,function(j)column(paste0("x",j),sites[j]))))
+    treatment<-rep(0:1,length.out=n);propensity<-.03*rowSums(x)
+    if(ipw)plan$ipw<-list(estimand="ATE")
+    total_weight<-if(ipw)ifelse(treatment==1,1/plogis(propensity),1/plogis(-propensity)) else rep(1,n)
     parents<-setNames(lapply(1:3,function(j) {
       p<-new.env(parent=emptyenv());p$id<-"parent";p$plan<-plan;p$n<-n;p$site<-sites[j]
       p$done<-which(vapply(.model_pairs(plan$keys),function(pair)p$site%in%pair,logical(1)))
       p$alignment<-"aligned";p$family<-"binomial"
       id<-paste0("x",j);values<-setNames(list(x[,j]),id);p$roles<-setNames(list("predictor"),id)
       if(j==1L){values$y<-y;p$roles$y<-"response"}
-      p$expressions<-lapply(values,function(v)list(one=matrix(v,ncol=1),two=matrix(v,ncol=1)));p
+      p$expressions<-lapply(values,function(v)list(one=matrix(v,ncol=1),two=matrix(v,ncol=1)))
+      if(ipw) {
+        parts<-.model_ipw_terms(plan$ipw,treatment,j==1L);eta<-.03*x[,j]
+        p$ipw_factors<-list(parts[[1]],parts[[2]]*exp(-eta),parts[[3]]*exp(eta))
+      };p
     }),sites)
     radius<-vapply(parents,function(p).model_predictor(p,beta)$radius,numeric(1))
     design<-cbind(1,x);eta<-drop(design%*%beta);mu<-plogis(eta)
@@ -74,13 +81,13 @@ test_that("three-owner node packing preserves every score and information term",
       })
       positions<-prepared$A$positions
       expect_equal(prepared$A$slots,positions*min(max(1L,floor(16384/n)),
-        max(vapply(prepared$A$ranks,function(r)as.numeric(r[[2]]),numeric(1)))))
+        max(vapply(prepared$A$ranks,function(r)as.numeric(r[[2]])*if(ipw)3 else 1,numeric(1)))))
       expect_true(positions>0)
       if(n==2000L)expect_true(any(lengths(lapply(states$B$row_branches,`[[`,"inputs"))>1L))
       for(co in states$A$row_combos) {
         nodes<-unlist(lapply(states$A$row_branches[co$branches],`[[`,"nodes"))
         nodes<-nodes[!is.na(nodes)]
-        expect_equal(nodes,seq_len(prepared$A$ranks[[co$fun]][[1]]))
+        expect_equal(nodes,seq_len(prepared$A$ranks[[co$fun]][[1]]*if(ipw)3 else 1))
       }
       rows<-seq_len(states$A$row_total);actual<-numeric()
       inner<-prepared$A$slots/positions
@@ -107,8 +114,8 @@ test_that("three-owner node packing preserves every score and information term",
         protected<-Reduce(`+`,Map(`*`,branches[co$branches],states$A$row_combine2(g$combo,rows)))
         for(k in g$outputs)actual[k]<-sum(protected*states[[g$owner]]$row_evaluate(k,rows))
       }
-      expected<-if(kind=="score")c(sum(log1p(exp(eta))),drop(crossprod(design,mu))) else {
-        h<-crossprod(design*sqrt(mu*(1-mu)));unlist(lapply(1:4,function(i)h[i,seq_len(i)]))
+      expected<-if(kind=="score")c(sum(total_weight*log1p(exp(eta))),drop(crossprod(design,total_weight*mu))) else {
+        h<-crossprod(design*sqrt(total_weight*mu*(1-mu)));unlist(lapply(1:4,function(i)h[i,seq_len(i)]))
       }
       expect_equal(actual,unname(expected),tolerance=1e-8)
     }

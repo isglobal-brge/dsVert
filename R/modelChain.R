@@ -2,8 +2,10 @@
 # the admitted model; the relay supplies only coefficients and protocol packets.
 .model_chain_pass <- function(parent,request,storage) {
   kind<-request$kind
-  if(!kind%in%c("constants","score","information"))stop("Unknown chain model pass",call.=FALSE)
+  if(!kind%in%c("constants","score","information","residual"))stop("Unknown chain model pass",call.=FALSE)
   v<-.model_predictor(parent,request$coefficients);sites<-v$sites;site<-v$site;cols<-v$cols
+  terms<-if(is.null(parent$plan$ipw))1L else length(parent$ipw_factors)
+  rows_total<-parent$n*terms
   # A private cohort: every owner multiplies its own eligibility into every factor.
   private<-.model_private_cohort(parent)
   groups<-list()
@@ -14,7 +16,8 @@
     g$indices[[length(g$indices)+1L]]<-index;g$outputs<-c(g$outputs,output);groups[[label]]<<-g
   }
   response<-parent$plan$columns[[1]]
-  if(kind=="constants")for(k in seq_len(length(sites)+3L))add(response$site,integer(),integer(),k,k)
+  if(kind=="constants")for(k in seq_len(length(sites)+if(parent$family=="binomial")0L else 3L))add(response$site,integer(),integer(),k,k)
+  else if(kind=="residual")for(k in 1:2)add(response$site,integer(),integer(),k,k)
   else {
     indices<-if(kind=="score")c(list(integer()),lapply(seq_along(cols),identity)) else
       unlist(lapply(seq_along(cols),function(i)lapply(seq_len(i),function(j)c(i,j))),recursive=FALSE)
@@ -33,10 +36,15 @@
     tile$route<-c(setdiff(sites,g$last),g$last);tiled[[length(tiled)+1L]]<-tile
   }
   y<-rep(1,parent$n)
-  if(kind=="constants"&&response$site==site)for(f in response$factors)
+  if(kind%in%c("constants","residual")&&response$site==site)for(f in response$factors)
     y<-y*parent$expressions[[f$id]][[if(f$code==1L)"one" else "two"]][,f$column]
   factor<-function(g,rows,index=integer()) {
-    if(kind=="constants") {
+    term<-(rows-1)%/%parent$n+1L;rows<-(rows-1)%%parent$n+1L
+    if(kind=="constants"&&parent$family=="binomial") {
+      z<-y[rows]*if(site==sites[g$constant])v$eta[rows] else 1
+    } else if(kind=="residual") {
+      z<-if(g$constant==1L)exp(v$eta[rows])*y[rows] else exp(2*v$eta[rows])
+    } else if(kind=="constants") {
       k<-g$constant
       z<-if(k==1L) {if(response$site==site)ifelse(y[rows]==0,0,y[rows]*log(y[rows])) else rep(1,length(rows))} else if(k==2L) {if(response$site==site)lgamma(y[rows]+1) else rep(1,length(rows))} else if(k<=length(sites)+2L) y[rows]*if(site==sites[k-2L])v$eta[rows] else 1
         else exp(v$eta[rows])
@@ -46,14 +54,17 @@
       for(i in own)if(cols[[i]]$site==site)z<-z*v$x[[i]][rows]
     }
     z<-z*v$weight[rows]
+    if(!is.null(parent$plan$ipw))for(j in seq_len(terms)) {
+      selected<-term==j;z[selected]<-z[selected]*parent$ipw_factors[[j]][rows[selected]]
+    }
     if(private)z<-z*parent$mask[rows]
     if(any(!is.finite(z)))stop("A chain factor exceeds numerical range",call.=FALSE)
     z
   }
   scales<-vapply(tiled,function(g) {
     maximum<-0
-    for(start in seq.int(1L,parent$n,by=8192L)) {
-      rows<-seq.int(start,min(start+8191L,parent$n))
+    for(start in seq.int(1L,rows_total,by=8192L)) {
+      rows<-seq.int(start,min(start+8191L,rows_total))
       indices<-if(g$last==site)g$indices else list(integer())
       for(index in indices)maximum<-max(maximum,max(abs(factor(g,rows,index))))
     }
@@ -61,21 +72,21 @@
     if(!is.finite(z))stop("A chain normalization exceeds numerical range",call.=FALSE)
     z
   },numeric(1))
-  state<-new.env(parent=emptyenv());state$id<-request$model;state$n<-parent$n;state$alignment<-parent$alignment
+  state<-new.env(parent=emptyenv());state$id<-request$model;state$n<-rows_total;state$alignment<-parent$alignment
   state$plan<-parent$plan;state$plan$pass<-request;state$plan$pass$parent<-parent$id
   state$site<-site;state$chain_groups<-tiled;state$chain_scales<-scales;state$chain_factor<-factor
   state$chain_n<-vector("list",length(tiled));state$chain_jobs<-character();state$chain_count<-integer(length(tiled));state$chain_stage<-integer(length(tiled))
   .model_inherit_admission(parent,state)
-  .dsvert_guard_matrix_release(if(is.null(state$eligible))state$n else state$eligible,state$plan$parameters)
+  .dsvert_guard_matrix_release(if(is.null(state$eligible))parent$n else state$eligible,state$plan$parameters)
   storage$.models[[state$id]]<-state
   local_constants<-local_constant_errors<-NULL
-  if(kind=="constants"&&is.null(parent$plan$weight)&&!private) {
+  if(kind=="constants"&&parent$family=="poisson"&&is.null(parent$plan$weight)&&is.null(parent$plan$ipw)&&!private) {
     constants<-if(response$site==site).Call("dsvert_poisson_constants",as.numeric(y),
       as.integer(max(128,request$precision %||% 128)),PACKAGE="dsVert") else list(c(0,0),c(0,0))
     local_constants<-vapply(constants,`[`,numeric(1),1L)
     local_constant_errors<-vapply(constants,`[`,numeric(1),2L)
   }
-  list(local_constants=as.list(local_constants),local_constant_errors=as.list(local_constant_errors),has_offsets=any(unlist(parent$roles)=="offset"),groups=lapply(tiled,function(g)list(route=as.list(g$route),outputs=as.list(g$outputs))),scales=as.list(scales))
+  list(rows=rows_total,local_constants=as.list(local_constants),local_constant_errors=as.list(local_constant_errors),has_offsets=any(unlist(parent$roles)=="offset"),groups=lapply(tiled,function(g)list(route=as.list(g$route),outputs=as.list(g$outputs))),scales=as.list(scales))
 }
 
 .model_chain_action <- function(state,action,value,number,frame_name=NULL) {

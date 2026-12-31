@@ -3,11 +3,14 @@ test_that("multi-owner Poisson chains reproduce weighted offset score, informati
   beta<-c(.2,.1,-.2,.3); design<-cbind(1,x)
   column<-function(name,site)list(name=name,site=site,
     factors=list(list(id=name,site=site,code=1L,column=1L)))
-  for(owners in c(3L,5L,10L)) {
+  for(owners in c(3L,5L,10L))for(ipw in if(owners==3L)c(FALSE,TRUE) else FALSE) {
     sites<-LETTERS[seq_len(owners)];offsets<-matrix(rnorm(n*owners,sd=.02),n,owners)
     plan<-list(formula="y~x1+x2+x3",keys=as.list(setNames(sites,sites)),parameters=4L,
       columns=c(list(column("y",sites[2])),lapply(1:3,function(j)column(paste0("x",j),sites[j]))),
       weight=list(id="weight",site=sites[3],code=1L,column=1L))
+    treatment<-rep(0:1,length.out=n);propensity<-.03*rowSums(x)
+    if(ipw)plan$ipw<-list(estimand="ATE")
+    total_weight<-w*if(ipw)ifelse(treatment==1,1/plogis(propensity),1/plogis(-propensity)) else 1
     parents<-setNames(lapply(seq_along(sites),function(k) {
       p<-new.env(parent=emptyenv());p$id<-"parent";p$plan<-plan;p$n<-n;p$site<-sites[k]
       p$done<-which(vapply(.model_pairs(plan$keys),function(pair)p$site%in%pair,logical(1)))
@@ -17,9 +20,14 @@ test_that("multi-owner Poisson chains reproduce weighted offset score, informati
       if(k==2L){values$y<-y;p$roles$y<-"response"}
       if(k==3L){values$weight<-w;p$roles$weight<-"weight"}
       p$expressions<-lapply(values,function(v)list(one=matrix(v,ncol=1),two=matrix(v,ncol=1)))
+      if(ipw) {
+        eta<-if(k<=3L).03*x[,k] else rep(0,n)
+        parts<-.model_ipw_terms(plan$ipw,treatment,k==2L)
+        p$ipw_factors<-list(parts[[1]],parts[[2]]*exp(-eta),parts[[3]]*exp(eta))
+      }
       p
     }),sites)
-    for(kind in c("score","information","constants")) {
+    for(kind in c("score","information","constants","residual")) {
       coefficients<-if(kind=="constants")rep(0,4) else beta
       states<-lapply(parents,function(parent) {
         storage<-new.env(parent=emptyenv());storage$.models<-new.env(parent=emptyenv())
@@ -28,15 +36,16 @@ test_that("multi-owner Poisson chains reproduce weighted offset score, informati
       })
       actual<-numeric()
       for(g in states[[1]]$chain_groups)for(j in seq_along(g$outputs)) {
-        factors<-lapply(sites,function(site)states[[site]]$chain_factor(g,seq_len(n),
+        factors<-lapply(sites,function(site)states[[site]]$chain_factor(g,seq_len(states[[site]]$n),
           if(site==g$last)g$indices[[j]] else integer()))
         actual[g$outputs[j]]<-sum(Reduce(`*`,factors))
       }
-      mu<-w*exp(drop(design%*%beta)+rowSums(offsets))
+      mean<-exp(drop(design%*%beta)+rowSums(offsets));mu<-total_weight*mean
       expected<-if(kind=="score")c(sum(mu),drop(crossprod(design,mu))) else if(kind=="information") {
         h<-crossprod(design*sqrt(mu));unlist(lapply(1:4,function(i)h[i,seq_len(i)]))
-      } else c(sum(w*ifelse(y==0,0,y*log(y))),sum(w*lgamma(y+1)),
-        colSums(offsets*(w*y)),sum(w*exp(rowSums(offsets))))
+      } else if(kind=="residual")c(sum(total_weight*y*mean),sum(total_weight*mean^2)) else
+        c(sum(total_weight*ifelse(y==0,0,y*log(y))),sum(total_weight*lgamma(y+1)),
+        colSums(offsets*(total_weight*y)),sum(total_weight*exp(rowSums(offsets))))
       expect_equal(actual,unname(expected),tolerance=1e-12)
     }
   }

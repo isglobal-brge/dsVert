@@ -89,6 +89,8 @@ type scaleData struct {
 	ColumnOwners         []int
 	Owners, Classes, Box int
 	Beta                 []float64
+	ExactBeta            []*big.Rat `json:"-"`
+	ExactAlpha           []*big.Rat `json:"-"`
 	Family, Correlation  string
 	Cluster, Wave        []int
 	Eligibility          [][]int
@@ -96,6 +98,23 @@ type scaleData struct {
 	Alpha                []float64
 	Final                bool
 	Fraction             uint
+}
+
+func (d scaleData) betaRats() []*big.Rat {
+	if d.ExactBeta != nil {
+		return d.ExactBeta
+	}
+	v := make([]*big.Rat, len(d.Beta))
+	for j, b := range d.Beta {
+		v[j] = new(big.Rat).SetFloat64(b)
+	}
+	return v
+}
+func (d scaleData) alphaRat(j int) *big.Rat {
+	if d.ExactAlpha != nil {
+		return d.ExactAlpha[j]
+	}
+	return new(big.Rat).SetFloat64(d.Alpha[j])
 }
 
 func scaleColumns(t *testing.T, d scaleData) [][]*big.Rat {
@@ -123,7 +142,7 @@ func scaleColumns(t *testing.T, d scaleData) [][]*big.Rat {
 	}
 	return cols
 }
-func scaleEta(d scaleData, cols [][]*big.Rat, beta []float64, mult *big.Rat) [][]*big.Rat {
+func scaleEta(d scaleData, cols [][]*big.Rat, beta []*big.Rat, mult *big.Rat) [][]*big.Rat {
 	eta := make([][]*big.Rat, d.Owners)
 	for o := range eta {
 		eta[o] = make([]*big.Rat, len(d.Y))
@@ -132,7 +151,7 @@ func scaleEta(d scaleData, cols [][]*big.Rat, beta []float64, mult *big.Rat) [][
 		}
 	}
 	for j, c := range cols {
-		b := new(big.Rat).Mul(new(big.Rat).SetFloat64(beta[j]), mult)
+		b := new(big.Rat).Mul(beta[j], mult)
 		for i, v := range c {
 			eta[d.ColumnOwners[j]][i].Add(eta[d.ColumnOwners[j]][i], new(big.Rat).Mul(v, b))
 		}
@@ -178,7 +197,12 @@ func scaleMultinomial(t *testing.T, f *ScaleFixture, d scaleData) map[string]any
 	ex := make([]ScaleValue, k-1)
 	den := f.Constant(t, scaleRat(1), n)
 	for c := range ex {
-		ex[c] = f.exp(t, scaleEta(d, cols, d.Beta[c*p:(c+1)*p], scaleRat(1)), d.Box)
+		ex[c] = f.exp(t, scaleEta(d, cols, d.betaRats()[c*p:(c+1)*p], scaleRat(1)), d.Box)
+		band := scaleRat(0)
+		for _, b := range d.betaRats()[c*p : (c+1)*p] {
+			band.Add(band, new(big.Rat).Abs(b))
+		}
+		ex[c] = scaleExpRange(t, f, ex[c], band)
 		den = f.Add(t, den, ex[c])
 	}
 	lo, hi := den.bound.Range()
@@ -232,6 +256,24 @@ func scaleMultinomial(t *testing.T, f *ScaleFixture, d scaleData) map[string]any
 			}
 		}
 		result["information"] = info
+		if d.ExactBeta != nil {
+			objective := f.Neg(t, scaleLog(t, f, den))
+			for c := 0; c < k-1; c++ {
+				y := make([]*big.Rat, n)
+				for i, v := range d.Y {
+					y[i] = scaleRat(0)
+					if int(v) == c+1 {
+						y[i] = scaleRat(1)
+					}
+				}
+				eta := scaleEta(d, cols, d.betaRats()[c*p:(c+1)*p], scaleRat(1))
+				for o, v := range eta {
+					a := f.Input(t, v, o, scaleRat(-int64(d.Box)), scaleRat(int64(d.Box)))
+					objective = f.Add(t, objective, f.TimesOwner(t, a, y, 0, scaleRat(0), scaleRat(1)))
+				}
+			}
+			result["loglik"] = f.Total(t, f.Mul(t, objective, eligible))
+		}
 	}
 	result["share_layer"] = f.Measurement()
 	return result

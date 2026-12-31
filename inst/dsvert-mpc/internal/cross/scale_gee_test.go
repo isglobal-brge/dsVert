@@ -121,8 +121,8 @@ func scalePolynomial(t *testing.T, f *ScaleFixture, x ScaleValue, c []*big.Rat) 
 // cover the entire public predictor interval, never a grid of sampled rows.
 func scaleBinomialDerivative(t *testing.T, f *ScaleFixture, d scaleData, cols [][]*big.Rat) ScaleValue {
 	band := new(big.Rat)
-	for _, b := range d.Beta {
-		band.Add(band, new(big.Rat).Abs(new(big.Rat).SetFloat64(b)))
+	for _, b := range d.betaRats() {
+		band.Add(band, new(big.Rat).Abs(b))
 	}
 	// This first compiler uses the same narrow separable-series domain as the
 	// previous numerical GEE compiler; wider cases retain their engine route.
@@ -154,9 +154,9 @@ func scaleBinomialDerivative(t *testing.T, f *ScaleFixture, d scaleData, cols []
 		boxes := make([]int, d.Owners)
 		for o := range boxes {
 			norm := new(big.Rat)
-			for j, b := range d.Beta {
+			for j, b := range d.betaRats() {
 				if d.ColumnOwners[j] == o {
-					norm.Add(norm, new(big.Rat).Abs(new(big.Rat).SetFloat64(b)))
+					norm.Add(norm, new(big.Rat).Abs(b))
 				}
 			}
 			norm.Mul(norm, multiplier)
@@ -166,7 +166,7 @@ func scaleBinomialDerivative(t *testing.T, f *ScaleFixture, d scaleData, cols []
 			}
 			boxes[o] = int(q.Int64())
 		}
-		term := f.exp(t, scaleEta(d, cols, d.Beta, multiplier), 1, boxes)
+		term := f.exp(t, scaleEta(d, cols, d.betaRats(), multiplier), 1, boxes)
 		out = f.Add(t, out, f.Scale(t, term, c))
 	}
 	// exp(eta/2)<=4/3 times the geometric tail <=(3/4)*(1/3)^(L+1).
@@ -238,7 +238,7 @@ func scaleGEE(t *testing.T, f *ScaleFixture, d scaleData) map[string]any {
 	}
 	var residual, root ScaleValue
 	if d.Family == "gaussian" {
-		partial := scaleEta(d, cols, d.Beta, scaleRat(1))
+		partial := scaleEta(d, cols, d.betaRats(), scaleRat(1))
 		eta := f.Constant(t, scaleRat(0), n)
 		for o, v := range partial {
 			eta = f.Add(t, eta, f.Input(t, v, o, scaleRat(-int64(d.Box)), scaleRat(int64(d.Box))))
@@ -246,8 +246,8 @@ func scaleGEE(t *testing.T, f *ScaleFixture, d scaleData) map[string]any {
 		residual = f.Sub(t, f.Input(t, yr, 0, scaleRat(-4), scaleRat(4)), eta)
 		root = f.Constant(t, scaleRat(1), n)
 	} else {
-		ex := f.exp(t, scaleEta(d, cols, d.Beta, big.NewRat(1, 2)), d.Box)
-		inverse := f.exp(t, scaleEta(d, cols, d.Beta, big.NewRat(-1, 2)), d.Box)
+		ex := f.exp(t, scaleEta(d, cols, d.betaRats(), big.NewRat(1, 2)), d.Box)
+		inverse := f.exp(t, scaleEta(d, cols, d.betaRats(), big.NewRat(-1, 2)), d.Box)
 		residual = f.TimesOwner(t, inverse, yr, 0, scaleRat(0), scaleRat(4))
 		if d.Family == "binomial" {
 			residual = f.Add(t, residual, f.TimesOwner(t, ex, ym, 0, scaleRat(-1), scaleRat(0)))
@@ -283,7 +283,7 @@ func scaleGEE(t *testing.T, f *ScaleFixture, d scaleData) map[string]any {
 			if len(d.Alpha) != 1 {
 				t.Fatal("exchangeable parameter")
 			}
-			alpha := new(big.Rat).SetFloat64(d.Alpha[0])
+			alpha := d.alphaRat(0)
 			a.Inv(new(big.Rat).Sub(scaleRat(1), alpha))
 			b = scalePolynomial(t, f, nc, scaleExchangePolynomial(t, alpha, T))
 		}
@@ -329,13 +329,13 @@ func scaleGEE(t *testing.T, f *ScaleFixture, d scaleData) map[string]any {
 					}
 					v = scaleRat(1)
 					for l := j; l < k; l++ {
-						v.Mul(v, new(big.Rat).SetFloat64(d.Alpha[0]))
+						v.Mul(v, d.alphaRat(0))
 					}
 				} else {
 					if len(d.Alpha) != T*(T-1)/2 {
 						t.Fatal("unstructured parameters")
 					}
-					v = new(big.Rat).SetFloat64(d.Alpha[pair])
+					v = d.alphaRat(pair)
 				}
 				R[j][k] = v
 				R[k][j] = v
@@ -377,12 +377,9 @@ func scaleGEE(t *testing.T, f *ScaleFixture, d scaleData) map[string]any {
 			}
 		}
 		pairs := []map[string]any{}
-		lagLeft, lagRight := []int{}, []int{}
+		lagLeft, lagRight := make([][]int, T), make([][]int, T)
 		for j := 0; j < T; j++ {
 			for k := j + 1; k < T; k++ {
-				if d.Correlation == "ar1" && k-j != 1 {
-					continue
-				}
 				l, r := []int{}, []int{}
 				for _, rr := range rows {
 					a, b := -1, -1
@@ -401,21 +398,23 @@ func scaleGEE(t *testing.T, f *ScaleFixture, d scaleData) map[string]any {
 				}
 				if len(l) > 0 {
 					if d.Correlation == "ar1" {
-						lagLeft = append(lagLeft, l...)
-						lagRight = append(lagRight, r...)
+						lagLeft[k-j] = append(lagLeft[k-j], l...)
+						lagRight[k-j] = append(lagRight[k-j], r...)
 					} else {
 						pairs = append(pairs, map[string]any{"visits": []int{j, k}, "count": len(l), "total": f.TotalProduct(t, f.Gather(t, residual, l), f.Gather(t, residual, r))})
 					}
 				}
 			}
 		}
-		if d.Correlation == "ar1" && len(lagLeft) > 0 {
-			pairs = append(pairs, map[string]any{"lag": 1, "count": len(lagLeft), "total": f.TotalProduct(t, f.Gather(t, residual, lagLeft), f.Gather(t, residual, lagRight))})
+		if d.Correlation == "ar1" {
+			for lag := 1; lag < T; lag++ {
+				if len(lagLeft[lag]) > 0 {
+					pairs = append(pairs, map[string]any{"lag": lag, "count": len(lagLeft[lag]), "total": f.TotalProduct(t, f.Gather(t, residual, lagLeft[lag]), f.Gather(t, residual, lagRight[lag]))})
+				}
+			}
 		}
 		result["correlation_pairs"] = pairs
-		if d.Correlation == "ar1" {
-			result["fitted_correlation_route"] = "engine: geeglm uses all lags; A3 supplies lag one"
-		}
+
 	}
 	if d.Final {
 		for j := range derivative {

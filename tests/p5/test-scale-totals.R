@@ -77,10 +77,13 @@ stopifnot(!a$whole_fit_certificate,!a$guard_integrated,!a$production_release,a$s
 if(family!="multinomial") {
  if(correlation=="independence")stopifnot(is.null(a$cluster_square),is.null(a$pair_count_twice),is.null(a$correlation_pairs))
  if(correlation=="ar1") {
-  stopifnot(length(a$correlation_pairs)==1L,a$correlation_pairs[[1]]$lag==1L)
-  total <- 0;count <- 0L
-  for(c in unique(cluster)) {ix<-which(cluster==c & keep);for(i in ix) {j<-ix[wave[ix]==wave[i]+1L];if(length(j)) {total<-total+e[i]*e[j];count<-count+1L}}}
-  stopifnot(a$correlation_pairs[[1]]$count==count,abs(rat(a$correlation_pairs[[1]]$total$value)-total)<1e-8)
+  stopifnot(length(a$correlation_pairs)==max(wave))
+  for(lag in seq_len(max(wave))) {
+   total <- 0;count <- 0L
+   for(c in unique(cluster)) {ix<-which(cluster==c & keep);for(i in ix) {j<-ix[wave[ix]==wave[i]+lag];if(length(j)) {total<-total+e[i]*e[j];count<-count+1L}}}
+   pair<-a$correlation_pairs[[lag]]
+   stopifnot(pair$lag==lag,pair$count==count,abs(rat(pair$total$value)-total)<1e-8)
+  }
  }
 }
 write_json(list(scope="supplied-parameter totals only; not a fitted model",family=family,correlation=if(family=="multinomial")NULL else correlation,n=n,p=p,classes=K,owners=owners,errors=as.list(errors),absolute_error_bounds=as.list(bounds),measurement=a$share_layer),file.path(root,"comparison.json"),pretty=TRUE,auto_unbox=TRUE,digits=16)

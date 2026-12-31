@@ -1,0 +1,41 @@
+# Usage: Rscript test-scale-fit.R BINARY SCRATCH FAMILY OWNERS [N P K CORRELATION]
+args<-commandArgs(TRUE);library(jsonlite);library(nnet);library(geepack)
+binary<-normalizePath(args[1]);root<-normalizePath(args[2],mustWork=FALSE)
+family<-args[3];owners<-as.integer(args[4]);n<-if(length(args)>4)as.integer(args[5])else 120L
+p<-if(length(args)>5)as.integer(args[6])else 2L;K<-if(length(args)>6)as.integer(args[7])else 3L
+correlation<-if(length(args)>7)args[8]else "exchangeable"
+dir.create(root,recursive=TRUE,showWarnings=FALSE,mode="0700")
+set.seed(5477);patterns<-ceiling(n/K)
+grid<-seq(-.875,.875,by=.125)
+base<-matrix(sample(grid,patterns*p,TRUE),patterns,p)
+X<-base[rep(seq_len(patterns),each=K)[seq_len(n)],,drop=FALSE]
+y<-rep(0:(K-1L),length.out=n);if(n>=30)y[c(2,7,13)]<-c(0,1,2)%%K
+request<-list(X=X,Y=y,ColumnOwners=(seq_len(p)-1L)%%owners,Owners=owners,Classes=K,Family=family,Box=2L)
+if(family!="multinomial") {
+ set.seed(5941);n<-max(102L,n);n<-n-n%%3L
+ x<-sample(seq(-.875,.875,by=.125),n,TRUE);X<-cbind(1,x);p<-2L
+ cluster<-rep(seq_len(n/3)-1L,each=3);wave<-rep(0:2,n/3)
+ eta<-.04+.06*x;u<-rnorm(n/3,0,.25)[cluster+1L]
+ y<-switch(family,gaussian=pmin(1.9,pmax(-1.9,eta+u+rnorm(n,0,.65))),binomial=as.numeric(runif(n)<plogis(eta+u)),poisson=pmin(2,rpois(n,exp(eta+u))))
+ request<-list(X=X,Y=y,ColumnOwners=0:1,Owners=owners,Family=family,Box=2L,Correlation=correlation,Cluster=cluster,Wave=wave,PublicPattern=TRUE)
+}
+input<-file.path(root,"input.json");output<-file.path(root,"output.json")
+write_json(request,input,auto_unbox=TRUE,digits=16)
+rc<-system2(binary,c("-test.run=^TestScaleFitFile$","-test.v","-test.timeout=870s"),env=c(paste0("DSVERT_SCALE_FIT_INPUT=",input),paste0("DSVERT_SCALE_FIT_OUTPUT=",output),paste0("DSVERT_SCALE_FIT_STATE=",file.path(root,"state.json")),"GOMEMLIMIT=1250MiB"),stdout=file.path(root,"native.log"),stderr=file.path(root,"native.err"),timeout=875)
+stopifnot(rc==0);actual<-fromJSON(output)
+if(identical(actual$status,"continuation")){cat("CONTINUE public solver state",actual$passes,"\n");quit(status=0)}
+d<-data.frame(y=factor(y),X);names(d)[-1]<-paste0("x",seq_len(p))
+if(family=="multinomial") {
+ref<-multinom(reformulate(names(d)[-1],"y",intercept=FALSE),d,trace=FALSE,Hess=TRUE,maxit=10000,reltol=1e-15,abstol=0)
+coefref<-as.vector(t(coef(ref)));seref<-as.vector(t(summary(ref)$standard.errors))
+errors<-c(coefficient=max(abs(actual$coefficients-coefref)),se=max(abs(actual$se-seref)),loglik=abs(actual$loglik-as.numeric(logLik(ref))))
+} else {
+ d<-data.frame(y=y,x=x,id=cluster,wave=wave+1L)
+ ref<-geeglm(y~x,id=id,waves=wave,data=d,family=family,corstr=correlation,control=geese.control(epsilon=1e-13,maxit=200))
+ stopifnot(ref$geese$error==0)
+ coefref<-unname(coef(ref));seref<-sqrt(diag(vcov(ref)))
+ errors<-c(coefficient=max(abs(actual$coefficients-coefref)),se=max(abs(actual$se-seref)),alpha=if(length(actual$alpha))max(abs(actual$alpha-ref$geese$alpha))else 0,scale=abs(actual$scale-ref$geese$gamma))
+}
+write_json(list(errors=as.list(errors),reference=list(coefficients=coefref,se=seref,loglik=if(family=="multinomial")as.numeric(logLik(ref))else NULL),actual=actual),file.path(root,"comparison.json"),pretty=TRUE,auto_unbox=TRUE,digits=16)
+stopifnot(all(errors[1:2]<1e-8),if(family=="multinomial")errors[3]<1e-8*max(1,abs(as.numeric(logLik(ref))))else all(errors<1e-8),actual$whole_fit_certificate,actual$certificate$Complete,actual$certificate$Pass,actual$information_evaluations==1,!actual$production_release,actual$share_layer$slot_openings==0)
+cat("PASS whole",family,"fit",owners,"owners; maximum error",max(errors),"\n")

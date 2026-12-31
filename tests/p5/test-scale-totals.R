@@ -31,9 +31,9 @@ if(family=="multinomial") {
  y <- switch(family,gaussian=rnorm(n,eta,.5),poisson=pmin(rpois(n,exp(eta)),4),binomial=rbinom(n,1,plogis(eta)))
  alpha <- if(correlation=="independence") numeric() else if(correlation=="unstructured") rep(.08,10) else .08
  eligible <- replicate(owners,rep(1L,n),simplify=FALSE)
- if(correlation%in%c("independence","exchangeable")) eligible[[owners]][seq(5,n,by=15)] <- 0L
+ if(correlation%in%c("independence","exchangeable") && !nzchar(Sys.getenv("DSVERT_SCALE_TOTAL_PUBLIC_FRAME"))) eligible[[owners]][seq(5,n,by=15)] <- 0L
  keep <- Reduce(`&`,eligible)
- request <- list(X=X,Y=y,Owners=owners,ColumnOwners=columnOwners,Box=1L,Beta=beta,Family=family,Correlation=correlation,Cluster=cluster,Wave=wave,Eligibility=eligible,PublicPattern=TRUE,Alpha=I(alpha),Final=TRUE,Fraction=if(family=="binomial")128L else 80L)
+ request <- list(X=X,Y=y,Owners=owners,ColumnOwners=columnOwners,Box=1L,Beta=beta,Family=family,Correlation=correlation,Cluster=cluster,Wave=wave,Eligibility=if(nzchar(Sys.getenv("DSVERT_SCALE_TOTAL_PUBLIC_FRAME")))NULL else eligible,PublicPattern=TRUE,Alpha=I(alpha),Final=TRUE,Fraction=if(family=="binomial")128L else 80L)
  v <- switch(family,gaussian=rep(1,n),poisson=exp(eta),binomial=plogis(eta)*(1-plogis(eta)))
  mu <- switch(family,gaussian=eta,poisson=exp(eta),binomial=plogis(eta))
  e <- (y-mu)/sqrt(v);e[!keep] <- 0;D <- X*sqrt(v);D[!keep,] <- 0

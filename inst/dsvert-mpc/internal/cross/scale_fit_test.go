@@ -147,7 +147,11 @@ func scaleFitPlan(d scaleData, refinement uint) ScalePlan {
 	q := p * max(1, d.Classes-1)
 	fraction := uint(80+bits.Len(uint(max(1, n*q*q)))) + refinement*32
 	if d.Family != "multinomial" {
-		fraction += 96
+		if scaleGaussianComplete(d) > 0 {
+			fraction += 32
+		} else {
+			fraction += 96
+		}
 	}
 	if d.Family == "binomial" {
 		fraction += 32
@@ -412,6 +416,9 @@ func scaleFit(t *testing.T, d scaleData) map[string]any {
 		trace := []map[string]any{}
 		var previous, step []*big.Rat
 		target := fixed.ULP(min(plan.Fraction/2, 96+16*refinement))
+		if scaleGaussianComplete(d) > 0 {
+			target = fixed.ULP(min(plan.Fraction-32, 96+16*refinement))
+		}
 		first := 0
 		if state.Theta != nil {
 			theta, J, previous, step, trace = state.Theta, state.J, state.Previous, state.Step, state.Trace
@@ -682,6 +689,8 @@ func scaleGEEFinish(t *testing.T, f *ScaleFixture, d scaleData, theta []*big.Rat
 	// not a sampled-derivative claim. These are score probes, no information.
 	if len(prepared) > 0 {
 		J, je = prepared[0].J, prepared[0].JE
+	} else if scaleGaussianComplete(d) > 0 {
+		J, je, _ = scaleGaussianJacobian(t, f, d, theta, r["score"].([]ScaleTotal), r["bread"].([][]ScaleTotal))
 	} else {
 		for j := 0; j < q; j++ {
 			x := append([]*big.Rat{}, theta...)
@@ -833,7 +842,10 @@ func scaleFinalContinue(t *testing.T, f *ScaleFixture, d scaleData, state *scale
 			return scaleSaveFit(t, f, state, path, start)
 		}
 	}
-	if d.Family != "multinomial" && a.Probe < q {
+	if scaleGaussianComplete(d) > 0 && a.J == nil {
+		a.J, a.JE, a.Probe = scaleGaussianJacobian(t, f, d, theta, a.Score, a.Bread)
+	}
+	if d.Family != "multinomial" && scaleGaussianComplete(d) == 0 && a.Probe < q {
 		T := 0
 		for _, w := range d.Wave {
 			T = max(T, w+1)

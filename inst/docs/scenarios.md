@@ -284,10 +284,10 @@ scope; no cryptographic parameters or checks change.
 | Three owners: bounded information outputs | Large binomial information requests select at most 32 complete-cohort entries at a time, retaining the full predictor and admission plan. Identical local link factors are reused within the admitted model. Native output tiles subdivide before uploads when the existing resource budgets require it; the client checks owner agreement and the original total order | `TestAdaptiveRowOutputPlan`, `test-model-row3.R`, `test-model-row3-family.R`, and client `test-row3-error.R`. The n=10,000/p=20 ordinary-start fit now completes through bounded continuation with its coefficient, SE and deviance certificate. All 231 native information entries also agree with R inside their component bounds; maximum error is 2.28e-12. The inherited local floating-point limitation remains explicit |
 
 
+| Step-D scenario | Behavior | Evidence |
+| --- | --- | --- |
 | Three owners: private separable links (step D) | Joint admission for logistic, NB, ordinal, binomial lasso, logit/cloglog survival, and Gaussian/binomial IPW; local subset and missing-value masks at every owner stay in protected products. Direct local-total shortcuts apply only to complete cohorts. IPW admits both formulas together and protects its Gaussian log-weight totals | `test-model-row3-family.R` covers every response owner, private masks and ATE/ATT/ATC graph algebra; `test-model-survival-three.R` checks private score, objective, Fisher and observed totals; `catalogue-row3-private.R` runs ordinary-start fits with subsets and missing observations at all three owners against pooled R |
 | Three owners: predictor bands and roles (step D) | Quarter-step dyadic containing bands have adjacent ratios 8/7–5/4, coarser than the permitted 5% range disclosure. Certified argument-rounding bounds cover non-power-of-two endpoints. Logistic may swap the first two roles while retaining the input owner; all plan keys and relay recipients follow the same permutation | `test-row3-order.R` verifies containing boundaries, private graph totals and role consistency. Final coefficient/SE acceptance limits, cryptographic checks and parameter-selection rules are unchanged |
-
-
 | Three owners: logistic optimizer proposals (step D) | On a complete cohort with an intercept and no offset or IPW, released means and covariances propose a discriminant start and a Gaussian working metric. A protected score must improve before the start is accepted. Unsuitable moment matrices fall back. Distributional assumptions affect only the proposal; protected scores and the unchanged coefficient/SE certificate authorize the fit. The complete-cohort information proposal reserves over half the SE goal for the coefficient ball and uncertainty in its working metric; the final deviance has its own proposed precision and retries at the original accuracy at the same coefficients when its bound requires it | Client `test-binomial-proposal.R`, `test-logistic-certification-stop.R` for two/three owners and `test-information-bound.R`; installed ordinary n=200/p=5 fit: five gradients, one information and one objective pass; fit 287.201 s, whole process 299.275 s including 11.128 s matching, 1.128 GiB process-tree RSS. Fit traffic is 2.887 GB and 2,727 calls; matching adds 48.587 MB and 231 calls. Coefficient/SE errors 1.16e-10/3.77e-12 are inside bounds 1.54e-9/3.24e-9; relative deviance error is 1.27e-13. This observed one-core run meets the five-minute target. Earlier attempts and host contention remain recorded; timing differences are not controlled attributions |
 
 Three-owner DSLite row relays use 960 KiB incoming fragments, with the existing
@@ -297,6 +297,39 @@ boundary; the parser and all message checks remain in use. Client
 `test-model-envelope.R` passes through the real DSLite parser; native
 `TestChainWorkerRetainsOutgoingKeyFrame` checks the matching receive cap and
 cleanup.
+
+Native private-cohort validation uses `catalogue-row3-private.R`: n=240,
+p=2, with subsets and missing observations at every owner and 195 admitted
+people. Every comparison is within 1e-8 and its returned bound. Process seconds
+include all continuations of the reported validation path and repeated admission;
+fit traffic excludes matching. Interrupted traffic is a lower bound (marked >=).
+Earlier attempts remain in the benchmark ledger.
+
+| Family | Coefficient error | SE error | Process seconds | Fit GB | Fit calls |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Logistic | 1.05e-10 | 2.16e-12 | 290.657 | 2.509 | 2,986 |
+| Negative binomial | 1.08e-11 | 4.71e-13 | 2,005.089 | 15.744 | 17,623 |
+| Ordinal | 2.39e-10 | 1.20e-10 | 750.744 | 5.757 | 6,569 |
+| Logit survival | 9.55e-14 | 1.68e-14 | 434.482 | 3.672 | 4,626 |
+| Cloglog survival | 6.66e-16 | 5.55e-17 | 1,984.158 | >=15.495 | >=18,891 |
+| Gaussian IPW outcome | 3.39e-14 | 4.29e-15 | 957.540 | 6.798 | 8,563 |
+| Binomial IPW outcome | 1.20e-12 | 3.89e-15 | 1,498.551 | 12.941 | 15,906 |
+| Binomial lasso | 1.13e-12 | — | 382.317 | 2.840 | 3,019 |
+
+NB also checks theta and SE.theta; ordinal checks every cutpoint (maximum error
+3.65e-10); survival checks the exact person-period count. IPW checks the propensity
+coefficients, SEs and deviance as well as the outcome, and Gaussian outcome AIC.
+Three-owner IPW currently supports model-based Gaussian and binomial outcomes;
+Poisson outcomes and robust/stacked inference remain unavailable at three owners.
+The independent MASS references continue past objective stopping when needed;
+`catalogue-reference.R` records those refinements.
+
+For lasso, the unpenalized deviance displacement includes the penalty norm as
+well as the penalized score residual: convexity bounds the change in the
+penalized objective, and the penalty's Lipschitz bound covers removing it.
+Infinite-penalty coordinates are fixed at zero. `test-lasso-score.R` includes a
+quadratic counterexample to a residual-only bound; the fresh native fit has
+relative deviance error 2.04e-13 inside the corrected 4.22e-11 bound.
 
 The completed step-C large three-owner fit has coefficient/SE errors
 1.393e-10 / 7.131e-13, below returned bounds 2.806e-9 / 2.513e-9;

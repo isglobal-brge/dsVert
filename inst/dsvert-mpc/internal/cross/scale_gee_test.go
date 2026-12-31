@@ -124,6 +124,9 @@ func scaleBinomialDerivative(t *testing.T, f *ScaleFixture, d scaleData, cols []
 	for _, b := range d.betaRats() {
 		band.Add(band, new(big.Rat).Abs(b))
 	}
+	if band.Sign() == 0 {
+		return f.Constant(t, big.NewRat(1, 2), len(d.Y))
+	}
 	// This first compiler uses the same narrow separable-series domain as the
 	// previous numerical GEE compiler; wider cases retain their engine route.
 	if band.Cmp(big.NewRat(1, 2)) > 0 {
@@ -147,6 +150,18 @@ func scaleBinomialDerivative(t *testing.T, f *ScaleFixture, d scaleData, cols []
 		if k%2 != 0 {
 			coefficients[k].Neg(coefficients[k])
 		}
+	}
+	active := []int{}
+	for o, b := range scaleLocalBoxes(d, d.betaRats(), scaleRat(1)) {
+		if b != 0 {
+			active = append(active, o)
+		}
+	}
+	if len(active) <= 2 && f.he.Profile.Chain.Terms >= len(coefficients) {
+		if len(active) == 1 {
+			active = append(active, (active[0]+1)%d.Owners)
+		}
+		return scaleDerivativeSum(t, f, d, cols, coefficients, tail, active[0], active[1])
 	}
 	out := f.Constant(t, scaleRat(0), len(d.Y))
 	for k, c := range coefficients {
@@ -174,6 +189,88 @@ func scaleBinomialDerivative(t *testing.T, f *ScaleFixture, d scaleData, cols []
 	out.bound = scaleBound(t, scaleRat(0), big.NewRat(1, 2), error, f.Plan.Fraction)
 	return out
 }
+
+// A2 batches the existing S1 sum-of-products return when at most two owner
+// coefficient blocks are active. Three active blocks retain the S1/S2 route;
+// no owner share is folded. The profile charges the full public term count.
+func scaleDerivativeSum(t *testing.T, f *ScaleFixture, d scaleData, cols [][]*big.Rat, coeff []*big.Rat, tail *big.Rat, left, right int) ScaleValue {
+	n := len(d.Y)
+	out := f.he.empty(n)
+	var bound fixed.Bound
+	slots := f.he.Profile.Params[0].N()
+	for start := 0; start < n; start += slots {
+		end := min(n, start+slots)
+		uploads := []GuardUpload{}
+		factors := [][]*big.Int{}
+		for k, c := range coeff {
+			mult := big.NewRat(int64(2*k+1), 2)
+			eta := scaleEta(d, cols, d.betaRats(), mult)
+			boxes := scaleLocalBoxes(d, d.betaRats(), mult)
+			arrays := [2][]*big.Int{}
+			bounds := [2]fixed.Bound{}
+			for side, o := range []int{left, right} {
+				arrays[side] = make([]*big.Int, end-start)
+				lo, hi := scaleRat(1), scaleRat(1)
+				err := scaleRat(0)
+				if boxes[o] > 0 {
+					hi = new(big.Rat).SetInt(new(big.Int).Exp(big.NewInt(3), big.NewInt(int64(boxes[o])), nil))
+					lo = new(big.Rat).Inv(hi)
+					err = new(big.Rat).Mul(scaleRat(2), fixed.ULP(f.Plan.Fraction))
+				}
+				if side == 1 {
+					lo.Mul(lo, c)
+					hi.Mul(hi, c)
+					if lo.Cmp(hi) > 0 {
+						lo, hi = hi, lo
+					}
+					err.Mul(err, new(big.Rat).Abs(c))
+					err.Add(err, fixed.ULP(f.Plan.Fraction))
+				}
+				bounds[side] = scaleBound(t, lo, hi, err, f.Plan.Fraction)
+				cache := map[string]*big.Int{}
+				for i := start; i < end; i++ {
+					key := eta[o][i].RatString()
+					value, ok := cache[key]
+					if !ok {
+						v := scaleRat(1)
+						if boxes[o] > 0 {
+							v = scaleExpLocal(t, eta[o][i], boxes[o], f.Plan.Fraction)
+						}
+						if side == 1 {
+							v = new(big.Rat).Mul(v, c)
+						}
+						value = scaleRound(v, f.Plan.Fraction)
+						cache[key] = value
+					}
+					arrays[side][i-start] = value
+				}
+			}
+			if start == 0 {
+				b := fixed.Multiply(bounds[0], bounds[1])
+				if k == 0 {
+					bound = b
+				} else {
+					var e error
+					bound, e = fixed.Add(bound, b)
+					fixtureRequire(t, e)
+				}
+			}
+			uploads = append(uploads, f.he.Upload(t, left, arrays[0]))
+			factors = append(factors, arrays[1])
+		}
+		v := f.he.Return(t, uploads, factors, right)
+		for o := range out {
+			for i := start; i < end; i++ {
+				out[o][i].Set(v[o][i-start])
+			}
+		}
+	}
+	f.he.Cost.Rounds += 2
+	v := f.cut(t, out, bound)
+	v.bound = scaleBound(t, scaleRat(0), big.NewRat(1, 2), new(big.Rat).Add(v.bound.Error(), tail), f.Plan.Fraction)
+	return v
+}
+
 func scaleGEE(t *testing.T, f *ScaleFixture, d scaleData) map[string]any {
 	if scaleGEERoute(d) != "share" {
 		return map[string]any{"route": "engine", "production_release": false}
@@ -300,6 +397,9 @@ func scaleGEE(t *testing.T, f *ScaleFixture, d scaleData) map[string]any {
 		}
 		if d.Final {
 			for j := range P {
+				if d.FinalRowEnd > 0 && (j < d.FinalRowStart || j >= d.FinalRowEnd) {
+					continue
+				}
 				for k := j; k < p; k++ {
 					diagonal := f.Group(t, f.Mul(t, derivative[j], derivative[k]), group, len(ids))
 					correction := f.Mul(t, b, f.Mul(t, P[j], P[k]))
@@ -370,6 +470,9 @@ func scaleGEE(t *testing.T, f *ScaleFixture, d scaleData) map[string]any {
 		}
 		if d.Final {
 			for j := range derivative {
+				if d.FinalRowEnd > 0 && (j < d.FinalRowStart || j >= d.FinalRowEnd) {
+					continue
+				}
 				for k := j; k < p; k++ {
 					bread[j][k] = f.Total(t, f.PublicProduct(t, f.Mul(t, f.Gather(t, derivative[j], left), f.Gather(t, derivative[k], right)), weights))
 					bread[k][j] = bread[j][k]
@@ -418,6 +521,9 @@ func scaleGEE(t *testing.T, f *ScaleFixture, d scaleData) map[string]any {
 	}
 	if d.Final {
 		for j := range derivative {
+			if d.FinalRowEnd > 0 && (j < d.FinalRowStart || j >= d.FinalRowEnd) {
+				continue
+			}
 			for k := j; k < p; k++ {
 				meat[j][k] = f.TotalProduct(t, clusterScores[j], clusterScores[k])
 				meat[k][j] = meat[j][k]

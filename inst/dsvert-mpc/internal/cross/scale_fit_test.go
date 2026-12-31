@@ -270,7 +270,18 @@ func scaleMultiFinish(t *testing.T, d scaleData, r map[string]any) (map[string]a
 
 // Continuations retain only public solver state and accumulated measurements.
 // A new process always creates fresh keys, masks and shares from the inputs.
+type scaleFinalState struct {
+	Row, Probe, Chunks       int
+	Score                    []ScaleTotal
+	Information, Bread, Meat [][]ScaleTotal
+	Loglik                   ScaleTotal
+	F                        []*big.Rat
+	Error                    *big.Rat
+	J                        fixed.Matrix
+	JE                       *big.Rat
+}
 type scaleFitState struct {
+	Final                  *scaleFinalState
 	InformationEvaluations int
 	Input, Binary          string
 	Refinement             uint
@@ -340,7 +351,11 @@ func scaleFit(t *testing.T, d scaleData) map[string]any {
 	var last string
 	for refinement := state.Refinement; refinement < 3; refinement++ {
 		plan := scaleFitPlan(d, refinement)
-		f := NewScaleFixture(t, plan)
+		terms := 1
+		if d.Family == "binomial" {
+			terms = int(plan.Fraction)
+		}
+		f := NewScaleFixture(t, plan, terms)
 		theta := make([]*big.Rat, q)
 		J := make(fixed.Matrix, q)
 		for j := range J {
@@ -388,6 +403,9 @@ func scaleFit(t *testing.T, d scaleData) map[string]any {
 			theta, J, previous, step, trace = state.Theta, state.J, state.Previous, state.Step, state.Trace
 			first = state.Pass
 		}
+		if state.Final != nil {
+			return scaleFinalContinue(t, f, d, &state, theta, statePath, start)
+		}
 		for pass := first; pass < 100; pass++ {
 			r, F, evalerr := scaleFitAt(t, f, d, theta, false)
 			if previous != nil {
@@ -416,6 +434,17 @@ func scaleFit(t *testing.T, d scaleData) map[string]any {
 			trace = append(trace, map[string]any{"pass": pass, "step": srfloat(size), "score_error": srfloat(evalerr), "information": false, "predictor_band": srfloat(scaleFitBand(d, theta))})
 			t.Logf("score pass=%d fraction=%d step=%g seconds=%.3f", pass, plan.Fraction, srfloat(size), time.Since(start).Seconds())
 			if size.Cmp(target) < 0 || size.Cmp(srmul(scaleRat(4), srmul(srnorm(B), evalerr))) < 0 {
+				if statePath != "" && limit > 0 {
+					state.Theta = theta
+					state.J = J
+					state.Previous = previous
+					state.Step = step
+					state.Trace = trace
+					state.Refinement = refinement
+					state.Pass = pass
+					state.Final = &scaleFinalState{}
+					return scaleSaveFit(t, f, &state, statePath, start)
+				}
 				state.InformationEvaluations++
 				r, F, evalerr = scaleFitAt(t, f, d, theta, true)
 				var finish map[string]any
@@ -464,15 +493,7 @@ func scaleFit(t *testing.T, d scaleData) map[string]any {
 				state.Previous = previous
 				state.Step = step
 				state.Trace = trace
-				state.Cost = scaleCostAdd(state.Cost, f.he.Cost)
-				state.Cuts += f.Cuts
-				state.Totals += f.Totals
-				state.Seconds += time.Since(start).Seconds()
-				raw, e := json.MarshalIndent(state, "", "  ")
-				fixtureRequire(t, e)
-				fixtureRequire(t, os.WriteFile(statePath+".tmp", raw, 0600))
-				fixtureRequire(t, os.Rename(statePath+".tmp", statePath))
-				return map[string]any{"status": "continuation", "completed": false, "whole_fit_certificate": false, "production_release": false, "passes": state.Pass, "cost": state.Cost}
+				return scaleSaveFit(t, f, &state, statePath, start)
 			}
 		}
 		state.Theta = nil
@@ -574,7 +595,7 @@ func scaleFitAt(t *testing.T, f *ScaleFixture, d scaleData, theta []*big.Rat, fi
 	return r, F, e
 }
 
-func scaleGEEFinish(t *testing.T, f *ScaleFixture, d scaleData, theta []*big.Rat, r map[string]any, F []*big.Rat, fe *big.Rat) (map[string]any, error) {
+func scaleGEEFinish(t *testing.T, f *ScaleFixture, d scaleData, theta []*big.Rat, r map[string]any, F []*big.Rat, fe *big.Rat, prepared ...*scaleFinalState) (map[string]any, error) {
 	n, p, q := len(d.Y), len(d.ColumnOwners), len(theta)
 	T := 0
 	for _, w := range d.Wave {
@@ -628,15 +649,20 @@ func scaleGEEFinish(t *testing.T, f *ScaleFixture, d scaleData, theta []*big.Rat
 	je := scaleRat(0)
 	// Forward differences are enclosed by the analytic second-derivative bound,
 	// not a sampled-derivative claim. These are score probes, no information.
-	for j := 0; j < q; j++ {
-		x := append([]*big.Rat{}, theta...)
-		x[j] = sradd(x[j], h)
-		_, v, e := scaleFitAt(t, f, d, x, false)
-		for i := range J {
-			J[i][j] = srdiv(srsub(v[i], F[i]), h)
+	if len(prepared) > 0 {
+		J, je = prepared[0].J, prepared[0].JE
+	} else {
+		for j := 0; j < q; j++ {
+			x := append([]*big.Rat{}, theta...)
+			x[j] = sradd(x[j], h)
+			_, v, e := scaleFitAt(t, f, d, x, false)
+			for i := range J {
+				J[i][j] = srdiv(srsub(v[i], F[i]), h)
+			}
+			je.Add(je, sradd(srdiv(sradd(fe, e), h), srmul(LJ, h)))
 		}
-		je.Add(je, sradd(srdiv(sradd(fe, e), h), srmul(LJ, h)))
 	}
+
 	B, e := srinverse(J)
 	if e != nil {
 		return nil, e
@@ -708,6 +734,134 @@ func scaleGEEFinish(t *testing.T, f *ScaleFixture, d scaleData, theta []*big.Rat
 		return nil, fmt.Errorf("GEE whole certificate needs refinement: %g %g", srfloat(coeferr), srfloat(see))
 	}
 	return map[string]any{"coefficients": beta, "se": se, "alpha": alpha, "scale": srfloat(theta[p]), "certificate": cert, "root_certificate": map[string]any{"radius": radius, "distance": distance, "contraction": contraction, "jacobian_error": je, "differential_bound": LJ, "sandwich_differential_bound": LS}, "whole_fit_certificate": true, "guard_integrated": false, "production_release": false, "objective_defined": false}, nil
+}
+
+// Save no ScaleValue, ciphertext, key, mask or owner share.
+func scaleSaveFit(t *testing.T, f *ScaleFixture, state *scaleFitState, path string, start time.Time) map[string]any {
+	state.Cost = scaleCostAdd(state.Cost, f.he.Cost)
+	state.Cuts += f.Cuts
+	state.Totals += f.Totals
+	state.Seconds += time.Since(start).Seconds()
+	raw, e := json.MarshalIndent(state, "", "  ")
+	fixtureRequire(t, e)
+	fixtureRequire(t, os.WriteFile(path+".tmp", raw, 0600))
+	fixtureRequire(t, os.Rename(path+".tmp", path))
+	return map[string]any{"status": "continuation", "completed": false, "whole_fit_certificate": false, "production_release": false, "passes": state.Pass, "cost": state.Cost, "final_phase": state.Final != nil}
+}
+func scaleMergeTotals(dst, src [][]ScaleTotal) [][]ScaleTotal {
+	if dst == nil {
+		dst = make([][]ScaleTotal, len(src))
+		for j := range dst {
+			dst[j] = make([]ScaleTotal, len(src[j]))
+		}
+	}
+	for j, row := range src {
+		for k, v := range row {
+			if v.Value != nil {
+				dst[j][k] = v
+			}
+		}
+	}
+	return dst
+}
+func scaleFinalContinue(t *testing.T, f *ScaleFixture, d scaleData, state *scaleFitState, theta []*big.Rat, path string, start time.Time) map[string]any {
+	a := state.Final
+	p := len(d.ColumnOwners)
+	q := len(theta)
+	rows := p
+	if d.Family == "multinomial" {
+		rows = q
+	}
+	if a.Row < rows {
+		// Public dimensions select bounded work; no private schedule or tuning knob.
+		batch := rows
+		if rows > 8 || len(d.Y) > 10000 {
+			batch = 1
+		}
+		d.FinalRowStart = a.Row
+		d.FinalRowEnd = min(rows, a.Row+batch)
+		r, F, e := scaleFitAt(t, f, d, theta, true)
+		a.Score = r["score"].([]ScaleTotal)
+		a.F = F
+		a.Error = e
+		if d.Family == "multinomial" {
+			a.Information = scaleMergeTotals(a.Information, r["information"].([][]ScaleTotal))
+			if v, ok := r["loglik"]; ok {
+				a.Loglik = v.(ScaleTotal)
+			}
+		} else {
+			a.Bread = scaleMergeTotals(a.Bread, r["bread"].([][]ScaleTotal))
+			a.Meat = scaleMergeTotals(a.Meat, r["meat"].([][]ScaleTotal))
+		}
+		a.Row = d.FinalRowEnd
+		a.Chunks++
+		if a.Row < rows || d.Family != "multinomial" {
+			return scaleSaveFit(t, f, state, path, start)
+		}
+	}
+	if d.Family != "multinomial" && a.Probe < q {
+		T := 0
+		for _, w := range d.Wave {
+			T = max(T, w+1)
+		}
+		L := srmul(scaleRat(int64(len(d.Y)*q*q)), new(big.Rat).SetInt(new(big.Int).Lsh(new(big.Int).Exp(big.NewInt(int64(T)), big.NewInt(6), nil), 25)))
+		h := fixed.ULP(uint(L.Num().BitLen() + 32))
+		if a.J == nil {
+			a.J = make(fixed.Matrix, q)
+			for i := range a.J {
+				a.J[i] = make([]*big.Rat, q)
+			}
+			a.JE = scaleRat(0)
+		}
+		x := append([]*big.Rat{}, theta...)
+		x[a.Probe] = sradd(x[a.Probe], h)
+		_, v, e := scaleFitAt(t, f, d, x, false)
+		for i := range a.J {
+			a.J[i][a.Probe] = srdiv(srsub(v[i], a.F[i]), h)
+		}
+		a.JE.Add(a.JE, sradd(srdiv(sradd(a.Error, e), h), srmul(L, h)))
+		a.Probe++
+		if a.Probe < q {
+			return scaleSaveFit(t, f, state, path, start)
+		}
+	}
+	r := map[string]any{"score": a.Score, "information": a.Information, "bread": a.Bread, "meat": a.Meat, "loglik": a.Loglik}
+	var finish map[string]any
+	var err error
+	if d.Family == "multinomial" {
+		d.Beta = make([]float64, q)
+		d.ExactBeta = theta
+		finish, err = scaleMultiFinish(t, d, r)
+	} else {
+		finish, err = scaleGEEFinish(t, f, d, theta, r, a.F, a.Error, a)
+	}
+	if err != nil {
+		if state.Refinement >= 2 {
+			t.Fatal("continued final certificate refused:", err)
+		}
+		t.Log("refining final precision:", err)
+		state.InformationEvaluations++
+		state.Refinement++
+		state.Final = nil
+		state.Theta = nil
+		state.Pass = 0
+		state.J = nil
+		state.Previous = nil
+		state.Step = nil
+		state.Trace = nil
+		return scaleSaveFit(t, f, state, path, start)
+	}
+	f.he.Cost = scaleCostAdd(f.he.Cost, state.Cost)
+	f.Cuts += state.Cuts
+	f.Totals += state.Totals
+	finish["iterations"] = state.Trace
+	finish["information_evaluations"] = 1 + state.InformationEvaluations
+	finish["information_chunks"] = a.Chunks
+	finish["certificate_score_probes"] = a.Probe
+	finish["share_layer"] = f.Measurement()
+	finish["fraction_refinements"] = state.Refinement
+	finish["seconds"] = state.Seconds + time.Since(start).Seconds()
+	return finish
 }
 
 func TestScaleFitFile(t *testing.T) {

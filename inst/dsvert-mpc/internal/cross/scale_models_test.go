@@ -84,20 +84,21 @@ func (f *ScaleFixture) exp(t *testing.T, eta [][]*big.Rat, box int, localBoxes .
 }
 
 type scaleData struct {
-	X                    [][]float64
-	Y                    []float64
-	ColumnOwners         []int
-	Owners, Classes, Box int
-	Beta                 []float64
-	ExactBeta            []*big.Rat `json:"-"`
-	ExactAlpha           []*big.Rat `json:"-"`
-	Family, Correlation  string
-	Cluster, Wave        []int
-	Eligibility          [][]int
-	PublicPattern        bool
-	Alpha                []float64
-	Final                bool
-	Fraction             uint
+	X                          [][]float64
+	Y                          []float64
+	ColumnOwners               []int
+	Owners, Classes, Box       int
+	Beta                       []float64
+	ExactBeta                  []*big.Rat `json:"-"`
+	ExactAlpha                 []*big.Rat `json:"-"`
+	Family, Correlation        string
+	Cluster, Wave              []int
+	Eligibility                [][]int
+	PublicPattern              bool
+	Alpha                      []float64
+	Final                      bool
+	FinalRowStart, FinalRowEnd int
+	Fraction                   uint
 }
 
 func (d scaleData) betaRats() []*big.Rat {
@@ -265,6 +266,9 @@ func scaleMultinomial(t *testing.T, f *ScaleFixture, d scaleData) map[string]any
 				}
 				weight = f.Mul(t, weight, eligible)
 				for j := range cols {
+					if d.FinalRowEnd > 0 && (c*p+j < d.FinalRowStart || c*p+j >= d.FinalRowEnd) {
+						continue
+					}
 					first := f.TimesOwner(t, weight, cols[j], d.ColumnOwners[j], scaleRat(-1), scaleRat(1))
 					for l := range cols {
 						if c == e && l < j {
@@ -278,7 +282,7 @@ func scaleMultinomial(t *testing.T, f *ScaleFixture, d scaleData) map[string]any
 			}
 		}
 		result["information"] = info
-		if d.ExactBeta != nil {
+		if d.ExactBeta != nil && (d.FinalRowEnd == 0 || d.FinalRowEnd >= q) {
 			objective := f.Neg(t, scaleLog(t, f, den))
 			for c := 0; c < k-1; c++ {
 				y := make([]*big.Rat, n)

@@ -66,12 +66,16 @@ type ScaleFixture struct {
 	cacheBytes, cacheHits uint64
 }
 
-func NewScaleFixture(t *testing.T, plan ScalePlan) *ScaleFixture {
+func NewScaleFixture(t *testing.T, plan ScalePlan, sumTerms ...int) *ScaleFixture {
 	t.Helper()
 	width, e := plan.RequiredBits()
 	fixtureRequire(t, e)
 	// Reuse the guard's wide-lane table, codecs, masks, rerandomization and flood.
-	p, e := SharingProfile(new(big.Int).Lsh(big.NewInt(1), width), ChainWork{Terms: 1, Blocks: 1, MinLanes: 4})
+	terms := 1
+	if len(sumTerms) > 0 {
+		terms = sumTerms[0]
+	}
+	p, e := SharingProfile(new(big.Int).Lsh(big.NewInt(1), width), ChainWork{Terms: terms, Blocks: 1, MinLanes: 4})
 	fixtureRequire(t, e)
 	f := &ScaleFixture{he: newGuardFixture(t, p, plan.Owners), Plan: plan}
 	if uint(f.he.P.BitLen()-1) < width {

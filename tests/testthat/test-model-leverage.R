@@ -10,8 +10,10 @@ test_that("the local rule sums the k - 1 largest leverages of the block with its
   for (k in c(2L, 3L, 5L)) {
     expect_equal(.model_leverage_top(x, k), leverage_top(x, k), tolerance = 1e-10)
     expect_equal(.model_leverage_top(x, k, w), leverage_top(x, k, w), tolerance = 1e-10)
-    # Blocks of rows give the same sums as one block.
+    # Blocks of rows, and columns as a list, give the same sums as one block.
     expect_equal(.model_leverage_top(x, k, w, block = 7L), .model_leverage_top(x, k, w), tolerance = 1e-12)
+    expect_equal(.model_leverage_top(lapply(seq_len(ncol(x)), function(j) x[, j]), k, w, block = 7L),
+      .model_leverage_top(x, k, w), tolerance = 1e-12)
   }
   expect_identical(.model_leverage_top(x, 1L), 0)
 })
@@ -114,7 +116,7 @@ test_that("random-effect groups leave the block and their slopes enter as plain 
     factors = list(list(id = "g", site = "A", code = 1L, column = j), list(id = id, site = "A", code = 1L, column = 1L)))
   columns <- c(lapply(1:15, function(j) leverage_column(paste0("g", j), "A", "g", column = j)), lapply(1:15, slope, id = "x"))
   block <- .model_leverage_block(state, columns, seq_len(n))
-  expect_equal(unname(block), unname(cbind(1, x)))
+  expect_equal(unname(do.call(cbind, block)), unname(cbind(1, x)))
   z[4] <- 1e4; state$expressions$z <- list(one = as.matrix(z), two = as.matrix(z))
   block <- .model_leverage_block(state, c(columns, lapply(1:15, slope, id = "z")), seq_len(n))
   expect_gt(.model_leverage_top(block, 3L), .99)
@@ -130,14 +132,14 @@ test_that("absent levels, contrasts and cross-owner interactions use this owner'
   state$expressions$f <- list(one = contrasts, two = levels)
   rows <- .model_leverage_rows(state)
   expect_identical(rows, setdiff(seq_len(n), c(1:3, absent)))
-  # Contrast columns and a slope by level, plus a cross-owner interaction whose
-  # local part repeats x: the block is the intercept, x and every level.
+  # Sum contrasts, plus a cross-owner interaction whose local part repeats x:
+  # the block is the intercept, every level but the first, and x.
   columns <- list(leverage_column("f1", "A", "f", 1L, 1L), leverage_column("f2", "A", "f", 1L, 2L),
     leverage_column("x", "A", "x"),
     list(name = "x:b", site = "joint", factors = list(list(id = "x", site = "A", code = 1L, column = 1L),
       list(id = "b", site = "B", code = 1L, column = 1L))))
   block <- .model_leverage_block(state, columns, rows)
-  expect_equal(unname(block), unname(cbind(1, levels[rows, ], x[rows])))
+  expect_equal(unname(do.call(cbind, block)), unname(cbind(1, levels[rows, -1], x[rows])))
   top <- .model_leverage_top(block, 3L)
   expect_equal(top, leverage_top(cbind(1, levels[rows, -1], x[rows])), tolerance = 1e-10)
   # An isolating local part of a cross-owner interaction is refused.
@@ -149,4 +151,40 @@ test_that("group expressions are recognised by their top-level call", {
   expressions <- list(list(id = "e1", text = "y"), list(id = "e2", text = "groups(site)"),
     list(id = "e3", text = "basis(groups(site), 2)"), list(id = "e4", text = "x"))
   expect_identical(.model_group_ids(expressions), "e2")
+})
+
+test_that("the block spans the owner's own terms under any coding without aliasing", {
+  set.seed(7107); n <- 240L
+  data <- data.frame(x = rnorm(n), f = factor(sample(c("a", "b", "c"), n, TRUE)), g = factor(sample(c("u", "v"), n, TRUE)))
+  attr(data$g, "contrasts") <- stats::contr.sum(2)
+  state <- new.env(parent = emptyenv()); state$site <- "A"; state$n <- n
+  state$expressions <- list(); state$metadata <- list()
+  for (id in names(data)) {
+    b <- .model_basis(data[[id]]); state$metadata[[id]] <- b$metadata; b$metadata <- NULL; state$expressions[[id]] <- b
+  }
+  # The client's expansion of a formula into columns, for one owner.
+  expand <- function(formula) {
+    t <- stats::terms(formula); f <- attr(t, "factors"); vars <- rownames(f)
+    if (attr(t, "intercept") == 0L) for (j in seq_len(ncol(f))) {
+      hit <- which(f[, j] != 0 & vapply(vars, function(v) is.factor(data[[v]]), logical(1)))
+      if (length(hit)) { f[hit[1], j] <- 2L; break }
+    }
+    columns <- list()
+    for (j in seq_len(ncol(f))) {
+      rows <- which(f[, j] != 0)
+      choices <- lapply(rows, function(i) { v <- data[[vars[i]]]
+        if (is.factor(v)) seq_len(nlevels(v) - (f[i, j] == 1L)) else 1L })
+      grid <- expand.grid(choices)
+      for (k in seq_len(nrow(grid))) columns[[length(columns) + 1L]] <- list(site = "A",
+        factors = lapply(seq_along(rows), function(a) list(id = vars[rows[a]], site = "A",
+          code = as.integer(f[rows[a], j]), column = grid[k, a])))
+    }
+    columns
+  }
+  for (formula in list(~ x * f * g, ~ 0 + f + x:f, ~ f:g, ~ x:g + f)) {
+    block <- .model_leverage_block(state, expand(formula), seq_len(n))
+    expect_identical(qr(do.call(cbind, block))$rank, length(block))
+    design <- cbind(1, stats::model.matrix(formula, data))
+    expect_equal(.model_leverage_top(block, 3L), leverage_top(design), tolerance = 1e-9)
+  }
 })

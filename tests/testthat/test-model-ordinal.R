@@ -76,6 +76,7 @@ test_that("complete-cohort ordinal preparation retains numeric codes and ordered
   testthat::local_mocked_bindings(.aligned_data=function(...)d,.session_storage=function()storage,.package="dsVert")
   request<-list(family="ordinal",expressions=list(list(id="e1",text="y",role="response"),list(id="e2",text="age",role="predictor")))
   out<-vertModelDS("D","ordinal-complete","prepare",.model_encode(request))
+  expect_identical(storage$.models[["ordinal-complete"]]$metadata,out$expressions)
   expect_false(out$expressions$e1$factor)
   expect_identical(unlist(out$expressions$e1$levels),letters[1:3])
   expect_equal(drop(storage$.models[["ordinal-complete"]]$expressions$e1$one),as.numeric(d$y))

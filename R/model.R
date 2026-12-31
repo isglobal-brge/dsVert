@@ -168,6 +168,7 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
     storage$.model_versions[[data]]<-old;state$revision<-old$id
     counts<-.model_eligibility(state,guard)
     state$category_counts<-vapply(state$eligibility[-1],sum,numeric(1))
+    state$metadata<-meta
     storage$.models[[model]]<-state
     return(list(expressions=meta,n=state$n,alignment=state$alignment,revision=state$revision,counts=as.list(counts)))
   }

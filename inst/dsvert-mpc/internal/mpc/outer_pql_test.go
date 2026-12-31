@@ -801,6 +801,16 @@ func (m outerMixed) pqlFit(t *testing.T) map[string]any {
 	}
 	return map[string]any{"family": m.d.Family, "structure": m.d.Structure, "n": m.n, "owners": m.d.Owners, "coefficients": coeff, "variance_components": varOut, "se": se, "loglik": nil, "objective_defined": false, "certificate": cert, "whole_fit_certificate": true, "sequence_certificate": true, "initial_glm_certificate": initialRoot, "initial_coefficients": initialBeta, "production_release": false, "guard_integrated": false, "released_group_values": false, "test_dealer_entry": true, "chain": m.chain, "engine_peer_bytes": r.r.count.Bytes, "engine_rounds": r.r.count.Rounds, "iterations": trace, "wall_seconds": time.Since(start).Seconds()}
 }
+func outerPQLFraction(family, structure string) uint {
+	if family == "poisson" {
+		if structure == "crossed" {
+			return 832
+		}
+		return 768
+	}
+	return 640
+}
+
 func TestOuterPQLFile(t *testing.T) {
 	path := os.Getenv("DSVERT_P5_OUTER_PQL_INPUT")
 	if path == "" {
@@ -815,11 +825,7 @@ func TestOuterPQLFile(t *testing.T) {
 		t.Fatal(e)
 	}
 	d.Kind = "pql"
-	fraction := uint(640)
-	if d.Family == "poisson" {
-		fraction = 768
-	}
-	m := outerPrepare(t, d, fraction)
+	m := outerPrepare(t, d, outerPQLFraction(d.Family, d.Structure))
 	result := m.pqlFit(t)
 	b, e := json.Marshal(result)
 	if e != nil {
@@ -872,10 +878,7 @@ func TestOuterGraphPreflight(t *testing.T) {
 				check(t, g, out)
 			})
 			t.Run("pql", func(t *testing.T) {
-				m.fraction = 640
-				if family == "poisson" {
-					m.fraction = 768
-				}
+				m.fraction = outerPQLFraction(family, structure)
 				d := m.p + m.q
 				se := make([]*big.Rat, d*d+d+1)
 				for j := range se {

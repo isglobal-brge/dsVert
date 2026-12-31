@@ -183,8 +183,11 @@ New coefficient and mode enclosures must
 remain in the working-link domain before the next pass.
 
 The initial GLM and every covariance root are certified. Binomial fixtures use
-640 initial fraction bits; Poisson starts with 768 for its longer finite
-sequence. An earlier fixed-832-bit trial timed out and is diagnostic only.
+640 initial fraction bits; Poisson slopes start with 768 and Poisson crossings
+with 832 for their longer finite sequence and the crossed inverse's wider
+arithmetic enclosures. The 768-bit crossing trial failed the final contraction
+certificate and is diagnostic only. An earlier slope trial that kept 832 bits
+throughout all passes timed out and is also diagnostic only.
 Successive passes reduce the arithmetic precision by 128 bits to a floor of
 256. Protected retained modes are rescaled with outward rounding error, and
 the existing coefficient and mode enclosures continue across that rescaling.

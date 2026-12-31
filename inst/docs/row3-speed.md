@@ -48,6 +48,8 @@ continuation; continuing a benchmark is not free.
 * First-pass quantization is chosen against the existing component-error
   budgets. Precise propensity coefficients retain their tighter goal while
   information and deviance proposals use their own reported-error goals.
+  Affine and weighted logistic fits use these same first-pass proposals;
+  their actual moment, weight and component errors still enter the certificate.
   A failed certificate still refines precision or continues optimization.
 * Information output batches bound retained encrypted accumulators. The client
   restores the complete original total sequence and its component bounds before
@@ -112,6 +114,26 @@ at 256-bit precision, perturbed roots, transformed covariance and SE bounds,
 the fallback, and a complete one-information-pass fit.
 
 ## Reproduction and accounting
+
+For three-owner logistic scores, a uniform row-link error is shared by all
+score coordinates. With admitted `G=X'WX`, computed inverse `A`, and
+`|delta_i|<=e`, Cauchy--Schwarz gives
+`||A X'W delta||_2 <= e sqrt(sum(w)) sqrt(||A G A'||_2)`.
+The client reconstructs `G` with its raw-moment enclosure, propagates that
+entrywise through `A`, and bounds the symmetric matrix's spectral norm by its
+maximum absolute row sum. Quantization, XY and inverse errors remain separate.
+After the existing radius-`2d` ball establishes a contraction `K<=1/2`, the
+fixed-point remainder bounds the root distance by `d/(1-K)` on that same ball.
+Missing moment enclosures retain the former score box. Uncertain IPW weights
+retain the former weighted certificate. Tests include shared row errors,
+perturbed admitted moments and known roots; no acceptance threshold changes.
+
+The first IPW weight term has no exponential. Its public identity factors are
+omitted from the three-owner moment layout; the ordinary moment planner then
+shares its chains and guarded local totals. This is decided solely by estimand
+and stabilization, never by inspecting rows. Every private-cohort product still
+traverses every owner and includes that owner's eligibility. ATE, stabilized
+ATE, ATT and ATC, including private masks, are checked against weighted moments.
 
 In dsVertClient, `tests/nonlinear-speed.R FAMILY N OUT P OWNERS` measures a fit;
 the optional last argument is `uncentred` or `private`.

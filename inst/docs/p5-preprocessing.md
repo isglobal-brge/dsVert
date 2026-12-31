@@ -86,3 +86,34 @@ the 131-bit high-mask edaBit batch. That binary backend still uses its original
 checked correlated-OT implementation and hash. This is a sampled location,
 not an attribution of the entire runtime. It does not support a completed Cox
 price or an additional backend selection.
+
+## Step I: pure-Go demand batching
+
+The normal build now uses one common `takeDaBits` refill policy: at least
+1,024 checked outputs, or the larger outstanding demand. Four withdrawals of
+256 consume a single generated batch. Already batched edaBit demand remains
+one call; its additional conversion reserve uses the same constant. This
+centralizes an existing comparison refill optimization rather than claiming
+an additional edaBit speedup. Pools remain session-local and one-use.
+
+A normal IKNP build, three owners, 1,024 validated outputs, one CPU, nice 10:
+
+| Calls / withdrawals | Generation MB | Rounds | Wall s | CPU s | Peak MB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| four direct calls of 256 | 2848.418 | 9166 | 184.777 | 171.548 | 121.844 |
+| four pooled withdrawals of 256 | 1147.551 | 3029 | 104.234 | 97.773 | 125.735 |
+
+Traffic is 2.48 times smaller and rounds 3.03 times fewer. CPU is 1.75 times
+smaller on this shared host; no wall-time normalization is applied. Every
+random output was opened only for this functional fixture's correspondence
+check. Validation used another 0.298 MB and 14 rounds in each trial.
+All generation checks and masking margins remain unchanged. The pooled
+PRandBit experiment remains unselected; H established no other unadopted
+pure-Go preprocessing win.
+
+The optional SoftSpoken source is pinned to libOTe revision
+`fe6b2ff82a976a5332b3a2efe325831588b1324a`, as above. Its root `LICENSE` is
+MIT, copyright Peter Rindal (2016) and Visa (2022). Preserve that notice when
+redistributing it. This records the pinned source's licence, not a licence
+assessment of its transitive dependencies. SoftSpoken still requires both
+explicit test tags and selection; the normal build has no C++ dependency.

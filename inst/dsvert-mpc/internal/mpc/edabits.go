@@ -308,7 +308,7 @@ func (m *mascot) generateEdaBits(width uint) ([]edaBit, error) {
 	needed := edaCount * ((edaBucket-1)*len(m.s.plan.Owners) + high)
 	extra := 0
 	if len(m.daPool) == 0 {
-		extra = edaCount
+		extra = daBitBatch
 	}
 	masks, err := m.checkedDaBits(id, needed+extra)
 	if err != nil {

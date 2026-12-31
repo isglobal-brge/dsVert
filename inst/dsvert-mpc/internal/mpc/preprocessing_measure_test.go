@@ -24,7 +24,7 @@ func TestPreprocessingCostFile(t *testing.T) {
 	count, _ := strconv.Atoi(os.Getenv("DSVERT_P5_PREP_COUNT"))
 	batch, _ := strconv.Atoi(os.Getenv("DSVERT_P5_PREP_BATCH"))
 	kind := os.Getenv("DSVERT_P5_PREP_KIND")
-	if owners < 2 || owners > 3 || count < 1 || batch < 1 || count%batch != 0 || (kind != "dabit" && kind != "triple") {
+	if owners < 2 || owners > 3 || count < 1 || batch < 1 || count%batch != 0 || (kind != "dabit" && kind != "dabit-pool" && kind != "triple") {
 		t.Fatal("preprocessing fixture shape")
 	}
 	p := testPlan(owners)
@@ -37,8 +37,14 @@ func TestPreprocessingCostFile(t *testing.T) {
 	r.run(t, func(o int, s *Session) error {
 		m := s.online.backend.(*mascot)
 		for i := 0; i < count; i += batch {
-			if kind == "dabit" {
-				v, e := m.checkedDaBits(fmt.Sprintf("measure/%d", i), batch)
+			if kind == "dabit" || kind == "dabit-pool" {
+				var v []daBit
+				var e error
+				if kind == "dabit-pool" {
+					v, e = m.takeDaBits(fmt.Sprintf("measure/%d", i), batch)
+				} else {
+					v, e = m.checkedDaBits(fmt.Sprintf("measure/%d", i), batch)
+				}
 				if e != nil {
 					return e
 				}
@@ -69,7 +75,7 @@ func TestPreprocessingCostFile(t *testing.T) {
 		if e := m.begin("validate-preprocessing", 1); e != nil {
 			return e
 		}
-		if kind == "dabit" {
+		if kind == "dabit" || kind == "dabit-pool" {
 			defer clearDaBits(db[o])
 			a := make([]value, count)
 			b := make([]binaryValue, count)

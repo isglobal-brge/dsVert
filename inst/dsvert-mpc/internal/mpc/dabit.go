@@ -13,6 +13,29 @@ type daBit struct {
 	b binaryValue
 }
 
+// A conversion refill amortizes the complete published daBit checks over
+// 1,024 outputs. Larger known demands are generated in one call. The pool is
+// session-local, consumed once and cleared by Close; this policy needs no C++.
+const daBitBatch = 1024
+
+func (m *mascot) takeDaBits(id string, count int) ([]daBit, error) {
+	if count < 1 {
+		return nil, ErrPreprocessing
+	}
+	if len(m.daPool) < count {
+		v, err := m.checkedDaBits(id, max(daBitBatch, count-len(m.daPool)))
+		if err != nil {
+			return nil, err
+		}
+		m.daPool = append(m.daPool, v...)
+		clear(v)
+	}
+	out := append([]daBit(nil), m.daPool[:count]...)
+	clear(m.daPool[:count])
+	m.daPool = m.daPool[count:]
+	return out, nil
+}
+
 func (m *mascot) authenticateTiles(source string, inputs []*big.Int, n int) ([]value, error) {
 	s := m.s
 	tile := int(max(uint64(1), s.plan.MemoryBytes/(uint64(s.field.prime.BitLen())*uint64(512+64*len(s.plan.Owners))*4)))

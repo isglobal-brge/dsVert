@@ -35,15 +35,10 @@ func (s *Session) maskedBinaryInteger(label string, a value, k, m uint) (*big.In
 	return c[0], low, bits, nil
 }
 func (m *mascot) binaryCompare(label string, c *big.Int, b []binaryValue, equal bool) (value, error) {
-	if len(m.daPool) == 0 {
-		v, err := m.checkedDaBits(label+"/conversion", edaCount)
-		if err != nil {
-			return value{}, err
-		}
-		m.daPool = v
+	mask, err := m.takeDaBits(label+"/conversion", 1)
+	if err != nil {
+		return value{}, err
 	}
-	mask := m.daPool[:1]
-	m.daPool = m.daPool[1:]
 	defer clearDaBits(mask)
 	if err := m.begin("binary-comparison/"+label, 1); err != nil {
 		return value{}, err

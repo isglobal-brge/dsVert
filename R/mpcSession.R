@@ -1,3 +1,8 @@
+#' @title Session Management
+#' @description Per-login storage for admitted models, row alignment and native workers.
+#' @name session-management
+NULL
+
 # Per-login owner-local model, alignment and worker state. DSLite can host
 # several owners in one R process, so each server's evaluation environment
 # supplies its own storage. A normal Rserve login has its own R process.

@@ -2,18 +2,13 @@
 % Please edit documentation in R/mpcSession.R
 \name{.session_storage}
 \alias{.session_storage}
-\title{Resolve the per-server session-storage env}
+\title{Resolve the per-server session-storage environment}
 \usage{
 .session_storage()
 }
 \description{
-Walks the call stack outwards looking for the OUTERMOST frame that
-is an environment (the DSI/DSLite/Rserve eval-envir frame for the
-current aggregate or assign call). Attaches a \code{.dsvert_sessions}
-env there on first contact and returns it on subsequent calls.
-}
-\details{
-Falls back to the package-level \code{.mpc_sessions} when the host env
-is locked or otherwise non-writable (defensive).
+Reuse storage attached to the DataSHIELD evaluation environment. For DSLite,
+attach new storage only to its tagged server environment. Otherwise use the
+package environment, isolated by the Rserve process for this login.
 }
 \keyword{internal}

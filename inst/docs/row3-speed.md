@@ -195,3 +195,31 @@ identities and matching are used. All failed, capped and repeated invocations
 remain in the attempt ledger. A final invocation's elapsed time alone is not a
 fit price. Traffic from interrupted runs can be a lower bound when the final
 counter was not written.
+
+## Result tables
+
+* [Complete fit prices](row3-e-prices.csv) sum every invocation in each listed
+  chain, including repeated admission and matching. `target_met` applies only
+  to the specified target-size fixtures; other checks have no timing target.
+* [R comparisons and bounds](row3-e-comparisons.csv) retain each completed
+  candidate's errors and reported inference bounds. Full covariance comparisons
+  are additional checks; not every family exposes a full covariance bound.
+* [All attempts](row3-e-attempts.csv) retains failed, capped and abandoned runs.
+  `traffic_complete=false` identifies a partial traffic counter.
+* [Inclusive profiles](row3-e-profiles.csv) separate native, relay, proposal,
+  verification and factor boundaries, with sampled R parsing/string self time.
+* [Validation](row3-e-validation.csv) records the package assertion totals.
+  The client CSV was regenerated from the completed suite's saved results after
+  its initial list-column CSV export failed; no assertion failed.
+* [Fisher point audit](row3-e-fisher-radius-point-audit.csv) compares the new
+  root-bound diagnostic with R at an already verified native point. It is not
+  a fresh fit price.
+
+Completed n=300, p=5 three-owner candidates are binomial 7.52 minutes (uncentred),
+NB 9.54 minutes, cloglog 9.67 minutes and ordinal 8.77 minutes (uncentred).
+The NB and cloglog timing fixtures are centred. The n=100, p=3 uncentred cloglog
+check before the final root-bound sharpening took 28.68 minutes with its
+fallback and precision refinement. These fixture-specific prices do not imply
+a universal latency bound. The final IPW and large-logistic prices are pending;
+the current IPW candidate has already exceeded ten minutes before its outcome
+fit. Earlier partial IPW/large runs do not earn complete fit prices.

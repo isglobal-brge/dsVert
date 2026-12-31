@@ -197,7 +197,7 @@ to variance. The reference never uses the protected estimate as its starting
 point. Unrefined glmer discrepancies are retained separately. This follows
 [lme4's documented Richardson check](https://lme4.github.io/lme4/reference/convergence.html)
 for its finite-difference gradient and Hessian. It is explicitly a refined
-glmer-deviance reference, not a claim that the default glmer SE met 1e-8.
+glmer-deviance reference, not a claim that the unrefined glmer SE met 1e-8.
 
 # Multinomial covariates across owners (step H)
 

@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"math"
 	"math/big"
+	"math/bits"
 	"os"
 	"sort"
 	"sync"
@@ -196,9 +197,24 @@ func coxNewtonName(pass, event int, steps uint) string {
 // coefficient difference bounds the predictor change. exp(d)<=1+d+d²/(2(1-d))
 // for 0<=d<1. Entry uncertainty adds at most 24e to either denominator ratio:
 // true R>=1/9, entered R>=1/10, and the true ratio is below 4/3.
-func coxNewtonChoice(t *testing.T, before, after []float64, momentRows int) uint {
-	e := new(big.Rat).Mul(big.NewRat(int64(7*momentRows+1), 1), fixed.ULP(coxFraction))
-	return coxNewtonChoiceAt(t, before, after, 1, e, coxFraction)
+func coxNewtonChoice(t *testing.T, before, after []float64, momentRows int, precision ...uint) uint {
+	fraction := coxFraction
+	if len(precision) > 0 {
+		fraction = precision[0]
+	}
+	e := new(big.Rat).Mul(big.NewRat(int64(7*momentRows+1), 1), fixed.ULP(fraction))
+	return coxNewtonChoiceAt(t, before, after, 1, e, fraction)
+}
+
+// Entry error is linear in the public moment-row bound, then multiplied by
+// another moment bound in the reciprocal-based score. Two extra fractional
+// bits per doubling keep this n^2 roundoff charge below the 64-row baseline.
+// The actual final conditioning and whole-fit certificate still decide the fit.
+func coxPrecision(momentRows int) uint {
+	if momentRows <= 64 {
+		return coxFraction
+	}
+	return coxFraction + 2*uint(bits.Len(uint(momentRows-1))-6)
 }
 func coxNewtonChoiceAt(t *testing.T, before, after []float64, degree uint, entryError *big.Rat, fraction uint) uint {
 	t.Helper()
@@ -467,7 +483,8 @@ func runCoxEngine(t *testing.T, D coxData) map[string]any {
 		}
 	}
 	momentRows *= int(maxWeight)
-	plan := coxPlan(t, momentRows, E, D.Owners)
+	coxFraction := coxPrecision(momentRows)
+	plan := coxPlan(t, momentRows, E, D.Owners, coxFraction)
 	t.Logf("Cox plan ready: n=%d, events=%d", n, E)
 	runner := newCoxRunner(t, plan, D.Backend, D.BitBackend)
 	chain := cross.NewSyntheticShares(t, owners, n, pow2(uint(100+int(coxFraction)*owners)))
@@ -525,7 +542,7 @@ func runCoxEngine(t *testing.T, D coxData) map[string]any {
 	pass := func(iter int, beta []float64) []float64 {
 		steps := uint(0)
 		if iter > 0 {
-			steps = coxNewtonChoice(t, previousBeta, beta, momentRows)
+			steps = coxNewtonChoice(t, previousBeta, beta, momentRows, coxFraction)
 		}
 		newtonSchedule = append(newtonSchedule, steps)
 		copy(previousBeta, beta)
@@ -538,7 +555,7 @@ func runCoxEngine(t *testing.T, D coxData) map[string]any {
 				if owner < 2 {
 					eta.Mul(new(big.Rat).SetFloat64(beta[owner]), big.NewRat(D.X[i][owner], 1))
 				}
-				factors[owner][i] = coxExp(t, eta)
+				factors[owner][i] = coxExp(t, eta, coxFraction)
 			}
 		}
 		riskShares, alpha := chain.Convert(t, coxMomentTerms(D, events, factors, nil, false))
@@ -815,6 +832,15 @@ func coxMomentTerms(D coxData, events []coxEvent, factors [][]*big.Int, columns 
 
 func coxCertificate(t *testing.T, n int, deaths int64, plan Plan, pass, E int, I, inverse fixed.Matrix, score []*big.Rat, objective, arithmeticInverseError *big.Rat, se []float64, extra ...*big.Rat) (fixed.Certificate, map[string]string) {
 	t.Helper()
+	cert, budgets := coxCertificateBounds(t, n, deaths, plan, pass, E, I, inverse, score, objective, arithmeticInverseError, se, extra...)
+	if !cert.Complete || !cert.Pass {
+		t.Fatalf("whole-fit numerical certificate did not pass: coefficient=%g SE=%g objective=%g", toFloat(cert.Coefficient), toFloat(cert.StandardError), toFloat(cert.Objective))
+	}
+	return cert, budgets
+}
+
+func coxCertificateBounds(t *testing.T, n int, deaths int64, plan Plan, pass, E int, I, inverse fixed.Matrix, score []*big.Rat, objective, arithmeticInverseError *big.Rat, se []float64, extra ...*big.Rat) (fixed.Certificate, map[string]string) {
+	t.Helper()
 	coxFraction := plan.Wires[0].Fraction
 	xBound := big.NewRat(1, 1)
 	if len(extra) > 1 {
@@ -884,9 +910,6 @@ func coxCertificate(t *testing.T, n int, deaths int64, plan Plan, pass, E int, I
 	cert, err := fixed.Assemble(components, new(big.Rat).Abs(new(big.Rat).SetFloat64(toFloat(objective))))
 	if err != nil {
 		t.Fatal(err)
-	}
-	if !cert.Complete || !cert.Pass {
-		t.Fatal("whole-fit numerical certificate did not pass")
 	}
 	budgets := map[string]string{"local_factor": u.RatString(), "risk_entry": entryError.RatString(), "reciprocal": inverseError.RatString(), "score": scoreError.RatString(), "matrix_infinity": matrixError.RatString(), "loglik_evaluation": objectiveError.RatString(), "coverage": "sevenfold full propagated bound; exact integer inputs and exact chain arithmetic"}
 	return cert, budgets

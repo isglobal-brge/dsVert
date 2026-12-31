@@ -104,6 +104,16 @@ correlated random intercepts/slopes and Poisson slopes remain pending.
 
 ## Cox continuation accounting
 
+The original 64-bit n=1,000/E=100 dealer fit converged, but its final whole-fit
+certificate failed; it earns no price. The test compiler now adds two fractional
+bits per doubling of the public moment-row bound beyond 64 (72 bits here).
+Entry error is linear in that bound, and reciprocal-based score propagation
+multiplies it by a second moment bound. This controls the resulting quadratic
+roundoff term without opening another quantity. The actual conditioning and
+the unchanged whole-fit certificate remain decisive. `TestCoxScalePrecision`
+uses an exact, well-conditioned public information matrix: the old precision's
+SE bound fails 1e-8, while the automatically selected precision passes.
+
 The score-only BFGS initializer and fallback use the public risk-set count E
 instead of the row count n. Only this initial search preconditioner changes;
 coefficients still start at zero, the public step cap and reciprocal bands are

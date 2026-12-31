@@ -196,6 +196,20 @@ remain in the attempt ledger. A final invocation's elapsed time alone is not a
 fit price. Traffic from interrupted runs can be a lower bound when the final
 counter was not written.
 
+For the large fixture, the default layout has eight logical information
+batches. After six were verified, the bounded runner split the remaining
+32-output batch into two complete 16-output requests; the last logical batch
+has seven outputs. Each subrequest finishes all native checks and closes before
+its public result is saved. Its cache signature binds the exact subset and the
+parent output order as well as data, build, coefficients and approximation.
+Assembly concatenates actual values and component errors, takes the maximum of
+the uniform function-error bounds, and sums traffic and preparation costs, as
+the production matrix assembly does. Thirteen focused assertions check this
+benchmark-only assembly. No partial native check is resumed or skipped.
+The resulting price uses nine native information requests for eight logical
+batches, and includes every continuation's admission. It is not an uninterrupted
+fit timing.
+
 ## Result tables
 
 * [Complete fit prices](row3-e-prices.csv) sum every invocation in each listed
@@ -212,6 +226,9 @@ counter was not written.
   unique completed passes by kind. Replayed passes retain their original cost
   once. Admission, matching, cleanup and repeated invocation costs are excluded
   from this breakdown and remain included in the complete fit prices.
+* [Large information costs](row3-e-large-information.csv) count each complete
+  logical matrix batch once. [Subrequest details](row3-e-large-subrequests.csv)
+  are nested within those batch costs; adding both tables would double-count.
 * [Validation](row3-e-validation.csv) records the package assertion totals.
   The client CSV was regenerated from the completed suite's saved results after
   its initial list-column CSV export failed; no assertion failed.
@@ -242,5 +259,31 @@ overhead alone would not meet the target. The unchanged 3e-12 propensity
 coefficient goal is in normalized coordinates; its final reported-coordinate
 bound is 1.17e-11, below the required 1e-8.
 
-The final large-logistic price is pending. Earlier partial IPW/large runs do not
-earn complete fit prices.
+The n=10,000, p=20 centred logistic fit passed with four scores, one information
+pass and one objective. Its full charged price is 136.31 minutes, missing the
+30-minute target and exceeding the supplied Step-D 86-minute measurement.
+It includes the original matching, the 840.03-second interruption, fresh matching
+with new identities (296.08 seconds), every repeated admission and cleanup.
+The interrupted service state remains quarantined; only its three completed
+public scores were reused after fresh admission. Traffic is at least
+64,382,680,265 serialized DSI bytes and 64,255 calls, because the interrupted
+invocation's last counter is a lower bound. Changing host conditions and builds
+preclude a controlled attribution of the time difference.
+
+Large-fit coefficient, SE, full covariance and relative deviance errors are
+1.1974e-10, 1.9004e-13, 1.2334e-14 and 1.5942e-14. Their reported bounds are
+6.5028e-10, 7.5904e-10, 6.7517e-9 and 5.0859e-10. No information-based precision
+refinement was needed. Unique verified score, information and objective work
+cost 637.121, 3493.265 and 106.369 seconds respectively, before repeated
+admission and recovery. Thus core work also exceeds the target.
+
+All 15 complete fit prices reconcile with every invocation listed in their
+chains. Across the completed comparison rows, the largest checked R error is
+1.1974e-10 and the largest reported inference bound is 8.2373e-9. The 70 recorded
+native benchmark invocations, including failed and discarded candidates, total
+32743.585 seconds. Recorded peak process-tree RSS is 1,871,273,984 bytes and
+recorded scratch is 974,712,832 bytes; these are sampled peaks. Obsolete installed
+copies and regenerable build caches were removed, completed logs were compressed
+losslessly, and an unused duplicate binary was restored after benchmarking.
+The 2 GB RSS and 800 MiB scratch guards were not raised. Earlier partial runs do
+not earn complete fit prices.

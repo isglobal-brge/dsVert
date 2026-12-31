@@ -1,15 +1,16 @@
-candidate,runs,family,owners,n,p,variant,score_evaluations,information_passes,propensity_scores,propensity_information,process_seconds,relay_bytes,relay_calls,process_minutes,traffic_complete,target_seconds,target_met
-two-owner-check,nb-two-uncentred,nb,2,100,2,uncentred,,,,,104.2827133089304,536667121.0,1129.0,1.7380452218155067,True,,
-two-owner-check,ordinal-two-uncentred,ordinal,2,100,2,uncentred,,,,,234.9585225917399,485891034.0,1160.0,3.915975376528998,True,,
-two-owner-check,cloglog-two-uncentred,cloglog,2,100,2,uncentred,,,,,132.68952283263206,519681102.0,1119.0,2.2114920472105344,True,,
-two-owner-check,ipw-two-uncentred-2,ipw-binomial,2,100,2,uncentred,,,,,196.9205337278545,677236446.0,1627.0,3.2820088954642417,True,,
-earlier-complete-candidate,nb-5 nb-6,nb,3,300,5,centred,12,1,NA,NA,755.7050889953971,8669234887.0,8346.0,12.595084816589951,True,600,False
-earlier-complete-candidate,cloglog-7 cloglog-8 cloglog-9,cloglog,3,300,5,centred,11,2,NA,NA,1562.2691648490727,14598540501.0,14533.0,26.037819414151212,True,600,False
-current-family-path,nb-7,nb,3,300,5,centred,10,1,NA,NA,572.1458105407655,6706394165.0,6400.0,9.535763509012758,True,600,True
-current-family-path,cloglog-10,cloglog,3,300,5,centred,11,1,NA,NA,580.1261960677803,6855894254.0,7202.0,9.668769934463004,True,600,True
-current-family-path,ordinal-2,ordinal,3,300,5,uncentred,9,1,NA,NA,526.0867915153503,5629229434.0,5639.0,8.768113191922506,True,600,True
-final-uncentred-check,nb-three-uncentred-3,nb,3,100,3,uncentred,10,1,NA,NA,563.044262945652,5078840947.0,5182.0,9.3840710490942,True,,
-before-root-sharpening-check,cloglog-three-uncentred cloglog-three-uncentred-2 cloglog-three-uncentred-3,cloglog,3,100,3,uncentred,15,3,NA,NA,1720.9765008427203,11805325938.0,12886.0,28.682941680712005,True,,
-final-target,binomial-three-uncentred,binomial,3,300,5,uncentred,5,1,NA,NA,450.9081389307976,3476358037.0,3470.0,7.515135648846626,True,600,True
-final-uncentred-check,binomial-two-uncentred,binomial,2,100,2,uncentred,7,1,NA,NA,34.15907000750303,184381509.0,579.0,0.5693178334583838,True,,
-final-target,ipw-8 ipw-9 ipw-10 ipw-11,ipw-binomial,3,300,5,uncentred,5,1,6,1,1899.3657693900168,18433786764.0,20225.0,31.65609615650028,True,600,False
+candidate,runs,family,owners,n,p,variant,score_evaluations,information_passes,propensity_scores,propensity_information,process_seconds,relay_bytes,relay_calls,process_minutes,traffic_complete,target_seconds,target_met,logical_information_batches,native_information_requests
+two-owner-check,nb-two-uncentred,nb,2,100,2,uncentred,,,,,104.2827133089304,536667121.0,1129.0,1.7380452218155067,True,,,,
+two-owner-check,ordinal-two-uncentred,ordinal,2,100,2,uncentred,,,,,234.9585225917399,485891034.0,1160.0,3.915975376528998,True,,,,
+two-owner-check,cloglog-two-uncentred,cloglog,2,100,2,uncentred,,,,,132.68952283263206,519681102.0,1119.0,2.2114920472105344,True,,,,
+two-owner-check,ipw-two-uncentred-2,ipw-binomial,2,100,2,uncentred,,,,,196.9205337278545,677236446.0,1627.0,3.2820088954642417,True,,,,
+earlier-complete-candidate,nb-5 nb-6,nb,3,300,5,centred,12,1,NA,NA,755.7050889953971,8669234887.0,8346.0,12.595084816589951,True,600,False,,
+earlier-complete-candidate,cloglog-7 cloglog-8 cloglog-9,cloglog,3,300,5,centred,11,2,NA,NA,1562.2691648490727,14598540501.0,14533.0,26.037819414151212,True,600,False,,
+current-family-path,nb-7,nb,3,300,5,centred,10,1,NA,NA,572.1458105407655,6706394165.0,6400.0,9.535763509012758,True,600,True,,
+current-family-path,cloglog-10,cloglog,3,300,5,centred,11,1,NA,NA,580.1261960677803,6855894254.0,7202.0,9.668769934463004,True,600,True,,
+current-family-path,ordinal-2,ordinal,3,300,5,uncentred,9,1,NA,NA,526.0867915153503,5629229434.0,5639.0,8.768113191922506,True,600,True,,
+final-uncentred-check,nb-three-uncentred-3,nb,3,100,3,uncentred,10,1,NA,NA,563.044262945652,5078840947.0,5182.0,9.3840710490942,True,,,,
+before-root-sharpening-check,cloglog-three-uncentred cloglog-three-uncentred-2 cloglog-three-uncentred-3,cloglog,3,100,3,uncentred,15,3,NA,NA,1720.9765008427203,11805325938.0,12886.0,28.682941680712005,True,,,,
+final-target,binomial-three-uncentred,binomial,3,300,5,uncentred,5,1,NA,NA,450.9081389307976,3476358037.0,3470.0,7.515135648846626,True,600,True,,
+final-uncentred-check,binomial-two-uncentred,binomial,2,100,2,uncentred,7,1,NA,NA,34.15907000750303,184381509.0,579.0,0.5693178334583838,True,,,,
+final-target,ipw-8 ipw-9 ipw-10 ipw-11,ipw-binomial,3,300,5,uncentred,5,1,6,1,1899.3657693900168,18433786764.0,20225.0,31.65609615650028,True,600,False,,
+final-large-target,large-8 large-10 large-11 large-12 large-13 large-14 large-15 large-16 large-17 large-18 large-19 large-20 large-21 large-22,binomial,3,10000,20,centred,4,1,,,8178.3406820222735,64382680265.0,64255.0,136.30567803370457,False,1800,False,8,9

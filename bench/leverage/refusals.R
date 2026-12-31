@@ -41,9 +41,16 @@ designs <- list(
     for (j in seq_len(p)[-1]) z[, j] <- .3 * z[, j - 1] + sqrt(1 - .09) * z[, j]
     z
   },
-  # Biomarkers, costs and doses: log-normal (sdlog 1 and 1.5), gamma(0.5),
-  # zero-inflated gamma and exponential columns.
+  # Moderately skewed measurements: log-normal (sdlog 0.5 and 0.75),
+  # gamma(2) and chi-square(4) columns.
   skewed = function(n, p) {
+    makers <- list(function(n) rlnorm(n, 0, .5), function(n) rgamma(n, 2), function(n) rlnorm(n, 0, .75),
+      function(n) rchisq(n, 4))
+    sapply(seq_len(p), function(j) makers[[(j - 1L) %% 4L + 1L]](n))
+  },
+  # Heavy-tailed costs and doses: log-normal (sdlog 1 and 1.5), gamma(0.5),
+  # zero-inflated gamma and exponential columns.
+  heavy = function(n, p) {
     makers <- list(function(n) rlnorm(n, 0, 1), function(n) rlnorm(n, 0, 1.5), function(n) rgamma(n, .5),
       function(n) ifelse(runif(n) < .3, 0, rgamma(n, 1)), function(n) rexp(n))
     sapply(seq_len(p), function(j) makers[[(j - 1L) %% 5L + 1L]](n))

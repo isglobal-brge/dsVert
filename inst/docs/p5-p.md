@@ -20,7 +20,9 @@ row blocks before returning. The existing direct cross-sum representation
 retains coefficient zero of c0 and the full c1 polynomial. Lattigo decrypts the
 result, and the existing scalar decoder recovers the masked slot sum. All slots
 are freshly masked, including padding. Fresh encryptions of zero and the
-existing flood budget remain. Slot masks use Lattigo's uniform sampler.
+existing flood budget remain. Slot masks use Lattigo's uniform sampler. The unchanged flood sampler reads
+OS random bytes through a 64 KiB buffer with a full-read adapter; byte-order
+and boundary tests cover that adapter.
 
 Ciphertexts retain Lattigo metadata and use the package's existing canonical
 Q-bit polynomial codec. There is no modulus dropping or new ciphertext/key
@@ -64,12 +66,12 @@ calls or network latency; authenticated relay envelopes are not priced here.
 
 One native command includes arithmetic and one rho=1 root decision. Final
 whitened column splits are 10+10 and 7+7+6. GB are decimal; wall/CPU/RSS cover the
-whole command, including input loading. Each run uses one core on a shared host.
+application process tree, including input loading. Each run uses one core on a shared host.
 
 | Owners | Native GB | Both relay legs GB | Scheduled rounds | Wall s | CPU s | Peak RSS GB |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 2 | 2.880767 | 5.761534 | 173 | 176.82 | 170.60 | 1.619669 |
-| 3 | 6.699246 | 13.398493 | 1772 | 644.33 | 608.28 | 1.610883 |
+| 2 | 2.880767 | 5.761534 | 173 | 130.86 | 126.55 | 1.620718 |
+| 3 | 6.699246 | 13.398493 | 1772 | 369.40 | 359.63 | 1.611010 |
 
 Two-owner arithmetic contributes 2,016,216,516 bytes and the streamed circuit
 864,550,643 bytes across 98 chunks. Three-owner arithmetic contributes
@@ -77,7 +79,10 @@ Two-owner arithmetic contributes 2,016,216,516 bytes and the streamed circuit
 66,233,292 bit OTs; 629 AND depths give 1,262 circuit rounds. The two circuit
 backends count 359 and 31,392 payload messages respectively. These measured
 figures replace the unexecuted materialized-circuit plans; the round schedule
-is not an observed network-latency measurement.
+is not an observed network-latency measurement. R fixture preparation, including
+local QR and the numerical observer, takes another 7.20 s / 3.36 CPU s for two
+owners and 3.62 s / 3.45 CPU s for three owners. Summing these separately run
+stages gives 138.06 s and 373.01 s respectively, excluding queue delays.
 
 ## Evidence and reproduction
 
@@ -93,8 +98,9 @@ and 4. All intervening draws among the original 200 replicates are replayed.
 These p labels count predictors before the intercept, as in Steps M and N;
 the n=100,000 price uses 20 final whitened columns. The sample is separate from
 the nine named functional fixtures per roster. The two-owner nine-fixture regression predates the final payload optimisations;
-its original source and binary fingerprints remain in the ledger. The fixed
-sample, three-owner fixtures and both final prices use the final binary.
+its original source and binary fingerprints remain in the ledger. Each stratum records its exact source and binary snapshot. The remaining
+three-owner n=1,000/10,000 strata and final prices include buffered OS reads;
+earlier completed strata retain their original fingerprints.
 Layer-one refusals are retained and cause no upload. Protected decisions are checked against Step N's numerical
 reference, not substituted with it. No full-grid refusal rate is inferred.
 

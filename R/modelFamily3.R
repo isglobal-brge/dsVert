@@ -30,7 +30,9 @@
       add("gamma",local(lgamma(y+theta)-lgamma(theta)-lgamma(y+1)))
       add("digamma",local(digamma(theta)-digamma(y+theta)))
       eta0<-.model_predictor(parent,rep(0,length(v$cols)))$eta
-      for(s in v$sites) {
+      if(isTRUE(request$omit_offsets)&&any(unlist(parent$roles)=="offset"))
+        stop("The negative-binomial constants cannot omit a local offset",call.=FALSE)
+      for(s in if(isTRUE(request$omit_offsets))character() else v$sites) {
         parts<-setNames(list("response"),owner);parts[[s]]<-c(parts[[s]],"offset")
         add("offset",local(y)*if(v$site==s)eta0 else 1,parts)
       }

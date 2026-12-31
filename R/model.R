@@ -103,7 +103,8 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
        header$number<0||header$number!=floor(header$number))stop("Invalid model relay envelope",call.=FALSE)
     data<-header$data;model<-header$model;action<-header$action;number<-header$number
     if(!action%in%c("argument","row-put-raw","row-confirm-last","row-accept-keys-last",
-       "row-input-last","row-receive-last","row-branch-last","row-receive2-last","row-share-last","row-ack-last"))
+       "row-input-last","row-receive-last","row-branch-last","row-receive2-last","row-share-last","row-ack-last",
+       "chain-put-raw","chain-confirm-last","chain-accept-keys-last","chain-receive-last","chain-share-last","chain-ack-last"))
       stop("Invalid model relay envelope operation",call.=FALSE)
     value<-substr(packet,9L+size,nchar(packet,type="bytes"))
   }

@@ -234,9 +234,18 @@ SEXP dsvert_series_bound(SEXP radii,SEXP degrees,SEXP kind_) {
    therefore an enclosure, including cancellation near a root. Only accept
    the extended-precision result when that enclosure, plus conversion, fits
    inside one binary64 epsilon times the returned magnitude. */
-static int series_extended(const double *co,R_xlen_t degree,double input,double *result) {
+static int series_extended(const double *co,R_xlen_t degree,long double input,long double input_error,double *result) {
 #if LDBL_MANT_DIG > DBL_MANT_DIG && FLT_RADIX == 2
   long double x=input,a=0,b=0,bound=0,eps=LDBL_EPSILON;
+  if(input_error>0) {
+    /* On [-1,1], |T'_k| <= k^2. The normalized MPFR argument and its
+       extended conversion both lie in that interval. Charge their distance
+       before the usual recurrence-residual enclosure. */
+    for(R_xlen_t k=1;k<=degree;k++) {
+      long double term=(long double)k*k*fabsl((long double)co[k])*input_error;
+      bound=(bound+term)*(1+8*eps)+16*LDBL_MIN;
+    }
+  }
   for(R_xlen_t k=degree;k>0;k--) {
     long double product=(2*x)*a,difference=product-b,next=difference+co[k];
     long double local=eps*(fabsl(product)+fabsl(difference)+fabsl(next));
@@ -249,7 +258,7 @@ static int series_extended(const double *co,R_xlen_t degree,double input,double 
   volatile double rounded=(double)value;
   double out=rounded;
   long double error=(bound+fabsl(value-(long double)out))*(1+8*eps);
-  if(isfinite(out)&&isfinite(error)&&error<=DBL_EPSILON*fabsl((long double)out)) {
+  if(isfinite(out)&&isfinite(error)&&error<=.5L*DBL_EPSILON*fabsl((long double)out)) {
     *result=out;return 1;
   }
 #endif
@@ -272,7 +281,7 @@ static SEXP series_values(SEXP input,SEXP coefficients,double shift,double span,
   mpfr_t *coefficient=values(degree+1,128);
   for(R_xlen_t k=0;k<=degree;k++)mpfr_set_d(coefficient[k],REAL(coefficients)[k],MPFR_RNDN);
   for(R_xlen_t i=0;i<n;i++) {
-    if(fast&&!shifted&&series_extended(REAL(coefficients),degree,REAL(input)[i],&REAL(result)[i]))continue;
+    if(fast&&!shifted&&series_extended(REAL(coefficients),degree,REAL(input)[i],0,&REAL(result)[i]))continue;
     mpfr_set_d(x,REAL(input)[i],MPFR_RNDN);
     if(shifted) {
       mpfr_add_d(x,x,shift,MPFR_RNDN);
@@ -281,6 +290,12 @@ static SEXP series_values(SEXP input,SEXP coefficients,double shift,double span,
     if(mpfr_cmp_d(x,-1)<0||mpfr_cmp_ui(x,1)>0) {
       release(coefficient,degree+1);mpfr_clears(x,a,b,c,value,(mpfr_ptr)0);
       UNPROTECT(1);error("Local series input is outside its interval");
+    }
+    if(fast&&shifted) {
+      long double normalized=mpfr_get_ld(x,MPFR_RNDN);
+      mpfr_set_ld(a,normalized,MPFR_RNDN);
+      mpfr_sub(a,a,x,MPFR_RNDA);mpfr_abs(a,a,MPFR_RNDU);
+      if(series_extended(REAL(coefficients),degree,normalized,mpfr_get_ld(a,MPFR_RNDU),&REAL(result)[i]))continue;
     }
     mpfr_mul_2ui(x,x,1,MPFR_RNDN);
     mpfr_set_zero(a,0);mpfr_set_zero(b,0);
@@ -301,9 +316,11 @@ SEXP dsvert_series_values(SEXP input,SEXP coefficients) {
   return series_values(input,coefficients,0,1,0,0);
 }
 /* Form (input + shift)/span in MPFR too. Its absolute argument error on
-   [-1,1] is at most 8*2^-127, including a possibly inexact addition. */
+   [-1,1] is at most 8*2^-127. Try an enclosed extended recurrence at that
+   argument; accept only within the existing binary64 conversion allowance.
+   Cancellation and platforms without extended precision use the MPFR loop. */
 SEXP dsvert_series_shifted_values(SEXP input,SEXP shift,SEXP span,SEXP coefficients) {
-  return series_values(input,coefficients,asReal(shift),asReal(span),1,0);
+  return series_values(input,coefficients,asReal(shift),asReal(span),1,1);
 }
 SEXP dsvert_series_values_fast(SEXP input,SEXP coefficients) {return series_values(input,coefficients,0,1,0,1);}
 /* Sum already evaluated local terms with a directed enclosure. The returned

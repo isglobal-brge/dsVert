@@ -55,6 +55,38 @@ test_that("separable propensity weights reproduce weighted moments for every est
   }
 })
 
+test_that("public IPW identity factors vanish while private eligibility stays on every owner", {
+  for(case in list(list("ATE",NULL),list("ATE",.4),list("ATT",NULL),list("ATC",NULL)))for(private in c(FALSE,TRUE)) {
+    f<-ipw_fixture(case[[1]],case[[2]]);parents<-f$parents;sites<-c('A','B','C');n<-f$n
+    p<-new.env(parent=emptyenv());p$n<-n;p$site<-'C';p$expressions<-list(e9=parents$B$expressions$e9);p$roles<-list(e9='auxiliary')
+    parents$B$expressions$e9<-NULL;parents$B$roles$e9<-NULL;parents$C<-p
+    plan<-parents$A$plan;plan$keys<-as.list(setNames(sites,sites))
+    plan$ipw$columns[[4]]$site<-'C';plan$ipw$columns[[4]]$factors[[1]]$site<-'C'
+    masks<-setNames(lapply(1:3,function(j)if(private)seq_len(n)%%(j+4)!=0 else rep(TRUE,n)),sites)
+    keep<-Reduce(`&`,masks)
+    replies<-lapply(sites,function(site) {
+      p<-parents[[site]];p$plan<-plan;p$mask<-masks[[site]];p$admitted<-TRUE;p$eligible<-sum(keep)
+      p$eligibility<-list(eligible=as.numeric(p$mask),treated=as.numeric(p$mask&f$t==1))
+      p$private_counts<-list(c(eligible=sum(keep),treated=sum(keep&f$t==1)))
+      .model_ipw_prepare(p);.model_chain_products(p)
+    })
+    expect_true(all(vapply(parents,function(p)length(p$plan$ipw_terms[[1]])==if(case[[1]]=='ATE'&&is.null(case[[2]]))0L else 1L,logical(1))))
+    values<-numeric()
+    add<-function(name,value){name<-strsplit(name,'#',fixed=TRUE)[[1]][1];values[name]<<-if(is.na(values[name]))value else values[name]+value}
+    for(reply in replies)for(name in names(reply$local_totals))add(name,unlist(reply$local_totals[[name]])[1])
+    for(g in parents$A$chain_groups)for(j in seq_along(g$names)) {
+      expect_setequal(g$route,sites)
+      factors<-lapply(sites,function(site)parents[[site]]$chain_factor(g,seq_len(n),if(site==g$last)g$indices[[j]] else NULL))
+      add(g$names[j],sum(Reduce(`*`,factors)))
+    }
+    if(private)expect_true(all(vapply(replies,function(z)!length(z$local_totals),logical(1))))
+    v<-cbind(f$y,f$t,f$x,f$z);w<-f$w*keep
+    expected<-c(mass=sum(w),setNames(colSums(v*w),paste0('mean:',1:4)))
+    for(i in 1:4)for(j in seq_len(i))expected[paste(i,j,sep=':')]<-sum(w*v[,i]*v[,j])
+    expect_equal(unname(values[names(expected)]),unname(expected),tolerance=1e-11)
+  }
+})
+
 test_that("propensity-weighted binomial and Poisson scores combine link and weight factors", {
   for(family in c("binomial","poisson"))for(kind in c("score","information")) {
     f<-ipw_fixture("ATE",NULL,family);n<-f$n;beta<-c(-.1,.3,.2,-.15);design<-cbind(1,f$t,f$x,f$z)

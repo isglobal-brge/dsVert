@@ -1,0 +1,17 @@
+run,kind,count,verified_pass_seconds,relay_bytes,relay_calls
+nb-7,score,10,326.9879999999999,3880984535,3736
+nb-7,information,1,192.378,2494793170,1988
+cloglog-10,constants,1,13.709,102187018,216
+cloglog-10,gradient,11,337.0940000000001,4322984526,4279
+cloglog-10,information,1,127.428,1658108585,1466
+cloglog-10,objective,1,40.261,362623824,362
+ordinal-2,constants,1,22.589,315032905,265
+ordinal-2,gradient-sum,8,289.73400000000004,3079964744,3008
+ordinal-2,information,1,132.204,1607501254,1410
+ordinal-2,objective,1,27.9230000000001,295893736,281
+binomial-three-uncentred,gradient,5,226.036,1754998117,1632
+binomial-three-uncentred,information,1,144.503,1253658665,1030
+binomial-three-uncentred,objective,1,19.003,189971272,186
+ipw-11,gradient,11,804.5129999999999,7493482783,6411
+ipw-11,information,2,262.243,2860020844,2353
+ipw-11,objective,2,48.106000000000094,598719670,565

@@ -2,7 +2,7 @@ survival_three_parents <- function(n,x,time,event,weight=NULL,mask=NULL,eligible
   sites<-c("A","B","C");breaks<-c(1,2);periods<-1L+findInterval(time,breaks,left.open=TRUE)
   column<-function(name,site)list(name=name,site=site,factors=list(list(id=name,site=site,code=1L,column=1L)))
   plan<-list(formula="event~x1+x2+x3",keys=as.list(setNames(sites,sites)),parameters=6L,
-    columns=c(list(column("event",time_site)),lapply(1:3,function(j)column(paste0("x",j),sites[j]))))
+    offsets=list(),columns=c(list(column("event",time_site)),lapply(1:3,function(j)column(paste0("x",j),sites[j]))))
   if(!is.null(weight))plan$weight<-list(id="w",site="B",code=1L,column=1L)
   setNames(lapply(1:3,function(j) {
     p<-new.env(parent=emptyenv());p$id<-"parent";p$plan<-plan;p$n<-n;p$site<-sites[j]
@@ -74,13 +74,17 @@ test_that("three-owner survival passes reproduce every period's score, objective
     }
     # Constants as content-named chain products, through every owner.
     request<-list(model="survival-constants",kind="constants",coefficients=rep(0,4),periods=rep(0,3))
+    prepared<-list()
     states<-lapply(parents,function(p) {
       storage<-new.env(parent=emptyenv());storage$.models<-new.env(parent=emptyenv())
       out<-.model_score_pass(p,request,storage);expect_identical(out$groups,.model_score_pass(p,
         modifyList(request,list(model="survival-constants-2")),storage)$groups)
+      prepared[[p$site]]<<-out
       storage$.models[["survival-constants"]]
     })
     actual<-numeric()
+    for(out in prepared)for(id in names(out$local_totals))actual[as.integer(id)]<-unlist(out$local_totals[[id]])[1]
+    if(!private)expect_true(all(as.character(length(actual)-2:0)%in%names(prepared$A$local_totals)))
     for(g in states$A$chain_groups)for(j in seq_along(g$outputs)) {
       factors<-lapply(sites,function(s)states[[s]]$chain_factor(g,seq_len(n),if(s==g$last)g$indices[[j]] else NULL))
       actual[g$outputs[j]]<-sum(Reduce(`*`,factors))
@@ -139,20 +143,30 @@ test_that("three-owner cloglog gives Fisher and observed information on private 
       h<-crossprod(x,x*Reduce(`+`,lapply(v,`[[`,field)))
       c(unlist(lapply(1:3,function(i)h[i,seq_len(i)])),unlist(lapply(v,function(z)drop(crossprod(design,z[[field]])))))
     }
-    for(kind in c("gradient","objective","observed")) {
-      request<-list(model="cloglog-three",kind=kind,coefficients=beta,periods=alpha,producer="row",radius=rep(list(radius),3),tolerance=1e-10)
+    for(kind in c("gradient","gradient-sum","objective","observed")) {
+      request<-list(model="cloglog-three",kind=if(kind=="gradient-sum")"gradient" else kind,gradient_sum=kind=="gradient-sum",coefficients=beta,periods=alpha,producer="row",radius=rep(list(radius),3),tolerance=1e-10)
       request$series<-.model_survival_series(parents$A,request)$series;prepared<-list()
       states<-lapply(parents,function(p) {
         storage<-new.env(parent=emptyenv());storage$.models<-new.env(parent=emptyenv())
         prepared[[p$site]]<<-.model_score_pass(p,request,storage);storage$.models[[request$model]]
       })
       actual<-survival_three_totals(states,prepared)
-      expected<-switch(kind,gradient=c(unlist(lapply(v,function(z)drop(crossprod(design,z$exp)))),unlist(lapply(v,function(z)drop(crossprod(design,z$mean))))),
+      expected<-switch(kind,
+        `gradient-sum`=c(drop(crossprod(x,Reduce(`+`,lapply(v,function(z)z$exp-z$mean)))),vapply(v,function(z)sum(z$exp-z$mean),numeric(1))),
+        gradient=c(unlist(lapply(v,function(z)drop(crossprod(design,z$exp)))),unlist(lapply(v,function(z)drop(crossprod(design,z$mean))))),
         objective=c(vapply(v,function(z)sum(z$exp),numeric(1)),vapply(v,function(z)sum(z$objective),numeric(1))),
         observed=c(info("fisher"),info("observed")))
       expect_equal(actual,unname(expected),tolerance=1e-8)
       expect_identical(states$A$row_graph,states$B$row_graph);expect_identical(states$A$row_graph,states$C$row_graph)
       expect_true(all(is.finite(unlist(prepared$A$predictor_error))))
+      if(kind=="observed") {
+        selected<-seq.int(2L,length(expected),by=3L);request$outputs<-as.list(selected)
+        states<-lapply(parents,function(p) {
+          storage<-new.env(parent=emptyenv());storage$.models<-new.env(parent=emptyenv())
+          prepared[[p$site]]<<-.model_score_pass(p,request,storage);storage$.models[[request$model]]
+        })
+        expect_equal(survival_three_totals(states,prepared),unname(expected[selected]),tolerance=1e-8)
+      }
     }
   }
 })

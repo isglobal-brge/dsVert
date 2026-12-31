@@ -188,3 +188,14 @@ test_that("large information layouts pack branch families within cohort blocks",
       'Invalid information output selection')
   }
 })
+
+test_that('three-owner proposal reuse preserves independent verification', {
+  cache<-new.env(parent=emptyenv());radius<-c(.25,.5,.75)
+  proposed<-.model_series3_propose(radius,'mean',1e-10,cache)
+  expect_identical(.model_series3_propose(radius,'mean',1e-10,cache),proposed)
+  verified<-.model_series3_verify(proposed,radius,'mean',1e-10,new.env(parent=emptyenv()))
+  expect_lte(verified$error,1e-10)
+  changed<-.model_series3_propose(radius*2,'mean',1e-10,cache)
+  expect_false(identical(changed,proposed))
+  expect_true(is.environment(cache[['mean-inner']]))
+})

@@ -2164,7 +2164,7 @@
     },
     {
       "id": "native-i-cox-E100-72-eda-2",
-      "status": "paused",
+      "status": "failed",
       "segments": [
         {
           "status": "paused",
@@ -2172,6 +2172,57 @@
           "wall_seconds": 541.0661926455796,
           "core_seconds": 529.14,
           "peak_rss_bytes": 1468817408,
+          "time_limit_seconds": 870,
+          "memory_limit_bytes": 2000000000,
+          "workers": 1,
+          "affinity": [
+            3
+          ],
+          "nice": 10,
+          "cpu_scope": "resident R/native process tree; active segment; observer excluded",
+          "private_state_serialized": false,
+          "completed_fit": false
+        },
+        {
+          "status": "paused",
+          "segment": 2,
+          "wall_seconds": 540.0572940260172,
+          "core_seconds": 527.4799999999999,
+          "peak_rss_bytes": 1473253376,
+          "time_limit_seconds": 870,
+          "memory_limit_bytes": 2000000000,
+          "workers": 1,
+          "affinity": [
+            3
+          ],
+          "nice": 10,
+          "cpu_scope": "resident R/native process tree; active segment; observer excluded",
+          "private_state_serialized": false,
+          "completed_fit": false
+        },
+        {
+          "status": "paused",
+          "segment": 3,
+          "wall_seconds": 540.1040905378759,
+          "core_seconds": 528.6100000000001,
+          "peak_rss_bytes": 1475215360,
+          "time_limit_seconds": 870,
+          "memory_limit_bytes": 2000000000,
+          "workers": 1,
+          "affinity": [
+            3
+          ],
+          "nice": 10,
+          "cpu_scope": "resident R/native process tree; active segment; observer excluded",
+          "private_state_serialized": false,
+          "completed_fit": false
+        },
+        {
+          "status": "failed",
+          "segment": 4,
+          "wall_seconds": 112.648660633713,
+          "core_seconds": 110.09517200000005,
+          "peak_rss_bytes": 1472917504,
           "time_limit_seconds": 870,
           "memory_limit_bytes": 2000000000,
           "workers": 1,
@@ -2196,9 +2247,9 @@
       "binary_sha256": "6e340666e0a21d19b6ca1bf51deb98a3a4de8f1cfab2d585e33d083a83ed634a",
       "script_sha256": "ca20e363a2b46f93552865ddc548090819306559ad902748c2edf24bb74dfb69",
       "watchdog_sha256": "ac503c2348c4b13c56200a6c4e601bae9f048cfc3c8442b165be6bd037996556",
-      "wall_seconds": 541.0661926455796,
-      "core_seconds": 529.14,
-      "peak_rss_bytes": 1468817408,
+      "wall_seconds": 1733.8762378431857,
+      "core_seconds": 1695.325172,
+      "peak_rss_bytes": 1475215360,
       "accounting": "sum active segments; maximum RSS; final traffic counters counted once; idle residence excluded",
       "secret_state_saved": false
     },
@@ -2338,6 +2389,114 @@
       "events": 100,
       "result_sha256": "7430028922f091cea92fdbad23642bd72c02ef328b2f0bb659d43e65e27f177a",
       "residence_seconds": 176.71464884281158
+    },
+    {
+      "id": "native-i-cox-E100-72-memory-eda-2",
+      "status": "paused",
+      "segments": [
+        {
+          "status": "paused",
+          "segment": 1,
+          "wall_seconds": 540.9916633069515,
+          "core_seconds": 529.09,
+          "peak_rss_bytes": 1487093760,
+          "time_limit_seconds": 870,
+          "memory_limit_bytes": 2000000000,
+          "workers": 1,
+          "affinity": [
+            0
+          ],
+          "nice": 10,
+          "cpu_scope": "resident R/native process tree; active segment; observer excluded",
+          "private_state_serialized": false,
+          "completed_fit": false
+        },
+        {
+          "status": "paused",
+          "segment": 2,
+          "wall_seconds": 540.097969327122,
+          "core_seconds": 528.1,
+          "peak_rss_bytes": 1490829312,
+          "time_limit_seconds": 870,
+          "memory_limit_bytes": 2000000000,
+          "workers": 1,
+          "affinity": [
+            0
+          ],
+          "nice": 10,
+          "cpu_scope": "resident R/native process tree; active segment; observer excluded",
+          "private_state_serialized": false,
+          "completed_fit": false
+        },
+        {
+          "status": "paused",
+          "segment": 3,
+          "wall_seconds": 540.1259948126972,
+          "core_seconds": 524.9199999999998,
+          "peak_rss_bytes": 1492074496,
+          "time_limit_seconds": 870,
+          "memory_limit_bytes": 2000000000,
+          "workers": 1,
+          "affinity": [
+            0
+          ],
+          "nice": 10,
+          "cpu_scope": "resident R/native process tree; active segment; observer excluded",
+          "private_state_serialized": false,
+          "completed_fit": false
+        },
+        {
+          "status": "paused",
+          "segment": 4,
+          "wall_seconds": 540.1005304045975,
+          "core_seconds": 423.46000000000004,
+          "peak_rss_bytes": 1498669056,
+          "time_limit_seconds": 870,
+          "memory_limit_bytes": 2000000000,
+          "workers": 1,
+          "affinity": [
+            0
+          ],
+          "nice": 10,
+          "cpu_scope": "resident R/native process tree; active segment; observer excluded",
+          "private_state_serialized": false,
+          "completed_fit": false
+        },
+        {
+          "status": "paused",
+          "segment": 5,
+          "wall_seconds": 540.0994089730084,
+          "core_seconds": 529.1900000000003,
+          "peak_rss_bytes": 1492238336,
+          "time_limit_seconds": 870,
+          "memory_limit_bytes": 2000000000,
+          "workers": 1,
+          "affinity": [
+            0
+          ],
+          "nice": 10,
+          "cpu_scope": "resident R/native process tree; active segment; observer excluded",
+          "private_state_serialized": false,
+          "completed_fit": false
+        }
+      ],
+      "scope": "diagnostic-only",
+      "price": null,
+      "full_protected_fit": false,
+      "production_release": false,
+      "workers": 1,
+      "nice": 10,
+      "affinity": [
+        0
+      ],
+      "binary_sha256": "86f788ccd10bd5c4b559a2b47b51d8d830e6d110d1afe6f5500a036c4e3be7b1",
+      "script_sha256": "ca20e363a2b46f93552865ddc548090819306559ad902748c2edf24bb74dfb69",
+      "watchdog_sha256": "ac503c2348c4b13c56200a6c4e601bae9f048cfc3c8442b165be6bd037996556",
+      "wall_seconds": 2701.4155668243766,
+      "core_seconds": 2534.76,
+      "peak_rss_bytes": 1498669056,
+      "accounting": "sum active segments; maximum RSS; final traffic counters counted once; idle residence excluded",
+      "secret_state_saved": false
     },
     {
       "id": "native-i-cox-E100-dealer-2",

@@ -1,4 +1,9 @@
-# Phase 5 N: exact guard components; full protocol incomplete
+# Phase 5 N: historical exact guard component evidence
+
+Superseded by `p5-o.md`. The three-owner fold described in this historical
+record was rejected and has been removed from executable tests. These past
+measurements do not qualify a three-owner layer-two guard. The specification
+gaps below describe the state at step N, not current implementation status.
 
 Draft 2 replaces the step-M bound as the intended layer-two method. This step
 does **not** implement the complete protected guard. Everything added is

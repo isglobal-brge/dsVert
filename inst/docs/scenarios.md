@@ -640,17 +640,38 @@ its test dealer; piece A remains deferred. No production accepted case changes.
 | Historical bound's false refusals (superseded) | Plain-R grid: the same seven layer-one families, 200 replicates, n=300/1000/10000, total p=5/10/20 split across owners, rho=1/4, k=3. The old high conservatism remains recorded with denominators in `p5-m-results.json`; current numerical comparisons are in `p5-n-results.json` |
 | Production isolation | Client `p5-m-isolation.R` exercises the unchanged cross-owner table refusal before a count producer. New Go compositions require the test build tag and test executable; production Entry still returns ErrEntry |
 
-## Phase 5 N: draft-2 exact joint guard, incomplete
+## Phase 5 N: historical draft-2 exact joint guard evidence
 
-Draft 2 is the intended replacement for the engine bound. Its H6 component and
-numerical study are tests-only; the full protected guard is not implemented
-or registered. No production accepted case changes. `p5-n.md` states the
-specification boundary and `p5-n-results.json` records partial evidence.
+Step N is superseded by step O below. Its numerical study and measurements
+remain historical evidence only. The rejected three-owner fold has been removed
+from executable H6 fixtures. No production accepted case changes.
 
 | Scenario | Behaviour and evidence |
 | --- | --- |
 | Exact top-(k-1) decision | Actual half-gates circuit adds 17-bit shares, selects the largest values, uses a wide sum and rational tau=.9 comparison, ANDs two shared H3 checks, and decodes one bit. Existing padded checked OT is reused. `TestExactGuardCircuit` |
-| Three-owner final fold | The third fixture owner randomly splits each final input share between the two H6 participants. This covers H7's final fold only, not its H3-H5 arithmetic. `TestExactGuardCircuit`, `TestExactGuardCircuitFile` |
-| Protected H3-H5 | Pending. The supplied two-share local truncation does not specify the three-owner step; the full rounding and failure budget is also pending. No masked/flooded encrypted leverage pipeline or full-guard price is claimed |
+| Rejected three-owner final fold | Historical measurements do not qualify any three-owner guard. Folding code is removed; all two-party circuit entry paths require exactly two owners. `TestThreeOwnerLayerTwoRefused` |
+| Step N arithmetic gap (historical) | Then pending. The supplied two-share local truncation does not specify the three-owner step; the full rounding and failure budget is also pending. No masked/flooded encrypted leverage pipeline or full-guard price is claimed |
 | Refusals and near duplicates | Same 12,600 numerical designs per roster and eight authorized isolation fixtures; fixed 40-step numerical reference and upward 16-bit leverage rounding. Near-duplicate columns with noise 1e-5 fail H3; 5% noise passes the fixture. Illustrative delta is not a certified protocol allowance. `tests/p5/exact-guard-refusals.R`, `tests/p5/test-exact-guard.R` |
 | Resource and session boundary | H6-only prices have allocation preflight and the one-core/2 GB/885-second watchdog. Two concurrent component sessions remain separate. Full guard maximum n and costs are unknown. `TestExactGuardCircuitPrice`, `TestExactGuardCircuitConcurrent` |
+
+
+## Phase 5 O: draft-3 protected guard, tests-only; suite incomplete
+
+Two-owner H3-H6 arithmetic is implemented in opt-in native fixtures. The full
+12,600-design protected suite is **not complete**: 21 designs and 42 band decisions
+completed, with no disagreements against pooled QR in that sample. Current coverage and measured
+prices are recorded without extrapolated test counts in `p5-o-results.json`;
+`p5-o.md` explains scope and conservative interpretations. Nothing is registered
+or released. Three-owner layer two stays refused pending its three-party design.
+
+| Scenario | Behaviour and evidence |
+| --- | --- |
+| Layer one precedes uploads | A failed local predicate produces no keys, uploads or H6 evaluation. `TestGuardLayerOneFirst` |
+| Two-owner protected arithmetic | Four CRT lanes above 2^50; exact C as shares; 40 Newton-Schulz steps from I/4; Mohassel-Zhang local truncation; final residual from exact C. H4-H5 reuse the original encrypted columns; every return masks every slot, adds an encryption of zero, and floods using the existing budget. `TestGuardHEProduct`, `TestGuardArithmeticIdentity`, `TestGuardProtectedFile` |
+| Certificate and rounding | X and residual checked entry by entry inside half-gates; signed leverage domain [-1,2], exact top k-1, two upward units, and public J5-J9 bounds. Rational arithmetic and upward dyadic square roots decide precision and threshold. J10 observer assertions never feed circuit inputs. `TestGuardBudget`, `TestGuardCertificate` |
+| Three-owner truncation only | Each owner draws both masks; two directed masked-share messages go only to the first owner; all three output shares remain. The first owner subtracts its own high mask. Positive masked sums above P/2 are decoded correctly. `TestGuardThreeTruncation`; 400 functional cases |
+| Three-owner guard | Refused before arithmetic or a two-party circuit; no final fold exists. `TestThreeOwnerLayerTwoRefused` |
+| Named functional refusals | The four two-owner isolation constructions and the 1e-5 near duplicate refuse; ordinary, no-intercept, k=5 and 5% duplicate fixtures pass. Both rho=1 and rho=4; protected execution, not oracle-supplied h |
+| Suite coverage | Bounded batches preserve Step M's draw order. Only completed, unique designs count; the importer rejects incompatible binaries, unexpected passes and inflated coverage. 21/12,600 designs completed; 12,579 remain unexecuted |
+| Cost and memory | Complete cryptographic payload at n=10,000 and the preflight maximum n=11,361, p=20 split 10+10. Four-lane serialization and circuit cost included. n=100,000 is a derived wire/gate count, not an executed price. `TestGuardPreflight`, `TestGuardCostModel` |
+| Concurrent analysts and production isolation | Two independent complete small guard sessions, one passing and one refusing; unchanged production refusal and ordinary build. `TestGuardProtectedConcurrent`, client `p5-m-isolation.R` |

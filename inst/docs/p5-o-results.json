@@ -1,0 +1,1901 @@
+{
+  "status": "tests-only; protected implementation; suite incomplete",
+  "production_release": false,
+  "three_owner_layer_two": "refused; no folding",
+  "protected_H3_H6": true,
+  "suite_complete": false,
+  "suite_designs_required": 12600,
+  "suite_designs_completed": 21,
+  "suite_designs_remaining": 12579,
+  "suite_band_evaluations": 42,
+  "suite_rows": [
+    {
+      "name": "1000/10/normal/1",
+      "rho": 1,
+      "local": true,
+      "exact": true,
+      "passed": true
+    },
+    {
+      "name": "1000/10/normal/1",
+      "rho": 4,
+      "local": true,
+      "exact": true,
+      "passed": true
+    },
+    {
+      "name": "1000/10/skewed/1",
+      "rho": 1,
+      "local": true,
+      "exact": true,
+      "passed": true
+    },
+    {
+      "name": "1000/10/skewed/1",
+      "rho": 4,
+      "local": true,
+      "exact": true,
+      "passed": true
+    },
+    {
+      "name": "1000/10/heavy/1",
+      "rho": 1,
+      "local": true,
+      "exact": true,
+      "passed": true
+    },
+    {
+      "name": "1000/10/heavy/1",
+      "rho": 4,
+      "local": false,
+      "exact": false,
+      "passed": false
+    },
+    {
+      "name": "1000/10/extreme/1",
+      "rho": 1,
+      "local": true,
+      "exact": true,
+      "passed": true
+    },
+    {
+      "name": "1000/10/extreme/1",
+      "rho": 4,
+      "local": false,
+      "exact": false,
+      "passed": false
+    },
+    {
+      "name": "1000/10/interactions/1",
+      "rho": 1,
+      "local": true,
+      "exact": true,
+      "passed": true
+    },
+    {
+      "name": "1000/10/interactions/1",
+      "rho": 4,
+      "local": false,
+      "exact": false,
+      "passed": false
+    },
+    {
+      "name": "1000/10/factors/1",
+      "rho": 1,
+      "local": true,
+      "exact": true,
+      "passed": true
+    },
+    {
+      "name": "1000/10/factors/1",
+      "rho": 4,
+      "local": true,
+      "exact": true,
+      "passed": true
+    },
+    {
+      "name": "1000/10/cohort/1",
+      "rho": 1,
+      "local": true,
+      "exact": true,
+      "passed": true
+    },
+    {
+      "name": "1000/10/cohort/1",
+      "rho": 4,
+      "local": false,
+      "exact": false,
+      "passed": false
+    },
+    {
+      "name": "10000/20/normal/1",
+      "rho": 1,
+      "local": true,
+      "exact": true,
+      "passed": true
+    },
+    {
+      "name": "10000/20/normal/1",
+      "rho": 4,
+      "local": true,
+      "exact": true,
+      "passed": true
+    },
+    {
+      "name": "10000/20/skewed/1",
+      "rho": 1,
+      "local": true,
+      "exact": true,
+      "passed": true
+    },
+    {
+      "name": "10000/20/skewed/1",
+      "rho": 4,
+      "local": true,
+      "exact": true,
+      "passed": true
+    },
+    {
+      "name": "10000/20/heavy/1",
+      "rho": 1,
+      "local": true,
+      "exact": true,
+      "passed": true
+    },
+    {
+      "name": "10000/20/heavy/1",
+      "rho": 4,
+      "local": false,
+      "exact": false,
+      "passed": false
+    },
+    {
+      "name": "10000/20/extreme/1",
+      "rho": 1,
+      "local": true,
+      "exact": true,
+      "passed": true
+    },
+    {
+      "name": "10000/20/extreme/1",
+      "rho": 4,
+      "local": true,
+      "exact": true,
+      "passed": true
+    },
+    {
+      "name": "10000/20/interactions/1",
+      "rho": 1,
+      "local": true,
+      "exact": true,
+      "passed": true
+    },
+    {
+      "name": "10000/20/interactions/1",
+      "rho": 4,
+      "local": true,
+      "exact": true,
+      "passed": true
+    },
+    {
+      "name": "10000/20/factors/1",
+      "rho": 1,
+      "local": true,
+      "exact": true,
+      "passed": true
+    },
+    {
+      "name": "10000/20/factors/1",
+      "rho": 4,
+      "local": true,
+      "exact": true,
+      "passed": true
+    },
+    {
+      "name": "10000/20/cohort/1",
+      "rho": 1,
+      "local": true,
+      "exact": true,
+      "passed": true
+    },
+    {
+      "name": "10000/20/cohort/1",
+      "rho": 4,
+      "local": true,
+      "exact": true,
+      "passed": true
+    },
+    {
+      "name": "300/5/normal/1",
+      "rho": 1,
+      "local": true,
+      "exact": true,
+      "passed": true
+    },
+    {
+      "name": "300/5/normal/1",
+      "rho": 4,
+      "local": true,
+      "exact": true,
+      "passed": true
+    },
+    {
+      "name": "300/5/skewed/1",
+      "rho": 1,
+      "local": true,
+      "exact": true,
+      "passed": true
+    },
+    {
+      "name": "300/5/skewed/1",
+      "rho": 4,
+      "local": false,
+      "exact": false,
+      "passed": false
+    },
+    {
+      "name": "300/5/heavy/1",
+      "rho": 1,
+      "local": true,
+      "exact": true,
+      "passed": true
+    },
+    {
+      "name": "300/5/heavy/1",
+      "rho": 4,
+      "local": false,
+      "exact": false,
+      "passed": false
+    },
+    {
+      "name": "300/5/extreme/1",
+      "rho": 1,
+      "local": true,
+      "exact": true,
+      "passed": true
+    },
+    {
+      "name": "300/5/extreme/1",
+      "rho": 4,
+      "local": false,
+      "exact": false,
+      "passed": false
+    },
+    {
+      "name": "300/5/interactions/1",
+      "rho": 1,
+      "local": true,
+      "exact": true,
+      "passed": true
+    },
+    {
+      "name": "300/5/interactions/1",
+      "rho": 4,
+      "local": true,
+      "exact": false,
+      "passed": false
+    },
+    {
+      "name": "300/5/factors/1",
+      "rho": 1,
+      "local": true,
+      "exact": true,
+      "passed": true
+    },
+    {
+      "name": "300/5/factors/1",
+      "rho": 4,
+      "local": true,
+      "exact": true,
+      "passed": true
+    },
+    {
+      "name": "300/5/cohort/1",
+      "rho": 1,
+      "local": true,
+      "exact": true,
+      "passed": true
+    },
+    {
+      "name": "300/5/cohort/1",
+      "rho": 4,
+      "local": true,
+      "exact": true,
+      "passed": true
+    }
+  ],
+  "suite_batches": [
+    {
+      "name": "suite-1000",
+      "resources": {
+        "wall_seconds": 829.794791303575,
+        "core_seconds": 245.203847,
+        "peak_rss_bytes": 420765696,
+        "workers": 1,
+        "nice": 10,
+        "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+        "contention": {
+          "load_average_before": [
+            2.6630859375,
+            2.349609375,
+            2.33984375
+          ],
+          "load_average_after": [
+            4.66259765625,
+            5.08984375,
+            4.1943359375
+          ],
+          "busy_fraction": {
+            "cpu": 0.26061961759394536,
+            "cpu0": 1.0
+          },
+          "note": "shared host; counters include this job and do not isolate competing work"
+        }
+      },
+      "input_sha256": "ca06a73d7aeab1aef09e709ec3976989240d19bb39afd934c05f3dee53ca824e",
+      "result_sha256": "8dd81021419a0f1372e792d8fb4441cfd6c52da7ce58c2346a38c371c65a03e9"
+    },
+    {
+      "name": "suite-10000-a",
+      "resources": {
+        "wall_seconds": 361.34122190251946,
+        "core_seconds": 351.05097299999994,
+        "peak_rss_bytes": 1675632640,
+        "workers": 1,
+        "nice": 10,
+        "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+        "contention": {
+          "load_average_before": [
+            3.04150390625,
+            4.60693359375,
+            4.072265625
+          ],
+          "load_average_after": [
+            2.21533203125,
+            3.126953125,
+            3.5654296875
+          ],
+          "busy_fraction": {
+            "cpu": 0.28680263884691143,
+            "cpu0": 0.9996955775723695
+          },
+          "note": "shared host; counters include this job and do not isolate competing work"
+        }
+      },
+      "input_sha256": "94f5f049a8f7c3c4310216e109162e3f904fb70192b3d59509fcf1cc236084e0",
+      "result_sha256": "4059786e43274427a8a16c8c0fc3d60aaa8f5f6323b6085034b6d49dca7b4b47"
+    },
+    {
+      "name": "suite-10000-b",
+      "resources": {
+        "wall_seconds": 485.0850959457457,
+        "core_seconds": 474.747679,
+        "peak_rss_bytes": 1687740416,
+        "workers": 1,
+        "nice": 10,
+        "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+        "contention": {
+          "load_average_before": [
+            1.7236328125,
+            2.97314453125,
+            3.50732421875
+          ],
+          "load_average_after": [
+            2.8798828125,
+            2.5595703125,
+            3.01220703125
+          ],
+          "busy_fraction": {
+            "cpu": 0.25226148071694826,
+            "cpu0": 0.9998350855493713
+          },
+          "note": "shared host; counters include this job and do not isolate competing work"
+        }
+      },
+      "input_sha256": "76e3aaa4d920cbd7e5e628b601070b6d08d29e43f077d037ba0898d847db954e",
+      "result_sha256": "db14c65d8dab3ed1ee65b1d1a3a0b54a8add5822635f1476a9fea43fd4169ab6"
+    },
+    {
+      "name": "suite-300",
+      "resources": {
+        "wall_seconds": 652.6825392693281,
+        "core_seconds": 196.613292,
+        "peak_rss_bytes": 149823488,
+        "workers": 1,
+        "nice": 10,
+        "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+        "contention": {
+          "load_average_before": [
+            2.294921875,
+            2.25732421875,
+            2.31005859375
+          ],
+          "load_average_after": [
+            5.95068359375,
+            5.29052734375,
+            4.01416015625
+          ],
+          "busy_fraction": {
+            "cpu": 0.2512406387294629,
+            "cpu0": 1.0
+          },
+          "note": "shared host; counters include this job and do not isolate competing work"
+        }
+      },
+      "input_sha256": "e4181556d1795a75ae7eb0945f86f9d112b52d756d669901afc0265243928c03",
+      "result_sha256": "8d0f9c2d8ca9214c4b0e7530caed4a88478451cdd6a27da83e6a59352cea52b6"
+    }
+  ],
+  "complete_reference_cells_verified": 0,
+  "fixtures": [
+    {
+      "arithmetic": {
+        "native_payload_bytes": 757598696,
+        "ciphertext_uploads": 676,
+        "ciphertext_returns": 760,
+        "scheduled_rounds": 167,
+        "slot_masks": 6225920
+      },
+      "arithmetic_seconds": 111.021140645,
+      "budget": {
+        "Bounds": [
+          "22826681268738881485/604462909807314587353088",
+          "7/70368744177664",
+          "7549215236752428479/1208925819614629174706176",
+          "514249475489/151115727451828646838272"
+        ],
+        "N": 512,
+        "P": 7,
+        "Owners": 2,
+        "K": 3,
+        "Fz": 29,
+        "Fx": 40,
+        "Fv": 40,
+        "U": 1,
+        "A": 2,
+        "D0": 3.7763576388856305e-05,
+        "DQ": 9.947598300641404e-14,
+        "D1": 6.244564483831524e-06,
+        "D2": 3.403017569120514e-12,
+        "Eps": 6.51925802230835e-09,
+        "ResidualUnits": 1023,
+        "Lv": 89,
+        "Lr": 122,
+        "Lh": 90,
+        "RequiredBits": 176,
+        "Truncations": 8114
+      },
+      "circuits": [
+        {
+          "and_gates": 207222,
+          "base_ot_bytes": 8353,
+          "gates": 749607,
+          "half_gate_bytes": 6631104,
+          "memory_preflight_bytes": 335021680,
+          "native_payload_bytes": 9173647,
+          "ots": 39546,
+          "output_bits": 1,
+          "pass": true,
+          "rho": "1",
+          "scheduled_rounds": 6
+        },
+        {
+          "and_gates": 207218,
+          "base_ot_bytes": 8353,
+          "gates": 749595,
+          "half_gate_bytes": 6630976,
+          "memory_preflight_bytes": 335020112,
+          "native_payload_bytes": 9173519,
+          "ots": 39546,
+          "output_bits": 1,
+          "pass": true,
+          "rho": "4",
+          "scheduled_rounds": 6
+        }
+      ],
+      "column_owners": [
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1
+      ],
+      "domain_assertions": true,
+      "elapsed_seconds": 113.249116008,
+      "field_bits": 204,
+      "lanes": 4,
+      "n": 512,
+      "name": "ordinary",
+      "owners": 2,
+      "p": 7,
+      "pass": [
+        true,
+        true
+      ],
+      "production_release": false,
+      "protected_arithmetic": true,
+      "slots": 8192
+    },
+    {
+      "arithmetic": {
+        "native_payload_bytes": 745006896,
+        "ciphertext_uploads": 672,
+        "ciphertext_returns": 740,
+        "scheduled_rounds": 167,
+        "slot_masks": 6062080
+      },
+      "arithmetic_seconds": 108.833258135,
+      "budget": {
+        "Bounds": [
+          "39131453585330365095/1208925819614629174706176",
+          "3/35184372088832",
+          "2995377943045710887/604462909807314587353088",
+          "1904410002821/604462909807314587353088"
+        ],
+        "N": 512,
+        "P": 6,
+        "Owners": 2,
+        "K": 3,
+        "Fz": 29,
+        "Fx": 40,
+        "Fv": 40,
+        "U": 1,
+        "A": 2,
+        "D0": 3.236877974680395e-05,
+        "DQ": 8.526512829121203e-14,
+        "D1": 4.955437123512759e-06,
+        "D2": 3.1505820653711763e-12,
+        "Eps": 5.587935447692871e-09,
+        "ResidualUnits": 1023,
+        "Lv": 89,
+        "Lr": 122,
+        "Lh": 90,
+        "RequiredBits": 176,
+        "Truncations": 6536
+      },
+      "circuits": [
+        {
+          "and_gates": 175488,
+          "base_ot_bytes": 8353,
+          "gates": 643993,
+          "half_gate_bytes": 5615616,
+          "memory_preflight_bytes": 320287832,
+          "native_payload_bytes": 7816943,
+          "ots": 34216,
+          "output_bits": 1,
+          "pass": true,
+          "rho": "1",
+          "scheduled_rounds": 6
+        },
+        {
+          "and_gates": 175489,
+          "base_ot_bytes": 8353,
+          "gates": 643992,
+          "half_gate_bytes": 5615648,
+          "memory_preflight_bytes": 320287744,
+          "native_payload_bytes": 7816975,
+          "ots": 34216,
+          "output_bits": 1,
+          "pass": true,
+          "rho": "4",
+          "scheduled_rounds": 6
+        }
+      ],
+      "column_owners": [
+        0,
+        0,
+        0,
+        1,
+        1,
+        1
+      ],
+      "domain_assertions": true,
+      "elapsed_seconds": 111.497719672,
+      "field_bits": 204,
+      "lanes": 4,
+      "n": 512,
+      "name": "no_intercept",
+      "owners": 2,
+      "p": 6,
+      "pass": [
+        true,
+        true
+      ],
+      "production_release": false,
+      "protected_arithmetic": true,
+      "slots": 8192
+    },
+    {
+      "arithmetic": {
+        "native_payload_bytes": 757598696,
+        "ciphertext_uploads": 676,
+        "ciphertext_returns": 760,
+        "scheduled_rounds": 167,
+        "slot_masks": 6225920
+      },
+      "arithmetic_seconds": 106.456144906,
+      "budget": {
+        "Bounds": [
+          "22826681268738881485/604462909807314587353088",
+          "7/70368744177664",
+          "7549215236752428479/1208925819614629174706176",
+          "514249475489/151115727451828646838272"
+        ],
+        "N": 512,
+        "P": 7,
+        "Owners": 2,
+        "K": 5,
+        "Fz": 29,
+        "Fx": 40,
+        "Fv": 40,
+        "U": 1,
+        "A": 2,
+        "D0": 3.7763576388856305e-05,
+        "DQ": 9.947598300641404e-14,
+        "D1": 6.244564483831524e-06,
+        "D2": 3.403017569120514e-12,
+        "Eps": 6.51925802230835e-09,
+        "ResidualUnits": 1023,
+        "Lv": 89,
+        "Lr": 122,
+        "Lh": 90,
+        "RequiredBits": 176,
+        "Truncations": 8114
+      },
+      "circuits": [
+        {
+          "and_gates": 246179,
+          "base_ot_bytes": 8353,
+          "gates": 924980,
+          "half_gate_bytes": 7877728,
+          "memory_preflight_bytes": 357313064,
+          "native_payload_bytes": 10420271,
+          "ots": 39546,
+          "output_bits": 1,
+          "pass": true,
+          "rho": "1",
+          "scheduled_rounds": 6
+        },
+        {
+          "and_gates": 246179,
+          "base_ot_bytes": 8353,
+          "gates": 924979,
+          "half_gate_bytes": 7877728,
+          "memory_preflight_bytes": 357312944,
+          "native_payload_bytes": 10420271,
+          "ots": 39546,
+          "output_bits": 1,
+          "pass": true,
+          "rho": "4",
+          "scheduled_rounds": 6
+        }
+      ],
+      "column_owners": [
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1
+      ],
+      "domain_assertions": true,
+      "elapsed_seconds": 109.567584952,
+      "field_bits": 204,
+      "lanes": 4,
+      "n": 512,
+      "name": "k_five",
+      "owners": 2,
+      "p": 7,
+      "pass": [
+        true,
+        true
+      ],
+      "production_release": false,
+      "protected_arithmetic": true,
+      "slots": 8192
+    },
+    {
+      "arithmetic": {
+        "native_payload_bytes": 711428832,
+        "ciphertext_uploads": 660,
+        "ciphertext_returns": 688,
+        "scheduled_rounds": 167,
+        "slot_masks": 5636096
+      },
+      "arithmetic_seconds": 86.193175126,
+      "budget": {
+        "Bounds": [
+          "4891431691333044469/151115727451828646838272",
+          "3/70368744177664",
+          "2118052052785349751/1208925819614629174706176",
+          "2693242454309/1208925819614629174706176"
+        ],
+        "N": 512,
+        "P": 3,
+        "Owners": 2,
+        "K": 3,
+        "Fz": 28,
+        "Fx": 40,
+        "Fv": 40,
+        "U": 1,
+        "A": 2,
+        "D0": 3.2368779701585284e-05,
+        "DQ": 4.263256414560602e-14,
+        "D1": 1.7520115944421834e-06,
+        "D2": 2.2277979431091387e-12,
+        "Eps": 2.7939677238464355e-09,
+        "ResidualUnits": 1023,
+        "Lv": 87,
+        "Lr": 120,
+        "Lh": 88,
+        "RequiredBits": 173,
+        "Truncations": 2786
+      },
+      "circuits": [
+        {
+          "and_gates": 108045,
+          "base_ot_bytes": 8353,
+          "gates": 419525,
+          "half_gate_bytes": 3457440,
+          "memory_preflight_bytes": 288923424,
+          "native_payload_bytes": 4917615,
+          "ots": 22634,
+          "output_bits": 1,
+          "pass": false,
+          "rho": "1",
+          "scheduled_rounds": 6
+        },
+        {
+          "and_gates": 108045,
+          "base_ot_bytes": 8353,
+          "gates": 419522,
+          "half_gate_bytes": 3457440,
+          "memory_preflight_bytes": 288923064,
+          "native_payload_bytes": 4917615,
+          "ots": 22634,
+          "output_bits": 1,
+          "pass": false,
+          "rho": "4",
+          "scheduled_rounds": 6
+        }
+      ],
+      "column_owners": [
+        0,
+        0,
+        1
+      ],
+      "domain_assertions": true,
+      "elapsed_seconds": 87.438332465,
+      "field_bits": 204,
+      "lanes": 4,
+      "n": 512,
+      "name": "isolating",
+      "owners": 2,
+      "p": 3,
+      "pass": [
+        false,
+        false
+      ],
+      "production_release": false,
+      "protected_arithmetic": true,
+      "slots": 8192
+    },
+    {
+      "arithmetic": {
+        "native_payload_bytes": 711428832,
+        "ciphertext_uploads": 660,
+        "ciphertext_returns": 688,
+        "scheduled_rounds": 167,
+        "slot_masks": 5636096
+      },
+      "arithmetic_seconds": 86.238990966,
+      "budget": {
+        "Bounds": [
+          "4891431691333044469/151115727451828646838272",
+          "3/70368744177664",
+          "2118052052785349751/1208925819614629174706176",
+          "2693242454309/1208925819614629174706176"
+        ],
+        "N": 512,
+        "P": 3,
+        "Owners": 2,
+        "K": 3,
+        "Fz": 28,
+        "Fx": 40,
+        "Fv": 40,
+        "U": 1,
+        "A": 2,
+        "D0": 3.2368779701585284e-05,
+        "DQ": 4.263256414560602e-14,
+        "D1": 1.7520115944421834e-06,
+        "D2": 2.2277979431091387e-12,
+        "Eps": 2.7939677238464355e-09,
+        "ResidualUnits": 1023,
+        "Lv": 87,
+        "Lr": 120,
+        "Lh": 88,
+        "RequiredBits": 173,
+        "Truncations": 2786
+      },
+      "circuits": [
+        {
+          "and_gates": 108045,
+          "base_ot_bytes": 8353,
+          "gates": 419525,
+          "half_gate_bytes": 3457440,
+          "memory_preflight_bytes": 288923424,
+          "native_payload_bytes": 4917615,
+          "ots": 22634,
+          "output_bits": 1,
+          "pass": false,
+          "rho": "1",
+          "scheduled_rounds": 6
+        },
+        {
+          "and_gates": 108045,
+          "base_ot_bytes": 8353,
+          "gates": 419522,
+          "half_gate_bytes": 3457440,
+          "memory_preflight_bytes": 288923064,
+          "native_payload_bytes": 4917615,
+          "ots": 22634,
+          "output_bits": 1,
+          "pass": false,
+          "rho": "4",
+          "scheduled_rounds": 6
+        }
+      ],
+      "column_owners": [
+        0,
+        0,
+        1
+      ],
+      "domain_assertions": true,
+      "elapsed_seconds": 87.518011214,
+      "field_bits": 204,
+      "lanes": 4,
+      "n": 512,
+      "name": "two_people",
+      "owners": 2,
+      "p": 3,
+      "pass": [
+        false,
+        false
+      ],
+      "production_release": false,
+      "protected_arithmetic": true,
+      "slots": 8192
+    },
+    {
+      "arithmetic": {
+        "native_payload_bytes": 711428832,
+        "ciphertext_uploads": 660,
+        "ciphertext_returns": 688,
+        "scheduled_rounds": 167,
+        "slot_masks": 5636096
+      },
+      "arithmetic_seconds": 86.678884679,
+      "budget": {
+        "Bounds": [
+          "4891431691333044469/151115727451828646838272",
+          "3/70368744177664",
+          "2118052052785349751/1208925819614629174706176",
+          "2693242454309/1208925819614629174706176"
+        ],
+        "N": 512,
+        "P": 3,
+        "Owners": 2,
+        "K": 3,
+        "Fz": 28,
+        "Fx": 40,
+        "Fv": 40,
+        "U": 1,
+        "A": 2,
+        "D0": 3.2368779701585284e-05,
+        "DQ": 4.263256414560602e-14,
+        "D1": 1.7520115944421834e-06,
+        "D2": 2.2277979431091387e-12,
+        "Eps": 2.7939677238464355e-09,
+        "ResidualUnits": 1023,
+        "Lv": 87,
+        "Lr": 120,
+        "Lh": 88,
+        "RequiredBits": 173,
+        "Truncations": 2786
+      },
+      "circuits": [
+        {
+          "and_gates": 108045,
+          "base_ot_bytes": 8353,
+          "gates": 419525,
+          "half_gate_bytes": 3457440,
+          "memory_preflight_bytes": 288923424,
+          "native_payload_bytes": 4917615,
+          "ots": 22634,
+          "output_bits": 1,
+          "pass": false,
+          "rho": "1",
+          "scheduled_rounds": 6
+        },
+        {
+          "and_gates": 108045,
+          "base_ot_bytes": 8353,
+          "gates": 419522,
+          "half_gate_bytes": 3457440,
+          "memory_preflight_bytes": 288923064,
+          "native_payload_bytes": 4917615,
+          "ots": 22634,
+          "output_bits": 1,
+          "pass": false,
+          "rho": "4",
+          "scheduled_rounds": 6
+        }
+      ],
+      "column_owners": [
+        0,
+        0,
+        1
+      ],
+      "domain_assertions": true,
+      "elapsed_seconds": 88.410057872,
+      "field_bits": 204,
+      "lanes": 4,
+      "n": 512,
+      "name": "near_isolating",
+      "owners": 2,
+      "p": 3,
+      "pass": [
+        false,
+        false
+      ],
+      "production_release": false,
+      "protected_arithmetic": true,
+      "slots": 8192
+    },
+    {
+      "arithmetic": {
+        "native_payload_bytes": 711428832,
+        "ciphertext_uploads": 660,
+        "ciphertext_returns": 688,
+        "scheduled_rounds": 167,
+        "slot_masks": 5636096
+      },
+      "arithmetic_seconds": 93.953838586,
+      "budget": {
+        "Bounds": [
+          "4891431691333044469/151115727451828646838272",
+          "3/70368744177664",
+          "2118052052785349751/1208925819614629174706176",
+          "2693242454309/1208925819614629174706176"
+        ],
+        "N": 512,
+        "P": 3,
+        "Owners": 2,
+        "K": 3,
+        "Fz": 28,
+        "Fx": 40,
+        "Fv": 40,
+        "U": 1,
+        "A": 2,
+        "D0": 3.2368779701585284e-05,
+        "DQ": 4.263256414560602e-14,
+        "D1": 1.7520115944421834e-06,
+        "D2": 2.2277979431091387e-12,
+        "Eps": 2.7939677238464355e-09,
+        "ResidualUnits": 1023,
+        "Lv": 87,
+        "Lr": 120,
+        "Lh": 88,
+        "RequiredBits": 173,
+        "Truncations": 2786
+      },
+      "circuits": [
+        {
+          "and_gates": 108045,
+          "base_ot_bytes": 8353,
+          "gates": 419525,
+          "half_gate_bytes": 3457440,
+          "memory_preflight_bytes": 288923424,
+          "native_payload_bytes": 4917615,
+          "ots": 22634,
+          "output_bits": 1,
+          "pass": false,
+          "rho": "1",
+          "scheduled_rounds": 6
+        },
+        {
+          "and_gates": 108045,
+          "base_ot_bytes": 8353,
+          "gates": 419522,
+          "half_gate_bytes": 3457440,
+          "memory_preflight_bytes": 288923064,
+          "native_payload_bytes": 4917615,
+          "ots": 22634,
+          "output_bits": 1,
+          "pass": false,
+          "rho": "4",
+          "scheduled_rounds": 6
+        }
+      ],
+      "column_owners": [
+        0,
+        0,
+        1
+      ],
+      "domain_assertions": true,
+      "elapsed_seconds": 95.227496986,
+      "field_bits": 204,
+      "lanes": 4,
+      "n": 512,
+      "name": "tiny_perturbation",
+      "owners": 2,
+      "p": 3,
+      "pass": [
+        false,
+        false
+      ],
+      "production_release": false,
+      "protected_arithmetic": true,
+      "slots": 8192
+    },
+    {
+      "arithmetic": {
+        "native_payload_bytes": 711428832,
+        "ciphertext_uploads": 660,
+        "ciphertext_returns": 688,
+        "scheduled_rounds": 167,
+        "slot_masks": 5636096
+      },
+      "arithmetic_seconds": 82.154317475,
+      "budget": {
+        "Bounds": [
+          "4891431691333044469/151115727451828646838272",
+          "3/70368744177664",
+          "2118052052785349751/1208925819614629174706176",
+          "2693242454309/1208925819614629174706176"
+        ],
+        "N": 512,
+        "P": 3,
+        "Owners": 2,
+        "K": 3,
+        "Fz": 28,
+        "Fx": 40,
+        "Fv": 40,
+        "U": 1,
+        "A": 2,
+        "D0": 3.2368779701585284e-05,
+        "DQ": 4.263256414560602e-14,
+        "D1": 1.7520115944421834e-06,
+        "D2": 2.2277979431091387e-12,
+        "Eps": 2.7939677238464355e-09,
+        "ResidualUnits": 1023,
+        "Lv": 87,
+        "Lr": 120,
+        "Lh": 88,
+        "RequiredBits": 173,
+        "Truncations": 2786
+      },
+      "circuits": [
+        {
+          "and_gates": 108045,
+          "base_ot_bytes": 8353,
+          "gates": 419525,
+          "half_gate_bytes": 3457440,
+          "memory_preflight_bytes": 288923424,
+          "native_payload_bytes": 4917615,
+          "ots": 22634,
+          "output_bits": 1,
+          "pass": true,
+          "rho": "1",
+          "scheduled_rounds": 6
+        },
+        {
+          "and_gates": 108045,
+          "base_ot_bytes": 8353,
+          "gates": 419522,
+          "half_gate_bytes": 3457440,
+          "memory_preflight_bytes": 288923064,
+          "native_payload_bytes": 4917615,
+          "ots": 22634,
+          "output_bits": 1,
+          "pass": true,
+          "rho": "4",
+          "scheduled_rounds": 6
+        }
+      ],
+      "column_owners": [
+        0,
+        0,
+        1
+      ],
+      "domain_assertions": true,
+      "elapsed_seconds": 82.961305535,
+      "field_bits": 204,
+      "lanes": 4,
+      "n": 512,
+      "name": "duplicate_0.05",
+      "owners": 2,
+      "p": 3,
+      "pass": [
+        true,
+        true
+      ],
+      "production_release": false,
+      "protected_arithmetic": true,
+      "slots": 8192
+    },
+    {
+      "arithmetic": {
+        "native_payload_bytes": 711428832,
+        "ciphertext_uploads": 660,
+        "ciphertext_returns": 688,
+        "scheduled_rounds": 167,
+        "slot_masks": 5636096
+      },
+      "arithmetic_seconds": 55.41125779,
+      "budget": {
+        "Bounds": [
+          "4891431691333044469/151115727451828646838272",
+          "3/70368744177664",
+          "2118052052785349751/1208925819614629174706176",
+          "2693242454309/1208925819614629174706176"
+        ],
+        "N": 512,
+        "P": 3,
+        "Owners": 2,
+        "K": 3,
+        "Fz": 28,
+        "Fx": 40,
+        "Fv": 40,
+        "U": 1,
+        "A": 2,
+        "D0": 3.2368779701585284e-05,
+        "DQ": 4.263256414560602e-14,
+        "D1": 1.7520115944421834e-06,
+        "D2": 2.2277979431091387e-12,
+        "Eps": 2.7939677238464355e-09,
+        "ResidualUnits": 1023,
+        "Lv": 87,
+        "Lr": 120,
+        "Lh": 88,
+        "RequiredBits": 173,
+        "Truncations": 2786
+      },
+      "circuits": [
+        {
+          "and_gates": 108045,
+          "base_ot_bytes": 8353,
+          "gates": 419525,
+          "half_gate_bytes": 3457440,
+          "memory_preflight_bytes": 288923424,
+          "native_payload_bytes": 4917615,
+          "ots": 22634,
+          "output_bits": 1,
+          "pass": false,
+          "rho": "1",
+          "scheduled_rounds": 6
+        },
+        {
+          "and_gates": 108045,
+          "base_ot_bytes": 8353,
+          "gates": 419522,
+          "half_gate_bytes": 3457440,
+          "memory_preflight_bytes": 288923064,
+          "native_payload_bytes": 4917615,
+          "ots": 22634,
+          "output_bits": 1,
+          "pass": false,
+          "rho": "4",
+          "scheduled_rounds": 6
+        }
+      ],
+      "column_owners": [
+        0,
+        0,
+        1
+      ],
+      "domain_assertions": true,
+      "elapsed_seconds": 55.780261594,
+      "field_bits": 204,
+      "lanes": 4,
+      "n": 512,
+      "name": "duplicate_1e-05",
+      "owners": 2,
+      "p": 3,
+      "pass": [
+        false,
+        false
+      ],
+      "production_release": false,
+      "protected_arithmetic": true,
+      "slots": 8192
+    }
+  ],
+  "fixture_resources": {
+    "wall_seconds": 831.9989200308919,
+    "core_seconds": 246.55631,
+    "peak_rss_bytes": 207953920,
+    "workers": 1,
+    "nice": 10,
+    "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+    "contention": {
+      "load_average_before": [
+        2.6630859375,
+        2.349609375,
+        2.33984375
+      ],
+      "load_average_after": [
+        4.66259765625,
+        5.08984375,
+        4.1943359375
+      ],
+      "busy_fraction": {
+        "cpu": 0.26071255639676166,
+        "cpu0": 0.9998798076923077
+      },
+      "note": "shared host; counters include this job and do not isolate competing work"
+    }
+  },
+  "complete_guard_prices": [
+    {
+      "result": {
+        "arithmetic": {
+          "native_payload_bytes": 1364101164,
+          "ciphertext_uploads": 808,
+          "ciphertext_returns": 1784,
+          "scheduled_rounds": 167,
+          "slot_masks": 14614528
+        },
+        "arithmetic_seconds": 74.614296943,
+        "budget": {
+          "Bounds": [
+            "2251799834656768293/37778931862957161709568",
+            "5/17592186044416",
+            "36458579519006457307/1208925819614629174706176",
+            "6953922115223/1208925819614629174706176"
+          ],
+          "N": 10000,
+          "P": 20,
+          "Owners": 2,
+          "K": 3,
+          "Fz": 32,
+          "Fx": 40,
+          "Fv": 40,
+          "U": 1,
+          "A": 2,
+          "D0": 5.960464533050215e-05,
+          "DQ": 2.842170943040401e-13,
+          "D1": 3.0157830139345034e-05,
+          "D2": 5.752149554916208e-12,
+          "Eps": 1.862645149230957e-08,
+          "ResidualUnits": 1023,
+          "Lv": 94,
+          "Lr": 128,
+          "Lh": 95,
+          "RequiredBits": 187,
+          "Truncations": 242800
+        },
+        "circuits": [
+          {
+            "and_gates": 2746461,
+            "base_ot_bytes": 8353,
+            "gates": 10309899,
+            "half_gate_bytes": 87886752,
+            "memory_preflight_bytes": 1666305352,
+            "native_payload_bytes": 123994255,
+            "ots": 564000,
+            "output_bits": 1,
+            "pass": true,
+            "rho": "1",
+            "scheduled_rounds": 6
+          }
+        ],
+        "column_owners": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "domain_assertions": true,
+        "elapsed_seconds": 79.587714586,
+        "field_bits": 204,
+        "lanes": 4,
+        "n": 10000,
+        "name": "price",
+        "owners": 2,
+        "p": 20,
+        "pass": [
+          true
+        ],
+        "production_release": false,
+        "protected_arithmetic": true,
+        "slots": 8192,
+        "native_payload_bytes": 1488095419,
+        "relay_payload_bytes": 2976190838,
+        "scheduled_rounds": 173
+      },
+      "resources": {
+        "wall_seconds": 79.77389316633344,
+        "core_seconds": 77.584549,
+        "peak_rss_bytes": 1578786816,
+        "workers": 1,
+        "nice": 10,
+        "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+        "contention": {
+          "load_average_before": [
+            1.56298828125,
+            2.1103515625,
+            2.287109375
+          ],
+          "load_average_after": [
+            2.26953125,
+            2.23681640625,
+            2.31787109375
+          ],
+          "busy_fraction": {
+            "cpu": 0.29347415475665806,
+            "cpu0": 1.0
+          },
+          "note": "shared host; counters include this job and do not isolate competing work"
+        }
+      }
+    },
+    {
+      "result": {
+        "arithmetic": {
+          "native_payload_bytes": 1364101164,
+          "ciphertext_uploads": 808,
+          "ciphertext_returns": 1784,
+          "scheduled_rounds": 167,
+          "slot_masks": 14614528
+        },
+        "arithmetic_seconds": 76.026691035,
+        "budget": {
+          "Bounds": [
+            "38402371576695200273/1208925819614629174706176",
+            "5/17592186044416",
+            "36458579519006457307/1208925819614629174706176",
+            "6953922115223/1208925819614629174706176"
+          ],
+          "N": 11361,
+          "P": 20,
+          "Owners": 2,
+          "K": 3,
+          "Fz": 33,
+          "Fx": 40,
+          "Fv": 40,
+          "U": 1,
+          "A": 2,
+          "D0": 3.176569724429972e-05,
+          "DQ": 2.842170943040401e-13,
+          "D1": 3.0157830139345034e-05,
+          "D2": 5.752149554916208e-12,
+          "Eps": 1.862645149230957e-08,
+          "ResidualUnits": 1023,
+          "Lv": 95,
+          "Lr": 130,
+          "Lh": 96,
+          "RequiredBits": 190,
+          "Truncations": 271381
+        },
+        "circuits": [
+          {
+            "and_gates": 2987358,
+            "base_ot_bytes": 8353,
+            "gates": 11270765,
+            "half_gate_bytes": 95595456,
+            "memory_preflight_bytes": 1799988216,
+            "native_payload_bytes": 135187119,
+            "ots": 618440,
+            "output_bits": 1,
+            "pass": true,
+            "rho": "1",
+            "scheduled_rounds": 6
+          }
+        ],
+        "column_owners": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "domain_assertions": true,
+        "elapsed_seconds": 82.11059319,
+        "field_bits": 204,
+        "lanes": 4,
+        "n": 11361,
+        "name": "price",
+        "owners": 2,
+        "p": 20,
+        "pass": [
+          true
+        ],
+        "production_release": false,
+        "protected_arithmetic": true,
+        "slots": 8192,
+        "native_payload_bytes": 1499288283,
+        "relay_payload_bytes": 2998576566,
+        "scheduled_rounds": 173
+      },
+      "resources": {
+        "wall_seconds": 82.47795245051384,
+        "core_seconds": 80.43815900000001,
+        "peak_rss_bytes": 1723142144,
+        "workers": 1,
+        "nice": 10,
+        "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+        "contention": {
+          "load_average_before": [
+            2.05126953125,
+            2.181640625,
+            2.29541015625
+          ],
+          "load_average_after": [
+            2.6640625,
+            2.32275390625,
+            2.33203125
+          ],
+          "busy_fraction": {
+            "cpu": 0.295031812231727,
+            "cpu0": 0.9991513094083414
+          },
+          "note": "shared host; counters include this job and do not isolate competing work"
+        }
+      }
+    }
+  ],
+  "cost_models": [
+    {
+      "arithmetic_native_bytes": 1364101164,
+      "blocks": 2,
+      "circuit_native_bytes": 123994255,
+      "memory_preflight_bytes": 1666305352,
+      "n": 10000,
+      "native_payload_bytes": 1488095419,
+      "p": 20,
+      "relay_payload_bytes": 2976190838,
+      "return_bundle_bytes": 2098616,
+      "scheduled_rounds": 173,
+      "scope": "derived exact wire/gate counts, not executed",
+      "upload_bundle_bytes": 2098616
+    },
+    {
+      "arithmetic_native_bytes": 1364101164,
+      "blocks": 2,
+      "circuit_native_bytes": 135187119,
+      "memory_preflight_bytes": 1799988216,
+      "n": 11361,
+      "native_payload_bytes": 1499288283,
+      "p": 20,
+      "relay_payload_bytes": 2998576566,
+      "return_bundle_bytes": 2098616,
+      "scheduled_rounds": 173,
+      "scope": "derived exact wire/gate counts, not executed",
+      "upload_bundle_bytes": 2098616
+    },
+    {
+      "arithmetic_native_bytes": 5103834876,
+      "blocks": 13,
+      "circuit_native_bytes": 864154255,
+      "memory_preflight_bytes": 10506465232,
+      "n": 100000,
+      "native_payload_bytes": 5967989131,
+      "p": 20,
+      "relay_payload_bytes": 11935978262,
+      "return_bundle_bytes": 2098616,
+      "scheduled_rounds": 173,
+      "scope": "derived exact wire/gate counts, not executed",
+      "upload_bundle_bytes": 2098616
+    }
+  ],
+  "checks": [
+    {
+      "name": "certificate-final",
+      "resources": {
+        "wall_seconds": 5.628233373165131,
+        "core_seconds": 5.477752000000001,
+        "peak_rss_bytes": 447561728,
+        "workers": 1,
+        "nice": 10,
+        "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+        "contention": {
+          "load_average_before": [
+            1.83056640625,
+            2.2490234375,
+            2.33984375
+          ],
+          "load_average_after": [
+            1.84423828125,
+            2.24462890625,
+            2.337890625
+          ],
+          "busy_fraction": {
+            "cpu": 0.1697482735575852,
+            "cpu0": 0.9928825622775801
+          },
+          "note": "shared host; counters include this job and do not isolate competing work"
+        }
+      },
+      "log_sha256": "dda041ad024b956c63d64992567954e4b1bb38b04f570d99bd4f052197b3e692"
+    },
+    {
+      "name": "truncation-final",
+      "resources": {
+        "wall_seconds": 2.458635300397873,
+        "core_seconds": 2.341294,
+        "peak_rss_bytes": 202637312,
+        "workers": 1,
+        "nice": 10,
+        "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+        "contention": {
+          "load_average_before": [
+            1.2939453125,
+            2.07958984375,
+            2.27978515625
+          ],
+          "load_average_after": [
+            1.2939453125,
+            2.07958984375,
+            2.27978515625
+          ],
+          "busy_fraction": {
+            "cpu": 0.1906218144750255,
+            "cpu0": 0.9714285714285714
+          },
+          "note": "shared host; counters include this job and do not isolate competing work"
+        }
+      },
+      "log_sha256": "ffbd16ea5b088328f91c976c7e6772e846dc7ed05a1e00a9a49b4e4a29b83fc4"
+    },
+    {
+      "name": "component-final",
+      "resources": {
+        "wall_seconds": 7.150659639388323,
+        "core_seconds": 3.317169,
+        "peak_rss_bytes": 190726144,
+        "workers": 1,
+        "nice": 10,
+        "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+        "contention": {
+          "load_average_before": [
+            2.90380859375,
+            2.29443359375,
+            2.35693359375
+          ],
+          "load_average_after": [
+            3.0791015625,
+            2.35107421875,
+            2.37548828125
+          ],
+          "busy_fraction": {
+            "cpu": 0.31044776119402984,
+            "cpu0": 1.0
+          },
+          "note": "shared host; counters include this job and do not isolate competing work"
+        }
+      },
+      "log_sha256": "613bccefdd5483a6eb3a94ee00483e569af449d139b841eaa367e208d294c533"
+    },
+    {
+      "name": "concurrent-final",
+      "resources": {
+        "wall_seconds": 181.0052032917738,
+        "core_seconds": 52.145655,
+        "peak_rss_bytes": 62853120,
+        "workers": 1,
+        "nice": 10,
+        "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+        "contention": {
+          "load_average_before": [
+            5.34423828125,
+            5.0986328125,
+            3.89697265625
+          ],
+          "load_average_after": [
+            4.9677734375,
+            5.22265625,
+            4.1748046875
+          ],
+          "busy_fraction": {
+            "cpu": 0.2988041729093835,
+            "cpu0": 1.0
+          },
+          "note": "shared host; counters include this job and do not isolate competing work"
+        }
+      },
+      "log_sha256": "23cd7e9d7529658a784e2cafcd6724785f9b44e414d5f529ebf43558e4160702"
+    },
+    {
+      "name": "production-isolation-final",
+      "resources": {
+        "wall_seconds": 1.9057369604706764,
+        "core_seconds": 0.39505499999999993,
+        "peak_rss_bytes": 69152768,
+        "workers": 1,
+        "nice": 10,
+        "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+        "contention": {
+          "load_average_before": [
+            6.04736328125,
+            4.46875,
+            3.25146484375
+          ],
+          "load_average_after": [
+            6.04736328125,
+            4.46875,
+            3.25146484375
+          ],
+          "busy_fraction": {
+            "cpu": 0.3891820580474934,
+            "cpu0": 1.0
+          },
+          "note": "shared host; counters include this job and do not isolate competing work"
+        }
+      },
+      "log_sha256": "21a459a9567550f8f63894831e53cbbdc288ec75fb6bb7494216f000c3cf3404"
+    },
+    {
+      "name": "production-compile",
+      "resources": {
+        "wall_seconds": 74.22823299467564,
+        "core_seconds": 15.728860999999998,
+        "peak_rss_bytes": 455241728,
+        "workers": 1,
+        "nice": 10,
+        "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+        "contention": {
+          "load_average_before": [
+            3.0107421875,
+            2.42724609375,
+            2.365234375
+          ],
+          "load_average_after": [
+            5.150390625,
+            3.24072265625,
+            2.6572265625
+          ],
+          "busy_fraction": {
+            "cpu": 0.23817413355874895,
+            "cpu0": 1.0
+          },
+          "note": "shared host; counters include this job and do not isolate competing work"
+        }
+      },
+      "log_sha256": "e86a09ef92d643feeb9fab2b31cc0a089fe6ed581afb03fa140575bd373860f6"
+    },
+    {
+      "name": "vet-final",
+      "resources": {
+        "wall_seconds": 10.758099157363176,
+        "core_seconds": 1.8884109999999998,
+        "peak_rss_bytes": 86663168,
+        "workers": 1,
+        "nice": 10,
+        "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+        "contention": {
+          "load_average_before": [
+            2.6630859375,
+            2.349609375,
+            2.33984375
+          ],
+          "load_average_after": [
+            3.33056640625,
+            2.50341796875,
+            2.39013671875
+          ],
+          "busy_fraction": {
+            "cpu": 0.3082039911308204,
+            "cpu0": 1.0
+          },
+          "note": "shared host; counters include this job and do not isolate competing work"
+        }
+      },
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "identity",
+      "resources": {
+        "wall_seconds": 31.853009331971407,
+        "core_seconds": 26.707013,
+        "peak_rss_bytes": 196460544,
+        "workers": 1,
+        "nice": 10,
+        "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+        "contention": {
+          "load_average_before": [
+            1.92919921875,
+            1.5615234375,
+            2.28125
+          ],
+          "load_average_after": [
+            2.3681640625,
+            1.701171875,
+            2.3037109375
+          ],
+          "busy_fraction": {
+            "cpu": 0.3260458520444339,
+            "cpu0": 0.9990580847723705
+          },
+          "note": "shared host; counters include this job and do not isolate competing work"
+        }
+      },
+      "log_sha256": "310292f6be6b1b83c9bd29263390e220db38b6b84b2cab896aa00f4e1887b845"
+    },
+    {
+      "name": "correlated",
+      "resources": {
+        "wall_seconds": 124.67758172005415,
+        "core_seconds": 28.091385000000002,
+        "peak_rss_bytes": 204148736,
+        "workers": 1,
+        "nice": 10,
+        "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+        "contention": {
+          "load_average_before": [
+            4.72216796875,
+            3.46826171875,
+            2.7783203125
+          ],
+          "load_average_after": [
+            6.2431640625,
+            4.42333984375,
+            3.216796875
+          ],
+          "busy_fraction": {
+            "cpu": 0.19707684105700463,
+            "cpu0": 1.0
+          },
+          "note": "shared host; counters include this job and do not isolate competing work"
+        }
+      },
+      "log_sha256": "1e3bcd4afa0536779d88cb7ba170da99abb05bed125ef444a117713080c9ce77"
+    },
+    {
+      "name": "j9-boundary",
+      "resources": {
+        "wall_seconds": 3.546897552907467,
+        "core_seconds": 1.6142799999999997,
+        "peak_rss_bytes": 207560704,
+        "workers": 1,
+        "nice": 10,
+        "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+        "contention": {
+          "load_average_before": [
+            2.52392578125,
+            3.8740234375,
+            3.86669921875
+          ],
+          "load_average_after": [
+            2.72265625,
+            3.89306640625,
+            3.873046875
+          ],
+          "busy_fraction": {
+            "cpu": 0.3386411889596603,
+            "cpu0": 1.0
+          },
+          "note": "shared host; counters include this job and do not isolate competing work"
+        }
+      },
+      "log_sha256": "d06768702c1764850b9de5f786d6b0208ba0ff7c72dc7d3f76b29e75f229b4f1"
+    },
+    {
+      "name": "generator-check",
+      "resources": {
+        "wall_seconds": 0.5172703452408314,
+        "core_seconds": 0.502783,
+        "peak_rss_bytes": 122626048,
+        "workers": 1,
+        "nice": 10,
+        "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+        "contention": {
+          "load_average_before": [
+            3.74853515625,
+            4.84033203125,
+            4.134765625
+          ],
+          "load_average_after": [
+            3.74853515625,
+            4.84033203125,
+            4.134765625
+          ],
+          "busy_fraction": {
+            "cpu": 0.2871046228710462,
+            "cpu0": 1.0
+          },
+          "note": "shared host; counters include this job and do not isolate competing work"
+        }
+      },
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ],
+  "preparation_resources": {
+    "wall_seconds": 2.914419114589691,
+    "core_seconds": 0.864884,
+    "peak_rss_bytes": 149082112,
+    "workers": 1,
+    "nice": 10,
+    "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+    "contention": {
+      "load_average_before": [
+        2.9140625,
+        2.35009765625,
+        2.3740234375
+      ],
+      "load_average_after": [
+        3.08154296875,
+        2.39453125,
+        2.38818359375
+      ],
+      "busy_fraction": {
+        "cpu": 0.3407917383820998,
+        "cpu0": 1.0
+      },
+      "note": "shared host; counters include this job and do not isolate competing work"
+    }
+  },
+  "price_scope": "serialized native public-key/ciphertext/circuit payloads; relay counted twice; envelopes and platform calls excluded",
+  "largest_n_scope": "materialized circuit allocation preflight, not a physical or protocol maximum",
+  "native_implementation_commit": "c29dc60",
+  "binary_sha256": "3b3fd1ac2b743668c20b6fcc4f548295f5d370087713aadfe5d0659d73a941ea",
+  "source_sha256": {
+    "dsVert/inst/dsvert-mpc/internal/guard/circuit_test.go": "5a513fec3316427eb0c020bf0ee5c75802891d773fc09e15789d38744f84cb30",
+    "dsVert/inst/dsvert-mpc/internal/guard/draft3_test.go": "3a80ed6ed6ce8ff43c7fa9102120f36023607fb9c5a18d77803dd50a19824f0b",
+    "dsVert/inst/dsvert-mpc/internal/guard/budget_boundary_test.go": "fd34ff846f7b92388c5007252e0349bd2848339128a38373adb8b8b8e6e1149d",
+    "dsVert/inst/dsvert-mpc/internal/cross/guard_fixture.go": "af5db1848e169297939e3c0b98812628ff5611f88e713749e02f55fad2a490ed",
+    "dsVert/inst/dsvert-mpc/internal/cross/guard_fixture_test.go": "8cf10dae78d718485f085030377c787dd61d0446c0a883b743ef5e1cce44392d",
+    "dsVert/inst/dsvert-mpc/internal/cross/chain_budget.go": "c21eaa168ae63443c2e84af9cefa77f86848a6a6de57d5f33af0153491ec0344",
+    "dsVert/inst/dsvert-mpc/internal/cross/sharing.go": "183b603503c50be4e39a7cbf5eb0a31fd50bbfb03bd42b5df28aca2fdb6afdc6",
+    "dsVert/inst/dsvert-mpc/internal/cross/standard.go": "4c6b7fcf7725d34c561a38ae746dbba8c014463f96f53f041e40603e97aa0343",
+    "dsVert/inst/dsvert-mpc/internal/ot/api.go": "cb4940bb7bcd3e593236c83862774f59108cd35a8c340deb8412fccbb0084729",
+    "dsVert/inst/dsvert-mpc/go.mod": "7d2a7d7ff0732cbba833b82501d898a06694e16057384d9351e9c73658bf4b7c",
+    "dsVert/inst/dsvert-mpc/go.sum": "92e9e3b5a63eb77e8d0e1029836f0b656f06ee9651cd615d111bf404af8e3898",
+    "dsVert/R/modelLeverage.R": "7895ee707db2fe699b7172e6876cf6c146e7b27ff4acd920817d6d92f493cf6e",
+    "dsVert/bench/leverage/refusals.R": "3873e5ef470c1410684e41e83725a8935dc7ddaad40b219374f3d73f01d59836",
+    "dsVert/tests/p5/exact-guard-reference.R": "7766d4ee08861ad06fb9cd32151180f56229f83a33bd17de2e48b92c07c9e275",
+    "dsVert/tests/p5/joint-guard-reference.R": "274c428f52ad56a99265021d1056c95ceb9403b7133bc5f4c345a935ac235830",
+    "dsVert/tests/p5/protected-guard.R": "5a1b69f59609b016fe0140719f648c93667914632423a34e8ac9cd6459347b7d",
+    "dsVert/tests/p5/protected-guard-suite.R": "736a726a9a4fb0e9b292a32ec71e784b2e609aeb2ad6ca0a52734aea6b9d34ea",
+    "dsVert/tests/p5/protected-guard-fixtures.R": "7912c85749be0610b6fdb7f5c7bc665ff7cd12e9ce5d85cd08f66c4169002c2b",
+    "dsVert/tests/p5/test-protected-guard.R": "7aed234a78609d65951eea76051cbe7c35094fadc68adb15534109195211caf7",
+    "dsVertClient/tests/p5-o-evidence.py": "109222685d01cce5e15235fdd0a6852ceb01d206b2f6ca8cdf051c523219f651",
+    "dsVertClient/tests/p5-o-batch.py": "46f6b163c739dbb5c1bbfdc1c3fc9b759776781cb9a0260cbd53437ddd84a8fc",
+    "dsVertClient/tests/p5-run.py": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+    "dsVertClient/tests/p5-m-isolation.R": "9ce5dd11f8f1be8aade6a1667d9eb7e4d4d03f4feecc0db89abf71cd9bd9f38f"
+  }
+}

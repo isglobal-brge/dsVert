@@ -14,11 +14,13 @@ import (
 	"time"
 
 	"github.com/isglobal-brge/dsVert/dsvert-mpc/internal/cross"
+	checked "github.com/isglobal-brge/dsVert/dsvert-mpc/internal/ot"
 	"github.com/markkurossi/mpc/circuit"
 	"github.com/markkurossi/mpc/types"
 )
 
 type budget struct {
+	Bounds                            [4]string // upward dyadic d0,dQ,d1,d2; threshold uses these exactly
 	N, P, Owners, K, Fz, Fx, Fv, U, A int
 	D0, DQ, D1, D2, Eps               float64
 	ResidualUnits                     uint64
@@ -57,16 +59,54 @@ func publicBudget(n, p, m, k int) (budget, error) {
 	b.D0 = math.Nextafter(b.D0, math.Inf(1))
 	b.D1 = math.Nextafter(b.D1, math.Inf(1))
 	b.D2 = math.Nextafter(b.D2, math.Inf(1))
-	b.Lv = int(math.Ceil(math.Log2(B))) + 40 + b.Fz + 1
+	eps := big.NewRat(int64(p), 1<<30)
+	oneMinus := new(big.Rat).Sub(big.NewRat(1, 1), eps)
+	d0square := func(fz int) *big.Rat {
+		value := new(big.Rat).Quo(big.NewRat(int64(p)*65536*int64(n)*int64(p), 1), oneMinus)
+		return value.Quo(value, new(big.Rat).SetInt(new(big.Int).Lsh(big.NewInt(1), uint(2*fz+2))))
+	}
+	target := big.NewRat(1, 1<<28)
+	for d0square(b.Fz).Cmp(target) > 0 {
+		b.Fz++
+	}
+	for b.Fz > 20 && d0square(b.Fz-1).Cmp(target) <= 0 {
+		b.Fz--
+	}
+	d1square := new(big.Rat).Mul(eps, eps)
+	d1square.Mul(d1square, big.NewRat(int64(m*p)*65536, 1))
+	d1square.Quo(d1square, oneMinus)
+	d2square := new(big.Rat).SetFrac(big.NewInt(int64(b.U*b.U*p*m)), new(big.Int).Lsh(big.NewInt(1), 80))
+	exact := []*big.Rat{sqrtUp(d0square(b.Fz)), big.NewRat(int64(64*p), 1<<52), sqrtUp(d1square), sqrtUp(d2square)}
+	display := []*float64{&b.D0, &b.DQ, &b.D1, &b.D2}
+	for i, v := range exact {
+		b.Bounds[i] = v.RatString()
+		x, _ := v.Float64()
+		*display[i] = math.Nextafter(x, math.Inf(1))
+	}
+	b.Lv = bits.Len(uint(p*65536-1)) + 40 + b.Fz + 1
 	b.Lr = 2*b.Fz + 40 + 24
-	b.Lh = b.Fz + 40 + int(math.Ceil(math.Log2(float64(m)*B))) + 1
+	b.Lh = b.Fz + 40 + bits.Len(uint(p*m*65536-1)) + 1
 	b.Truncations = int64(n)*(int64(p)+1) + int64(82*p*p)
 	if m == 2 {
-		b.RequiredBits = max(b.Lv, b.Lr, b.Lh) + 1 + int(math.Ceil(math.Log2(float64(b.Truncations)))) + 40
+		b.RequiredBits = max(b.Lv, b.Lr, b.Lh) + 1 + bits.Len64(uint64(b.Truncations-1)) + 40
 	} else {
 		b.RequiredBits = max(b.Lv, b.Lr, b.Lh) + 66
 	}
 	return b, nil
+}
+
+// Ceiling square root on a public 80-bit dyadic grid. All operations before
+// the final integer square root are rational; no binary64 result authorizes a
+// pass or chooses a precision below J5's stated inequality.
+func sqrtUp(x *big.Rat) *big.Rat {
+	numerator := new(big.Int).Lsh(new(big.Int).Set(x.Num()), 160)
+	scaled := new(big.Int).Quo(numerator, x.Denom())
+	root := new(big.Int).Sqrt(scaled)
+	square := new(big.Int).Mul(new(big.Int).Mul(root, root), x.Denom())
+	if square.Cmp(numerator) < 0 {
+		root.Add(root, big.NewInt(1))
+	}
+	return new(big.Rat).SetFrac(root, new(big.Int).Lsh(big.NewInt(1), 80))
 }
 func (d budget) limit(rho string) (uint64, error) {
 	r, ok := new(big.Rat).SetString(rho)
@@ -74,8 +114,12 @@ func (d budget) limit(rho string) (uint64, error) {
 		return 0, fmt.Errorf("rho domain")
 	}
 	allowance := new(big.Rat)
-	for _, x := range []float64{d.D0, d.DQ, d.D1, d.D2} {
-		allowance.Add(allowance, new(big.Rat).SetFloat64(x))
+	for _, x := range d.Bounds {
+		v, ok := new(big.Rat).SetString(x)
+		if !ok {
+			return 0, fmt.Errorf("missing exact rounding bound")
+		}
+		allowance.Add(allowance, v)
 	}
 	allowance.Mul(allowance, big.NewRat(int64(d.K-1), 1))
 	value := new(big.Rat).Sub(new(big.Rat).Quo(big.NewRat(9, 10), r), allowance)
@@ -397,7 +441,7 @@ func protected(t *testing.T, q guardRequest) map[string]any {
 		circuits = append(circuits, result)
 		passes = append(passes, pass)
 	}
-	return map[string]any{"name": q.Name, "n": n, "p": p, "owners": q.Owners, "budget": d, "field_bits": f.P.BitLen(), "slots": f.Profile.Params[0].N(), "lanes": len(f.Profile.Params), "arithmetic": f.Cost, "arithmetic_seconds": arithmeticSeconds, "circuits": circuits, "pass": passes, "elapsed_seconds": time.Since(start).Seconds(), "domain_assertions": true, "protected_arithmetic": true, "production_release": false}
+	return map[string]any{"name": q.Name, "n": n, "p": p, "owners": q.Owners, "column_owners": q.ColumnOwners, "budget": d, "field_bits": f.P.BitLen(), "slots": f.Profile.Params[0].N(), "lanes": len(f.Profile.Params), "arithmetic": f.Cost, "arithmetic_seconds": arithmeticSeconds, "circuits": circuits, "pass": passes, "elapsed_seconds": time.Since(start).Seconds(), "domain_assertions": true, "protected_arithmetic": true, "production_release": false}
 }
 func TestGuardProtectedFile(t *testing.T) {
 	path := os.Getenv("DSVERT_GUARD_INPUT")
@@ -488,4 +532,63 @@ func TestGuardPreflight(t *testing.T) {
 		}
 	}
 	t.Logf("largest_preflight_n=%d", low)
+}
+
+// Exact serialization/gate count model. It is not an execution at n=100,000.
+func TestGuardCostModel(t *testing.T) {
+	f := cross.NewGuardFixture(t, 20)
+	keyBytes := f.Cost.Bytes
+	u := f.Upload(t, 0, []*big.Int{big.NewInt(1)})
+	uploadBytes := f.Cost.Bytes - keyBytes
+	f.Return(t, []cross.GuardUpload{u}, [][]*big.Int{{big.NewInt(1)}})
+	returnBytes := f.Cost.Bytes - keyBytes - uploadBytes
+	for _, n := range []int{10000, 11361, 100000} {
+		d, _ := publicBudget(n, 20, 2, 3)
+		blocks := (n + f.Profile.Params[0].N() - 1) / f.Profile.Params[0].N()
+		uploads, returns := 162+20*blocks, 162+142*blocks // two blocks of 10 columns
+		arithmetic := keyBytes + uint64(uploads)*uploadBytes + uint64(returns)*returnBytes + uint64(110*((f.P.BitLen()+7)/8))
+		small := d
+		small.N = d.K
+		a, _ := buildDraft3(small, f.P, "1", 0)
+		small.N++
+		b, _ := buildDraft3(small, f.P, "1", 0)
+		ands := uint64(a.Stats[circuit.AND]) + uint64(n-d.K)*uint64(b.Stats[circuit.AND]-a.Stats[circuit.AND])
+		input := hWidth(d)*n + 2*d.P*d.P*(f.P.BitLen()+1)
+		// ExtendReceiver's actual serialized dimensions are recorded separately;
+		// use the existing checked OT API to count its public row padding exactly.
+		// The consistency record uses the API's base64 string representation.
+		circuitBytes := ands*32 + uint64(input)*48 + 8353 + uint64(checked.MatrixBytes(input)) + uint64(len(checked.EncodeCheck(checked.CheckElement{}, checked.CheckElement{}))) + 32 + 2
+		_, memory, _ := draftPlan(d, f.P, "1")
+		raw, _ := json.Marshal(map[string]any{"n": n, "p": 20, "blocks": blocks, "arithmetic_native_bytes": arithmetic, "circuit_native_bytes": circuitBytes, "native_payload_bytes": arithmetic + circuitBytes, "relay_payload_bytes": 2 * (arithmetic + circuitBytes), "memory_preflight_bytes": memory, "upload_bundle_bytes": uploadBytes, "return_bundle_bytes": returnBytes, "scope": "derived exact wire/gate counts, not executed", "scheduled_rounds": 173})
+		fmt.Printf("P5_GUARD_COST_MODEL %s\n", raw)
+	}
+}
+
+func TestGuardLayerOneFirst(t *testing.T) {
+	d, _ := publicBudget(16, 2, 2, 3)
+	result := protected(t, guardRequest{Name: "layer_one", Owners: 2, K: 3, Fz: d.Fz, Z: [][]int64{make([]int64, 16), make([]int64, 16)}, ColumnOwners: []int{0, 1}, Rhos: []string{"1"}, LocalPass: []bool{false}, ExactPass: []bool{false}})
+	if result["protected_arithmetic"] != false || result["arithmetic"].(cross.GuardCost).Bytes != 0 {
+		t.Fatal("upload before layer one")
+	}
+}
+func TestGuardProtectedConcurrent(t *testing.T) {
+	for _, rho := range []string{"1", "4"} {
+		t.Run(rho, func(t *testing.T) {
+			t.Parallel()
+			d, _ := publicBudget(16, 2, 2, 3)
+			z := [][]int64{make([]int64, 16), make([]int64, 16)}
+			for i := range z[0] {
+				z[0][i] = 1 << (d.Fz - 2)
+				z[1][i] = z[0][i]
+				if i%2 != 0 {
+					z[1][i] = -z[1][i]
+				}
+			}
+			want := rho == "1"
+			result := protected(t, guardRequest{Name: "concurrent/" + rho, Owners: 2, K: 3, Fz: d.Fz, Z: z, ColumnOwners: []int{0, 1}, Rhos: []string{rho}, LocalPass: []bool{true}, ExactPass: []bool{want}})
+			if result["pass"].([]bool)[0] != want {
+				t.Fatal("concurrent guard decision")
+			}
+		})
+	}
 }

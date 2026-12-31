@@ -383,7 +383,7 @@ func runCircuit(t *testing.T, c *circuit.Circuit, input [2][]bool) (bool, map[st
 	pass := w[c.NumWires-1].S() != decode
 
 	bytes := tables + uint64(count*16) + b.bytes + uint64(len(u)+len(check)+count*32) + 32 + 2
-	return pass, map[string]any{"pass": pass, "output_bits": c.Outputs.Size(), "and_gates": c.Stats[circuit.AND], "gates": c.NumGates, "ots": count, "half_gate_bytes": tables, "base_ot_bytes": b.bytes, "native_payload_bytes": bytes}
+	return pass, map[string]any{"pass": pass, "output_bits": c.Outputs.Size(), "and_gates": c.Stats[circuit.AND], "gates": c.NumGates, "ots": count, "half_gate_bytes": tables, "base_ot_bytes": b.bytes, "native_payload_bytes": bytes, "scheduled_rounds": 6}
 }
 
 func example(n, owners int) fixture {

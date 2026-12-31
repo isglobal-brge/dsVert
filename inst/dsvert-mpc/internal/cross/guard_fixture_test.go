@@ -16,7 +16,8 @@ func guardOpen(f *GuardFixture, s GuardShares, i int) *big.Int {
 	return v
 }
 func TestGuardThreeTruncation(t *testing.T) {
-	P := new(big.Int).Sub(new(big.Int).Lsh(big.NewInt(1), 211), big.NewInt(1))
+	// Exercise the smallest J4 capacity, including positive masked sums above P/2.
+	P := new(big.Int).Add(new(big.Int).Lsh(big.NewInt(1), 166), big.NewInt(1))
 	for _, d := range []uint{1, 16, 40, 68} {
 		for _, value := range []int64{-1234567, -1, 0, 1, 1234567} {
 			for trial := 0; trial < 20; trial++ {

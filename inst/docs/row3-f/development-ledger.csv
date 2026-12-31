@@ -4,6 +4,11 @@ client-suite-final,validation,2,51.0403197593987,50.71,501604352,232460288,0,Fal
 client-suite-final-2,validation,3,49.32487154006958,48.97,427536384,252293120,0,False,,,False,False,False,Missing shared reference dependencies caused 10 extra numerical skips. Restored and rerun in client-suite-final-3.
 client-suite-final-3,validation,2,53.104432087391615,52.76,508952576,357216256,0,False,,,False,False,False,
 client-suite-p,validation,1,102.80038937553763,101.92,513626112,361648128,0,False,,,False,False,False,
+client-suite-q,validation,1,70.61163052543998,70.24,517185536,334278656,0,False,,,False,False,False,
+client-suite-r,validation,1,84.1674275174737,83.64,517234688,329981952,0,False,,,False,False,False,Full client suite with 1e-5 precise initial proposal and persistent information subdivision; server suite ran on another physical core.
+configure-warm,validation,0,37.41368750855327,19.78,293740544,602202112,-9,False,,,False,False,True,Default-flag warmup hit scratch watchdog; temporary files cleared. Validation preparation only.
+configure-warm-2,validation,0,12.214727867394686,9.17,214102016,568467456,0,False,,,False,False,False,Default-flag build completed; those cache entries were discarded because configure uses different flags.
+configure-warm-3,validation,0,5.002997200936079,3.44,192471040,417841152,0,False,,,False,False,False,Build with the exact configure flags completed and warmed the server-suite cache.
 go-all,validation,1,77.42973745986819,44.14,315158528,612433920,-9,False,,,False,False,True,Scratch watchdog during cold compilation; completed tests are in go-all-2.
 go-all-2,validation,1,393.8219472877681,365.97,496074752,461385728,0,False,,,False,False,False,
 information-cba,validation,0,202.0870291106403,198.64,1361137664,538697728,0,True,1530008711,1381,False,False,False,"Component study: fresh admission, O public results, new IPW information order. Not a fresh full-fit price. SMT sibling became occupied."
@@ -24,6 +29,15 @@ ipw-n-2,benchmark,3,33.730618201196194,32.73,1121116160,262758400,1,False,361176
 ipw-o-1,benchmark,2,673.5990765653551,669.59,1293692928,554258432,0,False,6718611670,6249,False,False,False,CPU 2 sibling CPU 6 occupied by external native tests during the run.
 ipw-o-2,benchmark,0,0.8511343635618687,0.53,76185600,255918080,1,False,,,False,False,False,Runner received an absolute cache path where a relative name was required; stopped before matching. Charged to O.
 ipw-o-3,benchmark,0,228.19096910208464,223.23,1395732480,567046144,0,True,2483638234,2226,False,False,False,O continuation; CPU 0 sibling CPU 4 became occupied by external native tests.
+ipw-p-1,benchmark,0,642.4666586741805,630.05,1329651712,557133824,0,False,8513241947,7792,False,False,False,
+ipw-p-2,benchmark,0,36.81670315936208,35.77,1145692160,278953984,0,True,361176893,422,False,False,False,
+ipw-q-1,benchmark,0,604.6709427684546,592.72,1440272384,549187584,0,True,8000401338,7367,False,False,False,Fresh correction fit: all R comparisons and enclosures pass; 604.670943 seconds including matching and cleanup misses the ten-minute target. Evidence compression ran on another physical core.
+large-f-1,benchmark,1,290.0976133681834,280.29,1327050752,463065088,0,False,3378589645,3703,False,False,False,
+large-f-2,benchmark,0,380.2527947090566,374.87,1714454528,545705984,0,False,3486746036,2803,False,False,False,
+large-f-3,benchmark,0,144.61222469061613,143.57,1677819904,629411840,-9,False,1070431887,914,True,False,True,Scratch watchdog at 629411840 bytes during first information request. No information result completed; service state quarantined and fresh matching charged. New information requests use 12 outputs.
+large-f-4,benchmark,0,352.704400960356,343.84,1655889920,450400256,0,False,3922818165,4117,False,False,False,"Fresh native moments after identity recovery, then four completed public scores replayed and first 12-output information request completed. All recovery work charged."
+large-f-align,benchmark,1,339.1203507594764,337.63,1048055808,271507456,0,False,1780233211,2239,False,False,False,Initial matching with CPU 1 SMT sibling contention; charged to the large continuation chain.
+large-f-align-2,benchmark,0,189.21553894877434,188.77,1092034560,334487552,0,False,1780235088,2245,False,False,False,Fresh identities and matching after F3 interruption; charged in full. Full client suite overlapped on another core.
 moment-native-2,validation,1,94.48285007476807,89.16,1105170432,614400000,-9,False,,,False,False,True,Scratch watchdog; interrupted identity state quarantined and never reused.
 moment-native-3,validation,1,32.53819137439132,30.58,1060835328,365096960,1,False,,,False,False,False,R comparison rounding omitted by the test; no producer bound was changed.
 moment-native-4,validation,1,31.82687509804964,30.28,944812032,365146112,1,False,,,False,False,False,Diagnostic repeat; compensated reference confirmed the three local totals.
@@ -31,8 +45,10 @@ moment-native-5,validation,1,423.46087327972054,419.46,1263411200,450441216,1,Fa
 moment-native-6,validation,1,386.4425650648773,375.17,1366347776,569802752,0,False,,,False,False,False,
 moment-probe,validation,3,15.429293636232615,15.07,387674112,240517120,0,False,,,False,False,False,
 moment-schedule-n,validation,3,93.33198197185993,90.12,1329729536,528252928,0,False,,,False,False,False,
+private-information-order,validation,1,3.8915583975613117,3.56,188252160,271626240,0,False,,,False,False,False,
 private-moment-final,validation,3,201.52130291983485,148.13,1342509056,535547904,0,False,,,False,False,False,
 server-suite-final,validation,3,300.42683282494545,283.46,614641664,526548992,0,False,,,False,False,False,
+server-suite-finish,validation,0,337.15087428689003,317.61,603660288,602365952,-9,False,,,False,False,True,"Scratch watchdog during the configure build test, before suite completion; client suite ran on another physical core. Rerun with a warm configure build cache."
 three-binomial-final,benchmark,3,317.661537181586,264.0,1179017216,413945856,0,True,2738245111,3045,False,False,False,
 two-binomial-final,benchmark,3,35.480130556970835,33.91,336515072,355151872,1,False,184381271,579,False,False,False,Uncentred two-owner comparison rejected covariance bound 2.178403e-8; covariance acceptance extended to both owner counts.
 two-binomial-final-2,benchmark,3,39.9718512147665,39.18,342724608,370233344,0,True,220235546,673,False,False,False,Functional comparison; reference packages compiling concurrently on other cores.

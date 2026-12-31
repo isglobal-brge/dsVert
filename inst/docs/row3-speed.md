@@ -54,6 +54,41 @@ No protocol, coalition case, disclosure threshold or final acceptance bound was
 changed. Existing certificate scope remains explicit: local floating-point and
 transcendental arithmetic is not covered by a complete end-to-end proof.
 
+## Cloglog Fisher certificate
+
+Let `u=exp(eta)` and let the Fisher row weight be `f=u^2/expm1(u)`.
+The observed/Fisher weight ratio is `expm1(u)/u >= 1` for a non-event,
+and `1-1/u+1/expm1(u) >= 1/2` for an event. For the latter inequality,
+`a(u)=(u-2)exp(u)+u+2` has `a(0)=a'(0)=0` and `a''(u)=u exp(u)>=0`.
+Thus the score Jacobian is at least half the Fisher matrix in Loewner order,
+including positive weights and private eligibility factors.
+
+The logarithmic derivative of `f` is `2-u/(1-exp(-u))`. The inequalities
+`1 <= u/(1-exp(-u)) <= 1+u` bound its absolute value by `max(1,u)`.
+If the public predictor bands give `u<=U` at the candidate and a coefficient
+ball of radius `r` moves each predictor by at most `Lr`, set
+`K(r)=Lr*max(1,U*exp(Lr))`. Throughout that whole ball, Fisher information is
+between `exp(-K(r))*F` and `exp(K(r))*F` in Loewner order.
+
+Let `lambda` be the positive lower eigenvalue bound after charging information
+and inverse errors, and let `g` bound the score norm including all charged
+errors. The radius `r=4g/lambda` contains a root when `K(r)<=log(2)`: the
+observed Jacobian stays above `lambda/4` throughout the ball. Same-point inverse
+error and the relative Fisher bounds propagate through the existing coordinate
+transform to covariance and SE bounds. Exact exponential score errors are
+bounded using `U` and guarded person-period mass, without releasing constituent
+score totals. Positive arithmetic receives outward allowances; the existing
+local floating-point scope limitation above still applies.
+
+The three-owner fit first requests only Fisher information. If this certificate
+or its reported-unit bounds fail, it requests the existing observed-information
+certificate. Final acceptance remains at 1e-8. A first accurate score can propose
+its quantization from the optimizer metric and reported-unit sensitivity; actual
+factor errors are always charged, and subsequent scores restore full precision
+after a failed certificate. Client `test-survival-score.R` checks the inequalities
+at 256-bit precision, perturbed roots, transformed covariance and SE bounds,
+the fallback, and a complete one-information-pass fit.
+
 ## Reproduction and accounting
 
 In dsVertClient, `tests/nonlinear-speed.R FAMILY N OUT P OWNERS` measures a fit;

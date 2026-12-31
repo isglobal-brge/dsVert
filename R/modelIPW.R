@@ -87,6 +87,16 @@
   state$ipw_factors<-factors
   for(j in seq_along(factors))state$expressions[[paste0("ipw",j)]]<-list(one=matrix(factors[[j]],ncol=1L))
   state$plan$ipw_terms<-lapply(seq_along(factors),function(j)lapply(sites,function(s)list(id=paste0("ipw",j),site=s,code=1L,column=1L)))
+  if(length(sites)>2L) {
+    # The first term has no exponential. Its remote factors are identically
+    # one by the public estimand, independently of any row. Plain ATE has
+    # coefficient one at the treatment owner too. Removing these identities
+    # lets the existing product planner share the ordinary moment chains.
+    # Private cohorts still multiply every owner's eligibility in the planner.
+    estimand<-if(is.null(spec$estimand))"ATE" else spec$estimand
+    state$plan$ipw_terms[[1L]]<-if(estimand=="ATE"&&is.null(spec$share))list() else
+      Filter(function(f)identical(f$site,response$site),state$plan$ipw_terms[[1L]])
+  }
 }
 
 .model_ipw_predictor <- function(parent) {

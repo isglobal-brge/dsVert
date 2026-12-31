@@ -26,7 +26,7 @@ func TestMeasuredBackendSelection(t *testing.T) {
 		}
 		p.Owners = append(p.Owners, "third")
 		if DefaultBitBackend(p) != "arithmetic" {
-			t.Fatal("unmeasured roster was selected")
+			t.Fatal("roster outside the selected default profiles")
 		}
 		p.Owners = p.Owners[:2]
 		p.Wires = p.Wires[:edaCount-1]

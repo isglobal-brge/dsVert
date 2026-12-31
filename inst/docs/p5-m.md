@@ -35,7 +35,12 @@ Inference variants include continuity correction, alternatives, confidence
 levels, exact Mantel–Haenszel and seeded Fisher simulation. R errors for an
 admitted but statistically undefined table are preserved too.
 
-## Joint guard
+## Joint guard (superseded by draft 2)
+
+This section and its numerical/native evidence record the historical bound
+implementation. Draft 2 is now the intended layer two; see `p5-n.md` for its
+implemented H6 component and unresolved protected arithmetic. Neither the old
+engine price nor the new component price is a complete draft-2 guard price.
 
 The test producer uses the existing layer-one rank/alias computation on each
 frozen local block. The first block carries the intercept; other blocks are

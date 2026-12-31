@@ -622,7 +622,7 @@ GLMM uses refined glmer deviance; PQL uses the independently refined glmmPQL/nlm
 `tests/p5/test-outer-fit.R` separates conditional-only checks, Laplace fits and the complete PQL sequence.
 `tests/test-p5-l-fits.py` rejects incomplete, mislabelled or out-of-tolerance evidence.
 
-## Phase 5 M: hidden small cells and joint guard
+## Phase 5 M: hidden small cells and superseded joint-guard evidence
 
 All additions remain unregistered and tests-only, for two and three owners.
 The production table gate and staged admission are unchanged. Entry retains
@@ -634,8 +634,23 @@ its test dealer; piece A remains deferred. No production accepted case changes.
 | --- | --- |
 | Table cells and joint admission levels | 36 native fixtures; one protected comparison per count, zero allowed, one checked aggregate bit to owners; admitted table cells go only to the client. Private eligibility, empty/rare levels, strict settings, saturation: `TestHiddenCountsFile`, client `p5-hidden-counts.R` |
 | R inference on admitted tables | 170 exact comparisons including table shape, chisq.test, fisher.test, mantelhaen.test, option variants and matching undefined-table errors. dsBase tableDS and its glmDS1 saturation predicate supply disclosure references |
-| Joint cancellation missed locally | All eight two-/three-owner isolating, two-person, near-isolating and tiny-perturbation constructions pass layer one and fail layer two at tau=.9. All 40 guard fixtures match the independent R predicate: `TestJointGuardFile`, `tests/p5/test-joint-guard.R` |
-| Private cohorts and final weight bands | C includes diagonal blocks on the joint cohort. Model totals use the same frozen design; a larger final rho blocks release until a new guard passes. Revision/plan mismatches and pre-decision releases fail |
+| Historical engine guard (superseded) | All eight two-/three-owner isolating, two-person, near-isolating and tiny-perturbation constructions pass layer one and fail the old bound at tau=.9. The 40 historical native fixtures and costs remain in `p5-m-results.json`; they do not qualify draft 2. Current layer-two status is in the step-N register below |
+| Historical guard private cohorts and final bands (superseded) | The engine fixture included private diagonal blocks, a frozen model total and final-band refusal. Draft 2's production enforcement and protected arithmetic remain unimplemented; this earlier evidence does not establish them |
 | Strict boundaries and concurrent analysts | 48 count-boundary and 12 guard-boundary cases; four concurrent analyst cases isolate an admitted session from a refused session. `TestHiddenCountPredicate`, `TestJointGuardStrictBoundaries`, `TestHiddenCountsConcurrent` |
-| Honest false refusals | Plain-R grid: the same seven layer-one families, 200 replicates, n=300/1000/10000, total p=5/10/20 split across owners, rho=1/4, k=3. High conservatism, especially interactions, is retained and reported with denominators; no threshold tuning |
+| Historical bound's false refusals (superseded) | Plain-R grid: the same seven layer-one families, 200 replicates, n=300/1000/10000, total p=5/10/20 split across owners, rho=1/4, k=3. The old high conservatism remains recorded with denominators in `p5-m-results.json`; current numerical comparisons are in `p5-n-results.json` |
 | Production isolation | Client `p5-m-isolation.R` exercises the unchanged cross-owner table refusal before a count producer. New Go compositions require the test build tag and test executable; production Entry still returns ErrEntry |
+
+## Phase 5 N: draft-2 exact joint guard, incomplete
+
+Draft 2 is the intended replacement for the engine bound. Its H6 component and
+numerical study are tests-only; the full protected guard is not implemented
+or registered. No production accepted case changes. `p5-n.md` states the
+specification boundary and `p5-n-results.json` records partial evidence.
+
+| Scenario | Behaviour and evidence |
+| --- | --- |
+| Exact top-(k-1) decision | Actual half-gates circuit adds 17-bit shares, selects the largest values, uses a wide sum and rational tau=.9 comparison, ANDs two shared H3 checks, and decodes one bit. Existing padded checked OT is reused. `TestExactGuardCircuit` |
+| Three-owner final fold | The third fixture owner randomly splits each final input share between the two H6 participants. This covers H7's final fold only, not its H3-H5 arithmetic. `TestExactGuardCircuit`, `TestExactGuardCircuitFile` |
+| Protected H3-H5 | Pending. The supplied two-share local truncation does not specify the three-owner step; the full rounding and failure budget is also pending. No masked/flooded encrypted leverage pipeline or full-guard price is claimed |
+| Refusals and near duplicates | Same 12,600 numerical designs per roster and eight authorized isolation fixtures; fixed 40-step numerical reference and upward 16-bit leverage rounding. Near-duplicate columns with noise 1e-5 fail H3; 5% noise passes the fixture. Illustrative delta is not a certified protocol allowance. `tests/p5/exact-guard-refusals.R`, `tests/p5/test-exact-guard.R` |
+| Resource and session boundary | H6-only prices have allocation preflight and the one-core/2 GB/885-second watchdog. Two concurrent component sessions remain separate. Full guard maximum n and costs are unknown. `TestExactGuardCircuitPrice`, `TestExactGuardCircuitConcurrent` |

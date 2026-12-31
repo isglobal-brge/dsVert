@@ -33,9 +33,14 @@ test_that("isolating columns reach tau and exact level relations do not", {
   top <- .model_leverage_top(cbind(base, levels, x * levels), 3L)
   expect_true(is.finite(top))
   expect_equal(top, leverage_top(cbind(base, levels[, -1], x * levels[, -1])), tolerance = 1e-10)
-  # A level of m people gives each of them at least 1/m.
-  small <- as.numeric(seq_len(n) <= 4L)
-  expect_gte(.model_leverage_top(cbind(base, small), 3L), .5)
+  # A level of m people gives each of them at least 1/m: levels of 3 and 4
+  # people, which nfilter.tab admits, stay below tau.
+  for (m in 3:4) {
+    small <- as.numeric(seq_len(n) <= m)
+    top <- .model_leverage_top(cbind(base, small), 3L)
+    expect_gte(top, 2 / m); expect_lt(top, .dsvert_leverage_tau)
+  }
+  expect_gt(.dsvert_leverage_tau, 2 / 3)
 })
 
 test_that("aliased columns pass only when their relation holds at every row", {
@@ -115,6 +120,30 @@ test_that("the plan is refused before any protected work for two and three owner
   }
   # No protected work starts: the engine only names this server.
   expect_false(any(c("cross", "chain") %in% engine))
+})
+
+test_that("a level of three people passes the plan and the refusal suggests a transform", {
+  set.seed(7109); n <- 60L
+  D <- data.frame(x = rnorm(n), rare = rep(c(1, 0), c(3, n - 3)), spike = rnorm(n)); D$spike[5] <- 300
+  attr(D, "dsvert.alignment") <- list(id = "alignment-test")
+  real <- dsVert:::.callMpcTool
+  testthat::local_mocked_bindings(
+    .callMpcTool = function(command, input, ...) if (command == "service-key") list(key = "key-A") else real(command, input, ...),
+    .package = "dsVert")
+  for (rare in c(TRUE, FALSE)) {
+    storage <- new.env(parent = emptyenv()); storage$.models <- new.env(parent = emptyenv())
+    local({
+      testthat::local_mocked_bindings(.session_storage = function() storage, .package = "dsVert")
+      third <- if (rare) "rare" else "spike"
+      vertModelDS("D", "leverage-test", "prepare", .model_encode(list(family = "gaussian",
+        expressions = list(list(id = "e2", text = "x", role = "predictor"), list(id = "e3", text = third, role = "predictor")))))
+      plan <- leverage_plan(c("A", "B"), list(leverage_column("y", "B", "b1"), leverage_column("x", "A", "e2"),
+        leverage_column(third, "A", "e3")), paste("y~x+", third), 3L)
+      if (rare) expect_identical(vertModelDS("D", "leverage-test", "plan", .model_encode(plan))$ready, TRUE)
+      else expect_error(vertModelDS("D", "leverage-test", "plan", .model_encode(plan)),
+        "a heavy-tailed or extreme column can cause this; consider a log or another transform", fixed = TRUE)
+    })
+  }
 })
 
 test_that("an isolating weight at its owner is refused", {

@@ -8,9 +8,11 @@
 # a joint design that contains this block does no better. Nothing is
 # released: the plan proceeds or stops.
 
-# The refusal threshold. Until the coordinator chooses it from the measured
-# refusal rates (bench/leverage), 0.5.
-.dsvert_leverage_tau <- 0.5
+# The refusal threshold, chosen from the measured refusal rates
+# (bench/leverage/refusals.R): above 2/3, so that a level of 3 people, which
+# nfilter.tab admits, never fails alone; isolating columns were refused at
+# every measured tau; 0.9 refuses the fewest genuine models.
+.dsvert_leverage_tau <- 0.9
 
 .model_guard_leverage <- function(state) {
   if(!is.null(state$admission_plan)&&!isTRUE(state$admitted))
@@ -29,7 +31,7 @@
     if(is.infinite(top))
       stop("Joint model refused: nfilter.subset leverage (a column is almost a combination of this server's other columns)",call.=FALSE)
     if(top>=.dsvert_leverage_tau)
-      stop("Joint model refused: nfilter.subset leverage (fewer than nfilter.subset people would determine a coefficient)",call.=FALSE)
+      stop("Joint model refused: nfilter.subset leverage (fewer than nfilter.subset people would determine a coefficient); a heavy-tailed or extreme column can cause this; consider a log or another transform",call.=FALSE)
   }
   invisible(TRUE)
 }

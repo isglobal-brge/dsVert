@@ -4,7 +4,7 @@ Custodians apply `nfilter.tab`, `nfilter.glm` and `nfilter.subset` at admission
 and release. Before any cross sum of a fit, each custodian also refuses a plan
 in which fewer than `nfilter.subset` people would determine a coefficient of
 its own columns: the k - 1 largest leverages of its block with the intercept
-sum to tau or more. Client preflight checks are advisory. A refusal invalidates the
+sum to 0.9 or more. Client preflight checks are advisory. A refusal invalidates the
 server session and prevents the partial aggregate from being returned.
 
 Canonical GLMs release aggregate scores and information matrices at client

@@ -2,7 +2,9 @@
 args<-commandArgs(TRUE);library(jsonlite);source("tests/p5/protected-guard.R")
 output<-args[1];n<-as.integer(args[2]);p<-as.integer(args[3]);kind<-if(length(args)>3)args[4] else "ordinary"
 set.seed(20261231+n)
-parts<-p5_split_columns(matrix(rnorm(n*(p-1)),n,p-1),2)
+raw<-matrix(rnorm(n*(p-1)),n,p-1)
+first<-seq_len(max(0L,floor(p/2)-1L))
+parts<-list(raw[,first,drop=FALSE],raw[,setdiff(seq_len(p-1),first),drop=FALSE])
 if(kind %in% c("isolating","two_people","near_isolating","tiny_perturbation")) {
  a<-rnorm(n);delta<-numeric(n);delta[17]<-if(kind=="tiny_perturbation")1e-9 else 1
  if(kind=="two_people")delta[31]<-1

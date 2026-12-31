@@ -2,7 +2,7 @@ survival_three_parents <- function(n,x,time,event,weight=NULL,mask=NULL,eligible
   sites<-c("A","B","C");breaks<-c(1,2);periods<-1L+findInterval(time,breaks,left.open=TRUE)
   column<-function(name,site)list(name=name,site=site,factors=list(list(id=name,site=site,code=1L,column=1L)))
   plan<-list(formula="event~x1+x2+x3",keys=as.list(setNames(sites,sites)),parameters=6L,
-    columns=c(list(column("event",time_site)),lapply(1:3,function(j)column(paste0("x",j),sites[j]))))
+    offsets=list(),columns=c(list(column("event",time_site)),lapply(1:3,function(j)column(paste0("x",j),sites[j]))))
   if(!is.null(weight))plan$weight<-list(id="w",site="B",code=1L,column=1L)
   setNames(lapply(1:3,function(j) {
     p<-new.env(parent=emptyenv());p$id<-"parent";p$plan<-plan;p$n<-n;p$site<-sites[j]
@@ -74,13 +74,17 @@ test_that("three-owner survival passes reproduce every period's score, objective
     }
     # Constants as content-named chain products, through every owner.
     request<-list(model="survival-constants",kind="constants",coefficients=rep(0,4),periods=rep(0,3))
+    prepared<-list()
     states<-lapply(parents,function(p) {
       storage<-new.env(parent=emptyenv());storage$.models<-new.env(parent=emptyenv())
       out<-.model_score_pass(p,request,storage);expect_identical(out$groups,.model_score_pass(p,
         modifyList(request,list(model="survival-constants-2")),storage)$groups)
+      prepared[[p$site]]<<-out
       storage$.models[["survival-constants"]]
     })
     actual<-numeric()
+    for(out in prepared)for(id in names(out$local_totals))actual[as.integer(id)]<-unlist(out$local_totals[[id]])[1]
+    if(!private)expect_true(all(as.character(length(actual)-2:0)%in%names(prepared$A$local_totals)))
     for(g in states$A$chain_groups)for(j in seq_along(g$outputs)) {
       factors<-lapply(sites,function(s)states[[s]]$chain_factor(g,seq_len(n),if(s==g$last)g$indices[[j]] else NULL))
       actual[g$outputs[j]]<-sum(Reduce(`*`,factors))

@@ -207,10 +207,16 @@
     add(value,components)
   }
   for(s in seq_along(sites)) {
+    # An absent offset contributes exactly zero, independently of response,
+    # weights and cohort. Do not send an events-times-zero cross product.
+    if(!is.null(parent$plan$offsets)&&!any(vapply(parent$plan$offsets,function(e)e$site==sites[s],logical(1)))) {
+      add(if(own)rep(0,n) else ones,at(time,"zero"),weighted=FALSE)
+      next
+    }
     components<-at(time,"events");components[[sites[s]]]<-c(components[[sites[s]]],"offset")
     add(events*if(site==sites[s])v$eta else 1,components)
   }
-  .model_chain_outputs(parent,request,storage,outputs)
+  .model_chain_outputs(parent,request,storage,outputs,local=TRUE)
 }
 
 .model_survival_pass <- function(parent,request,storage) {

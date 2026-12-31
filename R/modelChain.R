@@ -284,6 +284,10 @@
   state$chain_n<-vector("list",length(tiled));state$chain_jobs<-character();state$chain_count<-integer(length(tiled));state$chain_stage<-integer(length(tiled))
   .model_inherit_admission(parent,state)
   .dsvert_guard_matrix_release(if(private)state$eligible else state$n,state$plan$parameters)
+  if(length(locals)) {
+    counts<-c(unlist(lapply(parent$private_counts,function(z)z[-1])),parent$category_counts,parent$derived_counts)
+    if(any(counts>0&counts<.dsvert_disclosure_settings()$nfilter.tab))stop("Model refused: nfilter.tab",call.=FALSE)
+  }
   storage$.models[[state$id]]<-state
   list(groups=lapply(tiled,function(g)list(route=as.list(g$route),outputs=as.list(g$outputs))),scales=as.list(scales),local_totals=locals)
 }

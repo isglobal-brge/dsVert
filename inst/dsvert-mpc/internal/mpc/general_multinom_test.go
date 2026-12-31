@@ -248,7 +248,9 @@ func generalMultinomial(t *testing.T, d generalMultiData) map[string]any {
 			size = math.Max(size, math.Abs(toFloat(step[j])))
 		}
 		t.Logf("private multinomial step=%g", size)
-		if size < 1e-17 && !final {
+		// This merely requests the final certified evaluation. The root and
+		// complete error budget below decide whether the candidate is accepted.
+		if size < 1e-16 && !final {
 			final = true
 			continue
 		}

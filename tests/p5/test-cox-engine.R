@@ -22,6 +22,14 @@ smallX <- matrix(rep(c(-1,-1,-1,1,1,-1,1,1),4),ncol=2,byrow=TRUE)
 smallStatus <- rep(c(1L,0L,0L,1L),4); smallStatus[16] <- 0L; smallStatus[15] <- 1L
 fixtures[["exact-small"]] <- list(X=smallX,Time=rep(1L,16),Status=smallStatus,Strata=rep(1:4,each=4),Ties="exact")
 fixtures[["efron-small"]] <- fixtures[["exact-small"]]; fixtures[["efron-small"]]$Ties <- "efron"
+# Two risk sets with paired deaths keep the real-preprocessing fixture bounded
+# while exercising nonzero coefficients, ties and strata together.
+pairX <- smallX; pairX[c(8,16),2] <- 0L
+pairStatus <- rep(c(1L,0L,0L,1L,0L,0L,0L,0L),2)
+pairStatus[12] <- 0L; pairStatus[16] <- 1L
+fixtures[["exact-pairs"]] <- list(X=pairX,Time=rep(1L,16),Status=pairStatus,Strata=rep(1:2,each=8),Ties="exact")
+fixtures[["efron-pairs"]] <- fixtures[["exact-pairs"]]; fixtures[["efron-pairs"]]$Ties <- "efron"
+fixtures[["tied-pairs"]] <- fixtures[["exact-pairs"]]; fixtures[["tied-pairs"]]$Ties <- "breslow"
 selected <- if(length(args)>=3L)args[3] else "tied"
 owners <- if(length(args)>=4L)as.integer(args[4]) else 2L
 backend <- if(length(args)>=5L)args[5] else "MASCOT"

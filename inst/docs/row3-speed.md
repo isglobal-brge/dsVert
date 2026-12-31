@@ -29,6 +29,12 @@ The last column sums `parse`, `paste0`, `regexpr` and `substring` in Rprof's
 self-time sample. Relay includes those operations and the native boundary.
 Repeated large-logistic admission alone relayed 2.557 GB in 2,997 calls in one
 continuation; continuing a benchmark is not free.
+The existing single-literal row envelope now also carries the corresponding
+moment-chain operations. Three warmed, interleaved rounds of 15 frames used
+786 KiB payloads. Median parser CPU fell from 6.035 to 5.283 seconds; median
+elapsed time was 14.179 versus 12.291 seconds under shared-host contention.
+Payloads, routing and native checks are unchanged. This parser measurement is
+not a full-fit speedup.
 
 ## Changes and invariants
 
@@ -131,6 +137,15 @@ Missing moment enclosures retain the former score box. Uncertain IPW weights
 retain the former weighted certificate. Tests include shared row errors,
 perturbed admitted moments and known roots; no acceptance threshold changes.
 
+Full affine moments also bound information perturbations directly:
+`||X' W diag(delta) X||_2 <= max(abs(delta)) * ||G||_2`. The client bounds
+`||G||_2` by the maximum row sum of `abs(G_reconstructed)+E_raw`, with outward
+arithmetic allowances. Incomplete score-base matrices retain their previous
+fallback. On the admitted n=10,000, p=20 fixture this changes the design bound
+from 210,000 to 29,441.6, a factor 7.13; component quantization and weight errors
+are still charged separately. This permits a cheaper series proposal and a
+tighter final enclosure, with the original 1e-8 acceptance threshold.
+
 The first IPW weight term has no exponential. Its public identity factors are
 omitted from the three-owner moment layout; the ordinary moment planner then
 shares its chains and guarded local totals. This is decided solely by estimand
@@ -148,8 +163,10 @@ the optional last argument is `uncentred` or `private`.
 `tests/nonlinear-profile.R` adds inclusive boundary timings and Rprof summaries.
 The n=300, p=5 fixtures use three ordinal categories and two survival periods.
 `tests/catalogue-row3-continue.R` retains the established large-logistic fixture.
-All R references and comparisons run after the protected fit. Ordinal references
-use an analytic pooled score and Hessian, including weights and offsets.
+The nonlinear runner constructs R references after the protected fit. The large
+logistic runner constructs its independent reference first but forbids its
+coefficients as an optimizer start. Ordinal references use an analytic pooled
+score and Hessian, including weights and offsets.
 
 Every invocation has an external deadline below 15 minutes. Continuations cache
 only completed, verified public totals, bound to data, build and exact requests;

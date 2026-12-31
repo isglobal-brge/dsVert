@@ -330,6 +330,14 @@ func scaleFit(t *testing.T, d scaleData) map[string]any {
 	}
 	statePath := os.Getenv("DSVERT_SCALE_FIT_STATE")
 	limit, _ := strconv.Atoi(os.Getenv("DSVERT_SCALE_FIT_PASSES"))
+	cap := 100
+	if v := os.Getenv("DSVERT_SCALE_FIT_CAP"); v != "" {
+		var err error
+		cap, err = strconv.Atoi(v)
+		if err != nil || cap < 1 || cap > 100 {
+			t.Fatal("invalid public fit iteration cap")
+		}
+	}
 	if limit < 0 {
 		t.Fatal("negative continuation budget")
 	}
@@ -406,7 +414,7 @@ func scaleFit(t *testing.T, d scaleData) map[string]any {
 		if state.Final != nil {
 			return scaleFinalContinue(t, f, d, &state, theta, statePath, start)
 		}
-		for pass := first; pass < 100; pass++ {
+		for pass := first; pass < cap; pass++ {
 			r, F, evalerr := scaleFitAt(t, f, d, theta, false)
 			if previous != nil {
 				den := scaleRat(0)
@@ -484,6 +492,9 @@ func scaleFit(t *testing.T, d scaleData) map[string]any {
 				next.SetFrac(scaleRound(next, plan.Fraction), scalePow(plan.Fraction))
 				step[j] = srsub(next, old)
 				theta[j] = next
+			}
+			if pass+1 >= cap {
+				t.Fatal("score-only fit did not converge within public iteration cap")
 			}
 			if statePath != "" && limit > 0 && pass-first+1 >= limit {
 				state.Refinement = refinement

@@ -20,28 +20,49 @@ if(family!="multinomial") {
  request<-list(X=X,Y=y,ColumnOwners=(seq_len(p)-1L)%%owners,Owners=owners,Family=family,Box=2L,Correlation=correlation,Cluster=cluster,Wave=wave,PublicPattern=TRUE)
 }
 input<-file.path(root,"input.json");output<-file.path(root,"output.json")
-write_json(request,input,auto_unbox=TRUE,digits=16)
+write_json(request,input,auto_unbox=TRUE,digits=NA)
 guardBinary<-Sys.getenv("DSVERT_SCALE_GUARD_BINARY")
-gates<-list()
+gates<-list();gateState<-file.path(root,"gates-state.json");nativeComplete<-file.path(root,"native-complete.json")
+continuation<-function(stage,passes=0L) {
+ write_json(list(status="continuation",phase=stage,passes=passes,completed=FALSE,whole_fit_certificate=FALSE,production_release=FALSE,gates=gates),output,pretty=TRUE,auto_unbox=TRUE,digits=NA)
+ cat("CONTINUE",stage,passes,"\n");quit(status=0)
+}
+refusal<-function(reason) {
+ write_json(list(status="refused",admitted=FALSE,reason=reason,production_release=FALSE,gates=gates),output,pretty=TRUE,auto_unbox=TRUE,digits=NA)
+ cat("REFUSED",reason,"\n");quit(status=0)
+}
 if(nzchar(guardBinary)) {
  source("tests/p5/scale-fit-gates.R")
- gates$admission<-p5_scale_admit(guardBinary,input,root)
- if(!isTRUE(gates$admission$admitted)){write_json(list(admitted=FALSE,production_release=FALSE,gates=gates),output,pretty=TRUE,auto_unbox=TRUE);cat("REFUSED admission\n");quit(status=0)}
- gates$initial<-p5_scale_gate(guardBinary,request,root,"initial")
- if(!gates$initial$pass){write_json(list(admitted=FALSE,production_release=FALSE,gates=gates),output,pretty=TRUE,auto_unbox=TRUE);cat("REFUSED H8 initial guard\n");quit(status=0)}
+ identity<-list(input=digest::digest(file=input,algo="sha256"),native=digest::digest(file=binary,algo="sha256"),guard=digest::digest(file=guardBinary,algo="sha256"),helper=digest::digest(file="tests/p5/scale-fit-gates.R",algo="sha256"))
+ if(file.exists(gateState)) {
+  saved<-fromJSON(gateState,simplifyVector=FALSE);stopifnot(identical(saved$identity,identity));gates<-saved$gates
+ } else {
+  gates$admission<-p5_scale_admit(guardBinary,input,root)
+  if(!isTRUE(gates$admission$admitted))refusal("class or cohort admission")
+  gates$initial<-p5_scale_gate(guardBinary,request,root,"initial")
+  if(!gates$initial$pass)refusal("H8 initial guard")
+  write_json(list(identity=identity,gates=gates),gateState,pretty=TRUE,auto_unbox=TRUE,digits=NA)
+  continuation("initial gates")
+ }
 }
-rc<-system2(binary,c("-test.run=^TestScaleFitFile$","-test.v","-test.timeout=870s"),env=c(paste0("DSVERT_SCALE_FIT_INPUT=",input),paste0("DSVERT_SCALE_FIT_OUTPUT=",output),paste0("DSVERT_SCALE_FIT_STATE=",file.path(root,"state.json")),"GOMEMLIMIT=1250MiB"),stdout=file.path(root,"native.log"),stderr=file.path(root,"native.err"),timeout=875)
-stopifnot(rc==0);actual<-fromJSON(output)
-if(identical(actual$status,"continuation")){actual$gates<-gates;write_json(actual,output,pretty=TRUE,auto_unbox=TRUE,digits=16);cat("CONTINUE public solver state",actual$passes,"\n");quit(status=0)}
+if(file.exists(nativeComplete) && nzchar(guardBinary)) {
+ actual<-fromJSON(nativeComplete)
+} else {
+ rc<-system2(binary,c("-test.run=^TestScaleFitFile$","-test.v","-test.timeout=870s"),env=c(paste0("DSVERT_SCALE_FIT_INPUT=",input),paste0("DSVERT_SCALE_FIT_OUTPUT=",output),paste0("DSVERT_SCALE_FIT_STATE=",file.path(root,"state.json")),"GOMEMLIMIT=1250MiB"),stdout=file.path(root,"native.log"),stderr=file.path(root,"native.err"),timeout=875)
+ stopifnot(rc==0);actual<-fromJSON(output)
+ if(identical(actual$status,"continuation")){actual$gates<-gates;write_json(actual,output,pretty=TRUE,auto_unbox=TRUE,digits=NA);cat("CONTINUE public solver state",actual$passes,"\n");quit(status=0)}
+ if(nzchar(guardBinary)){stopifnot(file.copy(output,nativeComplete,overwrite=FALSE));continuation("final guard")}
+}
 if(nzchar(guardBinary)) {
  band<-if(family=="multinomial")max(rowSums(abs(matrix(actual$coefficients,K-1L,p,byrow=TRUE))))else sum(abs(actual$coefficients))
- # The public coefficient bound checks the entire declared column box.
- if(!is.finite(band)||band>=.5){write_json(list(admitted=FALSE,reason="final coefficients leave declared H8 band",production_release=FALSE,gates=gates),output,pretty=TRUE,auto_unbox=TRUE);quit(status=0)}
+ if(!is.finite(band)||band>=.5-p*1e-8)refusal("final coefficient enclosure leaves declared H8 band")
+ if(is.null(actual$iterations$predictor_band)||any(actual$iterations$predictor_band>=.5))refusal("iterate band coverage absent")
  gates$final<-p5_scale_gate(guardBinary,request,root,"final")
- if(!gates$final$pass){write_json(list(admitted=FALSE,production_release=FALSE,gates=gates),output,pretty=TRUE,auto_unbox=TRUE);quit(status=0)}
+ if(!gates$final$pass)refusal("H8 final guard")
  actual$guard_integrated<-TRUE;actual$guard_scope<-gates$final$scope;actual$gates<-gates;actual$admitted<-TRUE
- write_json(actual,output,pretty=TRUE,auto_unbox=TRUE,digits=16)
+ write_json(actual,output,pretty=TRUE,auto_unbox=TRUE,digits=NA)
 }
+
 d<-data.frame(y=factor(y),X);names(d)[-1]<-paste0("x",seq_len(p))
 if(family=="multinomial") {
 ref<-multinom(reformulate(names(d)[-1],"y",intercept=FALSE),d,trace=FALSE,Hess=TRUE,maxit=10000,reltol=1e-15,abstol=0)
@@ -54,6 +75,6 @@ errors<-c(coefficient=max(abs(actual$coefficients-coefref)),se=max(abs(actual$se
  coefref<-unname(coef(ref));seref<-sqrt(diag(vcov(ref)))
  errors<-c(coefficient=max(abs(actual$coefficients-coefref)),se=max(abs(actual$se-seref)),alpha=if(length(actual$alpha))max(abs(actual$alpha-ref$geese$alpha))else 0,scale=abs(actual$scale-ref$geese$gamma))
 }
-write_json(list(errors=as.list(errors),reference=list(coefficients=coefref,se=seref,loglik=if(family=="multinomial")as.numeric(logLik(ref))else NULL),actual=actual),file.path(root,"comparison.json"),pretty=TRUE,auto_unbox=TRUE,digits=16)
+write_json(list(errors=as.list(errors),reference=list(coefficients=coefref,se=seref,loglik=if(family=="multinomial")as.numeric(logLik(ref))else NULL),actual=actual),file.path(root,"comparison.json"),pretty=TRUE,auto_unbox=TRUE,digits=NA)
 stopifnot(all(errors[1:2]<1e-8),if(family=="multinomial")errors[3]<1e-8*max(1,abs(as.numeric(logLik(ref))))else all(errors<1e-8),actual$whole_fit_certificate,actual$certificate$Complete,actual$certificate$Pass,actual$information_evaluations==1,!actual$production_release,actual$share_layer$slot_openings==0)
 cat("PASS whole",family,"fit",owners,"owners; maximum error",max(errors),"\n")

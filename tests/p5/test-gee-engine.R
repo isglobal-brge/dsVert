@@ -7,14 +7,17 @@ dir.create(root,recursive=TRUE,showWarnings=FALSE,mode="0700")
 family <- args[3];owners <- as.integer(args[4]);stopifnot(family %in% c("binomial","poisson"),owners %in% 2:3)
 backend <- if(length(args)>=5L)args[5] else "MASCOT"
 stopifnot(backend %in% c("MASCOT","dealer"))
-set.seed(5361);n <- 96L
-X <- cbind(x=rep(c(-1,-1,1,1),each=24),z=rep(c(-1,1,-1,1),each=24))
-y <- unlist(lapply(if(family=="binomial")c(12,12,12,13) else c(23,24,24,25),function(total) {
-  if(family=="binomial")sample(c(rep(1,total),rep(0,24-total))) else {
-    out <- rep(1,24);out[1:6] <- 0;out[7:12] <- 2;out[13] <- out[13]+total-24;sample(out)
+clusters <- if(length(args)>=6L)as.integer(args[6]) else 24L
+stopifnot(length(clusters)==1L,!is.na(clusters),clusters>=24L,clusters%%4L==0L)
+set.seed(5361);n <- clusters*4L
+X <- cbind(x=rep(c(-1,-1,1,1),each=clusters),z=rep(c(-1,1,-1,1),each=clusters))
+totals <- if(family=="binomial")rep(clusters/2,4)+c(0,0,0,1) else rep(clusters,4)+c(-1,0,0,1)
+y <- unlist(lapply(totals,function(total) {
+  if(family=="binomial")sample(c(rep(1,total),rep(0,clusters-total))) else {
+    out <- rep(1,clusters);out[1:6] <- 0;out[7:12] <- 2;out[13] <- out[13]+total-clusters;sample(out)
   }
 }))
-cluster <- rep(0:23,each=4)
+cluster <- rep(seq_len(clusters)-1L,each=4)
 input <- file.path(root,"input.json");output <- file.path(root,"output.json")
 write_json(list(X=X,Y=y,Cluster=cluster,Owners=owners,Family=family,Backend=backend),input,auto_unbox=TRUE)
 status <- system2(binary,c("-test.run=^TestGEEEngineFile$","-test.v","-test.timeout=870s"),

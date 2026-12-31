@@ -492,3 +492,22 @@ accepted case. Full records, including failed and censored trials, are in
 | Larger Cox event schedule | Cache identical public composite-graph bounds during field sizing; no arithmetic or field-selection criterion changes. The 1,000-row/100-event fit exceeds its deadline. | `TestSizedFieldRepeatedCompositeDescriptors`; `test-cox-engine.R` case `scale-E100`; censored-time record has no fit price. |
 | Three-owner edaBits on one core | The complete comparison batch remains time-censored. Preserve the published batch/check schedules and existing backend defaults; no completed unit price from partial work. | `TestIntegerBatchMeasurement`, 1,024 requests, three owners, one CPU; profile and resource records retained. Step-F multi-CPU prices are not relabelled. |
 | Cost gate after scale trials | All n=100,000 decisions remain undecided. Native numerical fits, conditional kernels and diagnostics have distinct scopes; failures and late outputs cannot earn prices. | Client `tests/p5-g-prices.py`, `tests/test-p5-g-prices.py`, `inst/docs/p5-go-no-go.md`. |
+
+## Phase 5 step H: outer fitting and preprocessing measurements
+
+Step H remains incomplete. The new paths are unregistered numerical fixtures;
+entry retains the test dealer and piece A stays deferred. There is no new or
+wider production accepted case. `p5-h-engine.json` and the client ledger retain
+completed, failed, cancelled and censored attempts separately.
+
+| Scenario | Behaviour | Evidence |
+| --- | --- | --- |
+| Interior random-intercept outer fit | Fit beta and variance jointly; differentiate protected modes and release only aggregate objective/score/information. Certify the interior root, variance and both SEs inside the declared box. Engine preprocessing is a dealer. | `TestGLMMFitFile`, `tests/p5/test-glmm-fit.R`, `p5-numerics.md`: binomial/Poisson, four groups of 64, two/three owners. |
+| R reference precision | Preserve raw glmer discrepancies; compare additionally with three independent Richardson Newton refinements of glmer's own nAGQ=1 deviance and its Richardson covariance. | The R harness records both comparisons. A default-glmer SE disagreement is not relabelled as a pass. |
+| PQL and crossed effects | Still unimplemented. No fitted-model certificate, price or production release is claimed for either. | No PQL/crossed completion record. |
+| Multinomial covariates at multiple owners | The existing three-class tensor accepts owner-assigned columns and sums cross-owner row products on the keyed chain. A sole varying owner still reduces locally. | `test-multinom-engine.R` case `covariates`: 120 rows, three columns; the original three-owner local-reduction fixture is also rerun. |
+| General private multinomial | Admission, the integrated protected guard, arbitrary covariate ranges and four-or-more-class covariate designs remain pending. A numerical certificate alone does not authorize them. | Each numerical result explicitly reports its limited scope and absent guard; the production gate remains closed. |
+| Published OT integration | Optional test build calls pinned MP-SPDZ libOTe malicious SoftSpoken k=2, with its complete checks. Normal builds retain the original backend. | `p5-preprocessing.md`, `TestPreprocessingCostFile`; complete triples and daBits, including final functional correspondence checks. |
+| Batching and rounds | Full-demand daBit batching wins; pooled PRandBit reduces rounds but loses CPU/bytes and stays unselected. No checks are dropped. | Matched 1,024-daBit trials with call sizes 256/1,024, plus the 256-daBit pooling comparison. |
+| Larger Cox and three-owner edaBits | SoftSpoken Cox with arithmetic masks and with edaBits both time out; the three-owner comparison batch also times out. | No completed price or extrapolation from those trials. The 1,024-output published profile remains unchanged. |
+| Contention and priorities | Every trial uses one CPU. Default nice 10 is retained; explicit nice-0 correctness reruns record their priority. Superseded attempts stay unpriced. | Watchdog priority smoke check; ledger `nice` field and gate column. This is not a protocol performance lever. |

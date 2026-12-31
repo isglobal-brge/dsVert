@@ -62,7 +62,7 @@ These points are not prices for complete edaBits or for a fitted model.
 
 A matched 1,024-daBit experiment measures batching the existing generation
 call, retaining its 40 subset checks, discarded candidates, bitness products,
-64-bit masks, authentication and final checks in every call:
+64-bit masking margin, authentication and final checks in every call:
 
 | Owners / total / call batch | Generation MB | Rounds | Wall s | CPU s | Peak MB |
 | --- | ---: | ---: | ---: | ---: | ---: |

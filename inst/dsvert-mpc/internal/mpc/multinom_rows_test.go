@@ -20,6 +20,9 @@ func runMultiRows(t *testing.T, D multiData) map[string]any {
 	t.Helper()
 	start := time.Now()
 	n, K := len(D.Y), D.Classes
+	if e := multiRowsDesign(D); e != nil {
+		t.Fatal(e)
+	}
 	if K < 4 || n == 0 || D.Owners < 2 || D.Owners > 3 {
 		t.Fatal("row multinomial fixture shape")
 	}

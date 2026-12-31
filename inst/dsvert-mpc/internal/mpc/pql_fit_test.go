@@ -117,8 +117,13 @@ func TestPQLFitFile(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	var D glmmData
-	if e = json.Unmarshal(data, &D); e != nil {
+	var D struct {
+		Y      []int64
+		Group  []int
+		Owners int
+		Family string
+	}
+	if e = decodeDesignFixture(data, &D); e != nil {
 		t.Fatal(e)
 	}
 	if D.Owners < 2 || D.Owners > 3 || D.Family != "binomial" || len(D.Y) != 256 || len(D.Group) != 256 {

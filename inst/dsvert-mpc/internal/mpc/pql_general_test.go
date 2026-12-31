@@ -158,7 +158,7 @@ func TestPQLGeneralFile(t *testing.T) {
 		t.Fatal(e)
 	}
 	var d pqlData
-	if e = json.Unmarshal(data, &d); e != nil {
+	if e = decodeDesignFixture(data, &d); e != nil {
 		t.Fatal(e)
 	}
 	n := len(d.Y)

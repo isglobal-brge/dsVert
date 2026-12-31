@@ -408,7 +408,7 @@ func TestGEEEngineFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	var D geeData
-	if err = json.Unmarshal(data, &D); err != nil {
+	if err = decodeDesignFixture(data, &D); err != nil {
 		t.Fatal(err)
 	}
 	result := runGEEEngine(t, D)

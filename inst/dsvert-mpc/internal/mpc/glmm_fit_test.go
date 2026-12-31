@@ -220,8 +220,8 @@ func TestGLMMFitFile(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	var D glmmData
-	if e = json.Unmarshal(data, &D); e != nil {
+	var D glmmFitData
+	if e = decodeDesignFixture(data, &D); e != nil {
 		t.Fatal(e)
 	}
 	if D.Owners < 2 || D.Owners > 3 || len(D.Y) != len(D.Group) || len(D.Y) == 0 || (D.Family != "binomial" && D.Family != "poisson") {

@@ -940,7 +940,7 @@ func TestCoxEngineFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	var data coxData
-	if err = json.Unmarshal(input, &data); err != nil {
+	if err = decodeDesignFixture(input, &data); err != nil {
 		t.Fatal(err)
 	}
 	var result map[string]any

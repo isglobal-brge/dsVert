@@ -524,7 +524,7 @@ func TestMultinomEngineFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	var D multiData
-	if err = json.Unmarshal(data, &D); err != nil {
+	if err = decodeDesignFixture(data, &D); err != nil {
 		t.Fatal(err)
 	}
 	var result map[string]any

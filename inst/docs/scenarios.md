@@ -586,3 +586,20 @@ All additions remain unregistered and tests-only. Entry keeps the dealer; piece 
 | Nonlinear GEE | all 12 public-structure conditional GEE cases complete; fitted correlation and whole-fit certificate pending. `tests/p5/test-general-gee.R`; completed coverage is in the ledger |
 | Protected dense inverse and guard fallback | `TestGeneralMatrixInverse` and `TestGeneralGuardInverse` check rational enclosures; `TestGeneralPersonGuardBoundary` checks ordinary values, strict threshold equality and rare-class refusal for both rosters, with no fitted output on refusal |
 | Mislabelled evidence | `test-p5-k-designs.py` rejects kernel-to-fit promotion, missing R comparisons, incomplete bounds and missing per-iterate private multinomial guards |
+
+## Phase 5 L: outer nonlinear fits
+
+All additions remain unregistered and tests-only. Entry keeps the test dealer; piece A remains deferred.
+No production accepted case changes. All 320 workload decisions remain undecided.
+Conditional convergence work has no full-fit price. Only a passing complete certificate and independent R comparison count.
+
+| Family | State |
+| --- | --- |
+| GLMM | 0/8 small certified R comparisons complete; remaining combinations pending |
+| PQL | 0/8 small certified R comparisons complete; remaining combinations pending |
+| Nonlinear GEE | 1/12 small certified R comparisons complete; remaining combinations pending |
+
+`p5-l-fits.json` records completed and failed trials, exact coverage, reference errors and certificates.
+`tests/p5/test-fitted-gee.R` checks fitted correlation and scale against geeglm, plus robust coefficient SEs.
+`tests/p5/test-outer-modes.R` checks protected conditional convergence only; it cannot complete GLMM or PQL.
+`tests/test-p5-l-fits.py` rejects incomplete, mislabelled or out-of-tolerance evidence.

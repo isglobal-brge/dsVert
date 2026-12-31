@@ -1,0 +1,400 @@
+{
+  "scope": "step-L outer nonlinear fitting; actual evidence only",
+  "production_release": false,
+  "entry": "unchanged test dealer",
+  "piece_a": "deferred",
+  "coverage": {
+    "outer-glmm": {
+      "columns": [
+        "family",
+        "structure",
+        "owners"
+      ],
+      "completed": [],
+      "missing": [
+        [
+          "binomial",
+          "crossed",
+          2
+        ],
+        [
+          "binomial",
+          "crossed",
+          3
+        ],
+        [
+          "binomial",
+          "slope",
+          2
+        ],
+        [
+          "binomial",
+          "slope",
+          3
+        ],
+        [
+          "poisson",
+          "crossed",
+          2
+        ],
+        [
+          "poisson",
+          "crossed",
+          3
+        ],
+        [
+          "poisson",
+          "slope",
+          2
+        ],
+        [
+          "poisson",
+          "slope",
+          3
+        ]
+      ],
+      "required": 8
+    },
+    "outer-pql": {
+      "columns": [
+        "family",
+        "structure",
+        "owners"
+      ],
+      "completed": [],
+      "missing": [
+        [
+          "binomial",
+          "crossed",
+          2
+        ],
+        [
+          "binomial",
+          "crossed",
+          3
+        ],
+        [
+          "binomial",
+          "slope",
+          2
+        ],
+        [
+          "binomial",
+          "slope",
+          3
+        ],
+        [
+          "poisson",
+          "crossed",
+          2
+        ],
+        [
+          "poisson",
+          "crossed",
+          3
+        ],
+        [
+          "poisson",
+          "slope",
+          2
+        ],
+        [
+          "poisson",
+          "slope",
+          3
+        ]
+      ],
+      "required": 8
+    },
+    "fitted-gee": {
+      "columns": [
+        "family",
+        "correlation",
+        "owners"
+      ],
+      "completed": [
+        [
+          "binomial",
+          "exchangeable",
+          2
+        ]
+      ],
+      "missing": [
+        [
+          "binomial",
+          "ar1",
+          2
+        ],
+        [
+          "binomial",
+          "ar1",
+          3
+        ],
+        [
+          "binomial",
+          "exchangeable",
+          3
+        ],
+        [
+          "binomial",
+          "unstructured",
+          2
+        ],
+        [
+          "binomial",
+          "unstructured",
+          3
+        ],
+        [
+          "poisson",
+          "ar1",
+          2
+        ],
+        [
+          "poisson",
+          "ar1",
+          3
+        ],
+        [
+          "poisson",
+          "exchangeable",
+          2
+        ],
+        [
+          "poisson",
+          "exchangeable",
+          3
+        ],
+        [
+          "poisson",
+          "unstructured",
+          2
+        ],
+        [
+          "poisson",
+          "unstructured",
+          3
+        ]
+      ],
+      "required": 12
+    }
+  },
+  "records": [
+    {
+      "status": "failed",
+      "wall_seconds": 100.98948115110397,
+      "core_seconds": 98.093207,
+      "peak_rss_bytes": 518205440,
+      "workers": 1,
+      "nice": 10,
+      "affinity": [
+        0
+      ],
+      "contention": {
+        "load_average_before": [
+          3.41162109375,
+          3.322265625,
+          4.10400390625
+        ],
+        "load_average_after": [
+          3.0205078125,
+          3.17578125,
+          3.96826171875
+        ],
+        "busy_fraction": {
+          "cpu": 0.3667263414391566,
+          "cpu0": 0.9999009802950787
+        },
+        "note": "shared host; counters include this job and do not isolate competing work"
+      },
+      "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+      "script_sha256": "4475030d4c14fa84e31aa4380c180377a22f67572bef7dcde9fa2f474b514567",
+      "id": "l-gee-binomial-exchangeable-2-v1",
+      "scope": "diagnostic-only",
+      "fit_price": null,
+      "note": "First native joint-equation pass completed; fixture accounting used an incorrect Go type assertion for the chain byte counter. Corrected to its existing int64 type."
+    },
+    {
+      "status": "completed",
+      "wall_seconds": 683.1295280456543,
+      "core_seconds": 666.5601330000001,
+      "peak_rss_bytes": 1147432960,
+      "workers": 1,
+      "nice": 10,
+      "affinity": [
+        0
+      ],
+      "contention": {
+        "load_average_before": [
+          2.92578125,
+          3.09326171875,
+          3.87109375
+        ],
+        "load_average_after": [
+          1.57763671875,
+          2.2138671875,
+          3.01171875
+        ],
+        "busy_fraction": {
+          "cpu": 0.2743813615831559,
+          "cpu0": 0.999912167701136
+        },
+        "note": "shared host; counters include this job and do not isolate competing work"
+      },
+      "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+      "script_sha256": "4475030d4c14fa84e31aa4380c180377a22f67572bef7dcde9fa2f474b514567",
+      "id": "l-gee-binomial-exchangeable-2-v3",
+      "scope": "native-numerical-fit",
+      "fit_price": {
+        "native_serialized_bytes": 159071052,
+        "scheduled_rounds": 97272,
+        "excludes": [
+          "production admission/entry",
+          "integrated influence guard",
+          "real preprocessing",
+          "DSI encoding"
+        ]
+      },
+      "kind": "fitted-gee",
+      "result": {
+        "alpha": -0.10183687990894444,
+        "certificate": {
+          "Complete": true,
+          "Pass": true,
+          "Coefficient": "81981125356806202532829125327670830466655782636282840506175456569468004820364113296099091777015879590384076327638267419783838937759822927823444065422465866176658568125239488854822734142764145700828090517817732783627/4140048246133749047379491897311543653015363037735421071132961287014612158176943280174584782464999410550740806175394250522212419651523744060675297601745090916009978817760238736224315701510210392017208342251138474256524314251473453056",
+          "StandardError": "396695556878821157163002502978060718235813560510688515627984396168605991108521224594148413053967314165557158855335589808651571340918473524075/4117156024792894729841963064060590426868030799625733356960581540112076460076928256983089629076821874552942897423916664918813531457619719925321672901525504",
+          "Objective": "0",
+          "Missing": {}
+        },
+        "chain": {
+          "scheduled_rounds": 24,
+          "serialized_payload_bytes": 81402624
+        },
+        "coefficients": [
+          0.028724285285506312,
+          0.2070520894977487
+        ],
+        "correlation": "exchangeable",
+        "entry": "unchanged test dealer",
+        "family": "binomial",
+        "guard_integrated": false,
+        "iterations": [
+          {
+            "engine_peer_bytes": 12863138,
+            "engine_rounds": 16108,
+            "fraction": 192,
+            "nodes": 71474,
+            "preprocessing": "dealer",
+            "test_dealer_entry": true
+          },
+          {
+            "engine_peer_bytes": 12961058,
+            "engine_rounds": 16228,
+            "fraction": 192,
+            "nodes": 72314,
+            "preprocessing": "dealer",
+            "test_dealer_entry": true
+          },
+          {
+            "engine_peer_bytes": 12961058,
+            "engine_rounds": 16228,
+            "fraction": 192,
+            "nodes": 72314,
+            "preprocessing": "dealer",
+            "test_dealer_entry": true
+          },
+          {
+            "engine_peer_bytes": 12961058,
+            "engine_rounds": 16228,
+            "fraction": 192,
+            "nodes": 72314,
+            "preprocessing": "dealer",
+            "test_dealer_entry": true
+          },
+          {
+            "engine_peer_bytes": 12961058,
+            "engine_rounds": 16228,
+            "fraction": 192,
+            "nodes": 72314,
+            "preprocessing": "dealer",
+            "test_dealer_entry": true
+          },
+          {
+            "engine_peer_bytes": 12961058,
+            "engine_rounds": 16228,
+            "fraction": 192,
+            "nodes": 72314,
+            "preprocessing": "dealer",
+            "test_dealer_entry": true
+          }
+        ],
+        "loglik": {},
+        "n": 120,
+        "objective_defined": false,
+        "owners": 2,
+        "p": 2,
+        "production_release": false,
+        "public_structure": true,
+        "released_cluster_values": false,
+        "root_certificate": {
+          "Coefficient": "8934075387387331477543095400673549004652040128324241169175436172837228955540841062439939258476057446796361915848691289509699580644382326304/659547737261377144869406203689491772730444741461172194337093484001292961365883920155590761778714751097601166340197790219143120895468905107867400998259236040685063980769517211",
+          "Contraction": "704837875801557088702202089716568426178136301223996739298916754603176895758923153800106623977872387535744057381557588047294356138166246037437221277662234881041455/1978643211784836272484020168157177520281050792809694719312504448743177800852254937362531208489944359916781371408129114714810920274454009679740369240815145343332854177189593088",
+          "Radius": "837569567567562326019665193813145219186128762030397609610197141203490214581953849603744305482130385637158929610814808391534335685410843091/15458150092069033378781407563727949377195709318825739994628941005806076569158241698144775066327690311849854464126008708709460314644171950622971634693868322994787923259293696",
+          "Residual": "837569567567562326019665193813145219186128762030397609610197141203490214581953849603744305482130385637158929610814808391534335685410843091/61832600368276133515125630254911797508782837275302959978515764023224306276632966792579100265310761247399417856504034834837841258576687802491886538775473291979151693037174784",
+          "jacobian_variation": "42401959358107842754745550436790476721297768577788878986516230273426692113211413636189555465032850772881170811547499674821425744073923931481875/13407807929942597099574024998205846127479365820592393377723561443721764030073546976801874298166903427690031858186486050853753882811946569946433649006084096"
+        },
+        "scale": 1.000083175590842,
+        "se": [
+          0.16525207737497508,
+          0.30707152476419175
+        ],
+        "wall_seconds": 682.253108934,
+        "whole_fit_certificate": true,
+        "reference_errors": {
+          "coefficient": 1.1102230246251565e-16,
+          "alpha": 1.3877787807814457e-17,
+          "scale.(Intercept)": 0,
+          "se": 2.7755575615628914e-17
+        },
+        "reference_method": "geepack::geeglm; epsilon=1e-13, maxit=200; default fitted scale, robust sandwich"
+      },
+      "binary_sha256": "1d27a71361e728aeb1c92d868040818735cbe99095d4cfe091867dd6545387c8",
+      "input_sha256": "16f8dfecdc4675f1afa14d12fa5246df5c1d3c3043f5a217a582ec7b67b14500",
+      "result_sha256": "39fcdf17b50978e3d4bce5e1ff861f25c4fb862491a436e49f389077cbb80e7f"
+    },
+    {
+      "status": "failed",
+      "wall_seconds": 12.591134387999773,
+      "core_seconds": 12.252474999999999,
+      "peak_rss_bytes": 179200000,
+      "workers": 1,
+      "nice": 10,
+      "affinity": [
+        0
+      ],
+      "contention": {
+        "load_average_before": [
+          1.2626953125,
+          2.00830078125,
+          2.8935546875
+        ],
+        "load_average_after": [
+          1.30224609375,
+          1.99169921875,
+          2.87841796875
+        ],
+        "busy_fraction": {
+          "cpu": 0.16819358693487352,
+          "cpu0": 0.9920634920634921
+        },
+        "note": "shared host; counters include this job and do not isolate competing work"
+      },
+      "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+      "script_sha256": "877e232dc90f351ef1db88e9e92969b512578f6de906a34eb959f69f7faabe8f",
+      "id": "l-modes-binomial-slope-2-v4",
+      "scope": "diagnostic-only",
+      "fit_price": null,
+      "note": "Conditional mode graph preflight rejected an internal reciprocal domain. Public covariance precision was limited by the historical 192-bit interval helper. No mode or fit was released."
+    }
+  ]
+}

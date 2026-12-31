@@ -41,3 +41,16 @@ test_that("local moments match R and never release exact extrema", {
   D <- data.frame(x = c(seq_len(30),NA_real_))
   expect_error(dsvertLocalMomentsDS("D","x"), "nfilter")
 })
+
+test_that("open-ended histogram edges arrive as -Inf and Inf", {
+  D <- data.frame(x = c(rep(-2, 10L), rep(0.5, 10L), rep(3, 10L)))
+  payload <- .dsvert_dsi_text_encode(as.character(jsonlite::toJSON(
+    list(type = "double", values = list("-Inf", 0, 1, "Inf"), names = NULL),
+    auto_unbox = TRUE, null = "null", na = "null", digits = I(17))))
+  res <- eval(call("dsvertHistogramDS", data_name = "D", variable = "x",
+    edges = call("dsvertLiteralDS", payload = payload)))
+  expect_identical(res$counts, c(10L, 10L, 10L))
+  expect_identical(res$edges, c(-Inf, 0, 1, Inf))
+  expect_identical(c(res$below, res$above), c(0L, 0L))
+  expect_error(dsvertHistogramDS("D", "x", c(NA, 0, Inf)), "must not be missing")
+})

@@ -28,7 +28,11 @@ dsvertLiteralDS <- function(payload) {
         double = double(count), character = character(count))
       for (i in seq_len(count)) {
         item <- record$values[[i]]
-        if (is.null(item)) value[i] <- NA else {
+        # JSON has no infinite or NaN number; the client sends these strings.
+        if (record$type == "double" && is.character(item) && length(item) == 1L &&
+            item %in% c("Inf", "-Inf", "NaN")) {
+          value[i] <- switch(item, "Inf" = Inf, "-Inf" = -Inf, "NaN" = NaN)
+        } else if (is.null(item)) value[i] <- NA else {
           valid <- length(item) == 1L && switch(record$type,
             logical = is.logical(item), character = is.character(item),
             integer = is.numeric(item) && is.finite(item) && item == floor(item) &&

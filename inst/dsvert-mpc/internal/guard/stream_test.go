@@ -150,8 +150,8 @@ func streamDecision(t *testing.T, d budget, P *big.Int, rho string, x, r, h cros
 	}
 	hw := hWidth(d)
 	ands, gates, chunks := 0, 0, 0
-	// The library serialises public gate indices as well as half-gate tables.
-	// Consume exactly that stream, then use its unchanged Eval implementation.
+	// The library stream feeds a local packetizer. Both owners construct the
+	// public circuit, so only its half-gate tables cross the counted wire.
 	for start := 0; start < d.N; start += 1024 {
 		rows := min(1024, d.N-start)
 		final := start+rows == d.N
@@ -176,9 +176,10 @@ func streamDecision(t *testing.T, d budget, P *big.Int, rho string, x, r, h cros
 			}
 			done <- e
 		}()
-		tables := make([][]ot.Label, c.NumGates)
+		packet := make([]byte, 0, int(c.Stats[circuit.AND])*32)
 		var data ot.LabelData
-		for i, gate := range c.Gates {
+		var label ot.Label
+		for _, gate := range c.Gates {
 			op, e := receiver.ReceiveByte()
 			if e != nil {
 				t.Fatal(e)
@@ -197,17 +198,34 @@ func streamDecision(t *testing.T, d budget, P *big.Int, rho string, x, r, h cros
 				}
 			}
 			if gate.Op == circuit.AND {
-				tables[i] = make([]ot.Label, 2)
-				for j := range tables[i] {
-					if e = receiver.ReceiveLabel(&tables[i][j], &data); e != nil {
+				for j := 0; j < 2; j++ {
+					if e = receiver.ReceiveLabel(&label, &data); e != nil {
 						t.Fatal(e)
 					}
+					packet = append(packet, label.Bytes(&data)...)
 				}
 			}
 		}
 		if e = <-done; e != nil {
 			t.Fatal(e)
 		}
+		// This is the recipient's exact compact-table decoder. The library's
+		// local opcode/index stream is never counted as a network message.
+		tables := make([][]ot.Label, c.NumGates)
+		offset := 0
+		for i, gate := range c.Gates {
+			if gate.Op == circuit.AND {
+				tables[i] = make([]ot.Label, 2)
+				for j := range tables[i] {
+					tables[i][j].SetBytes(packet[offset : offset+16])
+					offset += 16
+				}
+			}
+		}
+		if offset != len(packet) {
+			t.Fatal("compact circuit packet shape")
+		}
+		payload += uint64(len(packet))
 		if e = c.Eval(key[:], wires, tables); e != nil {
 			t.Fatal(e)
 		}
@@ -219,10 +237,10 @@ func streamDecision(t *testing.T, d budget, P *big.Int, rho string, x, r, h cros
 	if e = sender.Close(); e != nil {
 		t.Fatal(e)
 	}
-	payload += sender.Stats.Sent.Load()
+
 	messages += chunks + 2
 	pass := selected[2*count].S() != stream.GetInput(circuit.Wire(2*count)).L0.S()
-	return pass, map[string]any{"pass": pass, "output_bits": 1, "backend": "streaming half-gates", "and_gates": ands, "gates": gates, "ots": count, "base_ot_bytes": base.bytes, "native_payload_bytes": payload, "scheduled_rounds": 6, "payload_messages": messages, "circuit_chunks": chunks, "rows_per_chunk": 1024, "elapsed_seconds": time.Since(startTime).Seconds()}
+	return pass, map[string]any{"pass": pass, "output_bits": 1, "backend": "streaming half-gates", "and_gates": ands, "gates": gates, "ots": count, "base_ot_bytes": base.bytes, "native_payload_bytes": payload, "scheduled_rounds": 6, "payload_messages": messages, "circuit_chunks": chunks, "rows_per_chunk": 1024, "table_wire_bytes": uint64(ands) * 32, "local_library_stream_bytes": sender.Stats.Sent.Load(), "elapsed_seconds": time.Since(startTime).Seconds()}
 }
 
 func TestStreamCarry(t *testing.T) {

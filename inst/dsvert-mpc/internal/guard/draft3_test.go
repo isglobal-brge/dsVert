@@ -411,3 +411,32 @@ func TestGuardCertificate(t *testing.T) {
 		})
 	}
 }
+
+func TestGuardLayerOneFirst(t *testing.T) {
+	d, _ := publicBudget(16, 2, 2, 3)
+	result := protected(t, guardRequest{Name: "layer_one", Owners: 2, K: 3, Fz: d.Fz, Z: [][]int64{make([]int64, 16), make([]int64, 16)}, ColumnOwners: []int{0, 1}, Rhos: []string{"1"}, LocalPass: []bool{false}, ExactPass: []bool{false}})
+	if result["protected_arithmetic"] != false || result["arithmetic"].(cross.GuardCost).Bytes != 0 {
+		t.Fatal("upload before layer one")
+	}
+}
+func TestGuardProtectedConcurrent(t *testing.T) {
+	for _, rho := range []string{"1", "4"} {
+		t.Run(rho, func(t *testing.T) {
+			t.Parallel()
+			d, _ := publicBudget(16, 2, 2, 3)
+			z := [][]int64{make([]int64, 16), make([]int64, 16)}
+			for i := range z[0] {
+				z[0][i] = 1 << (d.Fz - 2)
+				z[1][i] = z[0][i]
+				if i%2 != 0 {
+					z[1][i] = -z[1][i]
+				}
+			}
+			want := rho == "1"
+			result := protected(t, guardRequest{Name: "concurrent/" + rho, Owners: 2, K: 3, Fz: d.Fz, Z: z, ColumnOwners: []int{0, 1}, Rhos: []string{rho}, LocalPass: []bool{true}, ExactPass: []bool{want}})
+			if result["pass"].([]bool)[0] != want {
+				t.Fatal("concurrent guard decision")
+			}
+		})
+	}
+}

@@ -81,13 +81,14 @@ test_that("three-owner node packing preserves every score and information term",
       })
       positions<-prepared$A$positions
       expect_equal(prepared$A$slots,positions*min(max(1L,floor(16384/n)),
-        max(vapply(prepared$A$ranks,function(r)as.numeric(r[[2]])*if(ipw)3 else 1,numeric(1)))))
+        max(vapply(prepared$A$ranks,function(r)as.numeric(r[[2]]),numeric(1)))))
       expect_true(positions>0)
       if(n==2000L)expect_true(any(lengths(lapply(states$B$row_branches,`[[`,"inputs"))>1L))
-      for(co in states$A$row_combos) {
-        nodes<-unlist(lapply(states$A$row_branches[co$branches],`[[`,"nodes"))
+      for(co in states$A$row_combos)for(fun in co$fun) {
+        selected<-co$branches[co$functions==fun]
+        nodes<-unlist(lapply(states$A$row_branches[selected],`[[`,"nodes"))
         nodes<-nodes[!is.na(nodes)]
-        expect_equal(nodes,seq_len(prepared$A$ranks[[co$fun]][[1]]*if(ipw)3 else 1))
+        expect_equal(nodes,seq_len(prepared$A$ranks[[fun]][[1]]))
       }
       rows<-seq_len(states$A$row_total);actual<-numeric()
       inner<-prepared$A$slots/positions

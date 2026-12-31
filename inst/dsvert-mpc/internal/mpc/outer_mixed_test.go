@@ -21,7 +21,7 @@ type outerMixedData struct {
 type outerMixed struct {
 	d                              outerMixedData
 	n, p, q, na, nb, blocks, width int
-	fraction                       uint
+	fraction, inputFraction        uint
 	entries                        []*big.Int
 	chain                          map[string]any
 }
@@ -134,7 +134,7 @@ func outerPrepare(t *testing.T, d outerMixedData, f uint) outerMixed {
 	entries := make([]*big.Int, blocks*width)
 	for b := 0; b < blocks; b++ {
 		for j := 0; j < p+q; j++ {
-			entries[b*width+j] = new(big.Int).Lsh(raw[b*d.Repeat*(p+q+1)+j], f-fraction)
+			entries[b*width+j] = new(big.Int).Set(raw[b*d.Repeat*(p+q+1)+j])
 		}
 		sum, sum2 := new(big.Int), new(big.Int)
 		for i := b * d.Repeat; i < (b+1)*d.Repeat; i++ {
@@ -142,13 +142,13 @@ func outerPrepare(t *testing.T, d outerMixedData, f uint) outerMixed {
 			sum.Add(sum, y)
 			sum2.Add(sum2, new(big.Int).Mul(y, y))
 		}
-		entries[b*width+p+q] = new(big.Int).Lsh(sum, f-fraction)
+		entries[b*width+p+q] = new(big.Int).Set(sum)
 		if 2*fraction > f {
 			t.Fatal("outer squared response precision")
 		}
-		entries[b*width+p+q+1] = new(big.Int).Lsh(sum2, f-2*fraction)
+		entries[b*width+p+q+1] = new(big.Int).Set(sum2)
 	}
-	return outerMixed{d, n, p, q, na, nb, blocks, width, f, entries, chain.Measurement()}
+	return outerMixed{d, n, p, q, na, nb, blocks, width, f, fraction, entries, chain.Measurement()}
 }
 func outerExp(t *testing.T, g *numericGraph, x int) int {
 	a := generalGraph{g, t}
@@ -164,16 +164,34 @@ func outerExp(t *testing.T, g *numericGraph, x int) int {
 	}
 	return y
 }
+func (m outerMixed) inputFractions() []uint {
+	out := make([]uint, len(m.entries))
+	for j := range out {
+		out[j] = m.inputFraction
+		if j%m.width == m.width-1 {
+			out[j] *= 2
+		}
+	}
+	return out
+}
+func (m outerMixed) inputNode(g *numericGraph, index int, lo, hi, error *big.Rat) int {
+	f := m.inputFraction
+	if index%m.width == m.width-1 {
+		f *= 2
+	}
+	b, _ := fixed.New(lo, hi, error, f)
+	return g.node(numericNode{op: "input", a: index, bound: b})
+}
 func (m outerMixed) inputs(g *numericGraph) ([][]int, []int, []int) {
 	rows := make([][]int, m.blocks)
 	ys, y2 := make([]int, m.blocks), make([]int, m.blocks)
 	for b := range rows {
 		rows[b] = make([]int, m.p+m.q)
 		for j := range rows[b] {
-			rows[b][j] = pqlGraphInput(g, b*m.width+j, big.NewRat(-1, 1), big.NewRat(1, 1), new(big.Rat))
+			rows[b][j] = m.inputNode(g, b*m.width+j, big.NewRat(-1, 1), big.NewRat(1, 1), new(big.Rat))
 		}
-		ys[b] = pqlGraphInput(g, b*m.width+m.p+m.q, big.NewRat(0, 1), big.NewRat(int64(2*m.d.Repeat), 1), new(big.Rat))
-		y2[b] = pqlGraphInput(g, b*m.width+m.p+m.q+1, big.NewRat(0, 1), big.NewRat(int64(4*m.d.Repeat), 1), new(big.Rat))
+		ys[b] = m.inputNode(g, b*m.width+m.p+m.q, big.NewRat(0, 1), big.NewRat(int64(2*m.d.Repeat), 1), new(big.Rat))
+		y2[b] = m.inputNode(g, b*m.width+m.p+m.q+1, big.NewRat(0, 1), big.NewRat(int64(4*m.d.Repeat), 1), new(big.Rat))
 	}
 	return rows, ys, y2
 }
@@ -238,7 +256,7 @@ func (m outerMixed) modeGraph(t *testing.T, beta, theta []pqlInterval, modeError
 		}
 		return g, []int{norm}, conditions
 	}
-	jet := outerAlgebra{fittedAlgebra{a, 0}}
+	jet := outerAlgebra{a}
 	HJ := jet.zeros(m.q, m.q)
 	for j := range HJ {
 		for k := range HJ[j] {
@@ -321,7 +339,7 @@ func (m outerMixed) solveModesAt(t *testing.T, r *outerSession, beta, theta []pq
 		}
 		converged := false
 		previous := 0
-		for _, bits := range []uint{80, 200, 360, 400} {
+		for _, bits := range []uint{80, 200, 300, 360, 400} {
 			if bits > target {
 				break
 			}
@@ -386,7 +404,7 @@ func TestOuterModesFile(t *testing.T) {
 	}
 	start := time.Now()
 	m := outerPrepare(t, d, 256)
-	r := newOuterSession(t, d.Owners, m.fraction, m.entries)
+	r := newOuterSession(t, d.Owners, m.fraction, m.entries, m.inputFractions())
 	defer r.r.Close()
 	beta := make([]pqlInterval, m.p)
 	for j := range beta {

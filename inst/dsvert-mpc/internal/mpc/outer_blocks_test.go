@@ -19,13 +19,13 @@ func (m outerMixed) hessianUpper() *big.Rat {
 	}
 	return big.NewRat(int64(v), 1)
 }
-func (m outerMixed) conditionalInverse(a outerAlgebra, H [][]outerJet, logdet bool) ([][]outerJet, outerJet) {
+func (m outerMixed) conditionalInverse(a outerAlgebra, H [][]outerValue, logdet bool) ([][]outerValue, outerValue) {
 	lower, upper := big.NewRat(2, 1), m.hessianUpper()
 	out := a.zeros(m.q, m.q)
 	ld := a.num(0)
 	if m.d.Structure == "slope" {
 		for j := 0; j < m.q; j += 2 {
-			block := [][]outerJet{{H[j][j], H[j][j+1]}, {H[j+1][j], H[j+1][j+1]}}
+			block := [][]outerValue{{H[j][j], H[j][j+1]}, {H[j+1][j], H[j+1][j+1]}}
 			inverse, log := a.inverse(block, lower, upper, logdet)
 			ld = a.plus(ld, log)
 			for k := 0; k < 2; k++ {

@@ -6,6 +6,7 @@ package mpc
 // no protocol, preprocessing backend, admission rule or endpoint is changed.
 import (
 	"fmt"
+	"github.com/isglobal-brge/dsVert/dsvert-mpc/internal/fixed"
 	"math/big"
 	"testing"
 )
@@ -21,16 +22,16 @@ type outerCondition struct {
 	lower, upper *big.Rat
 }
 
-func newOuterSession(t *testing.T, owners int, fraction uint, entries []*big.Int) *outerSession {
+func newOuterSession(t *testing.T, owners int, fraction uint, entries []*big.Int, inputFractions []uint) *outerSession {
 	p := testPlan(owners)
 	p.Family = "outer-mixed-numerical-fixture"
 	p.MemoryBytes = 1 << 30
 	p.Wires = nil
 	p.Exits = nil
 	p.Releases = nil
-	maximum := pow2(4*fraction + 256)
+	maximum := pow2(2*fraction + 256)
 	for j := range entries {
-		p.Wires = append(p.Wires, Wire{Name: fmt.Sprintf("input/%d", j), Op: "input", Owner: p.Owners[j%owners], Fraction: fraction, Bound: maximum.String()})
+		p.Wires = append(p.Wires, Wire{Name: fmt.Sprintf("input/%d", j), Op: "input", Owner: p.Owners[j%owners], Fraction: inputFractions[j], Bound: maximum.String()})
 	}
 	for j := 0; j < 6000; j++ {
 		name := fmt.Sprintf("total/%d", j)
@@ -175,4 +176,66 @@ func (r *outerSession) evaluate(g *numericGraph, inputs [][]value, private, publ
 		result[j] = pqlAround(new(big.Rat).SetFrac(v, pow2(g.fraction)), g.bound(node).Error())
 	}
 	return saved, result, true
+}
+
+func TestOuterDyadicScales(t *testing.T) {
+	for _, owners := range []int{2, 3} {
+		g := &numericGraph{fraction: 128}
+		a := generalGraph{g, t}
+		b, _ := fixed.New(big.NewRat(1, 8), big.NewRat(3, 4), new(big.Rat), 3)
+		x := g.node(numericNode{op: "input", a: 0, bound: b})
+		y := g.node(numericNode{op: "input", a: 1, bound: b})
+		v := a.align(a.add(a.mul(x, y), a.scale(x, big.NewRat(1, 2))), 128)
+		for _, n := range g.nodes {
+			if n.op == "cut" {
+				t.Fatal("exact dyadic algebra was truncated")
+			}
+		}
+		inverse := outerReciprocal(g, x, 16)
+		r := newOuterSession(t, owners, 128, []*big.Int{big.NewInt(1), big.NewInt(3)}, []uint{3, 3})
+		_, values, ok := r.evaluate(g, r.inputs(2), nil, []int{v, inverse}, nil)
+		r.r.Close()
+		if !ok {
+			t.Fatal("dyadic fixture")
+		}
+		for j, want := range []*big.Rat{big.NewRat(7, 64), big.NewRat(8, 1)} {
+			if values[j].lo.Cmp(want) > 0 || values[j].hi.Cmp(want) < 0 {
+				t.Fatal("dyadic or Newton numerical enclosure", j)
+			}
+		}
+	}
+}
+
+func TestOuterPolynomialBlocks(t *testing.T) {
+	for _, owners := range []int{2, 3} {
+		g := &numericGraph{fraction: 256}
+		coefficients := make([]*big.Rat, 137)
+		for j := range coefficients {
+			coefficients[j] = big.NewRat(int64((j%5)-2), int64(j+1))
+		}
+		entries := []*big.Int{big.NewInt(-6), big.NewInt(0), big.NewInt(6)}
+		out := make([]int, len(entries))
+		want := make([]*big.Rat, len(entries))
+		for j, entry := range entries {
+			b, _ := fixed.New(big.NewRat(-1, 1), big.NewRat(1, 1), fixed.ULP(220), 3)
+			x := g.node(numericNode{op: "input", a: j, bound: b})
+			out[j] = laplacePolynomial(g, x, coefficients)
+			point := new(big.Rat).SetFrac(entry, big.NewInt(8))
+			want[j] = new(big.Rat)
+			for k := len(coefficients) - 1; k >= 0; k-- {
+				want[j].Mul(want[j], point).Add(want[j], coefficients[k])
+			}
+		}
+		r := newOuterSession(t, owners, 256, entries, []uint{3, 3, 3})
+		_, values, ok := r.evaluate(g, r.inputs(len(entries)), nil, out, nil)
+		r.r.Close()
+		if !ok {
+			t.Fatal("polynomial fixture")
+		}
+		for j, v := range values {
+			if v.lo.Cmp(want[j]) > 0 || v.hi.Cmp(want[j]) < 0 {
+				t.Fatal("block polynomial numerical enclosure", j)
+			}
+		}
+	}
 }

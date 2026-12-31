@@ -72,7 +72,7 @@ func outerCenter(x pqlInterval, f uint) *big.Rat {
 func outerParameter(g *numericGraph, x pqlInterval) int {
 	center := outerCenter(x, g.fraction)
 	v := g.public(center, g.fraction)
-	e := x.errorAt(center)
+	e := outerErrorAt(x, center)
 	if e.Sign() == 0 && g.bound(v).Error().Sign() == 0 {
 		return v
 	}
@@ -128,12 +128,21 @@ func (m outerMixed) precision(t *testing.T, theta []pqlInterval, dim int) (mixed
 }
 
 func outerPublicAround(x, center mixedJet) mixedJet {
-	z := mixedConstant(pqlAround(outerCenter(center.v, 640), x.v.errorAt(outerCenter(center.v, 640))), len(x.d))
+	z := mixedConstant(pqlAround(outerCenter(center.v, 640), outerErrorAt(x.v, outerCenter(center.v, 640))), len(x.d))
 	for j := range z.d {
-		z.d[j] = pqlAround(outerCenter(center.d[j], 640), x.d[j].errorAt(outerCenter(center.d[j], 640)))
+		z.d[j] = pqlAround(outerCenter(center.d[j], 640), outerErrorAt(x.d[j], outerCenter(center.d[j], 640)))
 		for k := range z.d {
-			z.h[j][k] = pqlAround(outerCenter(center.h[j][k], 640), x.h[j][k].errorAt(outerCenter(center.h[j][k], 640)))
+			z.h[j][k] = pqlAround(outerCenter(center.h[j][k], 640), outerErrorAt(x.h[j][k], outerCenter(center.h[j][k], 640)))
 		}
 	}
 	return z
+}
+
+func outerErrorAt(v pqlInterval, center *big.Rat) *big.Rat {
+	lo := new(big.Rat).Abs(new(big.Rat).Sub(center, v.lo))
+	hi := new(big.Rat).Abs(new(big.Rat).Sub(v.hi, center))
+	if hi.Cmp(lo) > 0 {
+		return hi
+	}
+	return lo
 }

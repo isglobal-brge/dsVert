@@ -966,7 +966,9 @@ func exactGCTestRunWorkers(t *testing.T, spec exactGCCircuitSpec,
 	go func() { errs <- handleExactGCWorker(gPath) }()
 	go func() { errs <- handleExactGCWorker(ePath) }()
 	gOffset, eOffset := int64(0), int64(0)
-	deadline := time.Now().Add(20 * time.Second)
+	// This fixture checks the returned values, not worker latency. Wide
+	// products can exceed 20 seconds on a busy single-core test runner.
+	deadline := time.Now().Add(60 * time.Second)
 	for !exactGCTestBothDone(gDir, eDir) && time.Now().Before(deadline) {
 		gOffset = exactGCTestRelaySpool(t, gDir, eDir, gOffset)
 		eOffset = exactGCTestRelaySpool(t, eDir, gDir, eOffset)

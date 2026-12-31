@@ -30,7 +30,7 @@ func pqlGraphInput(g *numericGraph, index int, lo, hi, error *big.Rat) int {
 	return g.node(numericNode{op: "input", a: index, bound: b})
 }
 func pqlRebound(g *numericGraph, x int, lo, hi *big.Rat) int {
-	b, _ := fixed.New(lo, hi, laplaceError(g.bound(x).Error()), g.fraction)
+	b, _ := fixed.New(lo, hi, laplaceGraphError(g, g.bound(x).Error()), g.fraction)
 	return g.rebound(x, b)
 }
 func pqlParameter(g *numericGraph, x pqlInterval) int {

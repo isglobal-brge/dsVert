@@ -19,7 +19,7 @@ func (a generalGraph) number(x int64) int { return a.g.public(big.NewRat(x, 1), 
 func (a generalGraph) mul(x, y int) int {
 	for _, pair := range [][2]int{{x, y}, {y, x}} {
 		node := a.g.nodes[pair[0]]
-		if node.op == "constant" {
+		if node.op == "constant" && node.bound.Error().Sign() == 0 {
 			v := new(big.Rat).SetFrac(node.constant, pow2(node.bound.Fraction()))
 			if v.IsInt() {
 				if v.Sign() == 0 {
@@ -97,11 +97,12 @@ func (a generalGraph) inverse(A [][]int, lower, upper *big.Rat) [][]int {
 	out := a.zeros(n, n)
 	invbound := new(big.Rat).Inv(lower)
 	for i := range out {
-		for j := range out[i] {
+		for j := 0; j <= i; j++ {
 			for k := 0; k < n; k++ {
 				out[i][j] = a.add(out[i][j], a.mul(a.mul(U[k][i], di[k]), U[k][j]))
 			}
 			out[i][j] = a.rangeOf(out[i][j], new(big.Rat).Neg(invbound), invbound)
+			out[j][i] = out[i][j]
 		}
 	}
 	return out

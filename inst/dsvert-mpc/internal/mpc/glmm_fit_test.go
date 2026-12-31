@@ -29,10 +29,22 @@ func laplaceError(x *big.Rat) *big.Rat {
 	return new(big.Rat).SetFrac(q, pow2(512))
 }
 
+// Preserve the historical 512-bit outward error grid at f<=192. Larger
+// synthetic compilers increase the error grid along with arithmetic precision.
+func laplaceGraphError(g *numericGraph, x *big.Rat) *big.Rat {
+	bits := max(uint(512), 2*g.fraction+64)
+	z := new(big.Rat).Mul(x, new(big.Rat).SetInt(pow2(bits)))
+	q, r := new(big.Int).QuoRem(z.Num(), z.Denom(), new(big.Int))
+	if r.Sign() > 0 {
+		q.Add(q, big.NewInt(1))
+	}
+	return new(big.Rat).SetFrac(q, pow2(bits))
+}
+
 func laplaceCompress(g *numericGraph, x int) int {
 	b := g.bound(x)
 	lo, hi := b.Range()
-	v, e := fixed.New(lo, hi, laplaceError(b.Error()), b.Fraction())
+	v, e := fixed.New(lo, hi, laplaceGraphError(g, b.Error()), b.Fraction())
 	if e != nil {
 		g.err = e
 	}
@@ -73,7 +85,17 @@ func laplaceUnary(t *testing.T, g *numericGraph, x int, op string) int {
 		}
 		degree := 64
 		if g.fraction > 192 {
-			degree = 128
+			// Extra terms follow the public precision and predictor band.
+			factorial := big.NewInt(1)
+			for k := int64(2); k <= 65; k++ {
+				factorial.Mul(factorial, big.NewInt(k))
+			}
+			bound := new(big.Rat).Quo(new(big.Rat).Mul(big.NewRat(9, 1), geeRatPow(magnitude, 65)), new(big.Rat).SetInt(factorial))
+			for bound.Cmp(fixed.ULP(g.fraction+32)) > 0 {
+				degree++
+				bound.Mul(bound, magnitude)
+				bound.Quo(bound, big.NewRat(int64(degree+1), 1))
+			}
 		}
 		coefficients := make([]*big.Rat, degree+1)
 		factorial := big.NewInt(1)
@@ -95,7 +117,7 @@ func laplaceUnary(t *testing.T, g *numericGraph, x int, op string) int {
 		c := g.public(center, g.fraction)
 		z := g.product(g.sub(x, c), g.inverse(g.add(x, c), 9))
 		q := new(big.Rat).Quo(new(big.Rat).Sub(center, lo), new(big.Rat).Add(center, lo))
-		zb, _ := fixed.New(new(big.Rat).Neg(q), q, laplaceError(g.bound(z).Error()), g.fraction)
+		zb, _ := fixed.New(new(big.Rat).Neg(q), q, laplaceGraphError(g, g.bound(z).Error()), g.fraction)
 		z = g.rebound(z, zb)
 		z2 := g.product(z, z)
 		coefficients := make([]*big.Rat, 96)
@@ -110,7 +132,7 @@ func laplaceUnary(t *testing.T, g *numericGraph, x int, op string) int {
 	} else {
 		t.Fatal("unknown Laplace unary operation")
 	}
-	error := laplaceError(new(big.Rat).Add(g.bound(out).Error(), tail))
+	error := laplaceGraphError(g, new(big.Rat).Add(g.bound(out).Error(), tail))
 	result, _ := fixed.New(lo, hi, error, g.fraction)
 	return g.rebound(out, result)
 }

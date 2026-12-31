@@ -4,17 +4,17 @@
     "sha256": "635018889286599617ec31975eee728118de3d102f4a46c7862d873f14bd52bf"
   },
   "client_r": {
-    "bytes": 1084172,
-    "sha256": "18413d1ff6380d5df935725def7dd1ae037ce5ac4b36a6c30e55e6a12d584774",
-    "numerical_commit": "45a13c9",
-    "continuation_commit": "c17d367"
+    "bytes": 1085838,
+    "sha256": "df1cd044222abdf06d0066e004ef09733b4b5d1423b48db45430d4d3b96cbc7f",
+    "numerical_commit": "2e0f3be",
+    "continuation_commit": "2e0f3be"
   },
   "native": {
     "bytes": 9556130,
     "sha256": "fb7702372d7f5ad90c7d74b37c6c37659c268ed283f9738b0d1bb77b72849fd8"
   },
   "server_numerical_commit": "ed9acf2",
-  "client_numerical_commit": "45a13c9",
+  "client_numerical_commit": "2e0f3be",
   "R_version": "4.4.3",
   "Go_version": "1.26.4",
   "GOMAXPROCS": 1,
@@ -40,11 +40,21 @@
       "sha256": "429fb6248252384b5ffba564e9ed2ac579e2576259f38e5c47f7b824d0c893da",
       "numerical_commit": "4abf419"
     },
-    "large_final": {
+    "large_interrupted": {
       "bytes": 1084172,
       "sha256": "18413d1ff6380d5df935725def7dd1ae037ce5ac4b36a6c30e55e6a12d584774",
       "numerical_commit": "45a13c9",
-      "continuation_commit": "c17d367"
+      "continuation_commit": "d90679d",
+      "continuation_commits": [
+        "c17d367",
+        "d90679d"
+      ]
+    },
+    "large_final": {
+      "bytes": 1085838,
+      "sha256": "df1cd044222abdf06d0066e004ef09733b4b5d1423b48db45430d4d3b96cbc7f",
+      "numerical_commit": "2e0f3be",
+      "continuation_commit": "2e0f3be"
     }
   }
 }

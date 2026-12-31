@@ -28,11 +28,13 @@ An external 840-second deadline bounds every benchmark invocation. The final
 large runner starts score or information passes only before 240 seconds;
 within an information pass it starts requests through 420 seconds, and it
 starts objectives through 600 seconds. It checkpoints complete
-information requests of at most 24 outputs within one middle-owner product
-family. A completed 12-output prefix retains its exact binding. A persistent
+information requests within one middle-owner product family. Requests use
+at most 24 outputs; the second candidate temporarily subdivided to 12 after
+its scratch interruptions. Completed prefixes retain their exact binding. A persistent
 plan fixes every later subdivision. It assembles the actual error
-enclosures from those requests. Production information groups use at most 24
-outputs in one product family for at least 8,192 aligned rows, including
+enclosures from those requests. Final production information groups use at most 24
+outputs in one product family and six combination/recipient pairs
+for at least 8,192 aligned rows, including
 private cohorts with fewer admitted rows. Smaller cohorts retain 48-output
 groups. Weighted moment groups use 24, after larger groups exceeded the
 scratch watchdog. The watchdog stops at 600 MB to leave headroom below the
@@ -126,7 +128,7 @@ Changing host contention prevents attributing their timing difference to
 that initial proposal alone; both complete measurements are retained.
 
 The full current R suites pass: server 2,738 assertions without skips; client
-5,438 assertions with four expected missing-connector skips; neither has a
+5,470 assertions with four expected missing-connector skips; neither has a
 failure or warning. All five Go packages pass against the unchanged native
 sources. The final server rerun uses the exact configure build flags and
 records its earlier scratch-limited build attempts separately.
@@ -139,7 +141,7 @@ parse error are all charged. A competing process was pinned to CPU 0; at
 425 seconds of F5 the entire benchmark tree was paused for 0.001 seconds and
 moved together to CPU 1. No elapsed time is subtracted.
 
-The final large chain starts from fresh identities and matching with the
+Each revised large build starts from fresh identities and matching with the
 production grouping above. Each runner is snapshotted before execution.
 Synthetic moment replay now binds a verified public entry to the current
 signature only after fresh admission and exact fixture/build/request,
@@ -149,7 +151,7 @@ replayed. Build fingerprints distinguish all libraries, and no completed
 total crosses a build boundary. The n=300 IPW scheduling path is unchanged
 by the later large-cohort grouping.
 
-The final chain's third fitting invocation stopped at the scratch watchdog
+The second candidate's third fitting invocation stopped at the scratch watchdog
 after 282.482604 seconds, with a measured peak of 622,305,280 bytes. Its first
 24-output information request completed and verified; the second did not.
 Interrupted service state and its alignment ticket were quarantined, followed
@@ -162,7 +164,40 @@ serialization streams inside the solid compressed archive. Every payload
 digest was checked before replacing either archive; other files remained
 byte-identical. This freed 68,472,452 bytes without dropping evidence. Both
 repacking invocations and the initial failed writer invocation are charged
-to the final large chain. The scratch watchdog remains 600 MB.
+to that candidate's chain. The scratch watchdog remains 600 MB.
+
+The fifth fitting invocation hit that watchdog at 600,420,352 bytes after
+151.876583 seconds. Its fifth information batch did not complete. The four
+completed batches (96 outputs) remain intact. Fresh identities and matching
+are charged again; new uncompleted requests are subdivided to at most 12
+outputs, retaining the numerical implementation and every existing output
+binding. The abandoned 24-output plan had no completed children. The
+continuation assembly tests and generated-wrapper parse checks pass. A closed
+installation log was also losslessly compressed; its small elapsed cost is
+charged even though it overlapped the fifth invocation on the same core.
+
+That candidate was stopped at a completed checkpoint after 3,186.093510
+seconds (53.101558 minutes), with 195 of 231 information outputs verified.
+Six information groups and the objective remained; the first of those
+six-output groups took 100.003 seconds. Its complete cost remains development
+work, rather than a completed fit or a successful timing.
+
+The final production change groups totals with the same first-owner
+pre-product and recipient before forming bounded information requests.
+Those totals share a forwarded protected row. On this fixture, 15 requests
+use 28 forwarded combination/recipient pairs, compared with 73 in the prior
+production schedule. Each request caps combination/recipient pairs at six
+independently of the 24-output cap. This uses only public ownership and symbolic column indices;
+every original matrix total still appears once. Its actual enclosure is
+reassembled at the original position, and function bounds take the maximum
+over requests. A fresh installed build and fresh matching price this change;
+no public total from either prior candidate enters it.
+
+A discarded scheduling prototype counted distinct input-owner column
+products, which are evaluated locally at the recipient rather than uploaded
+as separate inputs. Its 99-to-74 count was therefore not a traffic saving.
+The final test evaluates the actual producer graphs, confirms the 28
+forwarded pairs, and encloses all 231 reconstructed totals within `1e-8`.
 
 Final target prices will be recorded after both fixtures complete.
 The inherited certificate scope limitation remains: local floating-point and

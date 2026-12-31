@@ -86,6 +86,9 @@ func newCoxRunner(t *testing.T, p Plan, backend, bits string) *coxRunner {
 			case v := <-r.rounds:
 				pending = append(pending, v)
 				if len(pending) == len(p.Owners) {
+					// Every owner is at the same completed exchange boundary.
+					// Resident benchmarks may pause even during a long refill.
+					coxSegment(t)
 					r.count.Rounds++
 					for _, to := range pending {
 						messages := map[string][]byte{}
@@ -125,10 +128,16 @@ func (r *coxRunner) run(t *testing.T, run func(int, *Session) error) {
 	}
 	done := make(chan struct{})
 	go func() { wg.Wait(); close(done) }()
-	select {
-	case <-done:
-	case <-time.After(850 * time.Second):
-		t.Fatal("Cox owner step timed out")
+	if os.Getenv("DSVERT_P5_SEGMENT_ROOT") != "" {
+		// The external per-segment watchdog also covers long preprocessing
+		// calls. A wall timer here would include intentional paused residence.
+		<-done
+	} else {
+		select {
+		case <-done:
+		case <-time.After(850 * time.Second):
+			t.Fatal("Cox owner step timed out")
+		}
 	}
 	for i := range r.sessions {
 		_ = i

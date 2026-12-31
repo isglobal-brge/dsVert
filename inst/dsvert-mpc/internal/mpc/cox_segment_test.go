@@ -11,18 +11,22 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"sync"
 	"testing"
 	"time"
 )
 
 var coxSegmentStarted = time.Now()
 var coxSegmentNumber int
+var coxSegmentLock sync.Mutex
 
 func coxSegment(t *testing.T) {
 	root := os.Getenv("DSVERT_P5_SEGMENT_ROOT")
 	if root == "" {
 		return
 	}
+	coxSegmentLock.Lock()
+	defer coxSegmentLock.Unlock()
 	seconds, err := strconv.Atoi(os.Getenv("DSVERT_P5_SEGMENT_SECONDS"))
 	if err != nil || seconds < 1 || seconds > 600 {
 		t.Fatal("invalid benchmark segment duration")

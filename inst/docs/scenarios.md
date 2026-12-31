@@ -598,7 +598,7 @@ GLMM uses refined glmer deviance; PQL uses the independently refined glmmPQL/nlm
 
 | Family | State |
 | --- | --- |
-| GLMM | 7/8 small certified R comparisons complete; remaining combinations pending |
+| GLMM | 8/8 small certified R comparisons complete; both rosters complete in the recorded numerical scope |
 | PQL | 6/8 small certified R comparisons complete; remaining combinations pending |
 | Nonlinear GEE | 12/12 small certified R comparisons complete; both rosters complete in the recorded numerical scope |
 

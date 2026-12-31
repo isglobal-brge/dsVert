@@ -246,7 +246,10 @@ func scaleMultinomial(t *testing.T, f *ScaleFixture, d scaleData) map[string]any
 				y[i] = scaleRat(1)
 			}
 		}
-		residual := f.Mul(t, eligible, f.Sub(t, f.Input(t, y, 0, scaleRat(0), scaleRat(1)), prob[c]))
+		residual := f.Sub(t, f.Input(t, y, 0, scaleRat(0), scaleRat(1)), prob[c])
+		if d.Eligibility != nil {
+			residual = f.Mul(t, eligible, residual)
+		}
 		totals := f.OwnerProducts(t, residual, cols, d.ColumnOwners, scaleRat(-1), scaleRat(1), true)
 		for j := range cols {
 			score[c*p+j] = f.Total(t, totals[j])
@@ -260,12 +263,17 @@ func scaleMultinomial(t *testing.T, f *ScaleFixture, d scaleData) map[string]any
 			info[j] = make([]ScaleTotal, q)
 		}
 		for c := 0; c < k-1; c++ {
+			if d.FinalRowEnd > 0 && (c*p >= d.FinalRowEnd || (c+1)*p <= d.FinalRowStart) {
+				continue
+			}
 			for e := c; e < k-1; e++ {
 				weight := f.Neg(t, f.Mul(t, prob[c], prob[e]))
 				if c == e {
 					weight = f.Add(t, prob[c], weight)
 				}
-				weight = f.Mul(t, weight, eligible)
+				if d.Eligibility != nil {
+					weight = f.Mul(t, weight, eligible)
+				}
 				for j := range cols {
 					if d.FinalRowEnd > 0 && (c*p+j < d.FinalRowStart || c*p+j >= d.FinalRowEnd) {
 						continue

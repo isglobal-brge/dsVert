@@ -227,7 +227,7 @@ func (m outerMixed) profileGraph(t *testing.T, theta []*big.Rat, statsErrors []*
 			}
 		}
 		if j == len(stats)-1 {
-			bound = big.NewRat(int64(512*m.n), 1)
+			bound = big.NewRat(int64(128*m.n), 1)
 			if m.d.Family == "binomial" {
 				bound = big.NewRat(int64(64*m.n), 1)
 			}
@@ -298,7 +298,12 @@ func (m outerMixed) profileGraph(t *testing.T, theta []*big.Rat, statsErrors []*
 	if m.d.Family == "binomial" {
 		upper = big.NewRat(int64(m.p*m.n), 4)
 	}
-	zzUpper := big.NewRat(int64(512*m.n), 1)
+	// For Poisson, w*z^2 = exp(eta)*(eta-1)^2 + 2*y*(eta-1)
+	// + y^2/exp(eta). On eta in [-5/2,5/2], the first term's
+	// extrema occur at the endpoints and eta=-1,1, and are <=36.
+	// The other terms are <=6 and <=64 for 0<=y<=2 and exp(eta)>=1/16.
+	// Thus each working square is <=106<128 on the existing domain.
+	zzUpper := big.NewRat(int64(128*m.n), 1)
 	if m.d.Family == "binomial" {
 		zzUpper = big.NewRat(int64(64*m.n), 1)
 	}
@@ -332,10 +337,7 @@ func (m outerMixed) profileGraph(t *testing.T, theta []*big.Rat, statsErrors []*
 		beta[j] = a.rangeOf(beta[j], new(big.Rat).Neg(betaBound), betaBound)
 	}
 	sse = a.sub(sse, a.dot(beta, rhs))
-	sseUpper := big.NewRat(int64(512*m.n), 1)
-	if m.d.Family == "binomial" {
-		sseUpper = big.NewRat(int64(64*m.n), 1)
-	}
+	sseUpper := new(big.Rat).Set(zzUpper)
 	sse = a.rangeOf(sse, big.NewRat(int64(m.n), 64), sseUpper)
 	reciprocal := outerReciprocal(g, sse)
 	sigma := a.scale(sse, big.NewRat(1, int64(m.n)))

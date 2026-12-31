@@ -172,6 +172,13 @@ bounds used by the numerical graph. At each public covariance box, let g bound
 Energy bounds then give `||beta||^2<=z'Wz/lambda_min(A)`,
 `||b||^2<=g*z'Wz`, and `||G^-1 b||^2<=p*SSE`; T and Pz are
 bounded by p. These replace looser constants on the same validated domain.
+For Poisson working responses,
+`w*z^2=exp(eta)*(eta-1)^2+2*y*(eta-1)+y^2/exp(eta)`.
+On the existing predictor band, the first term's extrema are at the endpoints
+and at eta=-1,1, giving an upper bound of 36. The other terms are at most
+6 and 64 for responses in [0,2]. Hence `z'Wz<=128*n`, tightening the earlier
+`512*n` envelope without changing the domain. The profiled residual sum of
+squares is no greater than this working sum.
 New coefficient and mode enclosures must
 remain in the working-link domain before the next pass.
 
@@ -204,6 +211,9 @@ preflight or conditional-only success is never counted as a complete fit.
 ## Reproducing a recorded check
 
 The R drivers require jsonlite, lme4, numDeriv, MASS, nlme and geepack.
+The recorded environment uses Go 1.26.4 (linux/amd64), R 4.4.3,
+jsonlite 2.1.0, lme4 2.1.0, numDeriv 2016.8.1.1, MASS 7.3.64,
+nlme 3.1.167 and geepack 1.3.13.
 From the client repository, with `P5_SCRATCH` set to an absolute writable scratch directory,
 build the opt-in binary and run one case per watchdog command:
 

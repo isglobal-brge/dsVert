@@ -225,6 +225,12 @@ func TestChainWorkerRetainsOutgoingKeyFrame(t *testing.T) {
 	if out["value"] != payload[:786432] {
 		t.Fatal("incoming work discarded an outgoing key frame")
 	}
+	// DSLite's row relay uses 960 KiB fragments, below its lexer boundary.
+	fragment := strings.Repeat("x", 983040)
+	invoke(map[string]interface{}{"Action": "put", "Job": job, "Number": 1, "Value": fragment})
+	if chainJobs[job].inputBytes != len(fragment) {
+		t.Fatal("worker did not retain the complete row relay fragment")
+	}
 	jobState := chainJobs[job]
 	invoke(map[string]interface{}{"Action": "close", "Job": job})
 	if jobState.input != nil || jobState.output != nil || len(jobState.session.profile.Params) != 0 {

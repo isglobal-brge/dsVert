@@ -135,6 +135,27 @@ closure and worker shutdown remove this working storage. It is not a recovery
 journal. The output-tile bound is not a whole-worker memory proof; measured
 fits retain their process-tree memory record.
 
+Three-owner row callers can request automatic subdivision of output tiles.
+Before a session is committed or uploads begin, the runtime halves an oversized
+tile until each part satisfies the existing resident and transfer budgets.
+Every total retains its evaluator, combination and order. The normalized graph
+is included in the existing plan agreement and returned to the R scheduler;
+the client checks agreement between owners and equality of the flattened total
+list before proceeding. This changes neither the requested totals nor the
+budgets. Callers that omit the opt-in flag retain their original plan behavior.
+
+Large three-owner binomial information matrices are requested in complete-cohort
+batches of at most 32 entries, grouped by the middle owner's pre-column. This
+limits retained accumulators between releases; it does not split people or
+relax the full model's admission checks. Internal information requests can
+select entries from the ordinary lower-triangular output order. Each selection
+uses the original coefficient vector and link rectangle. Owners retain one
+exact matching set of local link factors inside the admitted model until it
+closes or another request replaces it. The client restores the matrix order,
+keeps every entry's quantization bound, and takes the largest function bound
+over the batches. Complete process-tree and temporary-storage limits still
+need measurement; a tile bound alone is not a bound for the whole fit.
+
 ## Live chain keys
 
 Chain jobs reuse per-owner keys only in the same live federation and exact

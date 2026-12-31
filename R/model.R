@@ -147,7 +147,16 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
       if(identical(z$role,"weight")&&identical(request$family,"binomial")&&any(x!=floor(x)))
         stop("Noninteger binomial weights require their likelihood normalization producer",call.=FALSE)
       if(is.factor(x)&&nlevels(x)<2L)stop("A factor needs at least two levels",call.=FALSE)
-      basis<-.model_basis(x);meta[[z$id]]<-basis$metadata;basis$metadata<-NULL
+      ordinal<-identical(z$role,"response")&&identical(request$family,"ordinal")
+      if(ordinal) {
+        if(!is.factor(x))stop("An ordinal response needs at least three factor levels",call.=FALSE)
+        x<-droplevels(x);levels<-levels(x)
+        if(length(levels)<3L)stop("An ordinal response needs at least three observed levels",call.=FALSE)
+        x<-as.numeric(x)
+      }
+      basis<-.model_basis(x)
+      if(ordinal)basis$metadata$levels<-as.list(levels)
+      meta[[z$id]]<-basis$metadata;basis$metadata<-NULL
       state$expressions[[z$id]]<-basis
       state$roles[[z$id]]<-z$role %||% "predictor"
     }
@@ -160,7 +169,7 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
     storage$.model_versions[[data]]<-old;state$revision<-old$id
     counts<-.model_eligibility(state,guard)
     state$category_counts<-vapply(state$eligibility[-1],sum,numeric(1))
-    storage$.models[[model]]<-state
+    state$metadata<-meta;storage$.models[[model]]<-state
     return(list(expressions=meta,n=state$n,alignment=state$alignment,revision=state$revision,counts=as.list(counts)))
   }
   if(is.null(state))stop("Model state was lost; restart the fit",call.=FALSE)
@@ -210,6 +219,11 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
     site<-names(p$keys)[vapply(p$keys,identical,logical(1),y=own)]
     if(length(site)!=1)stop("The model roles do not match this server",call.=FALSE)
     state$site<-site;state$values<-list(one=rep(1,state$n));state$means<-state$scales<-numeric()
+    if(!is.null(p$offsets)) {
+      offsets<-vapply(Filter(function(e)identical(e$site,site),p$offsets),`[[`,character(1),"id")
+      if(!setequal(offsets,names(state$roles)[unlist(state$roles)=="offset"]))
+        stop("The offset locations differ from the prepared model",call.=FALSE)
+    }
     terms<-tryCatch(stats::terms(stats::as.formula(p$formula,env=baseenv())),error=function(e)NULL)
     if(is.null(terms)||!length(p$columns)||any(!vapply(p$columns,function(x)x$site%in%c(names(p$keys),"joint"),logical(1))))
       stop("Invalid expanded model plan",call.=FALSE)
@@ -232,8 +246,8 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
     multi<-length(p$keys)>2L&&!is.null(state$admission_plan)
     # Survival admits its period counts with any cohort; on three owners its
     # protected-row factors carry every owner's eligibility.
-    if(multi&&(!isTRUE(state$admitted)||!(state$family%in%c("gaussian","poisson")||(state$family=="survival"&&length(p$keys)==3L))))
-      stop("A private cohort across three or more owners needs every owner's completed admission and a Gaussian, Poisson or (three owners) survival model",call.=FALSE)
+    if(multi&&(!isTRUE(state$admitted)||!(state$family%in%c("gaussian","poisson")||(state$family%in%c("binomial","negative.binomial","ordinal","survival")&&length(p$keys)==3L))))
+      stop("A private cohort across three or more owners needs every owner's completed admission and a supported separable-link model",call.=FALSE)
     if(multi||!is.null(p$ipw)||(!is.null(state$mask)&&state$eligible!=state$n)||identical(p$mode,"totals")||any(vapply(p$columns,function(x)x$site=="joint"||!is.null(x$components),logical(1)))||!is.null(p$weight)) {
       if(length(p$keys)>2L) {
         out<-.model_chain_products(state);state$planned<-TRUE

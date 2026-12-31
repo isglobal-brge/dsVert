@@ -103,7 +103,8 @@
     if (!is.finite(n) || n < 0 || n > length(bytes) - at + 1L)
       stop("Truncated runtime binary frame", call. = FALSE)
     if (!n) return(raw())
-    value <- bytes[seq.int(at, length.out = n)]; at <<- at + n
+    value <- if(n>=4096L) .Call("dsvert_raw_slice",bytes,as.double(at),as.double(n),PACKAGE="dsVert") else bytes[seq.int(at, length.out = n)]
+    at <<- at + n
     value
   }
   count <- function(width = 1L) {

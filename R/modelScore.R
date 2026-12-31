@@ -1,5 +1,5 @@
 .model_score_functions <- function(kind) {
-  switch(kind, information="information", gradient="mean", objective="softplus",
+  switch(kind, information="information", gradient="mean", `gradient-sum`="mean", objective="softplus",
     score=c("mean","softplus"), meat=c("mean","information"), stack=c("mean","information"), stop("Unknown model pass",call.=FALSE))
 }
 
@@ -96,6 +96,19 @@
   .model_factor_pass(parent,request,storage,v,functions,outputs,z$errors,z$amplitudes,z$approximation)
 }
 
+# Public range bands for separable links. Quarter-octave dyadic steps have
+# adjacent ratios from 8/7 to 5/4, coarser than dsBase's 5% range disclosure.
+# The certified evaluators already enclose division by non-power-of-two radii.
+.model_predictor_radius <- function(bound,sites) {
+  if(bound==0)return(0)
+  if(length(sites)!=3L)return(2^ceiling(log2(bound)))
+  unit<-2^floor(log2(bound))/4
+  if(unit==0)return(2^ceiling(log2(bound)))
+  radius<-ceiling(bound/unit)*unit
+  if(radius<bound)radius<-radius+unit
+  radius
+}
+
 # Covariate bases stay resident for an optimizer. Every score/information pass
 # is derived from the admitted design and an agreed coefficient vector.
 .model_predictor <- function(parent,coefficients) {
@@ -143,7 +156,7 @@
   gamma<-operations*.Machine$double.eps/(1-operations*.Machine$double.eps)
   error<-gamma*max(magnitude)+operations*2^-1074
   bound<-max(abs(eta))+error
-  radius<-if(bound==0)0 else 2^ceiling(log2(bound))
+  radius<-.model_predictor_radius(bound,sites)
   if(radius<bound)radius<-2*radius
   if(!is.finite(radius))stop("The local linear predictor exceeds numerical range",call.=FALSE)
   weight<-if(!is.null(p$weight)&&p$weight$site==site)basis(list(p$weight)) else rep(1,parent$n)
@@ -172,6 +185,10 @@
 .model_score_series <- function(parent,request) {
   if(isTRUE(request$ipw)) {
     radius<-as.numeric(unlist(request$radius))
+    if(length(parent$plan$keys)==3L) {
+      if(is.null(parent$series_cache))parent$series_cache<-new.env(parent=emptyenv())
+      return(list(series=list(softplus=.model_series3_propose(radius,"softplus",as.numeric(request$tolerance),parent$series_cache))))
+    }
     z<-.model_logistic_series(radius,"softplus",as.numeric(request$tolerance))
     return(list(series=list(softplus=list(a=lapply(seq_len(z$rank),function(k)as.list(z$a[,k])),
       b=lapply(seq_len(z$rank),function(k)as.list(z$b[,k])),error=z$error))))
@@ -181,10 +198,11 @@
   if(!parent$family%in%c("binomial","negative.binomial"))stop("Series require a binomial model",call.=FALSE)
   v<-.model_link_predictor(parent,request);radius<-as.numeric(unlist(request$radius))
   if(length(v$sites)==3L) {
+    v<-.model_row3_order(v,request)
     if(length(radius)!=3L||any(!is.finite(radius))||radius[match(v$site,v$sites)]<v$radius)
       stop("The approximation rectangle does not contain the local predictor",call.=FALSE)
     if(is.null(parent$series_cache))parent$series_cache<-new.env(parent=emptyenv())
-    kinds<-.model_score_functions(request$kind)
+    kinds<-if(parent$family=="negative.binomial"&&request$kind=="information")c("mean","information") else .model_score_functions(request$kind)
     out<-lapply(kinds,function(kind).model_series3_propose(radius,kind,as.numeric(request$tolerance),parent$series_cache))
     names(out)<-kinds
     return(list(series=out))
@@ -213,7 +231,7 @@
 
 .model_score_pass <- function(parent,request,storage) {
   # Expanded weight factors share one link basis; the row graph keys inputs by basis.
-  if(identical(request$producer,"row")&&!is.null(parent$plan$ipw))
+  if(identical(request$producer,"row")&&!is.null(parent$plan$ipw)&&length(parent$plan$keys)!=3L)
     stop("Propensity-weighted scores use the coefficient-total producer",call.=FALSE)
   if(identical(request$kind,"ipw-log"))return(.model_ipw_log_pass(parent,request,storage))
   if(parent$family=="ordinal")return(.model_ordinal_pass(parent,request,storage))
@@ -235,7 +253,19 @@
       unlist(lapply(seq_along(cols),function(i)lapply(seq_len(i),function(j)c(i,j))),recursive=FALSE)
     funs<-if(kind=="information")"information" else if(kind=="objective")"softplus" else if(kind=="gradient")"mean" else NULL
     outputs<-lapply(seq_along(indices),function(k)list(fun=if(is.null(funs))(if(k==1L)"softplus" else "mean") else funs,indices=indices[[k]]))
-    return(.model_row3_pass(parent,request,storage,v,.model_score_functions(kind),outputs))
+    kinds<-.model_score_functions(kind)
+    if(!is.null(parent$plan$ipw)) {
+      z<-.model_row3_links(parent,request,v,kinds)
+      for(fun in kinds)for(j in seq_along(parent$ipw_factors)) {
+        label<-paste0(fun,"_w",j);z$series[[label]]<-z$series[[fun]]
+        z$factors[[label]]<-z$factors[[fun]]
+        z$factors[[label]]$value<-z$factors[[fun]]$value*parent$ipw_factors[[j]]
+      }
+      for(fun in kinds)z$factors[[fun]]$error<-z$factors[[fun]]$error+4*.Machine$double.eps*(z$factors[[fun]]$amplitude+z$factors[[fun]]$error)
+      outputs<-lapply(outputs,function(o){o$fun<-paste0(o$fun,"_w",seq_along(parent$ipw_factors));o})
+      return(.model_row3_pass(parent,request,storage,v,kinds,outputs,prepared=z))
+    }
+    return(.model_row3_pass(parent,request,storage,v,kinds,outputs))
   }
   if(identical(kind,"constants"))return(.model_constant_pass(parent,request,storage))
   if(!kind%in%c("score","gradient","objective","information"))stop("Unknown model pass",call.=FALSE)
@@ -343,6 +373,19 @@
   p<-parent$plan;terms<-stats::terms(stats::as.formula(p$formula,env=baseenv()))
   size<-length(p$columns)-1L+attr(terms,"intercept")
   v<-.model_predictor(parent,rep(0,size));site<-v$site;sites<-v$sites
+  if(length(sites)==3L&&!is.null(p$ipw)&&parent$family=="binomial") {
+    y<-.model_response(parent);z<-list(series=list(),factors=list(),approximation=numeric());outputs<-list()
+    for(s in seq_along(sites)) {
+      labels<-character()
+      for(j in seq_along(parent$ipw_factors)) {
+        fun<-paste0("offset",s,"_w",j);labels<-c(labels,fun)
+        z$series[[fun]]<-list(rank=c(1L,1L))
+        z$factors[[fun]]<-.model_row3_local(y*(if(site==sites[s])v$eta else 1)*v$weight*parent$ipw_factors[[j]])
+      }
+      outputs[[s]]<-list(fun=labels,indices=integer())
+    }
+    return(.model_row3_pass(parent,request,storage,v,names(z$series),outputs,prepared=z))
+  }
   if(length(sites)>2L) {
     # Binomial offsets across three or more owners: sum w*y*eta_s for every
     # owner s, as content-named chain products (Poisson runs its own chains).

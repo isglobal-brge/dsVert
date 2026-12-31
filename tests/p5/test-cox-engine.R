@@ -30,6 +30,12 @@ pairStatus[12] <- 0L; pairStatus[16] <- 1L
 fixtures[["exact-pairs"]] <- list(X=pairX,Time=rep(1L,16),Status=pairStatus,Strata=rep(1:2,each=8),Ties="exact")
 fixtures[["efron-pairs"]] <- fixtures[["exact-pairs"]]; fixtures[["efron-pairs"]]$Ties <- "efron"
 fixtures[["tied-pairs"]] <- fixtures[["exact-pairs"]]; fixtures[["tied-pairs"]]$Ties <- "breslow"
+# Scale calibration has 100 distinct event times and a nonzero fitted score.
+# This is a separate workload, never a multiplier on the small-fixture price.
+set.seed(5371)
+fixtures[["scale-E100"]] <- list(X=cbind(sample(rep(c(-1L,1L),500)),
+  sample(rep(c(-1L,1L),500))),Time=rep(1:100,each=10),
+  Status=rep(c(1L,rep(0L,9)),100),Strata=rep(1L,1000),Ties="breslow")
 selected <- if(length(args)>=3L)args[3] else "tied"
 owners <- if(length(args)>=4L)as.integer(args[4]) else 2L
 backend <- if(length(args)>=5L)args[5] else "MASCOT"

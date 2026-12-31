@@ -12,12 +12,12 @@ X<-base[rep(seq_len(patterns),each=K)[seq_len(n)],,drop=FALSE]
 y<-rep(0:(K-1L),length.out=n);if(n>=30)y[c(2,7,13)]<-c(0,1,2)%%K
 request<-list(X=X,Y=y,ColumnOwners=(seq_len(p)-1L)%%owners,Owners=owners,Classes=K,Family=family,Box=2L)
 if(family!="multinomial") {
- set.seed(5941);n<-max(102L,n);n<-n-n%%3L
- x<-sample(seq(-.875,.875,by=.125),n,TRUE);X<-cbind(1,x);p<-2L
- cluster<-rep(seq_len(n/3)-1L,each=3);wave<-rep(0:2,n/3)
- eta<-.04+.06*x;u<-rnorm(n/3,0,.25)[cluster+1L]
+ set.seed(5941);T<-if(p==2L)3L else 5L
+ if(p==2L){n<-max(102L,n);n<-n-n%%T;x<-sample(seq(-.875,.875,by=.125),n,TRUE);X<-cbind(1,x)}else{X<-cbind(1,matrix(sample(c(-1,1),n*(p-1L),TRUE),n,p-1L));x<-X[,2]}
+ cluster<-(seq_len(n)-1L)%/%T;wave<-(seq_len(n)-1L)%%T
+ eta<-.04+.06*x;u<-rnorm(max(cluster)+1L,0,.25)[cluster+1L]
  y<-switch(family,gaussian=pmin(1.9,pmax(-1.9,eta+u+rnorm(n,0,.65))),binomial=as.numeric(runif(n)<plogis(eta+u)),poisson=pmin(2,rpois(n,exp(eta+u))))
- request<-list(X=X,Y=y,ColumnOwners=0:1,Owners=owners,Family=family,Box=2L,Correlation=correlation,Cluster=cluster,Wave=wave,PublicPattern=TRUE)
+ request<-list(X=X,Y=y,ColumnOwners=(seq_len(p)-1L)%%owners,Owners=owners,Family=family,Box=2L,Correlation=correlation,Cluster=cluster,Wave=wave,PublicPattern=TRUE)
 }
 input<-file.path(root,"input.json");output<-file.path(root,"output.json")
 write_json(request,input,auto_unbox=TRUE,digits=16)
@@ -48,8 +48,8 @@ ref<-multinom(reformulate(names(d)[-1],"y",intercept=FALSE),d,trace=FALSE,Hess=T
 coefref<-as.vector(t(coef(ref)));seref<-as.vector(t(summary(ref)$standard.errors))
 errors<-c(coefficient=max(abs(actual$coefficients-coefref)),se=max(abs(actual$se-seref)),loglik=abs(actual$loglik-as.numeric(logLik(ref))))
 } else {
- d<-data.frame(y=y,x=x,id=cluster,wave=wave+1L)
- ref<-geeglm(y~x,id=id,waves=wave,data=d,family=family,corstr=correlation,control=geese.control(epsilon=1e-13,maxit=200))
+ d<-data.frame(y=y,X);names(d)[-1]<-paste0("x",seq_len(p));form<-reformulate(names(d)[-1],"y",intercept=FALSE);d$id<-cluster;d$wave<-wave+1L
+ ref<-geeglm(form,id=id,waves=wave,data=d,family=family,corstr=correlation,control=geese.control(epsilon=1e-13,maxit=200))
  stopifnot(ref$geese$error==0)
  coefref<-unname(coef(ref));seref<-sqrt(diag(vcov(ref)))
  errors<-c(coefficient=max(abs(actual$coefficients-coefref)),se=max(abs(actual$se-seref)),alpha=if(length(actual$alpha))max(abs(actual$alpha-ref$geese$alpha))else 0,scale=abs(actual$scale-ref$geese$gamma))

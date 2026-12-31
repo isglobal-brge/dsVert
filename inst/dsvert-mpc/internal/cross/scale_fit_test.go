@@ -354,6 +354,31 @@ func scaleFit(t *testing.T, d scaleData) map[string]any {
 		if d.Family != "multinomial" {
 			theta[p] = scaleRat(1)
 			J[p][p] = scaleRat(int64(len(d.Y)))
+			T := 1
+			for _, w := range d.Wave {
+				T = max(T, w+1)
+			}
+			for j := p + 1; j < q; j++ {
+				J[j][j] = big.NewRat(int64(len(d.Y)), int64(T))
+				if d.Correlation == "exchangeable" {
+					J[j][j] = scaleRat(int64(len(d.Y) * (T - 1)))
+				} else if d.Correlation == "ar1" {
+					J[j][j] = big.NewRat(int64(len(d.Y)*(T-1)), int64(T))
+				}
+			}
+		} else {
+			// W(0) is public. This seed uses only n,K and a public design scale.
+			for c := 0; c < d.Classes-1; c++ {
+				for e := 0; e < d.Classes-1; e++ {
+					for j := 0; j < p; j++ {
+						v := big.NewRat(-int64(len(d.Y)), int64(3*d.Classes*d.Classes))
+						if c == e {
+							v.Add(v, big.NewRat(int64(len(d.Y)), int64(3*d.Classes)))
+						}
+						J[c*p+j][e*p+j] = v
+					}
+				}
+			}
 		}
 		trace := []map[string]any{}
 		var previous, step []*big.Rat
@@ -388,7 +413,7 @@ func scaleFit(t *testing.T, d scaleData) map[string]any {
 			}
 			delta := srmatvec(B, F)
 			size := srvecnorm(delta)
-			trace = append(trace, map[string]any{"pass": pass, "step": srfloat(size), "score_error": srfloat(evalerr), "information": false})
+			trace = append(trace, map[string]any{"pass": pass, "step": srfloat(size), "score_error": srfloat(evalerr), "information": false, "predictor_band": srfloat(scaleFitBand(d, theta))})
 			t.Logf("score pass=%d fraction=%d step=%g seconds=%.3f", pass, plan.Fraction, srfloat(size), time.Since(start).Seconds())
 			if size.Cmp(target) < 0 || size.Cmp(srmul(scaleRat(4), srmul(srnorm(B), evalerr))) < 0 {
 				state.InformationEvaluations++
@@ -460,7 +485,27 @@ func scaleFit(t *testing.T, d scaleData) map[string]any {
 	return nil
 }
 
+func scaleFitBand(d scaleData, theta []*big.Rat) *big.Rat {
+	p := len(d.ColumnOwners)
+	blocks := 1
+	if d.Family == "multinomial" {
+		blocks = d.Classes - 1
+	}
+	band := scaleRat(0)
+	for c := 0; c < blocks; c++ {
+		v := scaleRat(0)
+		for _, b := range theta[c*p : (c+1)*p] {
+			v.Add(v, srabs(b))
+		}
+		band = srmax(band, v)
+	}
+	return band
+}
+
 func scaleFitAt(t *testing.T, f *ScaleFixture, d scaleData, theta []*big.Rat, final bool) (map[string]any, []*big.Rat, *big.Rat) {
+	if scaleFitBand(d, theta).Cmp(big.NewRat(1, 2)) >= 0 {
+		t.Fatal("declared whole-fit predictor band exceeded")
+	}
 	d.Final = final
 	p := len(d.ColumnOwners)
 	if d.Family == "multinomial" {

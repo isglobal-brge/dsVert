@@ -163,21 +163,27 @@ func TestGuardArithmeticCorrelated(t *testing.T) {
 }
 
 func TestGuardThreeMatrixProduct(t *testing.T) {
-	f := NewGuardFixture(t, 3, 3)
-	a := []*big.Int{big.NewInt(-2), big.NewInt(3), big.NewInt(7), big.NewInt(-5)}
-	b := []*big.Int{big.NewInt(9), big.NewInt(-1), big.NewInt(4), big.NewInt(6)}
-	got := f.MatMul(t, f.Share(t, a, 0), f.Share(t, b, 2), 2)
-	for j := 0; j < 2; j++ {
-		for k := 0; k < 2; k++ {
-			sum, want := new(big.Int), new(big.Int)
-			for o := 0; o < 3; o++ {
-				sum.Add(sum, got[o][j*2+k])
-			}
-			for l := 0; l < 2; l++ {
-				want.Add(want, new(big.Int).Mul(a[j*2+l], b[l*2+k]))
-			}
-			if f.mod(sum).Cmp(f.mod(want)) != 0 {
-				t.Fatal("three-owner matrix product")
+	// p=21 crosses the 8192-slot tile boundary partway through a matrix row.
+	for _, p := range []int{2, 21} {
+		f := NewGuardFixture(t, p, 3)
+		a, b := guardZeros(p*p), guardZeros(p*p)
+		for i := range a {
+			a[i].SetInt64(int64((i*3+1)%17 - 8))
+			b[i].SetInt64(int64((i*i+2)%19 - 9))
+		}
+		got := f.MatMul(t, f.Share(t, a, 0), f.Share(t, b, 2), p)
+		for j := 0; j < p; j++ {
+			for k := 0; k < p; k++ {
+				sum, want := new(big.Int), new(big.Int)
+				for o := 0; o < 3; o++ {
+					sum.Add(sum, got[o][j*p+k])
+				}
+				for l := 0; l < p; l++ {
+					want.Add(want, new(big.Int).Mul(a[j*p+l], b[l*p+k]))
+				}
+				if f.mod(sum).Cmp(f.mod(want)) != 0 {
+					t.Fatal("three-owner matrix product", p, j, k)
+				}
 			}
 		}
 	}

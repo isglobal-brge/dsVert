@@ -213,6 +213,22 @@ type GuardUpload struct {
 	size  int
 }
 
+// Repeated pointers are public layout reuse (matrix entries or share scalars),
+// not a test of secret values. Avoid repeating the same integer reduction.
+func guardResidues(values []*big.Int, modulus uint64, slots int) []uint64 {
+	out := make([]uint64, slots)
+	var previous *big.Int
+	var value uint64
+	for i, x := range values {
+		if x != previous {
+			value = residue(x, modulus)
+			previous = x
+		}
+		out[i] = value
+	}
+	return out
+}
+
 func (f *GuardFixture) Upload(t *testing.T, owner int, values []*big.Int, recipients ...int) GuardUpload {
 	t.Helper()
 	u := GuardUpload{owner: owner, size: len(values)}
@@ -220,10 +236,7 @@ func (f *GuardFixture) Upload(t *testing.T, owner int, values []*big.Int, recipi
 		t.Fatal("guard upload tile")
 	}
 	for _, l := range f.lanes {
-		v := make([]uint64, l.par.N())
-		for i, x := range values {
-			v[i] = residue(x, l.par.PlaintextModulus())
-		}
+		v := guardResidues(values, l.par.PlaintextModulus(), l.par.N())
 		pt := bgv.NewPlaintext(l.par, l.par.MaxLevel())
 		fixtureRequire(t, l.enc.Encode(v, pt))
 		ct, e := l.encrypt[owner].EncryptNew(pt)
@@ -247,7 +260,13 @@ func (f *GuardFixture) Return(t *testing.T, uploads []GuardUpload, factors [][]*
 	}
 	return f.reply(t, uploads, factors, peer, false)
 }
-func (f *GuardFixture) reply(t *testing.T, uploads []GuardUpload, factors [][]*big.Int, peer int, scalar bool) GuardShares {
+
+type guardReduction struct {
+	Index []int
+	Size  int
+}
+
+func (f *GuardFixture) reply(t *testing.T, uploads []GuardUpload, factors [][]*big.Int, peer int, scalar bool, reductions ...guardReduction) GuardShares {
 	t.Helper()
 	if len(uploads) == 0 || len(uploads) != len(factors) || len(uploads) > f.Profile.Chain.Terms {
 		t.Fatal("guard return shape")
@@ -260,13 +279,24 @@ func (f *GuardFixture) reply(t *testing.T, uploads []GuardUpload, factors [][]*b
 			if u.owner != owner || (!scalar && u.size != size) || len(factors[j]) != u.size {
 				t.Fatal("mixed guard uploads")
 			}
-			v := make([]uint64, l.par.N())
-			for i, x := range factors[j] {
-				v[i] = residue(x, l.par.PlaintextModulus())
+			constant := len(factors[j]) > 0
+			for _, x := range factors[j] {
+				if x != factors[j][0] {
+					constant = false
+					break
+				}
 			}
-			pt := bgv.NewPlaintext(l.par, l.par.MaxLevel())
-			fixtureRequire(t, l.enc.Encode(v, pt))
-			ct, e := l.eval.MulNew(u.ct[lane], pt)
+			var ct *rlwe.Ciphertext
+			var e error
+			if constant {
+				// H4's factor is a share scalar. Uploaded padding slots contain zero.
+				ct, e = l.eval.MulNew(u.ct[lane], residue(factors[j][0], l.par.PlaintextModulus()))
+			} else {
+				v := guardResidues(factors[j], l.par.PlaintextModulus(), l.par.N())
+				pt := bgv.NewPlaintext(l.par, l.par.MaxLevel())
+				fixtureRequire(t, l.enc.Encode(v, pt))
+				ct, e = l.eval.MulNew(u.ct[lane], pt)
+			}
 			fixtureRequire(t, e)
 			if sum == nil {
 				sum = ct
@@ -319,12 +349,31 @@ func (f *GuardFixture) reply(t *testing.T, uploads []GuardUpload, factors [][]*b
 		} else {
 			out := make([]uint64, l.par.N())
 			fixtureRequire(t, l.enc.Decode(plain, out))
-			decoded = append(decoded, out[:size])
-			masks = append(masks, v[:size])
+			if len(reductions) > 0 {
+				reduction := reductions[0]
+				if len(reduction.Index) != size || reduction.Size < 1 {
+					t.Fatal("guard reduction shape")
+				}
+				sums, maskSums := make([]uint64, reduction.Size), make([]uint64, reduction.Size)
+				for i, index := range reduction.Index {
+					if index < 0 || index >= reduction.Size {
+						t.Fatal("guard reduction index")
+					}
+					sums[index] = (sums[index] + out[i]) % l.par.PlaintextModulus()
+					maskSums[index] = (maskSums[index] + v[i]) % l.par.PlaintextModulus()
+				}
+				decoded = append(decoded, sums)
+				masks = append(masks, maskSums)
+			} else {
+				decoded = append(decoded, out[:size])
+				masks = append(masks, v[:size])
+			}
 		}
 	}
 	if scalar {
 		size = 1
+	} else if len(reductions) > 0 {
+		size = reductions[0].Size
 	}
 	out := f.empty(size)
 	out[owner] = f.crtValues(decoded)
@@ -399,12 +448,17 @@ func (f *GuardFixture) MatMul(t *testing.T, a, b GuardShares, p int) GuardShares
 					k, l := (index/p)%p, index%p
 					bv[i] = b[peer][k*p+l]
 				}
-				v := f.Return(t, []GuardUpload{u}, [][]*big.Int{bv}, peer)
+				reduction := guardReduction{Size: p * p, Index: make([]int, size)}
+				for i := range reduction.Index {
+					index := start + i
+					reduction.Index[i] = (index/(p*p))*p + index%p
+				}
+				// Sum each owner's decoded masked residues before CRT reconstruction.
+				// This is the same modular sum as reconstructing every term separately.
+				v := f.reply(t, []GuardUpload{u}, [][]*big.Int{bv}, peer, false, reduction)
 				for o := range out {
-					for i := 0; i < size; i++ {
-						index := start + i
-						j, l := index/(p*p), index%p
-						out[o][j*p+l].Add(out[o][j*p+l], v[o][i])
+					for i := range out[o] {
+						out[o][i].Add(out[o][i], v[o][i])
 					}
 				}
 			}

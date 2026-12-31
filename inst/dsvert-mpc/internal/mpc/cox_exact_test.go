@@ -16,7 +16,7 @@ import (
 	"github.com/isglobal-brge/dsVert/dsvert-mpc/internal/fixed"
 )
 
-const exactFraction uint = 80
+const exactFraction uint = 72
 
 // For d<=2, subset weights are at most 2^(2*owners); shifted second
 // derivatives add at most (2*d)^2. The remaining factor covers lower
@@ -94,6 +94,18 @@ func exactFirst(s *Session, pass, event, n, d int) (*exactFrame, error) {
 			frame.d1[i+1][j] = append([]value{}, frame.d1[i][j]...)
 		}
 		for k := 1; k <= d; k++ {
+			if k > i+1 {
+				continue
+			}
+			if k == 1 {
+				// Degree zero is the public constant one, with zero
+				// derivatives. This recurrence level is entirely linear.
+				frame.e[i+1][k] = s.plus(frame.e[i][k], frame.v[i])
+				for j := 0; j < 2; j++ {
+					frame.d1[i+1][j][k] = s.plus(frame.d1[i][j][k], frame.vx[i][j])
+				}
+				continue
+			}
 			id := fmt.Sprintf("%s/r%d/k%d", label, i, k)
 			a := []value{frame.v[i], frame.v[i], frame.vx[i][0], frame.v[i], frame.vx[i][1]}
 			b := []value{frame.e[i][k-1], frame.d1[i][0][k-1], frame.e[i][k-1], frame.d1[i][1][k-1], frame.e[i][k-1]}
@@ -146,6 +158,13 @@ func exactSecond(s *Session, pass, event, d int, frame *exactFrame) error {
 			}
 			for i := 0; i < n; i++ {
 				for h := d; h >= 1; h-- {
+					if h > i+1 {
+						continue
+					}
+					if h == 1 {
+						q[h] = s.plus(q[h], vxx[i])
+						continue
+					}
 					id := fmt.Sprintf("%s/r%d/k%d", label, i, h)
 					v, err := s.products(id, []value{frame.v[i], frame.vx[i][j], frame.vx[i][k], vxx[i]}, []value{q[h-1], frame.d1[i][k][h-1], frame.d1[i][j][h-1], frame.e[i][h-1]})
 					if err != nil {
@@ -384,10 +403,19 @@ func runExactCox(t *testing.T, D coxData) map[string]any {
 	var inverseFactors []cross.LaneShare
 	var scoreRat []*big.Rat
 	var inverseError *big.Rat
+	momentError := exactMomentError(t, n, 2, owners)
+	previousBeta := []float64{0, 0}
+	newtonSchedule := []uint{}
 	pass := func(iter int) []float64 {
 		if math.Abs(beta[0])+math.Abs(beta[1]) > .5 {
 			t.Fatal("exact Cox public predictor band exceeded")
 		}
+		steps := uint(0)
+		if iter > 0 {
+			steps = coxNewtonChoiceAt(t, previousBeta, beta, 2, momentError, exactFraction)
+		}
+		newtonSchedule = append(newtonSchedule, steps)
+		copy(previousBeta, beta)
 		chain.ForgetUploads()
 		runner.run(t, func(_ int, s *Session) error { return s.Begin(fmt.Sprint("exact/pass", iter)) })
 		for e, event := range events {
@@ -433,9 +461,12 @@ func runExactCox(t *testing.T, D coxData) map[string]any {
 					}
 					s.numeric[name] = numericRange{new(big.Rat).Sub(big.NewRat(1, int64(momentRows)), fixed.ULP(exactFraction)), new(big.Rat).Add(big.NewRat(1, 1), fixed.ULP(exactFraction)), fixed.ULP(exactFraction), coxName(iter, e, "R")}
 				} else {
-					if _, err = s.Newton(name, Share{s, coxName(iter, e, "R")}, Share{s, coxName(iter-1, e, "A")}); err != nil {
+					chosen := coxNewtonName(iter, e, steps)
+					if _, err = s.Newton(chosen, Share{s, coxName(iter, e, "R")}, Share{s, coxName(iter-1, e, "A")}); err != nil {
 						return err
 					}
+					s.store(name, s.values[chosen])
+					s.numeric[name] = s.numeric[chosen]
 				}
 			}
 			return nil
@@ -558,11 +589,10 @@ func runExactCox(t *testing.T, D coxData) map[string]any {
 	}
 	inverse := inverse2(information)
 	se := []float64{math.Sqrt(inverse[0][0]), math.Sqrt(inverse[1][1])}
-	momentError := exactMomentError(t, n, 2, owners)
 	certificate, budgets := coxCertificate(t, momentRows, int64(E), p, iteration, E, Irat, ratMatrix(inverse), scoreRat, likelihood, inverseError, se, momentError, big.NewRat(2, 1))
 	backend := D.Backend
 	if backend == "" {
 		backend = "MASCOT"
 	}
-	return map[string]any{"coefficients": beta, "se": se, "loglik": toFloat(likelihood), "passes": iteration + 1, "owners": owners, "ties": "exact", "events": E, "fraction": exactFraction, "field_bits": runner.sessions[0].field.prime.BitLen(), "certificate": certificate, "certificate_upper": map[string]float64{"coefficient": math.Nextafter(toFloat(certificate.Coefficient), math.Inf(1)), "se": math.Nextafter(toFloat(certificate.StandardError), math.Inf(1)), "loglik": math.Nextafter(toFloat(certificate.Objective), math.Inf(1))}, "evaluation_bounds": budgets, "recurrence_moment_error": momentError.RatString(), "chain": chain.Measurement(), "engine_peer_bytes": runner.count.Bytes, "engine_rounds": runner.count.Rounds, "wall_seconds": time.Since(start).Seconds(), "final_mean_products": 2 * E, "final_information_passes": 1, "cold_reciprocals": 0, "production_release": false, "test_dealer_entry": true, "preprocessing": map[string]any{"backend": backend, "bit_backend": "arithmetic", "dealer_entry_only": backend != "dealer"}, "scope": "synthetic exact Cox; two-column, tie size at most two, public predictor band 1/2; no production admission"}
+	return map[string]any{"newton_steps": newtonSchedule, "coefficients": beta, "se": se, "loglik": toFloat(likelihood), "passes": iteration + 1, "owners": owners, "ties": "exact", "events": E, "fraction": exactFraction, "field_bits": runner.sessions[0].field.prime.BitLen(), "certificate": certificate, "certificate_upper": map[string]float64{"coefficient": math.Nextafter(toFloat(certificate.Coefficient), math.Inf(1)), "se": math.Nextafter(toFloat(certificate.StandardError), math.Inf(1)), "loglik": math.Nextafter(toFloat(certificate.Objective), math.Inf(1))}, "evaluation_bounds": budgets, "recurrence_moment_error": momentError.RatString(), "chain": chain.Measurement(), "engine_peer_bytes": runner.count.Bytes, "engine_rounds": runner.count.Rounds, "wall_seconds": time.Since(start).Seconds(), "final_mean_products": 2 * E, "final_information_passes": 1, "cold_reciprocals": 0, "production_release": false, "test_dealer_entry": true, "preprocessing": map[string]any{"backend": backend, "bit_backend": "arithmetic", "dealer_entry_only": backend != "dealer"}, "scope": "synthetic exact Cox; two-column, tie size at most two, public predictor band 1/2; no production admission"}
 }

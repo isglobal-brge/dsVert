@@ -159,12 +159,21 @@ func coxName(pass, event int, kind string) string {
 	return fmt.Sprintf("p%d/e%d/%s", pass, event, kind)
 }
 
-func coxNewtonBand(steps uint) *big.Rat {
-	if steps == 5 {
+func coxNewtonMax(fraction uint) uint {
+	if fraction > 64 {
+		return 6
+	}
+	return 5
+}
+func coxNewtonBand(steps, fraction uint) *big.Rat {
+	if steps == coxNewtonMax(fraction) {
 		return big.NewRat(4, 3)
 	}
-	bits := []uint{0, 26, 13, 7, 4}
-	return new(big.Rat).Add(big.NewRat(1, 1), fixed.ULP(bits[steps]))
+	bits := (fraction + 16 + (1 << steps) - 1) / (1 << steps)
+	if fraction == 64 {
+		bits = []uint{0, 26, 13, 7, 4}[steps]
+	}
+	return new(big.Rat).Add(big.NewRat(1, 1), fixed.ULP(bits))
 }
 func coxNewtonName(pass, event int, steps uint) string {
 	return coxName(pass, event, fmt.Sprintf("A/steps%d", steps))
@@ -175,21 +184,28 @@ func coxNewtonName(pass, event int, steps uint) string {
 // for 0<=d<1. Entry uncertainty adds at most 24e to either denominator ratio:
 // true R>=1/9, entered R>=1/10, and the true ratio is below 4/3.
 func coxNewtonChoice(t *testing.T, before, after []float64, momentRows int) uint {
+	e := new(big.Rat).Mul(big.NewRat(int64(7*momentRows+1), 1), fixed.ULP(coxFraction))
+	return coxNewtonChoiceAt(t, before, after, 1, e, coxFraction)
+}
+func coxNewtonChoiceAt(t *testing.T, before, after []float64, degree uint, entryError *big.Rat, fraction uint) uint {
 	t.Helper()
 	d := new(big.Rat)
 	for j := range before {
 		x := new(big.Rat).Sub(new(big.Rat).SetFloat64(after[j]), new(big.Rat).SetFloat64(before[j]))
 		d.Add(d, new(big.Rat).Abs(x))
 	}
+	d.Mul(d, new(big.Rat).SetInt64(int64(degree)))
 	if d.Cmp(big.NewRat(1, 2)) >= 0 {
 		t.Fatal("Cox public step exceeds compiled bands")
 	}
+	if entryError.Sign() < 0 || entryError.Cmp(big.NewRat(1, 90)) >= 0 {
+		t.Fatal("Cox entry uncertainty exceeds the positive band")
+	}
 	c := new(big.Rat).Add(big.NewRat(1, 1), d)
 	c.Add(c, new(big.Rat).Quo(new(big.Rat).Mul(d, d), new(big.Rat).Mul(big.NewRat(2, 1), new(big.Rat).Sub(big.NewRat(1, 1), d))))
-	e := new(big.Rat).Mul(big.NewRat(int64(7*momentRows+1), 1), fixed.ULP(coxFraction))
-	c.Add(c, new(big.Rat).Mul(big.NewRat(24, 1), e))
-	for steps := uint(1); steps <= 5; steps++ {
-		if c.Cmp(coxNewtonBand(steps)) <= 0 {
+	c.Add(c, new(big.Rat).Mul(big.NewRat(24, 1), entryError))
+	for steps := uint(1); steps <= coxNewtonMax(fraction); steps++ {
+		if c.Cmp(coxNewtonBand(steps, fraction)) <= 0 {
 			return steps
 		}
 	}
@@ -204,6 +220,14 @@ func TestCoxPublicNewtonChoice(t *testing.T) {
 	}{{.25, 5}, {.04, 4}, {.003, 3}, {1e-5, 2}, {1e-9, 1}} {
 		if got := coxNewtonChoice(t, []float64{0, 0}, []float64{tc.delta, 0}, 24); got != tc.steps {
 			t.Fatalf("public Newton schedule: got %d want %d", got, tc.steps)
+		}
+	}
+	for _, tc := range []struct {
+		delta float64
+		steps uint
+	}{{.125, 6}, {.02, 5}, {.001, 4}, {1e-5, 3}, {1e-9, 2}, {1e-15, 1}} {
+		if got := coxNewtonChoiceAt(t, []float64{0, 0}, []float64{tc.delta, 0}, 2, fixed.ULP(72), 72); got != tc.steps {
+			t.Fatalf("subset Newton schedule: got %d want %d", got, tc.steps)
 		}
 	}
 }
@@ -241,10 +265,10 @@ func coxPlan(t *testing.T, n, e, owners int, precision ...uint) Plan {
 				}
 				inverse.ErrorBound = "1/1000000000000"
 			}
-			if pass > 0 && fraction == coxFraction {
-				for steps := uint(1); steps <= 5; steps++ {
+			if pass > 0 {
+				for steps := uint(1); steps <= coxNewtonMax(fraction); steps++ {
 					variant := inverse
-					variant.Name, variant.Steps, variant.ChangeBound = coxNewtonName(pass, event, steps), steps, coxNewtonBand(steps).RatString()
+					variant.Name, variant.Steps, variant.ChangeBound = coxNewtonName(pass, event, steps), steps, coxNewtonBand(steps, fraction).RatString()
 					p.Wires = append(p.Wires, variant)
 				}
 				// The fixture compiler copies the chosen authenticated value and

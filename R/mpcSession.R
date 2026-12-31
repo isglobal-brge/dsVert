@@ -1,97 +1,16 @@
-#' @title Session Management
-#' @description Session-scoped persistent storage and lifecycle management
-#'   for Ring63 MPC, PSI, and vertCor protocols.
-#' @name session-management
-NULL
-
-# ---------------------------------------------------------------------------
-# Session-Scoped Persistent Storage
-# ---------------------------------------------------------------------------
-# DataSHIELD aggregate/assign calls run in ephemeral environments, so local
-# variables are lost between calls. We use a package-level environment to
-# persist state across the multi-step GLM, PSI, and vertCor protocols.
-#
-# Each job gets its own sub-environment within .sessions, keyed by session_id.
-# This prevents concurrent jobs from interfering with each other.
-# All server functions receive session_id and access their session via
-# .S(session_id).
-#
-# Stored per-session:
-#   $transport_sk, $transport_pk - X25519 keypair (NEVER returned)
-#   $peer_transport_pks          - Peer public keys
-#   $k2_x_share_fp, $k2_y_share_fp - Ring63 FP data shares
-#   $secure_mu_share             - Link function output (Ring63 FP)
-#   $k2_dcf_keys_persistent      - DCF comparison keys
-#   $psi_scalar                  - P-256 secret scalar (NEVER returned)
-# ---------------------------------------------------------------------------
-
-# Container for all sessions. Each session_id -> sub-environment.
-# Used as the FALLBACK storage when the DSLite/Opal eval envir cannot
-# be located (defensive). The default storage is host-env-attached
-# (see .session_storage()) so that:
-#
-#   * Real Opal (Rserve, one R process per DSI login): the dsBase
-#     eval env for the login is the persistent host across all
-#     aggregate calls; `.dsvert_sessions` attaches there, lifetime
-#     matches the login.
-#
-#   * DSLite (multi "server" in one R process): each DSLite server has
-#     its own `private$.session(sid)` eval env that DSLite uses as the
-#     `envir =` argument for every aggregate/assign call to that
-#     server. Distinct envs across DSLite servers => distinct
-#     `.dsvert_sessions` attached envs => no cross-server state
-#     collision under a shared session_id (the previous package-level
-#     keying collapsed all "servers" into a single keyspace and broke
-#     multi-step protocols like ds.psiAlign in DSLite).
+# Per-login owner-local model, alignment and worker state. DSLite can host
+# several owners in one R process, so each server's evaluation environment
+# supplies its own storage. A normal Rserve login has its own R process.
 .mpc_sessions <- new.env(parent = emptyenv())
 
-#' Resolve the per-server session-storage env
+#' Resolve the per-server session-storage environment
 #'
-#' Walks the call stack outwards looking for the OUTERMOST frame that
-#' is an environment (the DSI/DSLite/Rserve eval-envir frame for the
-#' current aggregate or assign call). Attaches a `.dsvert_sessions`
-#' env there on first contact and returns it on subsequent calls.
-#'
-#' Falls back to the package-level `.mpc_sessions` when the host env
-#' is locked or otherwise non-writable (defensive).
+#' Reuse storage attached to the DataSHIELD evaluation environment. For DSLite,
+#' attach new storage only to its tagged server environment. Otherwise use the
+#' package environment, isolated by the Rserve process for this login.
 #' @keywords internal
 .session_storage <- function() {
-  ## Locate the DSI eval-envir frame for the current aggregate /
-  ## assign call. The DS function (k2ShareInputDS, psiPaddedInitDS, ...)
-  ## is invoked by the DSI driver via
-  ## eval(call(name = "ds_func", ...), envir = host_env). Inside the DS
-  ## function body, parent.frame() returns host_env. The DS function
-  ## then calls .S(session_id), which calls .session_storage(): from
-  ## here, parent.frame(2L) returns host_env (one frame for .S, one
-  ## frame for the DS function body). For real Opal/Rserve, host_env
-  ## is the per-DSI-session dsBase eval env (persistent for the
-  ## login). For DSLite, host_env is per-DSLite-server `private$.session(sid)`
-  ## (distinct across servers, persistent across calls within one
-  ## server) -- which is the ONLY way to isolate session state in a
-  ## single R process serving multiple DSLite "servers" with a shared
-  ## client-generated session_id (the previous package-level keying
-  ## collapsed all servers into one keyspace).
-  ##
-  ## Defensive fallback to the package-level `.mpc_sessions` env when
-  ## host_env cannot be located, is locked, or assignment fails.
-  ##
-  ## Frame-walk depth: this helper is called from `.S(session_id)`,
-  ## which is itself called from the DS function body. So the call
-  ## chain is .session_storage <- .S <- DS_func <- DSI_eval. We need
-  ## parent.frame(3L) to reach DSI_eval (the DSLite/Opal eval-envir).
-  ## Strategy: walk parent.frame() upwards looking for an already-
-  ## tagged persistent frame. If found, return its storage env. If
-  ## not (first call from this DSI eval-envir), tag ALL writable
-  ## parent.frame()s with a SHARED storage env -- after the current
-  ## DS call returns, transient call frames are GC'd but the
-  ## persistent DSI eval-envir frame retains the .dsvert_sessions
-  ## binding pointing to the shared storage env. The next DS call
-  ## finds the binding via the walk-and-lookup phase and uses the
-  ## same storage. This auto-discovery handles depth variations
-  ## across different ds.* orchestrators (some use .dsAgg wrappers,
-  ## some call DSI directly, etc.).
-  ## Lookup phase: walk parent.frame() upwards looking for an already-
-  ## tagged frame.
+  # Reuse the storage already attached to an enclosing evaluation frame.
   for (i in 2L:20L) {
     pf <- tryCatch(parent.frame(i), error = function(e) NULL)
     if (!is.environment(pf)) next

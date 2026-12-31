@@ -287,8 +287,10 @@ func scaleGEE(t *testing.T, f *ScaleFixture, d scaleData) map[string]any {
 			a.Inv(new(big.Rat).Sub(scaleRat(1), alpha))
 			b = scalePolynomial(t, f, nc, scaleExchangePolynomial(t, alpha, T))
 		}
-		result["cluster_square"] = f.TotalProduct(t, Q, Q)
-		result["pair_count_twice"] = f.Total(t, f.Mul(t, nc, f.Sub(t, nc, f.Constant(t, scaleRat(1), len(ids)))))
+		if d.Correlation == "exchangeable" {
+			result["cluster_square"] = f.TotalProduct(t, Q, Q)
+			result["pair_count_twice"] = f.Total(t, f.Mul(t, nc, f.Sub(t, nc, f.Constant(t, scaleRat(1), len(ids)))))
+		}
 		bQ := f.Mul(t, b, Q)
 		for j := range P {
 			P[j] = f.Group(t, derivative[j], group, len(ids))
@@ -375,6 +377,7 @@ func scaleGEE(t *testing.T, f *ScaleFixture, d scaleData) map[string]any {
 			}
 		}
 		pairs := []map[string]any{}
+		lagLeft, lagRight := []int{}, []int{}
 		for j := 0; j < T; j++ {
 			for k := j + 1; k < T; k++ {
 				if d.Correlation == "ar1" && k-j != 1 {
@@ -397,9 +400,17 @@ func scaleGEE(t *testing.T, f *ScaleFixture, d scaleData) map[string]any {
 					}
 				}
 				if len(l) > 0 {
-					pairs = append(pairs, map[string]any{"visits": []int{j, k}, "count": len(l), "total": f.Total(t, f.Mul(t, f.Gather(t, residual, l), f.Gather(t, residual, r)))})
+					if d.Correlation == "ar1" {
+						lagLeft = append(lagLeft, l...)
+						lagRight = append(lagRight, r...)
+					} else {
+						pairs = append(pairs, map[string]any{"visits": []int{j, k}, "count": len(l), "total": f.TotalProduct(t, f.Gather(t, residual, l), f.Gather(t, residual, r))})
+					}
 				}
 			}
+		}
+		if d.Correlation == "ar1" && len(lagLeft) > 0 {
+			pairs = append(pairs, map[string]any{"lag": 1, "count": len(lagLeft), "total": f.TotalProduct(t, f.Gather(t, residual, lagLeft), f.Gather(t, residual, lagRight))})
 		}
 		result["correlation_pairs"] = pairs
 		if d.Correlation == "ar1" {

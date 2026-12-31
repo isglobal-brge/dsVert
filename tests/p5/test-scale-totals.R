@@ -14,7 +14,6 @@ d <- data.frame(x=runif(n,-1,1),g=factor(rep(letters[1:3],length.out=n)))
 X <- if(p==3L) model.matrix(~0+g,d) else cbind(1,matrix(runif(n*(p-1L),-1,1),n,p-1L))
 beta <- rep(.02,p); columnOwners <- (seq_len(p)-1L)%%owners
 if(family=="multinomial") {
- library(nnet)
  beta <- rep(beta,K-1L)*rep(seq_len(K-1L),each=p)
  eta <- cbind(0,X%*%t(matrix(beta,K-1L,p,byrow=TRUE)))
  probability <- exp(eta)/rowSums(exp(eta));y <- sample.int(K,n,TRUE)-1L
@@ -25,7 +24,6 @@ if(family=="multinomial") {
  reference <- list(score=score,information=information)
  test <- "TestScaleMultinomialFile"
 } else {
- library(geepack)
  # Unequal clusters and public missing visits; eligibility can independently
  # hide a visit on the exchangeable/independence route.
  cluster <- (seq_len(n)-1L)%/%5L;wave <- (seq_len(n)-1L)%%5L
@@ -76,4 +74,13 @@ for(name in names(reference)) {
  stopifnot(all(abs(got-ref)<=bound+1e-10*max(1,max(abs(ref)))),error<1e-8)
 }
 stopifnot(!a$whole_fit_certificate,!a$guard_integrated,!a$production_release,a$share_layer$slot_openings==0)
+if(family!="multinomial") {
+ if(correlation=="independence")stopifnot(is.null(a$cluster_square),is.null(a$pair_count_twice),is.null(a$correlation_pairs))
+ if(correlation=="ar1") {
+  stopifnot(length(a$correlation_pairs)==1L,a$correlation_pairs[[1]]$lag==1L)
+  total <- 0;count <- 0L
+  for(c in unique(cluster)) {ix<-which(cluster==c & keep);for(i in ix) {j<-ix[wave[ix]==wave[i]+1L];if(length(j)) {total<-total+e[i]*e[j];count<-count+1L}}}
+  stopifnot(a$correlation_pairs[[1]]$count==count,abs(rat(a$correlation_pairs[[1]]$total$value)-total)<1e-8)
+ }
+}
 write_json(list(scope="supplied-parameter totals only; not a fitted model",family=family,correlation=if(family=="multinomial")NULL else correlation,n=n,p=p,classes=K,owners=owners,errors=as.list(errors),absolute_error_bounds=as.list(bounds),measurement=a$share_layer),file.path(root,"comparison.json"),pretty=TRUE,auto_unbox=TRUE,digits=16)

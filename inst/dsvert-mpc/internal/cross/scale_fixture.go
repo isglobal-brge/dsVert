@@ -568,3 +568,18 @@ func (f *ScaleFixture) TotalTimesOwner(t *testing.T, a ScaleValue, v []*big.Rat,
 	f.he.Cost.Rounds += 2
 	return f.Total(t, f.cut(t, out, bound))
 }
+
+// ProtectedTotal supplies only additive shares of a complete sum to the
+// existing guard comparison backend. It does not open or serialize the sum.
+// The guard must account for the returned error before authorizing its bit.
+func (f *ScaleFixture) ProtectedTotal(t *testing.T, a ScaleValue) (GuardShares, *big.Int, *big.Rat) {
+	f.check(t, a)
+	s := f.he.empty(1)
+	for o, row := range a.shares {
+		for _, v := range row {
+			s[o][0].Add(s[o][0], v)
+		}
+		s[o][0].Mod(s[o][0], f.he.P)
+	}
+	return s, new(big.Int).Set(f.he.P), new(big.Rat).Mul(a.bound.Error(), scaleRat(int64(a.Len())))
+}

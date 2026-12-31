@@ -21,9 +21,27 @@ if(family!="multinomial") {
 }
 input<-file.path(root,"input.json");output<-file.path(root,"output.json")
 write_json(request,input,auto_unbox=TRUE,digits=16)
+guardBinary<-Sys.getenv("DSVERT_SCALE_GUARD_BINARY")
+gates<-list()
+if(nzchar(guardBinary)) {
+ source("tests/p5/scale-fit-gates.R")
+ gates$admission<-p5_scale_admit(guardBinary,input,root)
+ if(!isTRUE(gates$admission$admitted)){write_json(list(admitted=FALSE,production_release=FALSE,gates=gates),output,pretty=TRUE,auto_unbox=TRUE);cat("REFUSED admission\n");quit(status=0)}
+ gates$initial<-p5_scale_gate(guardBinary,request,root,"initial")
+ if(!gates$initial$pass){write_json(list(admitted=FALSE,production_release=FALSE,gates=gates),output,pretty=TRUE,auto_unbox=TRUE);cat("REFUSED H8 initial guard\n");quit(status=0)}
+}
 rc<-system2(binary,c("-test.run=^TestScaleFitFile$","-test.v","-test.timeout=870s"),env=c(paste0("DSVERT_SCALE_FIT_INPUT=",input),paste0("DSVERT_SCALE_FIT_OUTPUT=",output),paste0("DSVERT_SCALE_FIT_STATE=",file.path(root,"state.json")),"GOMEMLIMIT=1250MiB"),stdout=file.path(root,"native.log"),stderr=file.path(root,"native.err"),timeout=875)
 stopifnot(rc==0);actual<-fromJSON(output)
-if(identical(actual$status,"continuation")){cat("CONTINUE public solver state",actual$passes,"\n");quit(status=0)}
+if(identical(actual$status,"continuation")){actual$gates<-gates;write_json(actual,output,pretty=TRUE,auto_unbox=TRUE,digits=16);cat("CONTINUE public solver state",actual$passes,"\n");quit(status=0)}
+if(nzchar(guardBinary)) {
+ band<-if(family=="multinomial")max(rowSums(abs(matrix(actual$coefficients,K-1L,p,byrow=TRUE))))else sum(abs(actual$coefficients))
+ # The public coefficient bound checks the entire declared column box.
+ if(!is.finite(band)||band>=.5){write_json(list(admitted=FALSE,reason="final coefficients leave declared H8 band",production_release=FALSE,gates=gates),output,pretty=TRUE,auto_unbox=TRUE);quit(status=0)}
+ gates$final<-p5_scale_gate(guardBinary,request,root,"final")
+ if(!gates$final$pass){write_json(list(admitted=FALSE,production_release=FALSE,gates=gates),output,pretty=TRUE,auto_unbox=TRUE);quit(status=0)}
+ actual$guard_integrated<-TRUE;actual$guard_scope<-gates$final$scope;actual$gates<-gates;actual$admitted<-TRUE
+ write_json(actual,output,pretty=TRUE,auto_unbox=TRUE,digits=16)
+}
 d<-data.frame(y=factor(y),X);names(d)[-1]<-paste0("x",seq_len(p))
 if(family=="multinomial") {
 ref<-multinom(reformulate(names(d)[-1],"y",intercept=FALSE),d,trace=FALSE,Hess=TRUE,maxit=10000,reltol=1e-15,abstol=0)

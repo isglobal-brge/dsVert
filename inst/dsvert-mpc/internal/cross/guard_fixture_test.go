@@ -161,3 +161,42 @@ func TestGuardArithmeticCorrelated(t *testing.T) {
 		}
 	}
 }
+
+func TestGuardThreeMatrixProduct(t *testing.T) {
+	f := NewGuardFixture(t, 3, 3)
+	a := []*big.Int{big.NewInt(-2), big.NewInt(3), big.NewInt(7), big.NewInt(-5)}
+	b := []*big.Int{big.NewInt(9), big.NewInt(-1), big.NewInt(4), big.NewInt(6)}
+	got := f.MatMul(t, f.Share(t, a, 0), f.Share(t, b, 2), 2)
+	for j := 0; j < 2; j++ {
+		for k := 0; k < 2; k++ {
+			sum, want := new(big.Int), new(big.Int)
+			for o := 0; o < 3; o++ {
+				sum.Add(sum, got[o][j*2+k])
+			}
+			for l := 0; l < 2; l++ {
+				want.Add(want, new(big.Int).Mul(a[j*2+l], b[l*2+k]))
+			}
+			if f.mod(sum).Cmp(f.mod(want)) != 0 {
+				t.Fatal("three-owner matrix product")
+			}
+		}
+	}
+}
+func TestGuardCondensed(t *testing.T) {
+	f := NewGuardFixture(t, 3, 3)
+	a := []*big.Int{big.NewInt(2), big.NewInt(-7), big.NewInt(11)}
+	b := []*big.Int{big.NewInt(5), big.NewInt(3), big.NewInt(-2)}
+	u := f.Upload(t, 0, a, 2)
+	v := f.Upload(t, 0, a[:2], 2)
+	result := f.reply(t, []GuardUpload{u, v}, [][]*big.Int{b, b[:2]}, 2, true)
+	sum := new(big.Int)
+	for o := range result {
+		if len(result[o]) != 1 {
+			t.Fatal("row products were not condensed")
+		}
+		sum.Add(sum, result[o][0])
+	}
+	if f.mod(sum).Cmp(f.mod(big.NewInt(-44))) != 0 {
+		t.Fatal("condensed multi-block exact product")
+	}
+}

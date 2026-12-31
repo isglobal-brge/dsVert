@@ -53,6 +53,13 @@
 
 .model_series3_propose <- function(radius,kind,tolerance,cache) {
   r<-.model_series3_radii(radius)
+  proposal_key<-paste0(kind,"-proposal-three")
+  old<-if(is.null(cache))NULL else cache[[proposal_key]]
+  if(!is.null(old)&&identical(old$radius,r$radius)&&identical(old$tolerance,tolerance))return(old$value)
+  save<-function(value) {
+    if(!is.null(cache))cache[[proposal_key]]<-list(radius=r$radius,tolerance=tolerance,value=value)
+    value
+  }
   pack<-function(M)lapply(seq_len(ncol(M)),function(k)as.list(M[,k]))
   # A zero partial predictor leaves an ordinary two-variable link. Keep all
   # three owners in the row graph, including their cohort eligibility, but
@@ -60,7 +67,7 @@
   if(any(r$radius==0)) {
     zero<-which(r$radius==0)[1L]
     z<-.model_logistic_series(r$radius[-zero],kind,tolerance,cache=cache)
-    return(list(two=zero,a=pack(z$a),b=pack(z$b),tolerance=tolerance,error=NA_real_))
+    return(save(list(two=zero,a=pack(z$a),b=pack(z$b),tolerance=tolerance,error=NA_real_)))
   }
   # Split the budget by the skeleton's Lebesgue-type bound L:
   # e1 (1+L) <= tol/4 and e2 L <= tol/4 leave room for the rewriting residual.
@@ -75,8 +82,8 @@
   inner<-NULL
   if(!is.null(cache)){key<-paste0(kind,"-inner");if(is.null(cache[[key]]))cache[[key]]<-new.env(parent=emptyenv());inner<-cache[[key]]}
   z2<-.model_logistic_series(r$inner,kind,t2,cache=inner)
-  list(a=pack(z1$a),b=pack(z1$b),u=pack(z2$a),v=pack(z2$b),nodes=as.list(s$nodes),lambda=pack(s$lambda),
-    tolerance=c(t1,t2),error=NA_real_)
+  save(list(a=pack(z1$a),b=pack(z1$b),u=pack(z2$a),v=pack(z2$b),nodes=as.list(s$nodes),lambda=pack(s$lambda),
+    tolerance=c(t1,t2),error=NA_real_))
 }
 
 # Every owner certifies the proposal it uses.
@@ -92,7 +99,9 @@
       stop("A constant link argument needs a zero predictor rectangle",call.=FALSE)
     z<-.model_logistic_series(r$radius[-zero],kind,tolerance,list(a=m(proposed$a),b=m(proposed$b)),cache)
     rank<-switch(zero,c(1L,z$rank),c(z$rank,z$rank),c(z$rank,1L))
-    return(list(two=zero,a=z$a,b=z$b,radius=r$radius,error=z$error,rank=rank))
+    value<-list(two=zero,a=z$a,b=z$b,radius=r$radius,error=z$error,rank=rank)
+    if(!is.null(cache))cache[[cache_key]]<-list(radius=r$radius,tolerance=tolerance,proposed=proposed,value=value)
+    return(value)
   }
   G<-m(proposed$a);H<-m(proposed$b);U<-m(proposed$u);V<-m(proposed$v);Lambda<-m(proposed$lambda)
   nodes<-as.numeric(unlist(proposed$nodes))

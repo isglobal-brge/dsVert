@@ -25,8 +25,9 @@ optimizer, and no interrupted native state is reused. Each matching, setup,
 recovery and cleanup invocation contributes its complete elapsed time.
 
 An external 840-second deadline bounds every benchmark invocation. The final
-large runner stops starting scores after 240 seconds, information requests
-after 420 seconds and objectives after 600 seconds. It checkpoints complete
+large runner starts score or information passes only before 240 seconds;
+within an information pass it starts requests through 420 seconds, and it
+starts objectives through 600 seconds. It checkpoints complete
 information requests of at most 24 outputs within one middle-owner product
 family. A completed 12-output prefix retains its exact binding. A persistent
 plan fixes every later subdivision. It assembles the actual error
@@ -147,6 +148,21 @@ does not change production cache rules. No native state or private key is
 replayed. Build fingerprints distinguish all libraries, and no completed
 total crosses a build boundary. The n=300 IPW scheduling path is unchanged
 by the later large-cohort grouping.
+
+The final chain's third fitting invocation stopped at the scratch watchdog
+after 282.482604 seconds, with a measured peak of 622,305,280 bytes. Its first
+24-output information request completed and verified; the second did not.
+Interrupted service state and its alignment ticket were quarantined, followed
+by fresh identities and matching. All elapsed time remains charged, while
+the interrupted invocation's recorded traffic is a lower bound.
+
+Recovery preparation repacked the older evidence archives, retaining every
+member. Gzip-compressed RDS files became their exact uncompressed R
+serialization streams inside the solid compressed archive. Every payload
+digest was checked before replacing either archive; other files remained
+byte-identical. This freed 68,472,452 bytes without dropping evidence. Both
+repacking invocations and the initial failed writer invocation are charged
+to the final large chain. The scratch watchdog remains 600 MB.
 
 Final target prices will be recorded after both fixtures complete.
 The inherited certificate scope limitation remains: local floating-point and

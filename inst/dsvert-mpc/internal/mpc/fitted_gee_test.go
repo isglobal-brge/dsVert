@@ -74,6 +74,55 @@ func (a fittedAlgebra) times(x, y fittedJet) fittedJet {
 	}
 	return z
 }
+func (a fittedAlgebra) dot(x, y []fittedJet) fittedJet {
+	if len(x) != len(y) {
+		a.t.Fatal("derivative dot-product shape")
+	}
+	xv, yv := make([]int, len(x)), make([]int, len(y))
+	for j := range x {
+		xv[j], yv[j] = x[j].v, y[j].v
+	}
+	z := a.constant(a.generalGraph.dot(xv, yv))
+	for k := range z.d {
+		xd, yd := []int{}, []int{}
+		for j := range x {
+			if x[j].d[k] >= 0 {
+				xd = append(xd, x[j].d[k])
+				yd = append(yd, y[j].v)
+			}
+			if y[j].d[k] >= 0 {
+				xd = append(xd, x[j].v)
+				yd = append(yd, y[j].d[k])
+			}
+		}
+		if len(xd) > 0 {
+			z.d[k] = a.generalGraph.dot(xd, yd)
+		}
+	}
+	return z
+}
+
+func TestFittedDot(t *testing.T) {
+	for _, owners := range []int{2, 3} {
+		g := &numericGraph{fraction: 192}
+		a := fittedAlgebra{generalGraph{g, t}, 2}
+		u := a.constant(pqlGraphInput(g, 0, big.NewRat(-1, 1), big.NewRat(1, 1), new(big.Rat)))
+		v := a.constant(pqlGraphInput(g, 1, big.NewRat(-1, 1), big.NewRat(1, 1), new(big.Rat)))
+		u.d[0], v.d[1] = a.number(1), a.number(1)
+		z := a.dot([]fittedJet{u, v}, []fittedJet{v, u})
+		r := newOuterSession(t, owners, 192, []*big.Int{roundRat(big.NewRat(3, 8), 192), roundRat(big.NewRat(-1, 4), 192)}, []uint{192, 192})
+		_, values, ok := r.evaluate(g, r.inputs(2), nil, []int{z.v, z.d[0], z.d[1]}, nil)
+		r.r.Close()
+		if !ok {
+			t.Fatal("derivative dot fixture")
+		}
+		for j, want := range []*big.Rat{big.NewRat(-3, 16), big.NewRat(-1, 2), big.NewRat(3, 4)} {
+			if values[j].lo.Cmp(want) > 0 || values[j].hi.Cmp(want) < 0 {
+				t.Fatal("derivative dot enclosure", j)
+			}
+		}
+	}
+}
 func (a fittedAlgebra) inverse(x fittedJet) fittedJet {
 	v := a.g.inverse(x.v, 12)
 	z := a.constant(v)
@@ -247,7 +296,6 @@ func fittedGEEAt(t *testing.T, d generalGEEData, theta []*big.Rat, final bool) f
 	}
 	xt := make([][]fittedJet, n)
 	rt := make([]fittedJet, n)
-	scale := a.num(0)
 	for i, row := range d.X {
 		ex := input(roundRat(new(big.Rat).SetFrac(raw[i], pow2(f*uint(d.Owners))), f), big.NewRat(3, 4), big.NewRat(4, 3), new(big.Rat).Mul(big.NewRat(int64(9*d.Owners+1), 1), fixed.ULP(f)))
 		x := make([]fittedJet, p)
@@ -266,17 +314,24 @@ func fittedGEEAt(t *testing.T, d generalGEEData, theta []*big.Rat, final bool) f
 		for j := range x {
 			xt[i][j] = a.times(weightRoot, x[j])
 		}
-		scale = a.plus(scale, a.times(rt[i], rt[i]))
 	}
+	scale := a.dot(rt, rt)
 	score := make([]fittedJet, p)
 	for j := range score {
 		score[j] = a.num(0)
 	}
 	bread, meat := a.zeros(p, p), a.zeros(p, p)
+	breadX, breadY := make([][][]int, p), make([][][]int, p)
+	clusterScores := make([][]int, p)
+	for j := 0; j < p; j++ {
+		breadX[j], breadY[j] = make([][]int, p), make([][]int, p)
+	}
 	pairs := make([][]fittedJet, m)
+	pairX, pairY := make([][][]fittedJet, m), make([][][]fittedJet, m)
 	counts := make([][]int, m)
 	for j := range pairs {
 		pairs[j] = make([]fittedJet, m)
+		pairX[j], pairY[j] = make([][]fittedJet, m), make([][]fittedJet, m)
 		counts[j] = make([]int, m)
 		for k := range pairs[j] {
 			pairs[j][k] = a.num(0)
@@ -306,24 +361,21 @@ func fittedGEEAt(t *testing.T, d generalGEEData, theta []*big.Rat, final bool) f
 			inverseCache[pattern] = inverse
 		}
 		U := make([]fittedJet, p)
-		for j := range U {
-			U[j] = a.num(0)
-		}
-		// Form R^-1 r once per row. Symmetric pair moments are computed once.
+		vr := make([]fittedJet, len(rows))
+		// Form R^-1 r once per row, retaining product precision until each sum.
 		for j, i := range rows {
-			vr := a.num(0)
+			weights, residuals := make([]fittedJet, len(rows)), make([]fittedJet, len(rows))
 			for k, l := range rows {
-				vr = a.plus(vr, a.times(a.fromPublic(inverse[j][k]), rt[l]))
+				weights[k], residuals[k] = a.fromPublic(inverse[j][k]), rt[l]
 			}
-			for b := 0; b < p; b++ {
-				U[b] = a.plus(U[b], a.times(xt[i][b], vr))
-			}
+			vr[j] = a.dot(weights, residuals)
 			if final {
 				for k, l := range rows {
 					c := pqlParameter(g, inverse[j][k].v)
 					for b := 0; b < p; b++ {
 						for e := 0; e <= b; e++ {
-							bread[b][e] = a.add(bread[b][e], a.mul(c, a.mul(xt[i][b].v, xt[l][e].v)))
+							breadX[b][e] = append(breadX[b][e], c)
+							breadY[b][e] = append(breadY[b][e], a.mul(xt[i][b].v, xt[l][e].v))
 						}
 					}
 				}
@@ -334,16 +386,35 @@ func fittedGEEAt(t *testing.T, d generalGEEData, theta []*big.Rat, final bool) f
 				if w > v {
 					w, v = v, w
 				}
-				pairs[w][v] = a.plus(pairs[w][v], a.times(rt[i], rt[l]))
+				pairX[w][v] = append(pairX[w][v], rt[i])
+				pairY[w][v] = append(pairY[w][v], rt[l])
 				counts[w][v]++
 			}
 		}
 		for j := range U {
+			x := make([]fittedJet, len(rows))
+			for k, i := range rows {
+				x[k] = xt[i][j]
+			}
+			U[j] = a.dot(x, vr)
+		}
+		for j := range U {
 			score[j] = a.plus(score[j], U[j])
 			if final {
-				for k := 0; k <= j; k++ {
-					meat[j][k] = a.add(meat[j][k], a.mul(U[j].v, U[k].v))
-				}
+				clusterScores[j] = append(clusterScores[j], U[j].v)
+			}
+		}
+	}
+	for j := 0; j < m; j++ {
+		for k := j + 1; k < m; k++ {
+			pairs[j][k] = a.dot(pairX[j][k], pairY[j][k])
+		}
+	}
+	if final {
+		for j := 0; j < p; j++ {
+			for k := 0; k <= j; k++ {
+				bread[j][k] = a.generalGraph.dot(breadX[j][k], breadY[j][k])
+				meat[j][k] = a.generalGraph.dot(clusterScores[j], clusterScores[k])
 			}
 		}
 	}
@@ -490,7 +561,7 @@ func fittedGEERun(t *testing.T, d generalGEEData) map[string]any {
 		}
 	}
 	for i, row := range d.X {
-		if len(row) != p || d.Y[i] < 0 || d.Y[i] > 2 || (d.Family == "binomial" && d.Y[i] > 1) {
+		if len(row) != p || math.IsNaN(d.Y[i]) || math.IsInf(d.Y[i], 0) || d.Y[i] != math.Trunc(d.Y[i]) || d.Y[i] < 0 || d.Y[i] > 2 || (d.Family == "binomial" && d.Y[i] > 1) {
 			t.Fatal("fitted GEE row")
 		}
 		for _, x := range row {

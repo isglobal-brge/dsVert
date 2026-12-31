@@ -192,3 +192,6 @@ func psiSenderOne(s *psiBaseSender, q ot.Label, j int) ot.Label {
 	q.Xor(s.delta)
 	return checked.Pad(q, j, 1)
 }
+
+// The current PSI adapter still uses the standard-library P-256 curve.
+func ellipticP256() elliptic.Curve { return elliptic.P256() }

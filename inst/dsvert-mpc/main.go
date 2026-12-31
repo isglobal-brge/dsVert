@@ -1,7 +1,4 @@
-// dsvert-mpc: Ring63 MPC + PSI CLI for dsVert
-//
-// Pure Ring63 fixed-point arithmetic, Beaver triples, DCF wide spline,
-// and EC-DH PSI.
+// dsvert-mpc: federation, alignment and protected totals for dsVert.
 //
 // Usage:
 //   dsvert-mpc <command> < input.json > output.json

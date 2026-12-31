@@ -74,3 +74,10 @@ func readInputBytes() ([]byte, error) {
 func outputJSON(v interface{}) {
 	writeCommandOutput(v)
 }
+
+func min(a, b int) int {
+	if a < b {
+		return a
+	}
+	return b
+}

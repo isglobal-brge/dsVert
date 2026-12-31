@@ -511,7 +511,11 @@ func runCoxEngine(t *testing.T, D coxData) map[string]any {
 		eventTotals[j] = chain.Product(t, v, publicOne(1), alpha, bound, fmt.Sprint("event", j), fmt.Sprint("event", j))
 	}
 	beta := []float64{0, 0}
-	B := [2][2]float64{{1 / float64(n), 0}, {0, 1 / float64(n)}}
+	// The objective sums E public risk-set contributions. Use that scale for
+	// the initial search preconditioner; the same public step cap, reciprocal
+	// bands and final whole-fit certificate still decide the fitted result.
+	initialInverse := 1 / float64(E)
+	B := [2][2]float64{{initialInverse, 0}, {0, initialInverse}}
 	var lastFactors [][]*big.Int
 	var inverseFactors []cross.LaneShare
 	var scoreRat []*big.Rat
@@ -637,7 +641,7 @@ func runCoxEngine(t *testing.T, D coxData) map[string]any {
 			}
 			B = updated
 		} else {
-			B = [2][2]float64{{1 / float64(n), 0}, {0, 1 / float64(n)}}
+			B = [2][2]float64{{initialInverse, 0}, {0, initialInverse}}
 		}
 		current = next
 	}

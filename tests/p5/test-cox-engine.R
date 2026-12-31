@@ -52,7 +52,7 @@ for(name in names(fixtures)) {
   write_json(data,input,auto_unbox=TRUE)
   segmented <- nzchar(Sys.getenv("DSVERT_P5_SEGMENT_ROOT"))
   status_code <- system2(binary,c("-test.run=^TestCoxEngineFile$","-test.v",if(segmented)"-test.timeout=0" else "-test.timeout=870s"),
-    env=c(paste0("DSVERT_P5_COX_INPUT=",input),paste0("DSVERT_P5_COX_OUTPUT=",output),paste0("GOMAXPROCS=",Sys.getenv("GOMAXPROCS","1"))),
+    env=c(paste0("DSVERT_P5_COX_INPUT=",input),paste0("DSVERT_P5_COX_OUTPUT=",output),paste0("GOMAXPROCS=",Sys.getenv("GOMAXPROCS","1")),paste0("GOMEMLIMIT=",Sys.getenv("GOMEMLIMIT","1200MiB"))),
     stdout=file.path(root,paste0(name,".log")),stderr=file.path(root,paste0(name,".err")),timeout=if(segmented)0 else 880)
   if(status_code!=0 && (status_code==124 || any(grepl("timed out",readLines(file.path(root,paste0(name,".err")),warn=FALSE)))))
     cat("P5_CENSORED_TIME: native Cox fixture reached its deadline.\n")

@@ -104,6 +104,14 @@ correlated random intercepts/slopes and Poisson slopes remain pending.
 
 ## Cox continuation accounting
 
+The score-only BFGS initializer and fallback use the public risk-set count E
+instead of the row count n. Only this initial search preconditioner changes;
+coefficients still start at zero, the public step cap and reciprocal bands are
+unchanged, and the final certificate still decides the result. No additional
+count is opened. The public synthetic n=1,000/E=100 trace needs six score
+passes with this scaling versus thirteen with the row-count scaling. Protected
+trials retain their actual pass counts and must complete before being priced.
+
 The resident benchmark driver pauses all owner sessions at common exchange
 boundaries. It saves only public segment metadata. Shares, masks, seeds,
 session keys and preprocessing queues remain in their original live process;
@@ -113,6 +121,7 @@ accounting rule: sum active wall/CPU, take maximum RSS, and charge final
 cumulative traffic once. Paused residence is recorded separately.
 
 Each command has an 870-second active watchdog and a decimal 2 GB RSS limit.
+The R harness defaults to a 1,200 MiB Go runtime soft memory limit as well.
 The native pause target is 540 seconds. Pausing inside a refill permits a
 published full-size edaBit batch to span commands without reducing it. Final
 R comparison and whole-fit certification are mandatory before any price.

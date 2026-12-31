@@ -356,10 +356,7 @@ func scaleGEE(t *testing.T, f *ScaleFixture, d scaleData) map[string]any {
 	}
 	residual = f.Mul(t, residual, eligible)
 	root = f.Mul(t, root, eligible)
-	derivative := make([]ScaleValue, p)
-	for j := range cols {
-		derivative[j] = f.TimesOwner(t, root, cols[j], d.ColumnOwners[j], scaleRat(-1), scaleRat(1))
-	}
+	derivative := f.OwnerProducts(t, root, cols, d.ColumnOwners, scaleRat(-1), scaleRat(1), false)
 	square := f.TotalProduct(t, residual, residual)
 	count := f.Total(t, eligible)
 	score := make([]ScaleTotal, p)
@@ -391,19 +388,28 @@ func scaleGEE(t *testing.T, f *ScaleFixture, d scaleData) map[string]any {
 		bQ := f.Mul(t, b, Q)
 		for j := range P {
 			P[j] = f.Group(t, derivative[j], group, len(ids))
-			local := f.Group(t, f.Mul(t, derivative[j], residual), group, len(ids))
-			clusterScores[j] = f.Sub(t, f.Scale(t, local, a), f.Mul(t, P[j], bQ))
-			score[j] = f.Total(t, clusterScores[j])
 		}
-		if d.Final {
+		if !d.Final {
+			base := f.ProductSums(t, residual, derivative)
+			correction := f.ProductSums(t, bQ, P)
+			for j := range P {
+				score[j] = f.Total(t, f.Sub(t, f.Scale(t, base[j], a), correction[j]))
+			}
+		} else {
+			for j := range P {
+				local := f.Group(t, f.Mul(t, derivative[j], residual), group, len(ids))
+				clusterScores[j] = f.Sub(t, f.Scale(t, local, a), f.Mul(t, P[j], bQ))
+				score[j] = f.Total(t, clusterScores[j])
+			}
 			for j := range P {
 				if d.FinalRowEnd > 0 && (j < d.FinalRowStart || j >= d.FinalRowEnd) {
 					continue
 				}
+				diagonal := f.ProductSums(t, derivative[j], derivative[j:])
+				bP := f.Mul(t, b, P[j])
+				correction := f.ProductSums(t, bP, P[j:])
 				for k := j; k < p; k++ {
-					diagonal := f.Group(t, f.Mul(t, derivative[j], derivative[k]), group, len(ids))
-					correction := f.Mul(t, b, f.Mul(t, P[j], P[k]))
-					bread[j][k] = f.Total(t, f.Sub(t, f.Scale(t, diagonal, a), correction))
+					bread[j][k] = f.Total(t, f.Sub(t, f.Scale(t, diagonal[k-j], a), correction[k-j]))
 					bread[k][j] = bread[j][k]
 				}
 			}
@@ -465,8 +471,13 @@ func scaleGEE(t *testing.T, f *ScaleFixture, d scaleData) map[string]any {
 		}
 		wr := f.PublicProduct(t, f.Gather(t, residual, right), weights)
 		for j := range derivative {
-			clusterScores[j] = f.Group(t, f.Mul(t, f.Gather(t, derivative[j], left), wr), index, len(ids))
-			score[j] = f.Total(t, clusterScores[j])
+			leftD := f.Gather(t, derivative[j], left)
+			if d.Final {
+				clusterScores[j] = f.Group(t, f.Mul(t, leftD, wr), index, len(ids))
+				score[j] = f.Total(t, clusterScores[j])
+			} else {
+				score[j] = f.TotalProduct(t, leftD, wr)
+			}
 		}
 		if d.Final {
 			for j := range derivative {

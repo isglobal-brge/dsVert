@@ -254,10 +254,10 @@ func scaleMultiFinish(t *testing.T, d scaleData, r map[string]any) (map[string]a
 	oe.Add(oe, srabs(srsub(ll.Value, new(big.Rat).SetFloat64(objective))))
 	components := map[string]fixed.ErrorComponent{}
 	for _, name := range []string{"input-quantization", "local-factor-evaluation", "chain-reduction", "mpc-arithmetic", "approximation", "release-conversion"} {
-		components[name] = fixed.ErrorComponent{scaleRat(0), scaleRat(0), scaleRat(0)}
+		components[name] = fixed.ErrorComponent{Coefficient: scaleRat(0), StandardError: scaleRat(0), Objective: scaleRat(0)}
 	}
 	// All evaluator contributions are already propagated together into the root.
-	components["solver-conditioning"] = fixed.ErrorComponent{ce, see, oe}
+	components["solver-conditioning"] = fixed.ErrorComponent{Coefficient: ce, StandardError: see, Objective: oe}
 	cert, err := fixed.Assemble(components, srabs(ll.Value))
 	if err != nil {
 		return nil, err
@@ -754,9 +754,9 @@ func scaleGEEFinish(t *testing.T, f *ScaleFixture, d scaleData, theta []*big.Rat
 	}
 	components := map[string]fixed.ErrorComponent{}
 	for _, name := range []string{"input-quantization", "local-factor-evaluation", "chain-reduction", "mpc-arithmetic", "approximation", "release-conversion"} {
-		components[name] = fixed.ErrorComponent{scaleRat(0), scaleRat(0), scaleRat(0)}
+		components[name] = fixed.ErrorComponent{Coefficient: scaleRat(0), StandardError: scaleRat(0), Objective: scaleRat(0)}
 	}
-	components["solver-conditioning"] = fixed.ErrorComponent{coeferr, see, scaleRat(0)}
+	components["solver-conditioning"] = fixed.ErrorComponent{Coefficient: coeferr, StandardError: see, Objective: scaleRat(0)}
 	cert, e := fixed.Assemble(components, scaleRat(0))
 	if e != nil {
 		return nil, e

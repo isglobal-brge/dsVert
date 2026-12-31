@@ -501,76 +501,153 @@ func (f *ScaleFixture) PublicProduct(t *testing.T, a ScaleValue, v []*big.Rat) S
 // Condensed S4 exit: sum encrypted products before the masked return. Only
 // the aggregate is cut, so its public bound includes the complete slot count.
 func (f *ScaleFixture) TotalProduct(t *testing.T, a, b ScaleValue) ScaleTotal {
+	return f.Total(t, f.ProductSums(t, a, []ScaleValue{b})[0])
+}
+func (f *ScaleFixture) TotalTimesOwner(t *testing.T, a ScaleValue, v []*big.Rat, owner int, lo, hi *big.Rat) ScaleTotal {
+	return f.Total(t, f.OwnerProducts(t, a, [][]*big.Rat{v}, []int{owner}, lo, hi, true)[0])
+}
+
+// Condense before the masked return and cut. Each output is still a shared
+// total; callers can combine it with other totals before its sole opening.
+// A tile's upload is consumed by every right-hand factor before it is evicted.
+func (f *ScaleFixture) ProductSums(t *testing.T, a ScaleValue, bs []ScaleValue) []ScaleValue {
 	f.check(t, a)
-	f.check(t, b)
-	if a.Len() != b.Len() {
-		t.Fatal("total product shape")
-	}
-	out := f.he.empty(1)
-	slots := f.he.Profile.Params[0].N()
-	for o := range out {
-		for i := 0; i < a.Len(); i++ {
-			out[o][0].Add(out[o][0], new(big.Int).Mul(a.shares[o][i], b.shares[o][i]))
+	out := make([]GuardShares, len(bs))
+	bounds := make([]fixed.Bound, len(bs))
+	n := a.Len()
+	for j, b := range bs {
+		f.check(t, b)
+		if b.Len() != n {
+			t.Fatal("condensed product shape")
+		}
+		out[j] = f.he.empty(1)
+		v := fixed.Multiply(a.bound, b.bound)
+		lo, hi := v.Range()
+		count := scaleRat(int64(n))
+		bounds[j] = scaleBound(t, new(big.Rat).Mul(lo, count), new(big.Rat).Mul(hi, count), new(big.Rat).Mul(v.Error(), count), v.Fraction())
+		if bounds[j].RepresentedMagnitude().Cmp(new(big.Rat).SetInt(scalePow(f.Plan.Magnitude))) >= 0 {
+			t.Fatal("condensed product magnitude preflight")
+		}
+		for o := range out[j] {
+			for i := 0; i < n; i++ {
+				out[j][o][0].Add(out[j][o][0], new(big.Int).Mul(a.shares[o][i], b.shares[o][i]))
+			}
 		}
 	}
-	for start := 0; start < a.Len(); start += slots {
-		end := min(a.Len(), start+slots)
-		for o := range out {
+	slots := f.he.Profile.Params[0].N()
+	for start := 0; start < n; start += slots {
+		end := min(n, start+slots)
+		for o := 0; o < f.Plan.Owners; o++ {
 			u := f.upload(t, a, o, start, end)
-			for peer := range out {
+			for peer := 0; peer < f.Plan.Owners; peer++ {
 				if peer == o {
 					continue
 				}
-				v := f.he.reply(t, []GuardUpload{u}, [][]*big.Int{b.shares[peer][start:end]}, peer, true)
-				for h := range out {
-					out[h][0].Add(out[h][0], v[h][0])
+				for j, b := range bs {
+					v := f.he.reply(t, []GuardUpload{u}, [][]*big.Int{b.shares[peer][start:end]}, peer, true)
+					for h := range out[j] {
+						out[j][h][0].Add(out[j][h][0], v[h][0])
+					}
 				}
 			}
 		}
 	}
-	for o := range out {
-		out[o][0].Mod(out[o][0], f.he.P)
+	result := make([]ScaleValue, len(bs))
+	for j := range result {
+		for o := range out[j] {
+			out[j][o][0].Mod(out[j][o][0], f.he.P)
+		}
+		result[j] = f.cut(t, out[j], bounds[j])
 	}
-	bound := fixed.Multiply(a.bound, b.bound)
-	lo, hi := bound.Range()
-	mult := scaleRat(int64(a.Len()))
-	bound = scaleBound(t, new(big.Rat).Mul(lo, mult), new(big.Rat).Mul(hi, mult), new(big.Rat).Mul(bound.Error(), mult), bound.Fraction())
 	f.he.Cost.Rounds += 2
-	return f.Total(t, f.cut(t, out, bound))
+	return result
 }
-func (f *ScaleFixture) TotalTimesOwner(t *testing.T, a ScaleValue, v []*big.Rat, owner int, lo, hi *big.Rat) ScaleTotal {
+
+// M3/M4 and A2 share one upload across all clear column factors in a tile.
+// Condensed outputs are protected sums; row outputs retain the existing S1 cut.
+func (f *ScaleFixture) OwnerProducts(t *testing.T, a ScaleValue, columns [][]*big.Rat, owners []int, lo, hi *big.Rat, condensed bool) []ScaleValue {
 	f.check(t, a)
-	b := f.local(t, v, owner, lo, hi)
-	if a.Len() != b.Len() {
-		t.Fatal("total local product shape")
+	if len(columns) != len(owners) || len(columns) == 0 {
+		t.Fatal("owner product batch shape")
 	}
-	out := f.he.empty(1)
+	n := a.Len()
+	size := n
+	if condensed {
+		size = 1
+	}
+	out := make([]GuardShares, len(columns))
+	bound := fixed.Multiply(a.bound, scaleBound(t, lo, hi, fixed.ULP(f.Plan.Fraction), f.Plan.Fraction))
+	if condensed {
+		l, h := bound.Range()
+		m := scaleRat(int64(n))
+		bound = scaleBound(t, new(big.Rat).Mul(l, m), new(big.Rat).Mul(h, m), new(big.Rat).Mul(bound.Error(), m), bound.Fraction())
+	}
+	if bound.RepresentedMagnitude().Cmp(new(big.Rat).SetInt(scalePow(f.Plan.Magnitude))) >= 0 {
+		t.Fatal("owner batch magnitude preflight")
+	}
+	for j, v := range columns {
+		if len(v) != n || owners[j] < 0 || owners[j] >= f.Plan.Owners {
+			t.Fatal("owner product batch input")
+		}
+		out[j] = f.he.empty(size)
+	}
 	slots := f.he.Profile.Params[0].N()
-	for i := 0; i < a.Len(); i++ {
-		out[owner][0].Add(out[owner][0], new(big.Int).Mul(a.shares[owner][i], b.shares[owner][i]))
-	}
-	for start := 0; start < a.Len(); start += slots {
-		end := min(a.Len(), start+slots)
-		for o := range out {
-			if o == owner {
+	for start := 0; start < n; start += slots {
+		end := min(n, start+slots)
+		values := make([][]*big.Int, len(columns))
+		for j, col := range columns {
+			values[j] = make([]*big.Int, end-start)
+			for i := start; i < end; i++ {
+				x := col[i]
+				if x == nil || x.Cmp(lo) < 0 || x.Cmp(hi) > 0 {
+					t.Fatal("owner input outside declared box")
+				}
+				v := scaleRound(x, f.Plan.Fraction)
+				values[j][i-start] = v
+				at := i
+				if condensed {
+					at = 0
+				}
+				out[j][owners[j]][at].Add(out[j][owners[j]][at], new(big.Int).Mul(a.shares[owners[j]][i], v))
+			}
+		}
+		for o := 0; o < f.Plan.Owners; o++ {
+			needed := false
+			for _, owner := range owners {
+				needed = needed || owner != o
+			}
+			if !needed {
 				continue
 			}
 			u := f.upload(t, a, o, start, end)
-			v := f.he.reply(t, []GuardUpload{u}, [][]*big.Int{b.shares[owner][start:end]}, owner, true)
-			for h := range out {
-				out[h][0].Add(out[h][0], v[h][0])
+			for j, owner := range owners {
+				if owner == o {
+					continue
+				}
+				v := f.he.reply(t, []GuardUpload{u}, [][]*big.Int{values[j]}, owner, condensed)
+				for h := range out[j] {
+					if condensed {
+						out[j][h][0].Add(out[j][h][0], v[h][0])
+					} else {
+						for i := start; i < end; i++ {
+							out[j][h][i].Add(out[j][h][i], v[h][i-start])
+						}
+					}
+				}
 			}
 		}
 	}
-	for o := range out {
-		out[o][0].Mod(out[o][0], f.he.P)
+	result := make([]ScaleValue, len(columns))
+	for j := range result {
+		for o := range out[j] {
+			for i := range out[j][o] {
+				out[j][o][i].Mod(out[j][o][i], f.he.P)
+			}
+		}
+		result[j] = f.cut(t, out[j], bound)
 	}
-	bound := fixed.Multiply(a.bound, b.bound)
-	l, h := bound.Range()
-	mult := scaleRat(int64(a.Len()))
-	bound = scaleBound(t, new(big.Rat).Mul(l, mult), new(big.Rat).Mul(h, mult), new(big.Rat).Mul(bound.Error(), mult), bound.Fraction())
 	f.he.Cost.Rounds += 2
-	return f.Total(t, f.cut(t, out, bound))
+	return result
 }
 
 // ProtectedTotal supplies only additive shares of a complete sum to the

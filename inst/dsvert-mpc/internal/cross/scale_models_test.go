@@ -247,8 +247,9 @@ func scaleMultinomial(t *testing.T, f *ScaleFixture, d scaleData) map[string]any
 			}
 		}
 		residual := f.Mul(t, eligible, f.Sub(t, f.Input(t, y, 0, scaleRat(0), scaleRat(1)), prob[c]))
+		totals := f.OwnerProducts(t, residual, cols, d.ColumnOwners, scaleRat(-1), scaleRat(1), true)
 		for j := range cols {
-			score[c*p+j] = f.TotalTimesOwner(t, residual, cols[j], d.ColumnOwners[j], scaleRat(-1), scaleRat(1))
+			score[c*p+j] = f.Total(t, totals[j])
 		}
 	}
 	result := map[string]any{"score": score, "newton_steps": steps, "classes": k, "n": n, "p": p, "owners": d.Owners, "whole_fit_certificate": false, "guard_integrated": false, "production_release": false}
@@ -270,11 +271,13 @@ func scaleMultinomial(t *testing.T, f *ScaleFixture, d scaleData) map[string]any
 						continue
 					}
 					first := f.TimesOwner(t, weight, cols[j], d.ColumnOwners[j], scaleRat(-1), scaleRat(1))
-					for l := range cols {
-						if c == e && l < j {
-							continue
-						}
-						total := f.TotalTimesOwner(t, first, cols[l], d.ColumnOwners[l], scaleRat(-1), scaleRat(1))
+					begin := 0
+					if c == e {
+						begin = j
+					}
+					totals := f.OwnerProducts(t, first, cols[begin:], d.ColumnOwners[begin:], scaleRat(-1), scaleRat(1), true)
+					for l := begin; l < p; l++ {
+						total := f.Total(t, totals[l-begin])
 						info[c*p+j][e*p+l] = total
 						info[e*p+l][c*p+j] = total
 					}

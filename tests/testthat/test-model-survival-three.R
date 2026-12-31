@@ -159,6 +159,14 @@ test_that("three-owner cloglog gives Fisher and observed information on private 
       expect_equal(actual,unname(expected),tolerance=1e-8)
       expect_identical(states$A$row_graph,states$B$row_graph);expect_identical(states$A$row_graph,states$C$row_graph)
       expect_true(all(is.finite(unlist(prepared$A$predictor_error))))
+      if(kind=="observed") {
+        selected<-seq.int(2L,length(expected),by=3L);request$outputs<-as.list(selected)
+        states<-lapply(parents,function(p) {
+          storage<-new.env(parent=emptyenv());storage$.models<-new.env(parent=emptyenv())
+          prepared[[p$site]]<<-.model_score_pass(p,request,storage);storage$.models[[request$model]]
+        })
+        expect_equal(survival_three_totals(states,prepared),unname(expected[selected]),tolerance=1e-8)
+      }
     }
   }
 })

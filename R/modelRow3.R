@@ -244,7 +244,7 @@
   if(!is.null(storage$.models[[request$model]]))stop("Use a fresh score pass",call.=FALSE)
   if(!is.null(request$outputs)) {
     ids<-unlist(request$outputs,use.names=FALSE)
-    if(!identical(request$kind,"information")||!is.numeric(ids)||!length(ids)||
+    if(!request$kind%in%c("information","observed")||!is.numeric(ids)||!length(ids)||
        any(!is.finite(ids)|ids!=floor(ids)|ids<1L|ids>length(outputs))||anyDuplicated(ids))
       stop("Invalid information output selection",call.=FALSE)
     outputs<-outputs[ids]

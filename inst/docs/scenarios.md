@@ -698,3 +698,20 @@ to the streamed implementation.
 | Fixed protected sample | First original replicate, all seven Step M families, every n=300/1,000/10,000 and raw p=5/10/20 stratum, both rosters. Both bands are compared with Step N; locally refused bands do not evaluate a circuit. `tests/p5/protected-guard-sample.R` |
 | Complete evidence | Client continuation checkpoints preserve source, binary and input hashes. Its importer requires all strata, named fixtures and both complete prices, counts superseded sample work, and rejects mismatches. `tests/p5-p-continue.py`, `tests/p5-p-evidence.py` |
 | Concurrent analysts and production isolation | Client `p5-p-concurrent.py` runs two overlapping complete native guards, one passing and one refusing, on one core for each roster. Circuit-session checks also cover both backends. Ordinary builds omit the harness; the production cross-owner table gate still refuses. `TestGuardProtectedConcurrent`, `TestProtectedGuardConcurrent`, client `p5-m-isolation.R` |
+
+## Phase 5 Q: share-layer total kernels, incomplete
+
+All Q additions are opt-in tests. No production registration or release gate changes.
+
+| Scenario | Behavior and evidence |
+| --- | --- |
+| Two/three-owner signed slot products | Guard masks/floods and S3/J3 reused; `TestScaleProducts` checks exact rational enclosures for slot and condensed exits. |
+| Zero/fractional public factors | Integer scaling is exact; fractional factors use a masked return before the cut; `TestScalePublicFactors`. |
+| Whole declared reciprocal box | Public M2 schedule and propagated error; `TestScaleNewton`, including endpoints. |
+| Unequal exchangeable clusters | Exact degree-T A4 interpolation and shared eligibility; `TestScaleExchangePolynomial` and `test-scale-totals.R`. |
+| Private cluster/visit patterns | Retain engine routing; `TestScaleGEERoutes`. |
+| AR1 fitted correlation | Retain engine: A3 lag-one totals do not replace the existing all-lag geeglm equation. Supplied-correlation totals are checked separately. |
+| Factors without intercept | Model-matrix factor columns in the pooled-equation totals comparison, both rosters. |
+| Any-K multinomial arithmetic | M1-M4 total evaluator; K=2,4,5 fixtures, both rosters. Whole-fit and rare-class admission checks remain pending. |
+| Invalid owner box, cut budget, magnitude or duplicate visit | Named functional refusal subprocesses in `TestScaleRefusals`. |
+| Whole-fit certification and final-weight guard | Incomplete; every Q kernel labels both false. No coefficient or model release claim. See `p5-q.md`. |

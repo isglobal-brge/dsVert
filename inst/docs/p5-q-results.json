@@ -1,0 +1,1872 @@
+{
+  "status": "incomplete; no fitted-workload gate opens",
+  "scope": "tests-only total evaluations and S2/S3 components",
+  "whole_fit_certificate": false,
+  "guard_integrated": false,
+  "production_release": false,
+  "completed_fit_prices": [],
+  "price_binary_sha256": "91cf747c9769d621258b56015b06612d70309c3b2b182ac7577d242af092b777",
+  "price_source_commit": "f6103df",
+  "comparisons": [
+    {
+      "index": 0,
+      "case": [
+        "gaussian",
+        2,
+        120,
+        3,
+        4,
+        "independence"
+      ],
+      "fingerprint": {
+        "binary": "91cf747c9769d621258b56015b06612d70309c3b2b182ac7577d242af092b777",
+        "harness": "3391aa4c76c1a206189cd7bd143fd89f6aab63d13108e7e4dea970feb16715ee"
+      },
+      "input_sha256": "fe95bd3ff1183aaa3b563ce6e92a73d4c091bf288ddab3e2d8df569ab83aec32",
+      "comparison": {
+        "scope": "supplied-parameter totals only; not a fitted model",
+        "family": "gaussian",
+        "correlation": "independence",
+        "n": 120,
+        "p": 3,
+        "classes": 4,
+        "owners": 2,
+        "errors": {
+          "score": 3.552713678800501e-15,
+          "bread": 0,
+          "meat": 1.7763568394002505e-15,
+          "pearson_square": 3.552713678800501e-15,
+          "count": 0
+        },
+        "absolute_error_bounds": {
+          "score": 7.166692827626277e-21,
+          "bread": 1.5087774374122785e-21,
+          "meat": 4.3000239683818943e-19,
+          "pearson_square": 3.3352749480692165e-20,
+          "count": 3.970466940485645e-22
+        },
+        "measurement": {
+          "cost": {
+            "native_payload_bytes": 340579864,
+            "ciphertext_uploads": 511,
+            "ciphertext_returns": 511,
+            "scheduled_rounds": 96,
+            "slot_masks": 4186112
+          },
+          "field_bits": 287,
+          "fraction": 80,
+          "lanes": 7,
+          "production_release": false,
+          "required_bits": 284,
+          "slot_openings": 0,
+          "slots": 8192,
+          "totals_opened": 17,
+          "truncation_budget": 348000,
+          "truncations": 2311
+        }
+      }
+    },
+    {
+      "index": 1,
+      "case": [
+        "gaussian",
+        2,
+        120,
+        3,
+        4,
+        "exchangeable"
+      ],
+      "fingerprint": {
+        "binary": "91cf747c9769d621258b56015b06612d70309c3b2b182ac7577d242af092b777",
+        "harness": "3391aa4c76c1a206189cd7bd143fd89f6aab63d13108e7e4dea970feb16715ee"
+      },
+      "input_sha256": "7637a0a0af55211389ff6bac918248332a44d8447e662ceef221e775480fd86d",
+      "comparison": {
+        "scope": "supplied-parameter totals only; not a fitted model",
+        "family": "gaussian",
+        "correlation": "exchangeable",
+        "n": 120,
+        "p": 3,
+        "classes": 4,
+        "owners": 2,
+        "errors": {
+          "score": 8.881784197001252e-16,
+          "bread": 7.105427357601002e-15,
+          "meat": 2.220446049250313e-15,
+          "pearson_square": 7.105427357601002e-15,
+          "count": 0
+        },
+        "absolute_error_bounds": {
+          "score": 1.2536819871902026e-17,
+          "bread": 2.0899395170139767e-18,
+          "meat": 1.1731050739068592e-15,
+          "pearson_square": 3.3352749480692165e-20,
+          "count": 3.970466940485645e-22
+        },
+        "measurement": {
+          "cost": {
+            "native_payload_bytes": 444228882,
+            "ciphertext_uploads": 665,
+            "ciphertext_returns": 665,
+            "scheduled_rounds": 130,
+            "slot_masks": 5447680
+          },
+          "field_bits": 287,
+          "fraction": 80,
+          "lanes": 7,
+          "production_release": false,
+          "required_bits": 284,
+          "slot_openings": 0,
+          "slots": 8192,
+          "totals_opened": 19,
+          "truncation_budget": 348000,
+          "truncations": 2672
+        }
+      }
+    },
+    {
+      "index": 2,
+      "case": [
+        "poisson",
+        2,
+        120,
+        3,
+        4,
+        "exchangeable"
+      ],
+      "fingerprint": {
+        "binary": "91cf747c9769d621258b56015b06612d70309c3b2b182ac7577d242af092b777",
+        "harness": "3391aa4c76c1a206189cd7bd143fd89f6aab63d13108e7e4dea970feb16715ee"
+      },
+      "input_sha256": "afd550bc7016a0f530a53048c6c5acd4d49b4dfb6e2decc3a82368decaddfb31",
+      "comparison": {
+        "scope": "supplied-parameter totals only; not a fitted model",
+        "family": "poisson",
+        "correlation": "exchangeable",
+        "n": 120,
+        "p": 3,
+        "classes": 4,
+        "owners": 2,
+        "errors": {
+          "score": 8.881784197001252e-15,
+          "bread": 1.4210854715202004e-14,
+          "meat": 7.105427357601002e-15,
+          "pearson_square": 2.842170943040401e-14,
+          "count": 0
+        },
+        "absolute_error_bounds": {
+          "score": 6.74942438735872e-16,
+          "bread": 1.6926478357097277e-16,
+          "meat": 3.3999108953154107e-12,
+          "pearson_square": 1.5642863727352642e-18,
+          "count": 3.970466940485645e-22
+        },
+        "measurement": {
+          "cost": {
+            "native_payload_bytes": 458678244,
+            "ciphertext_uploads": 686,
+            "ciphertext_returns": 686,
+            "scheduled_rounds": 136,
+            "slot_masks": 5619712
+          },
+          "field_bits": 287,
+          "fraction": 80,
+          "lanes": 7,
+          "production_release": false,
+          "required_bits": 284,
+          "slot_openings": 0,
+          "slots": 8192,
+          "totals_opened": 19,
+          "truncation_budget": 348000,
+          "truncations": 3032
+        }
+      }
+    },
+    {
+      "index": 3,
+      "case": [
+        "binomial",
+        2,
+        120,
+        3,
+        4,
+        "exchangeable"
+      ],
+      "fingerprint": {
+        "binary": "91cf747c9769d621258b56015b06612d70309c3b2b182ac7577d242af092b777",
+        "harness": "3391aa4c76c1a206189cd7bd143fd89f6aab63d13108e7e4dea970feb16715ee"
+      },
+      "input_sha256": "e5c23915e3441523786fa2dc092a369213152a920f2b26531707c52b12088f2c",
+      "comparison": {
+        "scope": "supplied-parameter totals only; not a fitted model",
+        "family": "binomial",
+        "correlation": "exchangeable",
+        "n": 120,
+        "p": 3,
+        "classes": 4,
+        "owners": 2,
+        "errors": {
+          "score": 1.7763568394002505e-15,
+          "bread": 3.552713678800501e-15,
+          "meat": 3.552713678800501e-15,
+          "pearson_square": 0,
+          "count": 0
+        },
+        "absolute_error_bounds": {
+          "score": 1.385389345163184e-16,
+          "bread": 3.848303736564399e-18,
+          "meat": 3.889041923567727e-14,
+          "pearson_square": 5.839858873881122e-33,
+          "count": 1.410593221068853e-36
+        },
+        "measurement": {
+          "cost": {
+            "native_payload_bytes": 1142966060,
+            "ciphertext_uploads": 1647,
+            "ciphertext_returns": 1647,
+            "scheduled_rounds": 306,
+            "slot_masks": 13492224
+          },
+          "field_bits": 387,
+          "fraction": 128,
+          "lanes": 9,
+          "production_release": false,
+          "required_bits": 380,
+          "slot_openings": 0,
+          "slots": 8192,
+          "totals_opened": 19,
+          "truncation_budget": 348000,
+          "truncations": 13232
+        }
+      }
+    },
+    {
+      "index": 4,
+      "case": [
+        "gaussian",
+        2,
+        120,
+        3,
+        4,
+        "ar1"
+      ],
+      "fingerprint": {
+        "binary": "91cf747c9769d621258b56015b06612d70309c3b2b182ac7577d242af092b777",
+        "harness": "3391aa4c76c1a206189cd7bd143fd89f6aab63d13108e7e4dea970feb16715ee"
+      },
+      "input_sha256": "80a751c0809f87ae78f851faba1b039fa9c43782191048158eaf59a424ba460a",
+      "comparison": {
+        "scope": "supplied-parameter totals only; not a fitted model",
+        "family": "gaussian",
+        "correlation": "ar1",
+        "n": 120,
+        "p": 3,
+        "classes": 4,
+        "owners": 2,
+        "errors": {
+          "score": 3.552713678800501e-15,
+          "bread": 7.105427357601002e-15,
+          "meat": 1.7763568394002505e-15,
+          "pearson_square": 3.552713678800501e-15,
+          "count": 0
+        },
+        "absolute_error_bounds": {
+          "score": 3.915960932972843e-20,
+          "bread": 8.533147247267087e-21,
+          "meat": 1.1899225111431428e-17,
+          "pearson_square": 3.3352749480692165e-20,
+          "count": 3.970466940485645e-22
+        },
+        "measurement": {
+          "cost": {
+            "native_payload_bytes": 227293980,
+            "ciphertext_uploads": 350,
+            "ciphertext_returns": 350,
+            "scheduled_rounds": 81,
+            "slot_masks": 2867200
+          },
+          "field_bits": 287,
+          "fraction": 80,
+          "lanes": 7,
+          "production_release": false,
+          "required_bits": 284,
+          "slot_openings": 0,
+          "slots": 8192,
+          "totals_opened": 18,
+          "truncation_budget": 348000,
+          "truncations": 10448
+        }
+      }
+    },
+    {
+      "index": 5,
+      "case": [
+        "gaussian",
+        2,
+        120,
+        3,
+        4,
+        "unstructured"
+      ],
+      "fingerprint": {
+        "binary": "91cf747c9769d621258b56015b06612d70309c3b2b182ac7577d242af092b777",
+        "harness": "3391aa4c76c1a206189cd7bd143fd89f6aab63d13108e7e4dea970feb16715ee"
+      },
+      "input_sha256": "666f4e0e0b76afb12e433f6bcf663908422dedbaca5fdae144547546753ff937",
+      "comparison": {
+        "scope": "supplied-parameter totals only; not a fitted model",
+        "family": "gaussian",
+        "correlation": "unstructured",
+        "n": 120,
+        "p": 3,
+        "classes": 4,
+        "owners": 2,
+        "errors": {
+          "score": 4.440892098500626e-16,
+          "bread": 1.4210854715202004e-14,
+          "meat": 1.7763568394002505e-15,
+          "pearson_square": 3.552713678800501e-15,
+          "count": 0
+        },
+        "absolute_error_bounds": {
+          "score": 3.944441811333432e-20,
+          "bread": 8.594177700847397e-21,
+          "meat": 1.2082777126719783e-17,
+          "pearson_square": 3.3352749480692165e-20,
+          "count": 3.970466940485645e-22
+        },
+        "measurement": {
+          "cost": {
+            "native_payload_bytes": 292395174,
+            "ciphertext_uploads": 476,
+            "ciphertext_returns": 476,
+            "scheduled_rounds": 108,
+            "slot_masks": 3899392
+          },
+          "field_bits": 287,
+          "fraction": 80,
+          "lanes": 7,
+          "production_release": false,
+          "required_bits": 284,
+          "slot_openings": 0,
+          "slots": 8192,
+          "totals_opened": 27,
+          "truncation_budget": 348000,
+          "truncations": 10457
+        }
+      }
+    },
+    {
+      "index": 6,
+      "case": [
+        "gaussian",
+        3,
+        120,
+        3,
+        4,
+        "independence"
+      ],
+      "fingerprint": {
+        "binary": "91cf747c9769d621258b56015b06612d70309c3b2b182ac7577d242af092b777",
+        "harness": "3391aa4c76c1a206189cd7bd143fd89f6aab63d13108e7e4dea970feb16715ee"
+      },
+      "input_sha256": "aa9186bcb40c8837ae3e72cb7e0e1cd331424c4c37ff847285f6d353cd436fc3",
+      "comparison": {
+        "scope": "supplied-parameter totals only; not a fitted model",
+        "family": "gaussian",
+        "correlation": "independence",
+        "n": 120,
+        "p": 3,
+        "classes": 4,
+        "owners": 3,
+        "errors": {
+          "score": 3.9968028886505635e-15,
+          "bread": 1.4723814903443895e-22,
+          "meat": 3.552713678800501e-15,
+          "pearson_square": 1.0658141036401503e-14,
+          "count": 2.842170943040401e-14
+        },
+        "absolute_error_bounds": {
+          "score": 2.288974191142712e-20,
+          "bread": 4.129285618026493e-21,
+          "meat": 1.6022844153417362e-18,
+          "pearson_square": 1.264618535937981e-19,
+          "count": 1.1911400821225824e-21
+        },
+        "measurement": {
+          "cost": {
+            "native_payload_bytes": 1019236799,
+            "ciphertext_uploads": 1512,
+            "ciphertext_returns": 1512,
+            "scheduled_rounds": 138,
+            "slot_masks": 12386304
+          },
+          "field_bits": 294,
+          "fraction": 80,
+          "lanes": 7,
+          "production_release": false,
+          "required_bits": 290,
+          "slot_openings": 0,
+          "slots": 8192,
+          "totals_opened": 17,
+          "truncation_budget": 348000,
+          "truncations": 2431
+        }
+      }
+    },
+    {
+      "index": 7,
+      "case": [
+        "gaussian",
+        3,
+        120,
+        3,
+        4,
+        "exchangeable"
+      ],
+      "fingerprint": {
+        "binary": "ef0a9ca992b6330d601efc612820755e455451aa0d3d04e3a402df68a0ecee98",
+        "harness": "3f6d6752b6cadf1b9d85eaae5c8a0b6dcdad917b7adc344c59abd0f5e17c8ca7"
+      },
+      "input_sha256": "5d44fc88cac09e447f0270278cc6324795eea68b1768a0f89246f661b4d6abe5",
+      "comparison": {
+        "scope": "supplied-parameter totals only; not a fitted model",
+        "family": "gaussian",
+        "correlation": "exchangeable",
+        "n": 120,
+        "p": 3,
+        "classes": 4,
+        "owners": 3,
+        "errors": {
+          "score": 8.881784197001252e-16,
+          "bread": 1.7763568394002505e-14,
+          "meat": 1.7763568394002505e-15,
+          "pearson_square": 7.105427357601002e-15,
+          "count": 2.842170943040401e-14
+        },
+        "absolute_error_bounds": {
+          "score": 2.0077334861299268e-17,
+          "bread": 2.86946213920414e-18,
+          "meat": 2.191807352651735e-15,
+          "pearson_square": 1.264618535937981e-19,
+          "count": 1.1911400821225824e-21
+        },
+        "measurement": {
+          "cost": {
+            "native_payload_bytes": 1285127949,
+            "ciphertext_uploads": 1904,
+            "ciphertext_returns": 1904,
+            "scheduled_rounds": 188,
+            "slot_masks": 15597568
+          },
+          "field_bits": 294,
+          "fraction": 80,
+          "lanes": 7,
+          "production_release": false,
+          "required_bits": 290,
+          "slot_openings": 0,
+          "slots": 8192,
+          "totals_opened": 19,
+          "truncation_budget": 348000,
+          "truncations": 2792
+        }
+      }
+    },
+    {
+      "index": 8,
+      "case": [
+        "poisson",
+        3,
+        120,
+        3,
+        4,
+        "exchangeable"
+      ],
+      "fingerprint": {
+        "binary": "ef0a9ca992b6330d601efc612820755e455451aa0d3d04e3a402df68a0ecee98",
+        "harness": "3f6d6752b6cadf1b9d85eaae5c8a0b6dcdad917b7adc344c59abd0f5e17c8ca7"
+      },
+      "input_sha256": "80fa19ff53c64ef15f0a31cf8245cfd1db66d8aa3be7b6bab7db984b4865b035",
+      "comparison": {
+        "scope": "supplied-parameter totals only; not a fitted model",
+        "family": "poisson",
+        "correlation": "exchangeable",
+        "n": 120,
+        "p": 3,
+        "classes": 4,
+        "owners": 3,
+        "errors": {
+          "score": 8.881784197001252e-15,
+          "bread": 1.4210854715202004e-14,
+          "meat": 7.105427357601002e-15,
+          "pearson_square": 8.526512829121202e-14,
+          "count": 1.4210854715202004e-14
+        },
+        "absolute_error_bounds": {
+          "score": 8.360037763175004e-15,
+          "bread": 2.0907591043977318e-15,
+          "meat": 3.800537961382915e-10,
+          "pearson_square": 3.554810360414365e-17,
+          "count": 1.1911400821225824e-21
+        },
+        "measurement": {
+          "cost": {
+            "native_payload_bytes": 1333918009,
+            "ciphertext_uploads": 1974,
+            "ciphertext_returns": 1974,
+            "scheduled_rounds": 203,
+            "slot_masks": 16171008
+          },
+          "field_bits": 294,
+          "fraction": 80,
+          "lanes": 7,
+          "production_release": false,
+          "required_bits": 290,
+          "slot_openings": 0,
+          "slots": 8192,
+          "totals_opened": 19,
+          "truncation_budget": 348000,
+          "truncations": 3392
+        }
+      }
+    },
+    {
+      "index": 9,
+      "case": [
+        "binomial",
+        3,
+        120,
+        3,
+        4,
+        "exchangeable"
+      ],
+      "fingerprint": {
+        "binary": "ef0a9ca992b6330d601efc612820755e455451aa0d3d04e3a402df68a0ecee98",
+        "harness": "3f6d6752b6cadf1b9d85eaae5c8a0b6dcdad917b7adc344c59abd0f5e17c8ca7"
+      },
+      "input_sha256": "386082310827d3c8645bb84a0e4d07833776d34c7def7ceb63f1ae5fa8cfcca4",
+      "comparison": {
+        "scope": "supplied-parameter totals only; not a fitted model",
+        "family": "binomial",
+        "correlation": "exchangeable",
+        "n": 120,
+        "p": 3,
+        "classes": 4,
+        "owners": 3,
+        "errors": {
+          "score": 1.7763568394002505e-15,
+          "bread": 3.552713678800501e-15,
+          "meat": 3.552713678800501e-15,
+          "pearson_square": 0,
+          "count": 1.4210854715202004e-14
+        },
+        "absolute_error_bounds": {
+          "score": 4.156168035489555e-16,
+          "bread": 3.8483037365644e-18,
+          "meat": 3.500137731210959e-13,
+          "pearson_square": 1.2865457413376345e-31,
+          "count": 4.23177966312445e-36
+        },
+        "measurement": {
+          "cost": {
+            "native_payload_bytes": 3386899394,
+            "ciphertext_uploads": 4824,
+            "ciphertext_returns": 4824,
+            "scheduled_rounds": 584,
+            "slot_masks": 39518208
+          },
+          "field_bits": 396,
+          "fraction": 128,
+          "lanes": 9,
+          "production_release": false,
+          "required_bits": 386,
+          "slot_openings": 0,
+          "slots": 8192,
+          "totals_opened": 19,
+          "truncation_budget": 348000,
+          "truncations": 18632
+        }
+      }
+    },
+    {
+      "index": 10,
+      "case": [
+        "gaussian",
+        3,
+        120,
+        3,
+        4,
+        "ar1"
+      ],
+      "fingerprint": {
+        "binary": "91cf747c9769d621258b56015b06612d70309c3b2b182ac7577d242af092b777",
+        "harness": "3391aa4c76c1a206189cd7bd143fd89f6aab63d13108e7e4dea970feb16715ee"
+      },
+      "input_sha256": "a690d171fed02508b5c1c01a399e739e551229ce0672375416ad66a4a07251d4",
+      "comparison": {
+        "scope": "supplied-parameter totals only; not a fitted model",
+        "family": "gaussian",
+        "correlation": "ar1",
+        "n": 120,
+        "p": 3,
+        "classes": 4,
+        "owners": 3,
+        "errors": {
+          "score": 3.552713678800501e-15,
+          "bread": 1.4210854715202004e-14,
+          "meat": 5.329070518200751e-15,
+          "pearson_square": 3.552713678800501e-15,
+          "count": 1.4210854715202004e-14
+        },
+        "absolute_error_bounds": {
+          "score": 1.1905726442113318e-19,
+          "bread": 2.2596016869248713e-20,
+          "meat": 4.2206857171255953e-17,
+          "pearson_square": 1.264618535937981e-19,
+          "count": 1.1911400821225824e-21
+        },
+        "measurement": {
+          "cost": {
+            "native_payload_bytes": 641791686,
+            "ciphertext_uploads": 980,
+            "ciphertext_returns": 980,
+            "scheduled_rounds": 115,
+            "slot_masks": 8028160
+          },
+          "field_bits": 294,
+          "fraction": 80,
+          "lanes": 7,
+          "production_release": false,
+          "required_bits": 290,
+          "slot_openings": 0,
+          "slots": 8192,
+          "totals_opened": 18,
+          "truncation_budget": 348000,
+          "truncations": 10568
+        }
+      }
+    },
+    {
+      "index": 11,
+      "case": [
+        "gaussian",
+        3,
+        120,
+        3,
+        4,
+        "unstructured"
+      ],
+      "fingerprint": {
+        "binary": "91cf747c9769d621258b56015b06612d70309c3b2b182ac7577d242af092b777",
+        "harness": "3391aa4c76c1a206189cd7bd143fd89f6aab63d13108e7e4dea970feb16715ee"
+      },
+      "input_sha256": "9edb0ef2d4148c0a978e9039f1c01d4eeb9f1e2ccf9bcc556bc81a63ae10d30b",
+      "comparison": {
+        "scope": "supplied-parameter totals only; not a fitted model",
+        "family": "gaussian",
+        "correlation": "unstructured",
+        "n": 120,
+        "p": 3,
+        "classes": 4,
+        "owners": 3,
+        "errors": {
+          "score": 1.7763568394002505e-15,
+          "bread": 7.105427357601002e-15,
+          "meat": 3.552713678800501e-15,
+          "pearson_square": 3.552713678800501e-15,
+          "count": 1.4210854715202004e-14
+        },
+        "absolute_error_bounds": {
+          "score": 1.1996865252869515e-19,
+          "bread": 2.2762833442414438e-20,
+          "meat": 4.287417507496549e-17,
+          "pearson_square": 1.264618535937981e-19,
+          "count": 1.1911400821225824e-21
+        },
+        "measurement": {
+          "cost": {
+            "native_payload_bytes": 839418177,
+            "ciphertext_uploads": 1358,
+            "ciphertext_returns": 1358,
+            "scheduled_rounds": 151,
+            "slot_masks": 11124736
+          },
+          "field_bits": 294,
+          "fraction": 80,
+          "lanes": 7,
+          "production_release": false,
+          "required_bits": 290,
+          "slot_openings": 0,
+          "slots": 8192,
+          "totals_opened": 27,
+          "truncation_budget": 348000,
+          "truncations": 10577
+        }
+      }
+    },
+    {
+      "index": 12,
+      "case": [
+        "multinomial",
+        2,
+        120,
+        3,
+        2,
+        "independence"
+      ],
+      "fingerprint": {
+        "binary": "ef0a9ca992b6330d601efc612820755e455451aa0d3d04e3a402df68a0ecee98",
+        "harness": "3f6d6752b6cadf1b9d85eaae5c8a0b6dcdad917b7adc344c59abd0f5e17c8ca7"
+      },
+      "input_sha256": "fb8bbd9c2ac5f9ea6021d2e2a8f48e4f3491ac88fc2296f6a9d10d8dbe95dab7",
+      "comparison": {
+        "scope": "supplied-parameter totals only; not a fitted model",
+        "family": "multinomial",
+        "correlation": {},
+        "n": 120,
+        "p": 3,
+        "classes": 2,
+        "owners": 2,
+        "errors": {
+          "score": 3.1086244689504383e-15,
+          "information": 1.0658141036401503e-14
+        },
+        "absolute_error_bounds": {
+          "score": 1.2669913307449184e-20,
+          "information": 3.761103886714283e-20
+        },
+        "measurement": {
+          "cost": {
+            "native_payload_bytes": 269458649,
+            "ciphertext_uploads": 399,
+            "ciphertext_returns": 399,
+            "scheduled_rounds": 80,
+            "slot_masks": 3268608
+          },
+          "field_bits": 287,
+          "fraction": 80,
+          "lanes": 7,
+          "production_release": false,
+          "required_bits": 282,
+          "slot_openings": 0,
+          "slots": 8192,
+          "totals_opened": 9,
+          "truncation_budget": 91200,
+          "truncations": 3129
+        }
+      }
+    },
+    {
+      "index": 13,
+      "case": [
+        "multinomial",
+        2,
+        120,
+        3,
+        4,
+        "independence"
+      ],
+      "fingerprint": {
+        "binary": "ef0a9ca992b6330d601efc612820755e455451aa0d3d04e3a402df68a0ecee98",
+        "harness": "3f6d6752b6cadf1b9d85eaae5c8a0b6dcdad917b7adc344c59abd0f5e17c8ca7"
+      },
+      "input_sha256": "452a19357547fcb711102a10349d894f5ba03ff0568968f7ccf054755e27a5b4",
+      "comparison": {
+        "scope": "supplied-parameter totals only; not a fitted model",
+        "family": "multinomial",
+        "correlation": {},
+        "n": 120,
+        "p": 3,
+        "classes": 4,
+        "owners": 2,
+        "errors": {
+          "score": 1.7763568394002505e-15,
+          "information": 7.105427357601002e-15
+        },
+        "absolute_error_bounds": {
+          "score": 1.8494824432200864e-19,
+          "information": 5.544460319108212e-19
+        },
+        "measurement": {
+          "cost": {
+            "native_payload_bytes": 668439820,
+            "ciphertext_uploads": 1057,
+            "ciphertext_returns": 1057,
+            "scheduled_rounds": 281,
+            "slot_masks": 8658944
+          },
+          "field_bits": 287,
+          "fraction": 80,
+          "lanes": 7,
+          "production_release": false,
+          "required_bits": 283,
+          "slot_openings": 0,
+          "slots": 8192,
+          "totals_opened": 54,
+          "truncation_budget": 244800,
+          "truncations": 7134
+        }
+      }
+    },
+    {
+      "index": 14,
+      "case": [
+        "multinomial",
+        2,
+        120,
+        3,
+        5,
+        "independence"
+      ],
+      "fingerprint": {
+        "binary": "ef0a9ca992b6330d601efc612820755e455451aa0d3d04e3a402df68a0ecee98",
+        "harness": "3f6d6752b6cadf1b9d85eaae5c8a0b6dcdad917b7adc344c59abd0f5e17c8ca7"
+      },
+      "input_sha256": "af65def78eb66701a9639318d5cedf4da6d7f8fcd5b3ca48f48f480357635ec1",
+      "comparison": {
+        "scope": "supplied-parameter totals only; not a fitted model",
+        "family": "multinomial",
+        "correlation": {},
+        "n": 120,
+        "p": 3,
+        "classes": 5,
+        "owners": 2,
+        "errors": {
+          "score": 2.886579864025407e-15,
+          "information": 6.217248937900877e-15
+        },
+        "absolute_error_bounds": {
+          "score": 2.506821749831659e-20,
+          "information": 7.480595143974504e-20
+        },
+        "measurement": {
+          "cost": {
+            "native_payload_bytes": 977016462,
+            "ciphertext_uploads": 1568,
+            "ciphertext_returns": 1568,
+            "scheduled_rounds": 439,
+            "slot_masks": 12845056
+          },
+          "field_bits": 287,
+          "fraction": 80,
+          "lanes": 7,
+          "production_release": false,
+          "required_bits": 284,
+          "slot_openings": 0,
+          "slots": 8192,
+          "totals_opened": 90,
+          "truncation_budget": 354000,
+          "truncations": 10170
+        }
+      }
+    },
+    {
+      "index": 15,
+      "case": [
+        "multinomial",
+        3,
+        120,
+        3,
+        2,
+        "independence"
+      ],
+      "fingerprint": {
+        "binary": "ef0a9ca992b6330d601efc612820755e455451aa0d3d04e3a402df68a0ecee98",
+        "harness": "3f6d6752b6cadf1b9d85eaae5c8a0b6dcdad917b7adc344c59abd0f5e17c8ca7"
+      },
+      "input_sha256": "60fec3285c1b5edc26fe4a70928f2754c0b9496d75ee9b617a27571a2de0457f",
+      "comparison": {
+        "scope": "supplied-parameter totals only; not a fitted model",
+        "family": "multinomial",
+        "correlation": {},
+        "n": 120,
+        "p": 3,
+        "classes": 2,
+        "owners": 3,
+        "errors": {
+          "score": 3.3306690738754696e-15,
+          "information": 1.0658141036401503e-14
+        },
+        "absolute_error_bounds": {
+          "score": 1.8738243961442465e-19,
+          "information": 5.617453090656191e-19
+        },
+        "measurement": {
+          "cost": {
+            "native_payload_bytes": 892447123,
+            "ciphertext_uploads": 1288,
+            "ciphertext_returns": 1288,
+            "scheduled_rounds": 130,
+            "slot_masks": 10551296
+          },
+          "field_bits": 294,
+          "fraction": 80,
+          "lanes": 7,
+          "production_release": false,
+          "required_bits": 290,
+          "slot_openings": 0,
+          "slots": 8192,
+          "totals_opened": 9,
+          "truncation_budget": 91200,
+          "truncations": 3729
+        }
+      }
+    },
+    {
+      "index": 16,
+      "case": [
+        "multinomial",
+        3,
+        120,
+        3,
+        4,
+        "independence"
+      ],
+      "fingerprint": {
+        "binary": "ef0a9ca992b6330d601efc612820755e455451aa0d3d04e3a402df68a0ecee98",
+        "harness": "3f6d6752b6cadf1b9d85eaae5c8a0b6dcdad917b7adc344c59abd0f5e17c8ca7"
+      },
+      "input_sha256": "d9b78cceafd290f843b4499d694a36f7cbf6619f7436f6f4da947e20896cc7e5",
+      "comparison": {
+        "scope": "supplied-parameter totals only; not a fitted model",
+        "family": "multinomial",
+        "correlation": {},
+        "n": 120,
+        "p": 3,
+        "classes": 4,
+        "owners": 3,
+        "errors": {
+          "score": 1.7763568394002505e-15,
+          "information": 7.105427357601002e-15
+        },
+        "absolute_error_bounds": {
+          "score": 4.533685209439956e-19,
+          "information": 1.359703553054332e-18
+        },
+        "measurement": {
+          "cost": {
+            "native_payload_bytes": 1875826530,
+            "ciphertext_uploads": 2856,
+            "ciphertext_returns": 2856,
+            "scheduled_rounds": 415,
+            "slot_masks": 23396352
+          },
+          "field_bits": 294,
+          "fraction": 80,
+          "lanes": 7,
+          "production_release": false,
+          "required_bits": 290,
+          "slot_openings": 0,
+          "slots": 8192,
+          "totals_opened": 54,
+          "truncation_budget": 244800,
+          "truncations": 7974
+        }
+      }
+    },
+    {
+      "index": 17,
+      "case": [
+        "multinomial",
+        3,
+        120,
+        3,
+        5,
+        "independence"
+      ],
+      "fingerprint": {
+        "binary": "ef0a9ca992b6330d601efc612820755e455451aa0d3d04e3a402df68a0ecee98",
+        "harness": "3f6d6752b6cadf1b9d85eaae5c8a0b6dcdad917b7adc344c59abd0f5e17c8ca7"
+      },
+      "input_sha256": "fa00a8182489d677a7605b6e01994d015e79508e01cfec192dc81207041ff075",
+      "comparison": {
+        "scope": "supplied-parameter totals only; not a fitted model",
+        "family": "multinomial",
+        "correlation": {},
+        "n": 120,
+        "p": 3,
+        "classes": 5,
+        "owners": 3,
+        "errors": {
+          "score": 3.552713678800501e-15,
+          "information": 6.217248937900877e-15
+        },
+        "absolute_error_bounds": {
+          "score": 5.582724439862121e-19,
+          "information": 1.6744153221809814e-18
+        },
+        "measurement": {
+          "cost": {
+            "native_payload_bytes": 2627384518,
+            "ciphertext_uploads": 4060,
+            "ciphertext_returns": 4060,
+            "scheduled_rounds": 637,
+            "slot_masks": 33259520
+          },
+          "field_bits": 294,
+          "fraction": 80,
+          "lanes": 7,
+          "production_release": false,
+          "required_bits": 290,
+          "slot_openings": 0,
+          "slots": 8192,
+          "totals_opened": 90,
+          "truncation_budget": 354000,
+          "truncations": 11130
+        }
+      }
+    }
+  ],
+  "product_prices": [
+    {
+      "entry_bytes": 46000,
+      "measurement": {
+        "cost": {
+          "native_payload_bytes": 8964078,
+          "ciphertext_uploads": 8,
+          "ciphertext_returns": 8,
+          "scheduled_rounds": 4,
+          "slot_masks": 65536
+        },
+        "field_bits": 180,
+        "fraction": 48,
+        "lanes": 4,
+        "production_release": false,
+        "required_bits": 177,
+        "slot_openings": 0,
+        "slots": 8192,
+        "totals_opened": 1,
+        "truncation_budget": 1000,
+        "truncations": 1000
+      },
+      "n": 1000,
+      "owners": 2,
+      "product_bytes": 5771600,
+      "scope": "one S2 product and S3 cut, not a model fit",
+      "seconds": 0.331128777,
+      "setup_bytes": 3146432
+    },
+    {
+      "entry_bytes": 460000,
+      "measurement": {
+        "cost": {
+          "native_payload_bytes": 15280750,
+          "ciphertext_uploads": 16,
+          "ciphertext_returns": 16,
+          "scheduled_rounds": 4,
+          "slot_masks": 131072
+        },
+        "field_bits": 184,
+        "fraction": 48,
+        "lanes": 4,
+        "production_release": false,
+        "required_bits": 181,
+        "slot_openings": 0,
+        "slots": 8192,
+        "totals_opened": 1,
+        "truncation_budget": 10000,
+        "truncations": 10000
+      },
+      "n": 10000,
+      "owners": 2,
+      "product_bytes": 11674272,
+      "scope": "one S2 product and S3 cut, not a model fit",
+      "seconds": 0.589841473,
+      "setup_bytes": 3146432
+    },
+    {
+      "entry_bytes": 4800000,
+      "measurement": {
+        "cost": {
+          "native_payload_bytes": 84681216,
+          "ciphertext_uploads": 104,
+          "ciphertext_returns": 104,
+          "scheduled_rounds": 4,
+          "slot_masks": 851968
+        },
+        "field_bits": 188,
+        "fraction": 48,
+        "lanes": 4,
+        "production_release": false,
+        "required_bits": 184,
+        "slot_openings": 0,
+        "slots": 8192,
+        "totals_opened": 1,
+        "truncation_budget": 100000,
+        "truncations": 100000
+      },
+      "n": 100000,
+      "owners": 2,
+      "product_bytes": 76734736,
+      "scope": "one S2 product and S3 cut, not a model fit",
+      "seconds": 3.582557324,
+      "setup_bytes": 3146432
+    },
+    {
+      "entry_bytes": 100000,
+      "measurement": {
+        "cost": {
+          "native_payload_bytes": 32409579,
+          "ciphertext_uploads": 24,
+          "ciphertext_returns": 24,
+          "scheduled_rounds": 5,
+          "slot_masks": 196608
+        },
+        "field_bits": 196,
+        "fraction": 48,
+        "lanes": 4,
+        "production_release": false,
+        "required_bits": 192,
+        "slot_openings": 0,
+        "slots": 8192,
+        "totals_opened": 1,
+        "truncation_budget": 1000,
+        "truncations": 1000
+      },
+      "n": 1000,
+      "owners": 3,
+      "product_bytes": 19724096,
+      "scope": "one S2 product and S3 cut, not a model fit",
+      "seconds": 0.528677245,
+      "setup_bytes": 12585408
+    },
+    {
+      "entry_bytes": 1000000,
+      "measurement": {
+        "cost": {
+          "native_payload_bytes": 53433675,
+          "ciphertext_uploads": 48,
+          "ciphertext_returns": 48,
+          "scheduled_rounds": 5,
+          "slot_masks": 393216
+        },
+        "field_bits": 196,
+        "fraction": 48,
+        "lanes": 4,
+        "production_release": false,
+        "required_bits": 192,
+        "slot_openings": 0,
+        "slots": 8192,
+        "totals_opened": 1,
+        "truncation_budget": 10000,
+        "truncations": 10000
+      },
+      "n": 10000,
+      "owners": 3,
+      "product_bytes": 39848192,
+      "scope": "one S2 product and S3 cut, not a model fit",
+      "seconds": 1.352181574,
+      "setup_bytes": 12585408
+    },
+    {
+      "entry_bytes": 10000000,
+      "measurement": {
+        "cost": {
+          "native_payload_bytes": 283348731,
+          "ciphertext_uploads": 312,
+          "ciphertext_returns": 312,
+          "scheduled_rounds": 5,
+          "slot_masks": 2555904
+        },
+        "field_bits": 196,
+        "fraction": 48,
+        "lanes": 4,
+        "production_release": false,
+        "required_bits": 192,
+        "slot_openings": 0,
+        "slots": 8192,
+        "totals_opened": 1,
+        "truncation_budget": 100000,
+        "truncations": 100000
+      },
+      "n": 100000,
+      "owners": 3,
+      "product_bytes": 260763248,
+      "scope": "one S2 product and S3 cut, not a model fit",
+      "seconds": 9.6550847,
+      "setup_bytes": 12585408
+    }
+  ],
+  "resources": {
+    "final-core": {
+      "status": "completed",
+      "exit_code": 0,
+      "wall_seconds": 22.65122004970908,
+      "core_seconds": 22.043881000000003,
+      "peak_rss_bytes": 195330048,
+      "workers": 1,
+      "affinity": [
+        0
+      ],
+      "time_limit_seconds": 885.0,
+      "memory_limit_bytes": 2000000000,
+      "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e"
+    },
+    "suite-a-run": {
+      "status": "completed",
+      "exit_code": 0,
+      "wall_seconds": 72.66931192949414,
+      "core_seconds": 70.761122,
+      "peak_rss_bytes": 209424384,
+      "workers": 1,
+      "affinity": [
+        0
+      ],
+      "time_limit_seconds": 885.0,
+      "memory_limit_bytes": 2000000000,
+      "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e"
+    },
+    "suite-b-run": {
+      "status": "completed",
+      "exit_code": 0,
+      "wall_seconds": 366.62379912286997,
+      "core_seconds": 342.118718,
+      "peak_rss_bytes": 223510528,
+      "workers": 1,
+      "affinity": [
+        0
+      ],
+      "time_limit_seconds": 885.0,
+      "memory_limit_bytes": 2000000000,
+      "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e"
+    },
+    "corrections-run": {
+      "status": "completed",
+      "exit_code": 0,
+      "wall_seconds": 77.46520661562681,
+      "core_seconds": 75.496721,
+      "peak_rss_bytes": 182829056,
+      "workers": 1,
+      "affinity": [
+        0
+      ],
+      "time_limit_seconds": 885.0,
+      "memory_limit_bytes": 2000000000,
+      "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e"
+    },
+    "provenance-run": {
+      "status": "completed",
+      "exit_code": 0,
+      "wall_seconds": 45.799390859901905,
+      "core_seconds": 44.75206299999999,
+      "peak_rss_bytes": 183492608,
+      "workers": 1,
+      "affinity": [
+        0
+      ],
+      "time_limit_seconds": 885.0,
+      "memory_limit_bytes": 2000000000,
+      "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e"
+    },
+    "product-price-run": {
+      "status": "completed",
+      "exit_code": 0,
+      "wall_seconds": 16.14322817698121,
+      "core_seconds": 15.701126,
+      "peak_rss_bytes": 380203008,
+      "workers": 1,
+      "affinity": [
+        0
+      ],
+      "time_limit_seconds": 885.0,
+      "memory_limit_bytes": 2000000000,
+      "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e"
+    },
+    "regression": {
+      "status": "completed",
+      "exit_code": 0,
+      "wall_seconds": 64.77786127477884,
+      "core_seconds": 47.81731599999999,
+      "peak_rss_bytes": 339132416,
+      "workers": 1,
+      "affinity": [
+        0
+      ],
+      "time_limit_seconds": 885.0,
+      "memory_limit_bytes": 2000000000,
+      "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e"
+    }
+  },
+  "superseded_comparisons": [
+    {
+      "index": 0,
+      "case": [
+        "gaussian",
+        2,
+        120,
+        3,
+        4,
+        "independence"
+      ],
+      "fingerprint": {
+        "binary": "c27e9ea7c9c9b585b6e7531fecc47d2f8a11e0e230c360276f1e5fac0a6755fb",
+        "harness": "3f6d6752b6cadf1b9d85eaae5c8a0b6dcdad917b7adc344c59abd0f5e17c8ca7"
+      },
+      "input_sha256": "fe95bd3ff1183aaa3b563ce6e92a73d4c091bf288ddab3e2d8df569ab83aec32",
+      "comparison": {
+        "scope": "supplied-parameter totals only; not a fitted model",
+        "family": "gaussian",
+        "correlation": "independence",
+        "n": 120,
+        "p": 3,
+        "classes": 4,
+        "owners": 2,
+        "errors": {
+          "score": 3.552713678800501e-15,
+          "bread": 0,
+          "meat": 3.552713678800501e-15,
+          "pearson_square": 7.105427357601002e-15,
+          "count": 0
+        },
+        "absolute_error_bounds": {
+          "score": 7.166692827626277e-21,
+          "bread": 1.5087774374122785e-21,
+          "meat": 4.3000239683818943e-19,
+          "pearson_square": 3.3352749480692165e-20,
+          "count": 3.970466940485645e-22
+        },
+        "measurement": {
+          "cost": {
+            "native_payload_bytes": 357454950,
+            "ciphertext_uploads": 539,
+            "ciphertext_returns": 539,
+            "scheduled_rounds": 102,
+            "slot_masks": 4415488
+          },
+          "field_bits": 287,
+          "fraction": 80,
+          "lanes": 7,
+          "production_release": false,
+          "required_bits": 284,
+          "slot_openings": 0,
+          "slots": 8192,
+          "totals_opened": 19,
+          "truncation_budget": 348000,
+          "truncations": 2336
+        }
+      }
+    },
+    {
+      "index": 1,
+      "case": [
+        "gaussian",
+        2,
+        120,
+        3,
+        4,
+        "exchangeable"
+      ],
+      "fingerprint": {
+        "binary": "c27e9ea7c9c9b585b6e7531fecc47d2f8a11e0e230c360276f1e5fac0a6755fb",
+        "harness": "3f6d6752b6cadf1b9d85eaae5c8a0b6dcdad917b7adc344c59abd0f5e17c8ca7"
+      },
+      "input_sha256": "7637a0a0af55211389ff6bac918248332a44d8447e662ceef221e775480fd86d",
+      "comparison": {
+        "scope": "supplied-parameter totals only; not a fitted model",
+        "family": "gaussian",
+        "correlation": "exchangeable",
+        "n": 120,
+        "p": 3,
+        "classes": 4,
+        "owners": 2,
+        "errors": {
+          "score": 1.3322676295501878e-15,
+          "bread": 7.105427357601002e-15,
+          "meat": 3.552713678800501e-15,
+          "pearson_square": 7.105427357601002e-15,
+          "count": 0
+        },
+        "absolute_error_bounds": {
+          "score": 1.2536819871902026e-17,
+          "bread": 2.0899395170139767e-18,
+          "meat": 1.1731050739068592e-15,
+          "pearson_square": 3.3352749480692165e-20,
+          "count": 3.970466940485645e-22
+        },
+        "measurement": {
+          "cost": {
+            "native_payload_bytes": 444228882,
+            "ciphertext_uploads": 665,
+            "ciphertext_returns": 665,
+            "scheduled_rounds": 130,
+            "slot_masks": 5447680
+          },
+          "field_bits": 287,
+          "fraction": 80,
+          "lanes": 7,
+          "production_release": false,
+          "required_bits": 284,
+          "slot_openings": 0,
+          "slots": 8192,
+          "totals_opened": 19,
+          "truncation_budget": 348000,
+          "truncations": 2672
+        }
+      }
+    },
+    {
+      "index": 2,
+      "case": [
+        "poisson",
+        2,
+        120,
+        3,
+        4,
+        "exchangeable"
+      ],
+      "fingerprint": {
+        "binary": "c27e9ea7c9c9b585b6e7531fecc47d2f8a11e0e230c360276f1e5fac0a6755fb",
+        "harness": "3f6d6752b6cadf1b9d85eaae5c8a0b6dcdad917b7adc344c59abd0f5e17c8ca7"
+      },
+      "input_sha256": "afd550bc7016a0f530a53048c6c5acd4d49b4dfb6e2decc3a82368decaddfb31",
+      "comparison": {
+        "scope": "supplied-parameter totals only; not a fitted model",
+        "family": "poisson",
+        "correlation": "exchangeable",
+        "n": 120,
+        "p": 3,
+        "classes": 4,
+        "owners": 2,
+        "errors": {
+          "score": 3.552713678800501e-15,
+          "bread": 7.105427357601002e-15,
+          "meat": 7.105427357601002e-15,
+          "pearson_square": 2.842170943040401e-14,
+          "count": 0
+        },
+        "absolute_error_bounds": {
+          "score": 6.74942438735872e-16,
+          "bread": 1.6926478357097277e-16,
+          "meat": 3.3999108953154107e-12,
+          "pearson_square": 1.5642863727352642e-18,
+          "count": 3.970466940485645e-22
+        },
+        "measurement": {
+          "cost": {
+            "native_payload_bytes": 458678244,
+            "ciphertext_uploads": 686,
+            "ciphertext_returns": 686,
+            "scheduled_rounds": 136,
+            "slot_masks": 5619712
+          },
+          "field_bits": 287,
+          "fraction": 80,
+          "lanes": 7,
+          "production_release": false,
+          "required_bits": 284,
+          "slot_openings": 0,
+          "slots": 8192,
+          "totals_opened": 19,
+          "truncation_budget": 348000,
+          "truncations": 3032
+        }
+      }
+    },
+    {
+      "index": 3,
+      "case": [
+        "binomial",
+        2,
+        120,
+        3,
+        4,
+        "exchangeable"
+      ],
+      "fingerprint": {
+        "binary": "c27e9ea7c9c9b585b6e7531fecc47d2f8a11e0e230c360276f1e5fac0a6755fb",
+        "harness": "3f6d6752b6cadf1b9d85eaae5c8a0b6dcdad917b7adc344c59abd0f5e17c8ca7"
+      },
+      "input_sha256": "e5c23915e3441523786fa2dc092a369213152a920f2b26531707c52b12088f2c",
+      "comparison": {
+        "scope": "supplied-parameter totals only; not a fitted model",
+        "family": "binomial",
+        "correlation": "exchangeable",
+        "n": 120,
+        "p": 3,
+        "classes": 4,
+        "owners": 2,
+        "errors": {
+          "score": 2.6645352591003757e-15,
+          "bread": 3.552713678800501e-15,
+          "meat": 6.217248937900877e-15,
+          "pearson_square": 0,
+          "count": 0
+        },
+        "absolute_error_bounds": {
+          "score": 1.385389345163184e-16,
+          "bread": 3.848303736564399e-18,
+          "meat": 3.889041923567727e-14,
+          "pearson_square": 5.839858873881122e-33,
+          "count": 1.410593221068853e-36
+        },
+        "measurement": {
+          "cost": {
+            "native_payload_bytes": 1142966060,
+            "ciphertext_uploads": 1647,
+            "ciphertext_returns": 1647,
+            "scheduled_rounds": 306,
+            "slot_masks": 13492224
+          },
+          "field_bits": 387,
+          "fraction": 128,
+          "lanes": 9,
+          "production_release": false,
+          "required_bits": 380,
+          "slot_openings": 0,
+          "slots": 8192,
+          "totals_opened": 19,
+          "truncation_budget": 348000,
+          "truncations": 13232
+        }
+      }
+    },
+    {
+      "index": 4,
+      "case": [
+        "gaussian",
+        2,
+        120,
+        3,
+        4,
+        "ar1"
+      ],
+      "fingerprint": {
+        "binary": "c27e9ea7c9c9b585b6e7531fecc47d2f8a11e0e230c360276f1e5fac0a6755fb",
+        "harness": "3f6d6752b6cadf1b9d85eaae5c8a0b6dcdad917b7adc344c59abd0f5e17c8ca7"
+      },
+      "input_sha256": "80a751c0809f87ae78f851faba1b039fa9c43782191048158eaf59a424ba460a",
+      "comparison": {
+        "scope": "supplied-parameter totals only; not a fitted model",
+        "family": "gaussian",
+        "correlation": "ar1",
+        "n": 120,
+        "p": 3,
+        "classes": 4,
+        "owners": 2,
+        "errors": {
+          "score": 3.552713678800501e-15,
+          "bread": 7.105427357601002e-15,
+          "meat": 3.552713678800501e-15,
+          "pearson_square": 3.552713678800501e-15,
+          "count": 0
+        },
+        "absolute_error_bounds": {
+          "score": 3.915960932972843e-20,
+          "bread": 8.533147247267087e-21,
+          "meat": 1.1899225111431428e-17,
+          "pearson_square": 3.3352749480692165e-20,
+          "count": 3.970466940485645e-22
+        },
+        "measurement": {
+          "cost": {
+            "native_payload_bytes": 258626994,
+            "ciphertext_uploads": 392,
+            "ciphertext_returns": 392,
+            "scheduled_rounds": 90,
+            "slot_masks": 3211264
+          },
+          "field_bits": 287,
+          "fraction": 80,
+          "lanes": 7,
+          "production_release": false,
+          "required_bits": 284,
+          "slot_openings": 0,
+          "slots": 8192,
+          "totals_opened": 21,
+          "truncation_budget": 348000,
+          "truncations": 10543
+        }
+      }
+    },
+    {
+      "index": 5,
+      "case": [
+        "gaussian",
+        2,
+        120,
+        3,
+        4,
+        "unstructured"
+      ],
+      "fingerprint": {
+        "binary": "c27e9ea7c9c9b585b6e7531fecc47d2f8a11e0e230c360276f1e5fac0a6755fb",
+        "harness": "3f6d6752b6cadf1b9d85eaae5c8a0b6dcdad917b7adc344c59abd0f5e17c8ca7"
+      },
+      "input_sha256": "666f4e0e0b76afb12e433f6bcf663908422dedbaca5fdae144547546753ff937",
+      "comparison": {
+        "scope": "supplied-parameter totals only; not a fitted model",
+        "family": "gaussian",
+        "correlation": "unstructured",
+        "n": 120,
+        "p": 3,
+        "classes": 4,
+        "owners": 2,
+        "errors": {
+          "score": 1.3322676295501878e-15,
+          "bread": 1.4210854715202004e-14,
+          "meat": 5.329070518200751e-15,
+          "pearson_square": 3.552713678800501e-15,
+          "count": 0
+        },
+        "absolute_error_bounds": {
+          "score": 3.944441811333432e-20,
+          "bread": 8.594177700847397e-21,
+          "meat": 1.2082777126719783e-17,
+          "pearson_square": 3.3352749480692165e-20,
+          "count": 3.970466940485645e-22
+        },
+        "measurement": {
+          "cost": {
+            "native_payload_bytes": 316476714,
+            "ciphertext_uploads": 476,
+            "ciphertext_returns": 476,
+            "scheduled_rounds": 108,
+            "slot_masks": 3899392
+          },
+          "field_bits": 287,
+          "fraction": 80,
+          "lanes": 7,
+          "production_release": false,
+          "required_bits": 284,
+          "slot_openings": 0,
+          "slots": 8192,
+          "totals_opened": 27,
+          "truncation_budget": 348000,
+          "truncations": 10687
+        }
+      }
+    },
+    {
+      "index": 6,
+      "case": [
+        "gaussian",
+        3,
+        120,
+        3,
+        4,
+        "independence"
+      ],
+      "fingerprint": {
+        "binary": "ef0a9ca992b6330d601efc612820755e455451aa0d3d04e3a402df68a0ecee98",
+        "harness": "3f6d6752b6cadf1b9d85eaae5c8a0b6dcdad917b7adc344c59abd0f5e17c8ca7"
+      },
+      "input_sha256": "aa9186bcb40c8837ae3e72cb7e0e1cd331424c4c37ff847285f6d353cd436fc3",
+      "comparison": {
+        "scope": "supplied-parameter totals only; not a fitted model",
+        "family": "gaussian",
+        "correlation": "independence",
+        "n": 120,
+        "p": 3,
+        "classes": 4,
+        "owners": 3,
+        "errors": {
+          "score": 2.6645352591003757e-15,
+          "bread": 7.105427357601002e-15,
+          "meat": 3.552713678800501e-15,
+          "pearson_square": 1.0658141036401503e-14,
+          "count": 2.842170943040401e-14
+        },
+        "absolute_error_bounds": {
+          "score": 2.288974191142712e-20,
+          "bread": 4.129285618026493e-21,
+          "meat": 1.6022844153417362e-18,
+          "pearson_square": 1.264618535937981e-19,
+          "count": 1.1911400821225824e-21
+        },
+        "measurement": {
+          "cost": {
+            "native_payload_bytes": 1070465893,
+            "ciphertext_uploads": 1596,
+            "ciphertext_returns": 1596,
+            "scheduled_rounds": 146,
+            "slot_masks": 13074432
+          },
+          "field_bits": 294,
+          "fraction": 80,
+          "lanes": 7,
+          "production_release": false,
+          "required_bits": 290,
+          "slot_openings": 0,
+          "slots": 8192,
+          "totals_opened": 19,
+          "truncation_budget": 348000,
+          "truncations": 2456
+        }
+      }
+    },
+    {
+      "index": 10,
+      "case": [
+        "gaussian",
+        3,
+        120,
+        3,
+        4,
+        "ar1"
+      ],
+      "fingerprint": {
+        "binary": "ef0a9ca992b6330d601efc612820755e455451aa0d3d04e3a402df68a0ecee98",
+        "harness": "3f6d6752b6cadf1b9d85eaae5c8a0b6dcdad917b7adc344c59abd0f5e17c8ca7"
+      },
+      "input_sha256": "a690d171fed02508b5c1c01a399e739e551229ce0672375416ad66a4a07251d4",
+      "comparison": {
+        "scope": "supplied-parameter totals only; not a fitted model",
+        "family": "gaussian",
+        "correlation": "ar1",
+        "n": 120,
+        "p": 3,
+        "classes": 4,
+        "owners": 3,
+        "errors": {
+          "score": 3.552713678800501e-15,
+          "bread": 1.4210854715202004e-14,
+          "meat": 5.329070518200751e-15,
+          "pearson_square": 3.552713678800501e-15,
+          "count": 1.4210854715202004e-14
+        },
+        "absolute_error_bounds": {
+          "score": 1.1905726442113318e-19,
+          "bread": 2.2596016869248713e-20,
+          "meat": 4.2206857171255953e-17,
+          "pearson_square": 1.264618535937981e-19,
+          "count": 1.1911400821225824e-21
+        },
+        "measurement": {
+          "cost": {
+            "native_payload_bytes": 736915567,
+            "ciphertext_uploads": 1106,
+            "ciphertext_returns": 1106,
+            "scheduled_rounds": 127,
+            "slot_masks": 9060352
+          },
+          "field_bits": 294,
+          "fraction": 80,
+          "lanes": 7,
+          "production_release": false,
+          "required_bits": 290,
+          "slot_openings": 0,
+          "slots": 8192,
+          "totals_opened": 21,
+          "truncation_budget": 348000,
+          "truncations": 10663
+        }
+      }
+    },
+    {
+      "index": 11,
+      "case": [
+        "gaussian",
+        3,
+        120,
+        3,
+        4,
+        "unstructured"
+      ],
+      "fingerprint": {
+        "binary": "ef0a9ca992b6330d601efc612820755e455451aa0d3d04e3a402df68a0ecee98",
+        "harness": "3f6d6752b6cadf1b9d85eaae5c8a0b6dcdad917b7adc344c59abd0f5e17c8ca7"
+      },
+      "input_sha256": "9edb0ef2d4148c0a978e9039f1c01d4eeb9f1e2ccf9bcc556bc81a63ae10d30b",
+      "comparison": {
+        "scope": "supplied-parameter totals only; not a fitted model",
+        "family": "gaussian",
+        "correlation": "unstructured",
+        "n": 120,
+        "p": 3,
+        "classes": 4,
+        "owners": 3,
+        "errors": {
+          "score": 1.3322676295501878e-15,
+          "bread": 7.105427357601002e-15,
+          "meat": 3.552713678800501e-15,
+          "pearson_square": 3.552713678800501e-15,
+          "count": 0
+        },
+        "absolute_error_bounds": {
+          "score": 1.1996865252869515e-19,
+          "bread": 2.2762833442414438e-20,
+          "meat": 4.287417507496549e-17,
+          "pearson_square": 1.264618535937981e-19,
+          "count": 1.1911400821225824e-21
+        },
+        "measurement": {
+          "cost": {
+            "native_payload_bytes": 912539137,
+            "ciphertext_uploads": 1358,
+            "ciphertext_returns": 1358,
+            "scheduled_rounds": 151,
+            "slot_masks": 11124736
+          },
+          "field_bits": 294,
+          "fraction": 80,
+          "lanes": 7,
+          "production_release": false,
+          "required_bits": 290,
+          "slot_openings": 0,
+          "slots": 8192,
+          "totals_opened": 27,
+          "truncation_budget": 348000,
+          "truncations": 10807
+        }
+      }
+    }
+  ],
+  "retained_failed_diagnostics": [
+    {
+      "attempt": "core-1",
+      "status": "failed",
+      "exit_code": 1,
+      "wall_seconds": 49.44326027482748,
+      "core_seconds": 48.105318,
+      "peak_rss_bytes": 315133952,
+      "workers": 1,
+      "affinity": [
+        0
+      ],
+      "time_limit_seconds": 885.0,
+      "memory_limit_bytes": 2000000000,
+      "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e"
+    },
+    {
+      "attempt": "gaussian-2-run",
+      "status": "failed",
+      "exit_code": 1,
+      "wall_seconds": 0.720208927989006,
+      "core_seconds": 0.614535,
+      "peak_rss_bytes": 104017920,
+      "workers": 1,
+      "affinity": [
+        0
+      ],
+      "time_limit_seconds": 885.0,
+      "memory_limit_bytes": 2000000000,
+      "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e"
+    },
+    {
+      "attempt": "gaussian-2-run2",
+      "status": "failed",
+      "exit_code": 1,
+      "wall_seconds": 11.061515480279922,
+      "core_seconds": 10.827616999999998,
+      "peak_rss_bytes": 188870656,
+      "workers": 1,
+      "affinity": [
+        0
+      ],
+      "time_limit_seconds": 885.0,
+      "memory_limit_bytes": 2000000000,
+      "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e"
+    }
+  ],
+  "importer_sha256": "0f95050becbed3a4a46ec372d157f492030e9e063a91072ba4886f2d62f44f42",
+  "limitations": [
+    "No fitted geeglm/nnet comparisons or whole-fit certificates",
+    "No final-parameter guard integration",
+    "No n=100000,p=20 complete-fit price or forecast conclusion",
+    "Native payload only; no platform or envelope price",
+    "Shared host; exploratory single observations",
+    "suite-a binary is a superseded pre-commit snapshot; all its cases were repeated using an archived source commit",
+    "suite-b binary source is server commit a150ff8",
+    "corrected exits and primitive binary source is server commit f6103df"
+  ]
+}

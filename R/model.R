@@ -147,7 +147,15 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
       if(identical(z$role,"weight")&&identical(request$family,"binomial")&&any(x!=floor(x)))
         stop("Noninteger binomial weights require their likelihood normalization producer",call.=FALSE)
       if(is.factor(x)&&nlevels(x)<2L)stop("A factor needs at least two levels",call.=FALSE)
-      basis<-.model_basis(x);meta[[z$id]]<-basis$metadata;basis$metadata<-NULL
+      ordinal<-identical(z$role,"response")&&identical(request$family,"ordinal")
+      levels<-if(ordinal)levels(x) else NULL
+      if(ordinal) {
+        if(!is.factor(x)||length(levels)<3L)stop("An ordinal response needs at least three factor levels",call.=FALSE)
+        x<-as.numeric(x)
+      }
+      basis<-.model_basis(x)
+      if(ordinal)basis$metadata$levels<-as.list(levels)
+      meta[[z$id]]<-basis$metadata;basis$metadata<-NULL
       state$expressions[[z$id]]<-basis
       state$roles[[z$id]]<-z$role %||% "predictor"
     }

@@ -13,6 +13,7 @@ import (
 	"math/big"
 	"math/bits"
 	"os"
+	"runtime/debug"
 	"sort"
 	"strconv"
 	"testing"
@@ -92,12 +93,15 @@ func threshold(rho, delta string) (uint64, error) {
 	return n.Quo(n, x.Denom()).Uint64(), nil
 }
 
-func build(n, k int, limit, residualLimit, normLimit uint64) (*circuit.Circuit, error) {
+func build(n, k int, limit, residualLimit, normLimit uint64, capacity int) (*circuit.Circuit, error) {
 	if n < k || k < 2 || limit == 0 || residualLimit == 0 || normLimit == 0 || n > (1<<26) {
 		return nil, fmt.Errorf("invalid guard circuit shape")
 	}
 	input := 17*n + 128
 	b := builder{c: circuit.Circuit{NumWires: 2 * input}}
+	if capacity > 0 {
+		b.c.Gates = make([]circuit.Gate, 0, capacity)
+	}
 	b.c.Inputs = circuit.IO{{Name: "garbler", Type: types.Info{Type: types.TUint, Bits: types.Size(input)}},
 		{Name: "evaluator", Type: types.Info{Type: types.TUint, Bits: types.Size(input)}}}
 	b.c.Outputs = circuit.IO{{Name: "pass", Type: types.Info{Type: types.TBool, Bits: 1}}}
@@ -291,21 +295,27 @@ func execute(t *testing.T, d fixture) map[string]any {
 	rLimit, xLimit := number(t, d.ResidualLimit), number(t, d.NormLimit)
 	// Account for both parties and the materialized public circuit BEFORE its
 	// large allocation. The fixed component envelope is deliberately bounded.
-	small, _ := build(d.K, d.K, limit, rLimit, xLimit)
-	next, _ := build(d.K+1, d.K, limit, rLimit, xLimit)
+	small, _ := build(d.K, d.K, limit, rLimit, xLimit, 0)
+	next, _ := build(d.K+1, d.K, limit, rLimit, xLimit, 0)
 	gates := int64(small.NumGates) + int64(n-d.K)*int64(next.NumGates-small.NumGates)
 	wires := int64(small.NumWires) + int64(n-d.K)*int64(next.NumWires-small.NumWires)
 	ands := int64(small.Stats[circuit.AND]) + int64(n-d.K)*int64(next.Stats[circuit.AND]-small.Stats[circuit.AND])
-	// Gate slice capacity (<2x), table headers, both label sets, OT buffers,
-	// half-gate rows, and 128 MiB of runtime/allocator headroom.
+	// Exact gate preallocation plus a spare gate-sized allocation, table
+	// headers, both label sets, OT buffers, half-gate rows, and runtime headroom.
 	memory := gates*(2*24+24) + wires*48 + ands*32 + int64(17*n+128)*100 + (128 << 20)
 	if memory > 1_800_000_000 {
 		t.Fatalf("component memory preflight: %d bytes exceeds 1800000000", memory)
 	}
-	c, err := build(n, d.K, limit, rLimit, xLimit)
+	c, err := build(n, d.K, limit, rLimit, xLimit, int(gates))
 	if err != nil {
 		t.Fatal(err)
 	}
+	if int64(c.NumGates) != gates || int64(c.NumWires) != wires {
+		t.Fatal("public circuit allocation plan differs")
+	}
+	// Release temporary construction slices before allocating both parties'
+	// labels. This cost remains inside the measured component execution.
+	debug.FreeOSMemory()
 	input, foldBytes := inputs(t, d)
 	var key [32]byte
 	if _, err = rand.Read(key[:]); err != nil {
@@ -315,10 +325,18 @@ func execute(t *testing.T, d fixture) map[string]any {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w := make([]ot.Label, c.NumWires)
 	count := len(input[0])
+	// Only garbler input pairs and the one-bit decode mask are needed after
+	// garbling. Discard interior garbler labels before the evaluator allocates
+	// its wire array; do not retain two full wire histories at the same time.
+	inputLabels := append([]ot.Wire(nil), g.Wires[:2*count]...)
+	decode := g.Wires[c.NumWires-1].L0.S()
+	clear(g.Wires)
+	g.Wires = nil
+	debug.FreeOSMemory()
+	w := make([]ot.Label, c.NumWires)
 	for i, choice := range input[0] {
-		w[i] = circuit.LabelForBit(g.Wires[i], choice)
+		w[i] = circuit.LabelForBit(inputLabels[i], choice)
 	}
 	b := newBase(t)
 	var nonce [32]byte
@@ -343,8 +361,8 @@ func execute(t *testing.T, d fixture) map[string]any {
 		oneSeed := send[i]
 		oneSeed.Xor(b.delta)
 		one := checked.Pad(oneSeed, i, 1)
-		zero.Xor(g.Wires[count+i].L0)
-		one.Xor(g.Wires[count+i].L1)
+		zero.Xor(inputLabels[count+i].L0)
+		one.Xor(inputLabels[count+i].L1)
 		selected := zero
 		if choice {
 			selected = one
@@ -359,7 +377,6 @@ func execute(t *testing.T, d fixture) map[string]any {
 		}
 		tables += uint64(len(row) * 16)
 	}
-	decode := g.Wires[c.NumWires-1].L0.S()
 	if err = c.Eval(key[:], w, g.Gates); err != nil {
 		t.Fatal(err)
 	}
@@ -433,6 +450,22 @@ func TestExactGuardCircuit(t *testing.T) {
 				d.Want = clearDecision(t, d)
 				execute(t, d)
 			}
+		}
+	}
+}
+
+func TestExactGuardCircuitConcurrent(t *testing.T) {
+	for _, owners := range []int{2, 3} {
+		for _, refused := range []bool{false, true} {
+			t.Run(fmt.Sprintf("owners%d/refused%v", owners, refused), func(t *testing.T) {
+				t.Parallel()
+				d := example(64, owners)
+				if refused {
+					d.H[0] = 65536
+				}
+				d.Want = clearDecision(t, d)
+				execute(t, d)
+			})
 		}
 	}
 }

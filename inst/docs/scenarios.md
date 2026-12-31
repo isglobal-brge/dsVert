@@ -715,3 +715,22 @@ All Q additions are opt-in tests. No production registration or release gate cha
 | Any-K multinomial arithmetic | M1-M4 total evaluator; K=2,4,5 fixtures, both rosters. Whole-fit and rare-class admission checks remain pending. |
 | Invalid owner box, cut budget, magnitude or duplicate visit | Named functional refusal subprocesses in `TestScaleRefusals`. |
 | Whole-fit certification and final-weight guard | Incomplete; every Q kernel labels both false. No coefficient or model release claim. See `p5-q.md`. |
+
+## Phase 5 Q2: whole share-layer fixtures
+
+All Q2 work is tests-only and unregistered. Current measurements and completion
+status are in `p5-q2-results.json`; component and superseded observations are
+not complete-fit prices. `p5-q2.md` describes the numerical domains and bounds.
+
+| Scenario | Behaviour and evidence |
+| --- | --- |
+| Score-only whole fits | Public Broyden steps, final information once, whole-model precision planning and a final contraction/sandwich certificate; `TestScaleFitFile` and pooled `test-scale-fit.R`. |
+| Public complete Gaussian frame | Clear owner factors and, for equal exchangeable sizes, an exact Jacobian recovered from permitted score totals; `TestScaleGaussianJacobian`, public-complete pooled totals and whole fits. |
+| Fitted AR1 | One aggregate per lag over all clusters; solve geeglm's all-lag equation. The Step Q lag-one limitation is superseded for the tests-only fit route. |
+| Final H8 coverage | Exact initial guard before totals; final enclosure and every recorded iterate must remain in the declared band/rho. Reuse follows G6; expansion refuses. No per-person weighted leverage substitute. |
+| Rare classes and cohort size | Protected conjunction only, including another owner's eligibility mask reducing a class to four; client `p5-q2-refusals.py` and `TestScaleRareClass`. |
+| Named isolation and conditioning refusals | Existing nine H8 designs run for both rosters; no new attack construction. |
+| Nonconvergence, separation band and conditioning | Iteration cap, out-of-band coefficients, singular information and failed contraction refuse; `TestScaleWholeRefusals`. |
+| Restart and changed input | Public continuation state is bound to the executable and frozen input; fresh keys and shares on every command. Changed identity refuses; `TestScaleWholeContinuation` and `TestScaleWholeRefusals`. |
+| Concurrent analysts | Distinct analytic roots from two overlapping native processes, both rosters; client `p5-q2-concurrent.py`. |
+| Bounded measurement | Each command has the existing 885-second/2-GB watchdog; incomplete work is retained without extrapolation by `p5-q2-evidence.py`. |

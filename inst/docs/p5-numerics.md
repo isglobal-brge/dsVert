@@ -224,3 +224,61 @@ per owner. This is a numerical extension, not completion of general
 multinomial support: private cohort admission, the integrated protected guard,
 arbitrary covariate ranges and non-intercept designs for four or more classes
 remain pending. No new production release is authorized.
+
+# Balanced PQL working fits (step H)
+
+`pql_fit_test.go` and `test-pql-fit.R` cover a separate binomial PQL fixture,
+with four groups of 64 people and response proportions `q=1/2 +/- 1/8`,
+two groups of each sign. The symmetry and group sizes are explicit synthetic
+input conditions, not new production admission rules. This is a complete
+finite PQL fit for this design, not a general weighted mixed-model solver.
+It follows [MASS's repeated working-lme fits](https://stat.ethz.ch/R-manual/R-devel/library/MASS/html/glmmPQL.html).
+
+Write each protected group predictor as `eta=c*(q-1/2)`. The pooled initial
+binomial GLM gives `c=0`. At a working fit, `mu=logistic(eta)`,
+`w=mu*(1-mu)` and `z=eta+(q-mu)/w`. Symmetry makes the weights equal and the
+group working means opposite, so the fixed intercept is exactly zero.
+Let `m2=mean(z^2)` and `zd=mean(z*(q-1/2))`. The exact Gaussian ML solution is
+
+```
+sigma2 = 64/63 * mean(q*(1-q)/w)
+v = m2 - sigma2/(64*w)
+c_next = 64 * zd * v/m2
+```
+
+The within-group covariance eigenvalue is `sigma2/w`; the group-mean
+covariance is `v+sigma2/(64*w)`. Maximizing in these two positive coordinates
+gives the within residual sum of squares divided by `N-G`, and the mean of
+the squared group means, respectively. Their transformation gives the displayed
+ML solution and BLUP update. The implementation requires the variance interval
+to stay positive; it does not substitute these formulas at a boundary.
+
+The fixed-effect variance is `m2/G`. The reported SE additionally includes
+the default [nlme summary adjustment](https://stat.ethz.ch/R-manual/R-devel/library/nlme/html/summary.lme.html),
+so its squared value is `m2/4 * 256/255`. `glmmPQL` reports no log-likelihood;
+the result therefore has `loglik=null` and `objective_defined=false`.
+
+Five global moments leave the protected engine: sums of w, the within residual
+dispersion expression, z squared, z times the centered group proportion, and z.
+No group predictor, working response, mean or weight is released. The group
+response sums enter through the existing keyed chain and explicit test dealer.
+Engine preprocessing is also a dealer and is excluded from these prices.
+
+Every exp, reciprocal, multiplication and truncation uses the existing bounded
+192-bit graph. The public domain `0<=c<4` gives `|eta|<1/2`,
+`1/3<mu<2/3` and `1/5<w<=1/4`; the same series and Goldschmidt enclosures as
+the Laplace fixture apply. Error in c from earlier fits is charged as input
+uncertainty. Exact rational intervals propagate the five aggregate errors
+through the ML formulas. Intervals are compressed outwards to dyadic bounds
+before the next pass. Binary64 conversion and square-root errors are included.
+
+The glmmPQL stopping rule reduces exactly to
+`(c_next-c)^2 < 1e-6*c_next^2`. Both sides carry their intervals: continue only
+if the difference is strictly positive, stop only if strictly negative, and
+fail if unresolved. Both rosters stop after three fits. The certificate covers
+this finite sequence and its decisions, rather than a putative PQL likelihood
+optimum. Against `MASS::glmmPQL`, retaining default niter/stopping and tightening
+only nlme optimizer tolerances, discrepancies are at most `6.35e-16` for the
+intercept, `2.88e-9` for the two variances, and `1.43e-9` for the adjusted SE.
+General PQL covariates, nonsymmetric/unbalanced groups and crossed effects
+remain pending, as do production admission and the integrated guard.

@@ -412,7 +412,9 @@ func fittedGEEAt(t *testing.T, d generalGEEData, theta []*big.Rat, final bool) f
 	return fittedGEEEvaluation{g, out, v, metrics, chain.Measurement()}
 }
 
-// A tests-only reachability pass. The original graph order is topological.
+// Tests-only reachability and common-expression elimination. Reusing an
+// already computed value does not reuse preprocessing material. The error
+// analysis uses absolute bounds and does not assume independent rounding.
 func fittedPrune(g *numericGraph, out []int) (*numericGraph, []int) {
 	used := make([]bool, len(g.nodes))
 	var visit func(int)
@@ -434,6 +436,13 @@ func fittedPrune(g *numericGraph, out []int) (*numericGraph, []int) {
 	}
 	h := &numericGraph{fraction: g.fraction, err: g.err}
 	mapping := make([]int, len(g.nodes))
+	type expression struct {
+		op                            string
+		a, b                          int
+		k, drop, fraction             uint
+		constant, lower, upper, error string
+	}
+	seen := make(map[expression]int)
 	for i, n := range g.nodes {
 		if !used[i] {
 			continue
@@ -444,7 +453,20 @@ func fittedPrune(g *numericGraph, out []int) (*numericGraph, []int) {
 		if n.op == "add" || n.op == "mul" {
 			n.b = mapping[n.b]
 		}
-		mapping[i] = h.node(n)
+		if (n.op == "add" || n.op == "mul") && n.a > n.b {
+			n.a, n.b = n.b, n.a
+		}
+		lo, hi := n.bound.Range()
+		key := expression{op: n.op, a: n.a, b: n.b, k: n.k, drop: n.drop, fraction: n.bound.Fraction(), lower: lo.RatString(), upper: hi.RatString(), error: n.bound.Error().RatString()}
+		if n.constant != nil {
+			key.constant = n.constant.String()
+		}
+		if previous, ok := seen[key]; ok {
+			mapping[i] = previous
+		} else {
+			mapping[i] = h.node(n)
+			seen[key] = mapping[i]
+		}
 	}
 	result := make([]int, len(out))
 	for i, v := range out {
@@ -645,5 +667,23 @@ func TestFittedGEEFile(t *testing.T) {
 	}
 	if e = os.WriteFile(os.Getenv("DSVERT_P5_FITTED_GEE_OUTPUT"), b, 0600); e != nil {
 		t.Fatal(e)
+	}
+}
+
+func TestFittedCommonExpressions(t *testing.T) {
+	g := &numericGraph{fraction: 64}
+	a := generalGraph{g, t}
+	x := pqlGraphInput(g, 0, big.NewRat(-1, 1), big.NewRat(1, 1), new(big.Rat))
+	y := pqlGraphInput(g, 1, big.NewRat(-1, 1), big.NewRat(1, 1), new(big.Rat))
+	v := a.add(a.mul(x, y), a.mul(y, x))
+	h, out := fittedPrune(g, []int{v})
+	if len(h.nodes) >= len(g.nodes) {
+		t.Fatal("common products were not reused")
+	}
+	for _, owners := range []int{2, 3} {
+		got, _ := generalRun(t, h, []*big.Int{pow2(61), pow2(62)}, out, owners)
+		if new(big.Rat).Abs(new(big.Rat).Sub(got[0], big.NewRat(1, 16))).Cmp(h.bound(out[0]).Error()) > 0 {
+			t.Fatal("common expression numerical result")
+		}
 	}
 }

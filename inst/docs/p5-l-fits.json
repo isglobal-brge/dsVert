@@ -115,20 +115,13 @@
       "completed": [
         [
           "binomial",
-          "exchangeable",
-          2
-        ]
-      ],
-      "missing": [
-        [
-          "binomial",
           "ar1",
           2
         ],
         [
           "binomial",
-          "ar1",
-          3
+          "exchangeable",
+          2
         ],
         [
           "binomial",
@@ -139,6 +132,13 @@
           "binomial",
           "unstructured",
           2
+        ]
+      ],
+      "missing": [
+        [
+          "binomial",
+          "ar1",
+          3
         ],
         [
           "binomial",
@@ -180,6 +180,187 @@
     }
   },
   "records": [
+    {
+      "status": "completed",
+      "wall_seconds": 760.9661901295185,
+      "core_seconds": 729.131925,
+      "peak_rss_bytes": 944844800,
+      "workers": 1,
+      "nice": 10,
+      "affinity": [
+        0
+      ],
+      "contention": {
+        "load_average_before": [
+          2.83984375,
+          2.916015625,
+          2.8759765625
+        ],
+        "load_average_after": [
+          6.12841796875,
+          6.31787109375,
+          4.87255859375
+        ],
+        "busy_fraction": {
+          "cpu": 0.6671028237601245,
+          "cpu0": 0.9998554495518936
+        },
+        "note": "shared host; counters include this job and do not isolate competing work"
+      },
+      "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+      "script_sha256": "9e10039df9e57fcacb4799d933838c0c8dbd39375ce916ca7a4bfc2f0096641b",
+      "id": "l-gee-binomial-ar1-2-v9",
+      "scope": "native-numerical-fit",
+      "fit_price": {
+        "native_serialized_bytes": 142914252,
+        "scheduled_rounds": 77280,
+        "excludes": [
+          "production admission/entry",
+          "integrated influence guard",
+          "real preprocessing",
+          "DSI encoding"
+        ]
+      },
+      "kind": "fitted-gee",
+      "result": {
+        "alpha": -0.1462659978153482,
+        "certificate": {
+          "Complete": true,
+          "Pass": true,
+          "Coefficient": "280562872903766845027772035417027163526522821170820853077510893966981623538137841213150162960707979575202776380103543136034148301928399718014958776086913135587655069111393788538835038269592134821698689320006470873/4851619038439021614929769442511379141798089084764960609251116618280478863941098372350015802986714067608224231525879115726930628926803121687438773184879605251851270880428280754764241315541299595092543732076875578646333853888675840",
+          "StandardError": "245737846177580550543135807323325867700746156146811742977160277718621676625901738950417850796276675545620434246667364521785652730846944748289/5335719546084728570702733530096646325352736521832030810781170895293199435215301287048213982932793162292363961435639205863713816754240596473309809688444928",
+          "Objective": "0",
+          "Missing": {}
+        },
+        "chain": {
+          "scheduled_rounds": 24,
+          "serialized_payload_bytes": 81402624
+        },
+        "coefficients": [
+          -0.01953543462406442,
+          -0.0050449668477162805
+        ],
+        "correlation": "ar1",
+        "entry": "unchanged test dealer",
+        "family": "binomial",
+        "guard_integrated": false,
+        "iterations": [
+          {
+            "engine_peer_bytes": 9850466,
+            "engine_rounds": 12384,
+            "fraction": 192,
+            "nodes": 54893,
+            "preprocessing": "dealer",
+            "test_dealer_entry": true
+          },
+          {
+            "engine_peer_bytes": 9997346,
+            "engine_rounds": 12564,
+            "fraction": 192,
+            "nodes": 56153,
+            "preprocessing": "dealer",
+            "test_dealer_entry": true
+          },
+          {
+            "engine_peer_bytes": 9997346,
+            "engine_rounds": 12564,
+            "fraction": 192,
+            "nodes": 56153,
+            "preprocessing": "dealer",
+            "test_dealer_entry": true
+          },
+          {
+            "engine_peer_bytes": 9997346,
+            "engine_rounds": 12564,
+            "fraction": 192,
+            "nodes": 56153,
+            "preprocessing": "dealer",
+            "test_dealer_entry": true
+          },
+          {
+            "engine_peer_bytes": 9997346,
+            "engine_rounds": 12564,
+            "fraction": 192,
+            "nodes": 56153,
+            "preprocessing": "dealer",
+            "test_dealer_entry": true
+          },
+          {
+            "engine_peer_bytes": 11671778,
+            "engine_rounds": 14616,
+            "fraction": 192,
+            "nodes": 65123,
+            "preprocessing": "dealer",
+            "test_dealer_entry": true
+          }
+        ],
+        "loglik": {},
+        "n": 108,
+        "objective_defined": false,
+        "owners": 2,
+        "p": 2,
+        "production_release": false,
+        "public_structure": true,
+        "released_cluster_values": false,
+        "root_certificate": {
+          "Coefficient": "5272991411094966313631538026163295673290790309820870632396094569788487074897811803319288118349028814344654916097464213801835615121858078/772907504603341139041668815815704521056926313066839914593997382943290459988447205835025801352368834784921452167251096520486364090872774076093479758297295462681405665444415",
+          "Contraction": "552649487007811853464739014295764372235425687248336735066842347324395361064759820078404037856355195246694574933258206679117275275509881980603435289952487601349/3864537523017258344695351890931987344298927329706434998657235251451519142289560424536193766581922577962463616031502177177365078661042987655742908673467080748696980814823424",
+          "Radius": "13182478527737415784078845065408239183226975774552176580990236424471217687244529508298220295872572035861637290243660534504589037804645195/483067190377157293086918986366498418037365916213304374832154406431439892786195053067024220822740322245307952003937772147170634832630373456967863584183385093587122601852928",
+          "Residual": "13182478527737415784078845065408239183226975774552176580990236424471217687244529508298220295872572035861637290243660534504589037804645195/1932268761508629172347675945465993672149463664853217499328617625725759571144780212268096883290961288981231808015751088588682539330521493827871454336733540374348490407411712",
+          "jacobian_variation": "7005709571259299981706645500405620039773327232603783274378032235657408398926920006419514492258815555310344383164381198117653302839938447075995/6703903964971298549787012499102923063739682910296196688861780721860882015036773488400937149083451713845015929093243025426876941405973284973216824503042048"
+        },
+        "scale": 0.9998146538700017,
+        "se": [
+          0.16015694085253485,
+          0.3979561442082481
+        ],
+        "wall_seconds": 760.133353719,
+        "whole_fit_certificate": true,
+        "reference_errors": {
+          "coefficient": 2.8874472257633954e-15,
+          "alpha": 2.6645352591003757e-15,
+          "scale": 0,
+          "se": 5.551115123125783e-17
+        },
+        "reference_method": "geepack::geeglm; epsilon=1e-13, maxit=200; default fitted scale, robust sandwich"
+      },
+      "binary_sha256": "7392e7851235404ac463fed46ce7bd6d7258284bd6a8c9ff4a5c7535df3aec5c",
+      "input_sha256": "07802e9d68bb2ecfd177728a6e5f5d473e6cdb3f3e0bfafdeaf9574741dbad98",
+      "result_sha256": "f0a3e48ed28b7bf7d510dade7466112017a676d833bde0c569df8cd439c7df8a"
+    },
+    {
+      "status": "failed",
+      "wall_seconds": 870.8937677815557,
+      "core_seconds": 840.624143,
+      "peak_rss_bytes": 1390919680,
+      "workers": 1,
+      "nice": 10,
+      "affinity": [
+        2
+      ],
+      "contention": {
+        "load_average_before": [
+          2.83984375,
+          2.916015625,
+          2.8759765625
+        ],
+        "load_average_after": [
+          5.5029296875,
+          5.93505859375,
+          4.8896484375
+        ],
+        "busy_fraction": {
+          "cpu": 0.6618875444757869,
+          "cpu2": 0.9999196233781146
+        },
+        "note": "shared host; counters include this job and do not isolate competing work"
+      },
+      "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+      "script_sha256": "9e10039df9e57fcacb4799d933838c0c8dbd39375ce916ca7a4bfc2f0096641b",
+      "id": "l-gee-binomial-ar1-3-v9",
+      "scope": "diagnostic-only",
+      "fit_price": null
+    },
     {
       "status": "failed",
       "wall_seconds": 100.98948115110397,
@@ -363,6 +544,394 @@
       "result_sha256": "39fcdf17b50978e3d4bce5e1ff861f25c4fb862491a436e49f389077cbb80e7f"
     },
     {
+      "status": "completed",
+      "wall_seconds": 809.539503980428,
+      "core_seconds": 789.141381,
+      "peak_rss_bytes": 1395011584,
+      "workers": 1,
+      "nice": 10,
+      "affinity": [
+        0
+      ],
+      "contention": {
+        "load_average_before": [
+          0.662109375,
+          1.4697265625,
+          2.54638671875
+        ],
+        "load_average_after": [
+          3.90869140625,
+          3.5849609375,
+          3.0537109375
+        ],
+        "busy_fraction": {
+          "cpu": 0.3300662309152021,
+          "cpu0": 0.9999629414598594
+        },
+        "note": "shared host; counters include this job and do not isolate competing work"
+      },
+      "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+      "script_sha256": "9e10039df9e57fcacb4799d933838c0c8dbd39375ce916ca7a4bfc2f0096641b",
+      "id": "l-gee-binomial-exchangeable-3-v5",
+      "scope": "native-numerical-fit",
+      "fit_price": {
+        "native_serialized_bytes": 907799364,
+        "scheduled_rounds": 77310,
+        "excludes": [
+          "production admission/entry",
+          "integrated influence guard",
+          "real preprocessing",
+          "DSI encoding"
+        ]
+      },
+      "kind": "fitted-gee",
+      "result": {
+        "alpha": -0.14862170367571226,
+        "certificate": {
+          "Complete": true,
+          "Pass": true,
+          "Coefficient": "386342451980010351737129580487213809416165783254732950339561587888975986301695639709571428508749303330387635657888484239922413834061287156268096997327833850628883893332415939374884147968580994513552625899688418210341/12420144738187659453632712800677518849922522706592401881626489194892295640186755642940617558854569143695352826063925639948553458559607612218628791951975973006287568721229034420928870483020139975923060852939391109522225382222871920640",
+          "StandardError": "29347648203652720798329528123141506397229012888398379779098639566938122010865546034833569898431358563848993303400728026194905039219077040660623/5228195850674751650480557093893679283336128130029006371501111500220722489892272365485302056983430131080685216194383345966785119113459128189821989456707584",
+          "Objective": "0",
+          "Missing": {}
+        },
+        "chain": {
+          "scheduled_rounds": 30,
+          "serialized_payload_bytes": 723205728
+        },
+        "coefficients": [
+          -0.03522463326149105,
+          -0.03270110752066085
+        ],
+        "correlation": "exchangeable",
+        "entry": "unchanged test dealer",
+        "family": "binomial",
+        "guard_integrated": false,
+        "iterations": [
+          {
+            "engine_peer_bytes": 29708070,
+            "engine_rounds": 12448,
+            "fraction": 192,
+            "nodes": 55364,
+            "preprocessing": "dealer",
+            "test_dealer_entry": true
+          },
+          {
+            "engine_peer_bytes": 29972454,
+            "engine_rounds": 12556,
+            "fraction": 192,
+            "nodes": 56120,
+            "preprocessing": "dealer",
+            "test_dealer_entry": true
+          },
+          {
+            "engine_peer_bytes": 29972454,
+            "engine_rounds": 12556,
+            "fraction": 192,
+            "nodes": 56120,
+            "preprocessing": "dealer",
+            "test_dealer_entry": true
+          },
+          {
+            "engine_peer_bytes": 29972454,
+            "engine_rounds": 12556,
+            "fraction": 192,
+            "nodes": 56120,
+            "preprocessing": "dealer",
+            "test_dealer_entry": true
+          },
+          {
+            "engine_peer_bytes": 29972454,
+            "engine_rounds": 12556,
+            "fraction": 192,
+            "nodes": 56120,
+            "preprocessing": "dealer",
+            "test_dealer_entry": true
+          },
+          {
+            "engine_peer_bytes": 34995750,
+            "engine_rounds": 14608,
+            "fraction": 192,
+            "nodes": 65090,
+            "preprocessing": "dealer",
+            "test_dealer_entry": true
+          }
+        ],
+        "loglik": {},
+        "n": 108,
+        "objective_defined": false,
+        "owners": 3,
+        "p": 2,
+        "production_release": false,
+        "public_structure": true,
+        "released_cluster_values": false,
+        "root_certificate": {
+          "Coefficient": "1809963957763372865170605931616504311905744855701605201296923739432252730284230176879998208322902178553666156459984005619491254401996357537856/1978643211750104952720617739605115173967699885160743473253097072482387968869451036923618446177175014610729425435234581623405934361849390955353091434911521640485844445168856965",
+          "Contraction": "34731319763402428552062346313350907648951246059407376260789831982803900438912762312769345306051945972894533091404985912604618724387277805903623702847009732020736123/1978643211784836272484020168157177520281050792809694719312504448743177800852254937362531208489944359916781371408129114714810920274454009679740369240815145343332854177189593088",
+          "Radius": "28280686840052701018290717681507879873527263370337581270264433428628948910691096513749972005045346539901033694687250087804550850031193086529/7729075046034516689390703781863974688597854659412869997314470502903038284579120849072387533163845155924927232063004354354730157322085975311485817346934161497393961629646848",
+          "Residual": "28280686840052701018290717681507879873527263370337581270264433428628948910691096513749972005045346539901033694687250087804550850031193086529/30916300184138066757562815127455898754391418637651479989257882011612153138316483396289550132655380623699708928252017417418920629288343901245943269387736645989575846518587392",
+          "jacobian_variation": "15029516494964447481861437295378229187867202372795574527850600765743997238046587022363798872333304010511545247738286873912938308291427285098058289/107262463439540776796592199985646769019834926564739147021788491549774112240588375814414994385335227421520254865491888406830031062495572559571469192048672768"
+        },
+        "scale": 1.000027901190897,
+        "se": [
+          0.1596475406687305,
+          0.38993666063779414
+        ],
+        "wall_seconds": 808.824308702,
+        "whole_fit_certificate": true,
+        "reference_errors": {
+          "coefficient": 2.706168622523819e-16,
+          "alpha": 5.551115123125783e-17,
+          "scale": 0,
+          "se": 8.326672684688674e-17
+        },
+        "reference_method": "geepack::geeglm; epsilon=1e-13, maxit=200; default fitted scale, robust sandwich"
+      },
+      "binary_sha256": "a7513bbe8af1790430c8925ae6ace804588ee56810c1444cb5f0dd5b55732fbe",
+      "input_sha256": "770b76902adca5ab8b5283ae28d794548c5ef624aff4b00f28fd09f6fd7a7e52",
+      "result_sha256": "9d2529eac59617fbd7c4692e78558dcbd73f7f581a060a473fcfcee469af44ef"
+    },
+    {
+      "status": "completed",
+      "wall_seconds": 638.0853162296116,
+      "core_seconds": 618.321175,
+      "peak_rss_bytes": 981929984,
+      "workers": 1,
+      "nice": 10,
+      "affinity": [
+        3
+      ],
+      "contention": {
+        "load_average_before": [
+          6.04736328125,
+          6.3271484375,
+          4.83544921875
+        ],
+        "load_average_after": [
+          5.5869140625,
+          5.25390625,
+          4.8759765625
+        ],
+        "busy_fraction": {
+          "cpu": 0.5378210081538677,
+          "cpu3": 0.9999529839518556
+        },
+        "note": "shared host; counters include this job and do not isolate competing work"
+      },
+      "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+      "script_sha256": "9e10039df9e57fcacb4799d933838c0c8dbd39375ce916ca7a4bfc2f0096641b",
+      "id": "l-gee-binomial-unstructured-2-v14",
+      "scope": "native-numerical-fit",
+      "fit_price": {
+        "native_serialized_bytes": 144694764,
+        "scheduled_rounds": 79462,
+        "excludes": [
+          "production admission/entry",
+          "integrated influence guard",
+          "real preprocessing",
+          "DSI encoding"
+        ]
+      },
+      "kind": "fitted-gee",
+      "result": {
+        "alpha": [
+          -0.1621990002474202,
+          -0.11548216483096609,
+          -0.16813535026542287
+        ],
+        "certificate": {
+          "Complete": true,
+          "Pass": true,
+          "Coefficient": "14817073374472347115616859472246006980902604495229579262145009766592193511727989304497085626410639846350899297569485730047235041024594111165322976830507647505512734937856943353930832275727054887937894732091547092870889/397444631604253521265692918878485715997470178982514733308145849337864678548128172911393391938141344524187083581623923694531763139573564223068565778141122127095692945009364972456754160620019562283851325078485514282727152973498476920832",
+          "StandardError": "23230781261144910317403042127472376588521151266302660380815173432673405872791435639996699045411828399343802963077347195479402770259917454951451/1308538149652887604829787051687533868229520904525693216467848352290940090867237364344427703879828169777103462798644715277069442822091067242358563269509120",
+          "Objective": "0",
+          "Missing": {}
+        },
+        "chain": {
+          "scheduled_rounds": 24,
+          "serialized_payload_bytes": 81402624
+        },
+        "coefficients": [
+          -0.03127547238561644,
+          -0.02482069868622027
+        ],
+        "correlation": "unstructured",
+        "entry": "unchanged test dealer",
+        "family": "binomial",
+        "guard_integrated": false,
+        "iterations": [
+          {
+            "engine_peer_bytes": 9372290,
+            "engine_rounds": 11798,
+            "fraction": 192,
+            "nodes": 49127,
+            "preprocessing": "dealer",
+            "test_dealer_entry": true
+          },
+          {
+            "engine_peer_bytes": 10519586,
+            "engine_rounds": 13204,
+            "fraction": 192,
+            "nodes": 55202,
+            "preprocessing": "dealer",
+            "test_dealer_entry": true
+          },
+          {
+            "engine_peer_bytes": 10519586,
+            "engine_rounds": 13204,
+            "fraction": 192,
+            "nodes": 55204,
+            "preprocessing": "dealer",
+            "test_dealer_entry": true
+          },
+          {
+            "engine_peer_bytes": 10519586,
+            "engine_rounds": 13204,
+            "fraction": 192,
+            "nodes": 55203,
+            "preprocessing": "dealer",
+            "test_dealer_entry": true
+          },
+          {
+            "engine_peer_bytes": 10519586,
+            "engine_rounds": 13204,
+            "fraction": 192,
+            "nodes": 55204,
+            "preprocessing": "dealer",
+            "test_dealer_entry": true
+          },
+          {
+            "engine_peer_bytes": 11841506,
+            "engine_rounds": 14824,
+            "fraction": 192,
+            "nodes": 62223,
+            "preprocessing": "dealer",
+            "test_dealer_entry": true
+          }
+        ],
+        "loglik": {},
+        "n": 108,
+        "objective_defined": false,
+        "owners": 2,
+        "p": 2,
+        "production_release": false,
+        "public_structure": true,
+        "released_cluster_values": false,
+        "root_certificate": {
+          "Coefficient": "36014993101741077293498842952964549924349208710210756428430703390346286900146317548355816053204562375498239181732114280032143172453701171201024/63316582773175368437052977170357625950703876064052365734825260812347062758693294809120001985854120231423590411919705067740924903813224696749408405132848739919058515358967940867",
+          "Contraction": "3939392282435668210672054698289749305857865283174881547434626868578863186480996685824099285913413473140426603133024544969303613002283410573235911067592818311099037949/63316582777114760719488645381029680648993625369910231018000142359781689627272157995600998671678219517337003885060131670873949448782528309751691815706084650986651333670066978816",
+          "Radius": "35170891700919020794432463821254443285497274131065191824639358779635045800924138230816226614457580444822499200910267851593889816849317550001/15458150092069033378781407563727949377195709318825739994628941005806076569158241698144775066327690311849854464126008708709460314644171950622971634693868322994787923259293696",
+          "Residual": "35170891700919020794432463821254443285497274131065191824639358779635045800924138230816226614457580444822499200910267851593889816849317550001/61832600368276133515125630254911797508782837275302959978515764023224306276632966792579100265310761247399417856504034834837841258576687802491886538775473291979151693037174784",
+          "jacobian_variation": "1513991562370676531731132623456133890121124505780480745286731403005850298414602920587379709345330031743330017624307246242831580250653671615296596721/3432398830065304857490950399540696608634717650071652704697231729592771591698828026061279820330727277488648155695740429018560993999858321906287014145557528576"
+        },
+        "scale": 0.9999229095079003,
+        "se": [
+          0.1596098904522932,
+          0.39038093519541933
+        ],
+        "wall_seconds": 637.225034259,
+        "whole_fit_certificate": true,
+        "reference_errors": {
+          "coefficient": 3.282096816548119e-15,
+          "alpha": 5.551115123125783e-16,
+          "scale": 1.1102230246251565e-16,
+          "se": 0
+        },
+        "reference_method": "geepack::geeglm; epsilon=1e-13, maxit=200; default fitted scale, robust sandwich"
+      },
+      "binary_sha256": "7f13f64be48b8473e5b0c046a34436b539801fe4a089acc4a44986a64d9cd8c6",
+      "input_sha256": "cb27fdc0ca25819719f1b31038a523caa822550459694b0471e585031a417e5b",
+      "result_sha256": "f374ad05907653be3f5523a1e079553362256f8dd1ad899060d1583a74345c4f"
+    },
+    {
+      "status": "cancelled-superseded",
+      "wall_seconds": 155.46117883175611,
+      "core_seconds": 147.070343,
+      "peak_rss_bytes": 334446592,
+      "workers": 1,
+      "nice": 10,
+      "affinity": [
+        4
+      ],
+      "contention": {
+        "load_average_before": [
+          5.05322265625,
+          4.41748046875,
+          3.58447265625
+        ],
+        "load_average_after": [
+          7.2734375,
+          5.68603515625,
+          4.201171875
+        ],
+        "busy_fraction": {
+          "cpu": 0.7704545271289077,
+          "cpu4": 0.9996783324755533
+        },
+        "note": "shared host; counters include this job and do not isolate competing work"
+      },
+      "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+      "script_sha256": "2898af2b83518edfa7d091aa7414e440cce7bfe1303102f8cb3705c866bc6ea0",
+      "id": "l-modes-binomial-slope-2-v11",
+      "scope": "diagnostic-only",
+      "fit_price": null,
+      "note": "Superseded by direct inverse derivative identities and reciprocal error decomposition; no fitted values or whole-fit certificate were produced."
+    },
+    {
+      "status": "completed",
+      "wall_seconds": 217.03628642484546,
+      "core_seconds": 203.12597799999998,
+      "peak_rss_bytes": 333705216,
+      "workers": 1,
+      "nice": 10,
+      "affinity": [
+        4
+      ],
+      "contention": {
+        "load_average_before": [
+          7.2734375,
+          5.68603515625,
+          4.201171875
+        ],
+        "load_average_after": [
+          7.0224609375,
+          6.5146484375,
+          4.85400390625
+        ],
+        "busy_fraction": {
+          "cpu": 0.7623024674244524,
+          "cpu4": 0.999769627718393
+        },
+        "note": "shared host; counters include this job and do not isolate competing work"
+      },
+      "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+      "script_sha256": "2898af2b83518edfa7d091aa7414e440cce7bfe1303102f8cb3705c866bc6ea0",
+      "id": "l-modes-binomial-slope-2-v12",
+      "scope": "native-conditional-mode",
+      "fit_price": null,
+      "result": {
+        "chain": {
+          "cross_sums": 0,
+          "scheduled_rounds": 4,
+          "serialized_payload_bytes": 1466496,
+          "uploads": 1
+        },
+        "conditional_mode_certificate": true,
+        "engine_peer_bytes": 57942750,
+        "engine_rounds": 12711,
+        "family": "binomial",
+        "mode_l2_error_bound": "1/2923003274661805836407369665432566039311865085952",
+        "n": 477,
+        "owners": 2,
+        "passes": 7,
+        "production_release": false,
+        "released_group_values": false,
+        "structure": "slope",
+        "wall_seconds": 216.571343551,
+        "whole_fit_certificate": false
+      }
+    },
+    {
       "status": "failed",
       "wall_seconds": 12.591134387999773,
       "core_seconds": 12.252474999999999,
@@ -395,6 +964,73 @@
       "scope": "diagnostic-only",
       "fit_price": null,
       "note": "Conditional mode graph preflight rejected an internal reciprocal domain. Public covariance precision was limited by the historical 192-bit interval helper. No mode or fit was released."
+    },
+    {
+      "status": "cancelled-superseded",
+      "wall_seconds": 271.77267226949334,
+      "core_seconds": 77.23887099999999,
+      "peak_rss_bytes": 276979712,
+      "workers": 1,
+      "nice": 10,
+      "affinity": [
+        1
+      ],
+      "contention": {
+        "load_average_before": [
+          2.47900390625,
+          2.34619140625,
+          2.54541015625
+        ],
+        "load_average_after": [
+          4.73583984375,
+          3.623046875,
+          3.0302734375
+        ],
+        "busy_fraction": {
+          "cpu": 0.38502807121223315,
+          "cpu1": 1.0
+        },
+        "note": "shared host; counters include this job and do not isolate competing work"
+      },
+      "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+      "script_sha256": "877e232dc90f351ef1db88e9e92969b512578f6de906a34eb959f69f7faabe8f",
+      "id": "l-modes-binomial-slope-2-v7",
+      "scope": "diagnostic-only",
+      "fit_price": null,
+      "note": "Superseded while adding block-diagonal/crossed Schur algebra and a reused residual check. CPU 1 also had an unrelated active fit; subsequent trials use a separate CPU. No numerical fit or mode was released."
+    },
+    {
+      "status": "failed",
+      "wall_seconds": 18.585853084921837,
+      "core_seconds": 17.997973,
+      "peak_rss_bytes": 211247104,
+      "workers": 1,
+      "nice": 10,
+      "affinity": [
+        3
+      ],
+      "contention": {
+        "load_average_before": [
+          2.83984375,
+          2.916015625,
+          2.8759765625
+        ],
+        "load_average_after": [
+          3.8115234375,
+          3.13330078125,
+          2.94873046875
+        ],
+        "busy_fraction": {
+          "cpu": 0.6810635713321636,
+          "cpu3": 0.9994620763851533
+        },
+        "note": "shared host; counters include this job and do not isolate competing work"
+      },
+      "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+      "script_sha256": "2898af2b83518edfa7d091aa7414e440cce7bfe1303102f8cb3705c866bc6ea0",
+      "id": "l-modes-binomial-slope-2-v9",
+      "scope": "diagnostic-only",
+      "fit_price": null
     }
   ]
 }

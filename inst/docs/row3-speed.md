@@ -42,6 +42,9 @@ continuation; continuing a benchmark is not free.
 * Released moments propose logistic/IPW and NB starts. Certified scaled-score
   contraction can accept an early BFGS step. Neither change authorizes a result
   without the final coefficient, SE and statistic checks.
+  Logistic and NB share a Gaussian working-information proposal from these
+  moments. NB keeps its objective search for the joint beta/dispersion problem;
+  the quadrature metric makes no distributional assumption in the fitted model.
 * First-pass quantization is chosen against the existing component-error
   budgets. Precise propensity coefficients retain their tighter goal while
   information and deviance proposals use their own reported-error goals.
@@ -63,6 +66,11 @@ continuation; continuing a benchmark is not free.
   most `min(r*sqrt(B^2+D^2), B*r_beta+D*r_theta)`. The denominator's relative
   change uses `r_theta`. This strengthens the enclosure without changing its
   1e-8 acceptance threshold; `test-nb-score.R` checks the component bounds.
+* The existing constant-link NB null fit also accepts affine moments. Their
+  mass, first-moment and cross-product enclosures propagate through every
+  reused total. Only the server's existing constant-factor/full-cohort gate
+  authorizes this path; weighted, offset and private-cohort cases keep their
+  existing protected producer. Tests perturb all moment components together.
 
 No protocol, coalition case, disclosure threshold or final acceptance bound was
 changed. Existing certificate scope remains explicit: local floating-point and

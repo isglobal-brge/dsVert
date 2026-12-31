@@ -95,10 +95,10 @@
 # The sum of the k - 1 largest leverages of x (a matrix, or a list of columns:
 # rows are admitted people, the intercept first), from a Householder QR
 # accumulated over blocks of rows, so only a block is ever copied. The rank
-# follows lm() (tolerance 1e-7). A column found aliased must be an exact
-# integer combination of the kept ones, as with empty cells of a factor
-# interaction; otherwise a residual below the tolerance may sit on one person,
-# which no floating-point leverage rules out, and the result is Inf.
+# follows lm() (tolerance 1e-7). A column found aliased must add nothing (see
+# .model_leverage_relation); otherwise a residual below the tolerance may sit
+# on one person, which no floating-point leverage rules out, and the result
+# is Inf.
 .model_leverage_top <- function(x,k,weights=NULL,tol=1e-7,block=8192L) {
   if(k<=1)return(0)
   get<-if(is.list(x))function(rows,cols)matrix(unlist(lapply(x[cols],`[`,rows),use.names=FALSE),length(rows)) else
@@ -111,15 +111,13 @@
     for(s in starts)r<-qr.R(qr(rbind(r,read(slice(s))),tol=0))
     r
   }
-  q<-qr(triangle(function(rows)get(rows,seq_len(p))),tol=tol);rank<-q$rank;kept<-q$pivot[seq_len(rank)];R<-qr.R(q)
+  full<-triangle(function(rows)get(rows,seq_len(p)));norms<-sqrt(colSums(full*full))
+  q<-qr(full,tol=tol);rank<-q$rank;kept<-q$pivot[seq_len(rank)];R<-qr.R(q)
   inner<-R[seq_len(rank),seq_len(rank),drop=FALSE]
   if(rank<p) {
-    aliased<-q$pivot[-seq_len(rank)]
-    b<-round(backsolve(inner,R[seq_len(rank),-seq_len(rank),drop=FALSE]))
-    for(s in starts) {
-      rows<-slice(s)
-      if(any(get(rows,kept)%*%b!=get(rows,aliased)))return(Inf)
-    }
+    b<-backsolve(inner,R[seq_len(rank),-seq_len(rank),drop=FALSE])
+    for(j in seq_len(p-rank))
+      if(!.model_leverage_relation(get,starts,slice,kept,q$pivot[rank+j],b[,j],inner,norms))return(Inf)
   }
   read<-function(rows)get(rows,kept)
   if(!is.null(weights)) {
@@ -131,6 +129,46 @@
     top<-utils::head(sort(c(top,colSums(z*z)),decreasing=TRUE),k-1L)
   }
   sum(top)
+}
+
+# An aliased column d adds nothing when its relation to the kept columns holds
+# at every row: exactly with few-bit coefficients (copies, power-of-two
+# scalings, sums of counts or levels), or, when no few-bit relation holds at
+# any row, within the rounding of its real coefficients (a fitted value as a
+# factor). A few-bit relation that holds at some rows only leaves an exact
+# difference there, which released totals keep exactly, so it is refused. A
+# real relation's own rounding at the other rows hides a difference within it.
+.model_leverage_relation <- function(get,starts,slice,kept,d,b,inner,norms) {
+  b[abs(b)*norms[kept]<=1e-12*norms[d]]<-0
+  for(bits in 1:12) {
+    unit<-2^(floor(log2(abs(b)))-bits+1);few<-ifelse(b==0,0,round(b/unit)*unit)
+    exact<-differ<-FALSE
+    for(s in starts) {
+      rows<-slice(s);xk<-get(rows,kept);xd<-get(rows,d)
+      active<-xd!=0|abs(xk)%*%abs(few)>0;gap<-xd-xk%*%few
+      exact<-exact||any(active&gap==0);differ<-differ||any(active&gap!=0)
+    }
+    if(!differ)return(TRUE)
+    if(exact)return(FALSE)
+  }
+  # Real coefficients: refine them once, then evaluate each residual with
+  # compensated products and sums, against four units of its row's rounding.
+  g<-0
+  for(s in starts){rows<-slice(s);xk<-get(rows,kept);g<-g+crossprod(xk,get(rows,d)-xk%*%b)}
+  b<-drop(b+backsolve(inner,backsolve(inner,g,transpose=TRUE)))
+  split<-function(a){c<-134217729*a;h<-c-(c-a);list(h,a-h)}
+  last<-slice(starts[length(starts)]);residual<-magnitude<-numeric(last[length(last)])
+  for(s in starts) {
+    rows<-slice(s);xk<-get(rows,kept);xd<-get(rows,d)[,1];high<-xd;low<-0
+    for(i in which(b!=0)) {
+      a<-xk[,i];v<--b[i];product<-a*v;A<-split(a);B<-split(v)
+      low<-low+(((A[[1]]*B[[1]]-product)+A[[1]]*B[[2]]+A[[2]]*B[[1]])+A[[2]]*B[[2]])
+      total<-high+product;w<-total-high;low<-low+((high-(total-w))+(product-w));high<-total
+    }
+    residual[rows]<-high+low;magnitude[rows]<-abs(xd)+drop(abs(xk)%*%abs(b))
+  }
+  typical<-sqrt(mean(magnitude[magnitude>0]^2))
+  all(abs(residual)<=4*.Machine$double.eps*(magnitude+typical))
 }
 
 # Expressions that are random-effect groups, by their top-level call.

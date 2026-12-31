@@ -38,6 +38,29 @@ test_that("isolating columns reach tau and exact level relations do not", {
   expect_gte(.model_leverage_top(cbind(base, small), 3L), .5)
 })
 
+test_that("aliased columns pass only when their relation holds at every row", {
+  set.seed(7108); n <- 400L; x <- rnorm(n); t <- rbinom(n, 1, .4); k <- rpois(n, 3); m <- rpois(n, 2)
+  base <- cbind(1, x, t, t * x)
+  plain <- leverage_top(base)
+  # Real coefficients within rounding: a fitted value as a factor, a scaled copy.
+  fitted <- .3 + .7 * t + .2 * x
+  expect_equal(.model_leverage_top(cbind(base, fitted * t * x, x / 3), 3L), leverage_top(cbind(base, x^2 * t)), tolerance = 1e-9)
+  # Exact few-bit relations: sums of counts, power-of-two scalings.
+  expect_true(is.finite(.model_leverage_top(cbind(1, k, m, k + m, 2^-40 * x, x), 3L)))
+  # A few-bit relation that fails at some rows only is refused, whatever the difference.
+  for (delta in c(2^-50, 1e-9)) {
+    half <- x / 2; half[7] <- half[7] + delta
+    expect_identical(.model_leverage_top(cbind(base, half), 3L), Inf)
+  }
+  one <- x; one[1:(n / 2)] <- one[1:(n / 2)] + 2^-50
+  two <- x; two[2:(n / 2 + 1)] <- two[2:(n / 2 + 1)] + 2^-50
+  expect_identical(.model_leverage_top(cbind(base, one, two), 3L), Inf)
+  # A real relation with a difference above its rounding at one person is refused.
+  third <- x / 3; third[7] <- third[7] + 1e-12
+  expect_identical(.model_leverage_top(cbind(base, third), 3L), Inf)
+  expect_equal(plain, .model_leverage_top(base, 3L), tolerance = 1e-10)
+})
+
 leverage_plan <- function(sites, columns, formula, parameters, weight = NULL) {
   plan <- list(session = "", alignment = "alignment-test", n = 60L,
     keys = as.list(setNames(paste0("key-", sites), sites)), columns = columns,

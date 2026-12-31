@@ -99,8 +99,8 @@ working moments and intermediate solves as shares. Mode-domain comparisons open
 only their conjunction. The current slope check bounds each two-coordinate block
 norm by 7/8; crossed coordinates use singleton blocks. A protected squared score
 norm is compared at its full product precision, with outward error margins.
-Since the conditional negative Hessian is at least `G^-1 >= 2 I`, a score norm
-below `2^-t` certifies mode error below `2^(-t-1)`. Convergence comparisons progress
+Since the conditional negative Hessian is at least `G^-1 >= 2 I`, a squared score
+norm below `2^-t` certifies mode error below `2^(-t/2-1)`. Convergence comparisons progress
 through public precision stages; no residual or group mode is opened.
 
 For covariance inverses, separate the represented matrix B from its mathematical

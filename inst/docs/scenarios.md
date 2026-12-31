@@ -596,9 +596,9 @@ GLMM uses refined glmer deviance; PQL uses the independently refined glmmPQL/nlm
 
 | Family | State |
 | --- | --- |
-| GLMM | 2/8 small certified R comparisons complete; remaining combinations pending |
-| PQL | 1/8 small certified R comparisons complete; remaining combinations pending |
-| Nonlinear GEE | 9/12 small certified R comparisons complete; remaining combinations pending |
+| GLMM | 3/8 small certified R comparisons complete; remaining combinations pending |
+| PQL | 2/8 small certified R comparisons complete; remaining combinations pending |
+| Nonlinear GEE | 10/12 small certified R comparisons complete; remaining combinations pending |
 
 `p5-l-fits.json` records completed and failed trials, exact coverage, reference errors and certificates.
 `tests/p5/test-fitted-gee.R` checks fitted correlation and scale against geeglm, plus robust coefficient SEs.

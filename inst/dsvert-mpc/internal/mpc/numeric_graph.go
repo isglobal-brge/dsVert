@@ -206,6 +206,16 @@ func (g *numericGraph) evaluate(s *Session, label string, input value) (value, e
 }
 
 func (g *numericGraph) evaluateOutputs(s *Session, label string, input value, outputs []int) ([]value, error) {
+	return g.evaluateInputs(s, label, []value{input}, outputs)
+}
+
+func (g *numericGraph) evaluateInputs(s *Session, label string, inputs []value, outputs []int) ([]value, error) {
+	for _, n := range g.nodes {
+		if n.op == "input" && (n.a < 0 || n.a >= len(inputs)) {
+			return nil, ErrSchedule
+		}
+	}
+
 	for _, i := range outputs {
 		if i < 0 || i >= len(g.nodes) {
 			return nil, ErrSchedule
@@ -235,7 +245,7 @@ func (g *numericGraph) evaluateOutputs(s *Session, label string, input value, ou
 			var err error
 			switch n.op {
 			case "input":
-				values[i] = input
+				values[i] = inputs[n.a]
 			case "constant":
 				values[i] = s.public(n.constant)
 			case "alias":
@@ -291,11 +301,16 @@ func (g *numericGraph) evaluateOutputs(s *Session, label string, input value, ou
 	}
 	// Aliases share pointers; wiping repeated references is safe. Input belongs
 	// to the session, so retain it while clearing generated temporaries.
+	retained := map[*big.Int]bool{}
+	for _, input := range inputs {
+		retained[input.x] = true
+		retained[input.mac] = true
+	}
 	for _, v := range values {
-		if v.x != input.x {
+		if !retained[v.x] {
 			wipe(v.x)
 		}
-		if v.mac != input.mac {
+		if !retained[v.mac] {
 			wipe(v.mac)
 		}
 	}

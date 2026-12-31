@@ -71,7 +71,11 @@ func laplaceUnary(t *testing.T, g *numericGraph, x int, op string) int {
 		if magnitude.Cmp(big.NewRat(17, 16)) > 0 {
 			t.Fatal("Laplace exponential series domain")
 		}
-		coefficients := make([]*big.Rat, 65)
+		degree := 64
+		if g.fraction > 192 {
+			degree = 128
+		}
+		coefficients := make([]*big.Rat, degree+1)
 		factorial := big.NewInt(1)
 		for i := range coefficients {
 			if i > 0 {
@@ -80,7 +84,7 @@ func laplaceUnary(t *testing.T, g *numericGraph, x int, op string) int {
 			coefficients[i] = new(big.Rat).SetFrac(big.NewInt(1), new(big.Int).Set(factorial))
 		}
 		out = laplacePolynomial(g, x, coefficients)
-		tail.Quo(new(big.Rat).Mul(big.NewRat(9, 1), geeRatPow(magnitude, 65)), new(big.Rat).SetInt(new(big.Int).Mul(factorial, big.NewInt(65))))
+		tail.Quo(new(big.Rat).Mul(big.NewRat(9, 1), geeRatPow(magnitude, degree+1)), new(big.Rat).SetInt(new(big.Int).Mul(factorial, big.NewInt(int64(degree+1)))))
 		// exp([-17/16,17/16]) lies inside [1/3,3].
 		lo, hi = big.NewRat(1, 3), big.NewRat(3, 1)
 	} else if op == "log" {

@@ -433,6 +433,36 @@ func mixedDesignMoments(t *testing.T, d mixedDesign) (mixedMoments, map[string]a
 			}
 		}
 	}
+	integer, fraction, maxColumn := mixedDesignFactors(t, d, p, na, nb)
+	width := len(integer[0])
+	bound := new(big.Int).Mul(big.NewInt(int64(n)), new(big.Int).Mul(maxColumn, maxColumn))
+	bound = pow2(uint(bound.BitLen() + 1))
+	chain := cross.NewSyntheticTotals(t, d.Owners, n, bound)
+	m := mixedMoments{n: n, p: p, na: na, nb: nb, structure: d.Structure, gram: make([][]*big.Rat, width)}
+	for i := range m.gram {
+		m.gram[i] = make([]*big.Rat, width)
+	}
+	for j := 0; j < width; j++ {
+		for k := j; k < width; k++ {
+			terms := make([][][]*big.Int, n)
+			for i := range terms {
+				terms[i] = make([][]*big.Int, d.Owners)
+				for o := range terms[i] {
+					terms[i][o] = []*big.Int{new(big.Int).Mul(integer[i][j][o], integer[i][k][o])}
+				}
+			}
+			v := new(big.Rat).SetFrac(chain.Total(t, terms, bound), pow2(2*fraction))
+			m.gram[j][k] = v
+			m.gram[k][j] = new(big.Rat).Set(v)
+		}
+	}
+	return m, chain.Measurement()
+}
+
+// Shared owner-local design compiler. Nonlinear callers use its row factors
+// for protected entry; only mixedDesignMoments releases Gaussian totals.
+func mixedDesignFactors(t *testing.T, d mixedDesign, p, na, nb int) ([][][]*big.Int, uint, *big.Int) {
+	n := len(d.Y)
 	q := na + nb
 	if d.Structure == "slope" {
 		q = 2 * na
@@ -523,29 +553,9 @@ func mixedDesignMoments(t *testing.T, d mixedDesign) (mixedMoments, map[string]a
 			}
 		}
 	}
-	bound := new(big.Int).Mul(big.NewInt(int64(n)), new(big.Int).Mul(maxColumn, maxColumn))
-	bound = pow2(uint(bound.BitLen() + 1))
-	chain := cross.NewSyntheticTotals(t, d.Owners, n, bound)
-	m := mixedMoments{n: n, p: p, na: na, nb: nb, structure: d.Structure, gram: make([][]*big.Rat, width)}
-	for i := range m.gram {
-		m.gram[i] = make([]*big.Rat, width)
-	}
-	for j := 0; j < width; j++ {
-		for k := j; k < width; k++ {
-			terms := make([][][]*big.Int, n)
-			for i := range terms {
-				terms[i] = make([][]*big.Int, d.Owners)
-				for o := range terms[i] {
-					terms[i][o] = []*big.Int{new(big.Int).Mul(integer[i][j][o], integer[i][k][o])}
-				}
-			}
-			v := new(big.Rat).SetFrac(chain.Total(t, terms, bound), pow2(2*fraction))
-			m.gram[j][k] = v
-			m.gram[k][j] = new(big.Rat).Set(v)
-		}
-	}
-	return m, chain.Measurement()
+	return integer, fraction, maxColumn
 }
+
 func TestMixedDesignFile(t *testing.T) {
 	path := os.Getenv("DSVERT_P5_MIXED_INPUT")
 	if path == "" {

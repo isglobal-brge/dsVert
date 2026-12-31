@@ -107,6 +107,10 @@ bound 8n per coordinate triple on |x_j|<=1. A fixed radius 1e-16 covers the
 Jacobian variation and a unique root; the root distance, inverse error, SE
 conversion and likelihood error must meet the existing complete budget.
 Public Newton stopping is only a candidate, never acceptance by itself.
+The graph propagates source errors jointly into score, information and objective.
+The assembled budget records their combined effect under solver conditioning;
+zero entries in the other accounting slots do not mean transcendental or
+fixed-point evaluation was exact.
 R starts from nnet::multinom and independently refines the same softmax score;
 raw nnet discrepancies are retained.
 

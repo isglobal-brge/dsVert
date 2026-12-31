@@ -24,6 +24,10 @@ import (
 const coxFraction uint = 64
 const coxPasses = 64
 
+// The final whole-fit certificate still decides whether the numerical result
+// meets the 1e-8 contract; this stopping threshold avoids unneeded score passes.
+const coxScoreTolerance = 1e-10
+
 type coxData struct {
 	Start                []int64
 	Ties                 string
@@ -40,12 +44,13 @@ type coxEvent struct {
 	divisor       int64
 }
 type coxRunner struct {
-	sessions []*Session
-	desk     *integerDealer
-	rounds   chan memoryRound
-	cancel   chan struct{}
-	done     chan struct{}
-	count    binaryCounter
+	sessions  []*Session
+	desk      *integerDealer
+	rounds    chan memoryRound
+	cancel    chan struct{}
+	done      chan struct{}
+	count     binaryCounter
+	closeOnce sync.Once
 }
 
 func newCoxRunner(t *testing.T, p Plan, backend, bits string) *coxRunner {
@@ -94,14 +99,17 @@ func newCoxRunner(t *testing.T, p Plan, backend, bits string) *coxRunner {
 			}
 		}
 	}()
-	t.Cleanup(func() {
+	t.Cleanup(r.Close)
+	return r
+}
+func (r *coxRunner) Close() {
+	r.closeOnce.Do(func() {
 		close(r.cancel)
 		<-r.done
 		for _, s := range r.sessions {
 			s.Close()
 		}
 	})
-	return r
 }
 func (r *coxRunner) run(t *testing.T, run func(int, *Session) error) {
 	t.Helper()
@@ -150,22 +158,26 @@ func (r *coxRunner) entry(t *testing.T, name string, x *big.Int) {
 func coxName(pass, event int, kind string) string {
 	return fmt.Sprintf("p%d/e%d/%s", pass, event, kind)
 }
-func coxPlan(t *testing.T, n, e, owners int) Plan {
+func coxPlan(t *testing.T, n, e, owners int, precision ...uint) Plan {
 	t.Helper()
+	fraction := coxFraction
+	if len(precision) > 0 {
+		fraction = precision[0]
+	}
 	p := testPlan(owners)
 	p.MemoryBytes = 256 << 20
 	p.Wires = nil
 	p.Exits = nil
 	p.Releases = nil
 	p.Family = "synthetic-breslow-C-B"
-	S := pow2(coxFraction)
+	S := pow2(fraction)
 	var logBound, logError string
 	for pass := 0; pass < coxPasses; pass++ {
 		for event := 0; event < e; event++ {
 			name := func(kind string) string { return coxName(pass, event, kind) }
-			in := Wire{Name: name("R"), Op: "input", Owner: p.Owners[len(p.Owners)-1], Fraction: coxFraction, Bound: new(big.Int).Mul(big.NewInt(int64(9*n)), S).String(), Minimum: new(big.Int).Quo(S, big.NewInt(9)).String()}
+			in := Wire{Name: name("R"), Op: "input", Owner: p.Owners[len(p.Owners)-1], Fraction: fraction, Bound: new(big.Int).Mul(big.NewInt(int64(9*n)), S).String(), Minimum: new(big.Int).Quo(S, big.NewInt(9)).String()}
 			p.Wires = append(p.Wires, in)
-			inverse := Wire{Name: name("A"), Op: "input", Owner: p.Owners[len(p.Owners)-1], Fraction: coxFraction, Bound: new(big.Int).Mul(big.NewInt(16), S).String()}
+			inverse := Wire{Name: name("A"), Op: "input", Owner: p.Owners[len(p.Owners)-1], Fraction: fraction, Bound: new(big.Int).Mul(big.NewInt(16), S).String()}
 			if pass > 0 {
 				inverse.Op = "newton"
 				inverse.Inputs = []string{in.Name, coxName(pass-1, event, "A")}
@@ -174,19 +186,22 @@ func coxPlan(t *testing.T, n, e, owners int) Plan {
 				// this ratio, including fixed strata and start-stop masks.
 				inverse.ChangeBound = "4/3"
 				inverse.Steps = 5
+				if fraction > 64 {
+					inverse.Steps = 6
+				}
 				inverse.ErrorBound = "1/1000000000000"
 			}
 			p.Wires = append(p.Wires, inverse)
 			p.Exits = append(p.Exits, inverse.Name)
 			for j := 0; j < 2; j++ {
-				g := Wire{Name: name(fmt.Sprint("G", j)), Op: "input", Owner: p.Owners[len(p.Owners)-1], Fraction: coxFraction, Bound: new(big.Int).Mul(big.NewInt(int64(9*n)), S).String()}
-				product := Wire{Name: name(fmt.Sprint("GA", j)), Op: "mul", Inputs: []string{g.Name, inverse.Name}, Fraction: 2 * coxFraction, Bound: new(big.Int).Mul(new(big.Int).Mul(big.NewInt(int64(144*n)), S), S).String()}
+				g := Wire{Name: name(fmt.Sprint("G", j)), Op: "input", Owner: p.Owners[len(p.Owners)-1], Fraction: fraction, Bound: new(big.Int).Mul(big.NewInt(int64(9*n)), S).String()}
+				product := Wire{Name: name(fmt.Sprint("GA", j)), Op: "mul", Inputs: []string{g.Name, inverse.Name}, Fraction: 2 * fraction, Bound: new(big.Int).Mul(new(big.Int).Mul(big.NewInt(int64(144*n)), S), S).String()}
 				b, _ := new(big.Int).SetString(product.Bound, 10)
-				mean := Wire{Name: name(fmt.Sprint("M", j)), Op: "truncpr", Inputs: []string{product.Name}, Fraction: coxFraction, Drop: coxFraction, IntegerBits: uint(b.BitLen() + 2), Bound: new(big.Int).Mul(big.NewInt(int64(144*n+1)), S).String()}
+				mean := Wire{Name: name(fmt.Sprint("M", j)), Op: "truncpr", Inputs: []string{product.Name}, Fraction: fraction, Drop: fraction, IntegerBits: uint(b.BitLen() + 2), Bound: new(big.Int).Mul(big.NewInt(int64(144*n+1)), S).String()}
 				p.Wires = append(p.Wires, g, product, mean)
 				p.Exits = append(p.Exits, mean.Name)
 			}
-			log := Wire{Name: name("L"), Op: "log", Inputs: []string{in.Name}, Fraction: coxFraction, Steps: 9, Terms: 32}
+			log := Wire{Name: name("L"), Op: "log", Inputs: []string{in.Name}, Fraction: fraction, Steps: 9, Terms: 32}
 			if logBound == "" {
 				graph, err := transcendentalGraph(in, log, p.MemoryBytes)
 				if err != nil {
@@ -215,16 +230,20 @@ func roundRat(x *big.Rat, f uint) *big.Int {
 	}
 	return q
 }
-func coxExp(t *testing.T, x *big.Rat) *big.Int {
+func coxExp(t *testing.T, x *big.Rat, precision ...uint) *big.Int {
 	t.Helper()
+	fraction := coxFraction
+	if len(precision) > 0 {
+		fraction = precision[0]
+	}
 	if new(big.Rat).Abs(x).Cmp(big.NewRat(1, 1)) > 0 {
 		t.Fatal("synthetic fixture left its public predictor band")
 	}
 	v, e := transcendentalReference(x, "exp")
-	q := roundRat(v, coxFraction)
-	delta := new(big.Rat).Abs(new(big.Rat).Sub(new(big.Rat).SetFrac(q, pow2(coxFraction)), v))
+	q := roundRat(v, fraction)
+	delta := new(big.Rat).Abs(new(big.Rat).Sub(new(big.Rat).SetFrac(q, pow2(fraction)), v))
 	delta.Add(delta, e)
-	if delta.Cmp(fixed.ULP(coxFraction)) > 0 {
+	if delta.Cmp(fixed.ULP(fraction)) > 0 {
 		t.Fatal("local exponential enclosure")
 	}
 	return q
@@ -481,7 +500,7 @@ func runCoxEngine(t *testing.T, D coxData) map[string]any {
 	}
 	current := pass(0, beta)
 	iteration := 0
-	for maxAbs(current) > 1e-13 && iteration+1 < coxPasses {
+	for maxAbs(current) > coxScoreTolerance && iteration+1 < coxPasses {
 		step := []float64{B[0][0]*current[0] + B[0][1]*current[1], B[1][0]*current[0] + B[1][1]*current[1]}
 		damp := math.Max(1, 4*(math.Abs(step[0])+math.Abs(step[1])))
 		for j := range step {
@@ -511,7 +530,7 @@ func runCoxEngine(t *testing.T, D coxData) map[string]any {
 		}
 		current = next
 	}
-	if maxAbs(current) > 1e-13 {
+	if maxAbs(current) > coxScoreTolerance {
 		t.Fatal("protected score-only fit did not converge")
 	}
 	// Final E*p means and E logs stay protected; second moments never enter.
@@ -674,8 +693,13 @@ func coxMomentTerms(D coxData, events []coxEvent, factors [][]*big.Int, columns 
 	return terms
 }
 
-func coxCertificate(t *testing.T, n int, deaths int64, plan Plan, pass, E int, I, inverse fixed.Matrix, score []*big.Rat, objective, arithmeticInverseError *big.Rat, se []float64) (fixed.Certificate, map[string]string) {
+func coxCertificate(t *testing.T, n int, deaths int64, plan Plan, pass, E int, I, inverse fixed.Matrix, score []*big.Rat, objective, arithmeticInverseError *big.Rat, se []float64, extra ...*big.Rat) (fixed.Certificate, map[string]string) {
 	t.Helper()
+	coxFraction := plan.Wires[0].Fraction
+	xBound := big.NewRat(1, 1)
+	if len(extra) > 1 {
+		xBound = extra[1]
+	}
 	mul := func(a, b *big.Rat) *big.Rat { return new(big.Rat).Mul(a, b) }
 	add := func(a, b *big.Rat) *big.Rat { return new(big.Rat).Add(a, b) }
 	u := fixed.ULP(coxFraction)
@@ -684,6 +708,9 @@ func coxCertificate(t *testing.T, n int, deaths int64, plan Plan, pass, E int, I
 	// Each local exp is <=3 with error <=u. Their product error is <=7u.
 	rowError := mul(big.NewRat(7, 1), u)
 	momentError := mul(N, rowError)
+	if len(extra) > 0 && extra[0].Cmp(momentError) > 0 {
+		momentError.Set(extra[0])
+	}
 	entryError := add(momentError, u)
 	// R>=1/9. Quantized R>=1/10; the reciprocal perturbation is <=90*error_R.
 	inverseError := add(arithmeticInverseError, mul(big.NewRat(90, 1), entryError))
@@ -691,7 +718,7 @@ func coxCertificate(t *testing.T, n int, deaths int64, plan Plan, pass, E int, I
 	scoreError := mul(D, add(mul(big.NewRat(10, 1), momentError), mul(add(Gmax, momentError), inverseError)))
 	meanError := add(u, add(mul(big.NewRat(10, 1), entryError), mul(add(Gmax, entryError), inverseError)))
 	// Exact risk-set means lie in [-1,1]. Infinity matrix norm has two entries.
-	matrixError := mul(big.NewRat(2, 1), add(scoreError, mul(D, add(mul(big.NewRat(2, 1), meanError), mul(meanError, meanError)))))
+	matrixError := mul(big.NewRat(2, 1), add(scoreError, mul(D, add(mul(mul(big.NewRat(2, 1), xBound), meanError), mul(meanError, meanError)))))
 	logError := new(big.Rat)
 	for _, w := range plan.Wires {
 		if w.Name == coxName(pass, 0, "L") {
@@ -699,7 +726,7 @@ func coxCertificate(t *testing.T, n int, deaths int64, plan Plan, pass, E int, I
 		}
 	}
 	objectiveError := mul(D, add(logError, mul(big.NewRat(10, 1), entryError)))
-	enclosure, err := fixed.BreslowCertificate(I, inverse, score, matrixError, scoreError, objectiveError, big.NewRat(1, 1), D, big.NewRat(1, 100000000))
+	enclosure, err := fixed.BreslowCertificate(I, inverse, score, matrixError, scoreError, objectiveError, xBound, D, big.NewRat(1, 100000000))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -709,7 +736,7 @@ func coxCertificate(t *testing.T, n int, deaths int64, plan Plan, pass, E int, I
 	if radius.Sign() == 0 {
 		radius = fixed.ULP(coxFraction)
 	}
-	enclosure, err = fixed.BreslowCertificate(I, inverse, score, matrixError, scoreError, objectiveError, big.NewRat(1, 1), D, radius)
+	enclosure, err = fixed.BreslowCertificate(I, inverse, score, matrixError, scoreError, objectiveError, xBound, D, radius)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -757,7 +784,12 @@ func TestCoxEngineFile(t *testing.T) {
 	if err = json.Unmarshal(input, &data); err != nil {
 		t.Fatal(err)
 	}
-	result := runCoxEngine(t, data)
+	var result map[string]any
+	if data.Ties == "exact" {
+		result = runExactCox(t, data)
+	} else {
+		result = runCoxEngine(t, data)
+	}
 	encoded, err := json.Marshal(result)
 	if err != nil {
 		t.Fatal(err)

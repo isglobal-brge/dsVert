@@ -14,6 +14,10 @@ fixtures$efron <- fixtures$tied; fixtures$efron$Ties <- "efron"
 fixtures$startstop <- fixtures$tied; fixtures$startstop$Start <- rep(c(0L,0L,0L,1L,1L,2L),each=4)
 # Preserve valid intervals while retaining delayed entries.
 fixtures$startstop$Time <- fixtures$startstop$Time+fixtures$startstop$Start
+exactX <- matrix(rep(c(-1,-1,-1,1,1,-1,1,1,0,0,0,0),4),ncol=2,byrow=TRUE)
+exactStatus <- rep(c(1L,0L,0L,1L,0L,0L),4)
+exactStatus[22] <- 0L; exactStatus[23] <- 1L
+fixtures$exact <- list(X=exactX,Time=rep(1L,n),Status=exactStatus,Strata=rep(1:4,each=6),Ties="exact")
 selected <- if(length(args)>=3L)args[3] else "tied"
 owners <- if(length(args)>=4L)as.integer(args[4]) else 2L
 backend <- if(length(args)>=5L)args[5] else "MASCOT"

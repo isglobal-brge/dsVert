@@ -27,10 +27,10 @@ func (m outerMixed) laplaceGraph(t *testing.T, theta []*big.Rat, modeErrors []*b
 	P0, logG0 := m.precision(t, point[m.p:], dim)
 	for j := range P {
 		for k := range P {
-			P[j][k] = outerPublicAround(P[j][k], P0[j][k])
+			P[j][k] = outerPublicAround(P[j][k], P0[j][k], g.fraction)
 		}
 	}
-	logG = outerPublicAround(logG, logG0)
+	logG = outerPublicAround(logG, logG0, g.fraction)
 	modes := make([]int, m.q)
 	L := big.NewRat(int64(65536*m.n*dim*m.q), 1)
 	for j := range modes {
@@ -61,7 +61,7 @@ func (m outerMixed) laplaceGraph(t *testing.T, theta []*big.Rat, modeErrors []*b
 		mu := ex
 		normalizer := ex
 		if m.d.Family == "binomial" {
-			mu = a.mul(ex, outerReciprocal(g, a.add(a.number(1), ex), 14))
+			mu = a.mul(ex, outerReciprocal(g, a.add(a.number(1), ex)))
 			mu = a.rangeOf(mu, big.NewRat(1, 16), big.NewRat(15, 16))
 			w[b] = a.rangeOf(a.mul(mu, a.sub(a.number(1), mu)), big.NewRat(1, 32), big.NewRat(1, 4))
 			w1[b] = a.mul(w[b], a.sub(a.number(1), a.scale(mu, big.NewRat(2, 1))))
@@ -91,7 +91,7 @@ func (m outerMixed) laplaceGraph(t *testing.T, theta []*big.Rat, modeErrors []*b
 			ll = a.sub(ll, a.mul(outerParameter(g, mixedMul(log2, pqlPoint(big.NewRat(1, 2)))), a.sub(y2[b], ys[b])))
 		}
 	}
-	inverse, logH := m.conditionalInverse(jet, H, objective)
+	inverse, logH := m.conditionalInverse(jet, H, objective, m.covarianceUpper(pars[m.p:]))
 	hi := a.zeros(m.q, m.q)
 	for j := range hi {
 		for k := range hi {
@@ -363,7 +363,7 @@ func (m outerMixed) laplaceFit(t *testing.T) map[string]any {
 	for j := range theta {
 		theta[j] = new(big.Rat)
 		if j == m.p || j == m.p+1 {
-			theta[j].SetFrac64(1, 8)
+			theta[j].Set(m.covarianceStart())
 		}
 	}
 	trace := []map[string]any{}
@@ -375,6 +375,7 @@ func (m outerMixed) laplaceFit(t *testing.T) map[string]any {
 	var info fixed.Matrix
 	done := false
 	final := false
+	lastStep := math.Inf(1)
 	for pass := 0; pass < 18; pass++ {
 		public := make([]pqlInterval, dim)
 		for j, v := range theta {
@@ -382,11 +383,15 @@ func (m outerMixed) laplaceFit(t *testing.T) map[string]any {
 		}
 		var inner int
 		modeTarget := uint(80)
+		if lastStep < 1e-3 {
+			modeTarget = 200
+		}
 		if final {
 			modeTarget = 400
 		}
 		modes, errs, inner = m.solveModesAt(t, r, public[:m.p], public[m.p:], modeTarget, modes)
-		graph, out = m.laplaceGraph(t, theta, errs, new(big.Rat), final)
+		objective := final && lastStep < 1e-30
+		graph, out = m.laplaceGraph(t, theta, errs, new(big.Rat), objective)
 		inputs := r.inputs(len(m.entries))
 		for o := range inputs {
 			inputs[o] = append(inputs[o], modes[o]...)
@@ -411,15 +416,16 @@ func (m outerMixed) laplaceFit(t *testing.T) map[string]any {
 			size = math.Max(size, math.Abs(toFloat(v)))
 		}
 		t.Logf("general Laplace %s %s pass=%d mode_passes=%d step=%g elapsed=%g", m.d.Family, m.d.Structure, pass, inner, size, time.Since(start).Seconds())
-		trace = append(trace, map[string]any{"pass": pass, "conditional_mode_certificate": true, "mode_passes": inner, "mode_l2_error_bound": errs[0], "objective_evaluated": final, "step": size})
+		trace = append(trace, map[string]any{"pass": pass, "conditional_mode_certificate": true, "mode_passes": inner, "mode_l2_error_bound": errs[0], "objective_evaluated": objective, "step": size})
 		covered := final && size < 1e-16 && outerPositive(info) && size <= toFloat(outerScoreNoise(t, info, values[1:1+dim], m.fraction))
-		if final && (size < 1e-52 || covered) {
+		if objective && (size < 1e-52 || covered) {
 			done = true
 			break
 		}
 		if size < 1e-7 {
 			final = true
 		}
+		lastStep = size
 		for tries := 0; ; tries++ {
 			candidate := make([]*big.Rat, dim)
 			for j := range theta {

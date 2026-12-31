@@ -127,12 +127,13 @@ func (m outerMixed) precision(t *testing.T, theta []pqlInterval, dim int) (mixed
 	return P, logG.mixedJet
 }
 
-func outerPublicAround(x, center mixedJet) mixedJet {
-	z := mixedConstant(pqlAround(outerCenter(center.v, 640), outerErrorAt(x.v, outerCenter(center.v, 640))), len(x.d))
+func outerPublicAround(x, center mixedJet, fraction uint) mixedJet {
+	fraction = max(fraction, 640)
+	z := mixedConstant(pqlAround(outerCenter(center.v, fraction), outerErrorAt(x.v, outerCenter(center.v, fraction))), len(x.d))
 	for j := range z.d {
-		z.d[j] = pqlAround(outerCenter(center.d[j], 640), outerErrorAt(x.d[j], outerCenter(center.d[j], 640)))
+		z.d[j] = pqlAround(outerCenter(center.d[j], fraction), outerErrorAt(x.d[j], outerCenter(center.d[j], fraction)))
 		for k := range z.d {
-			z.h[j][k] = pqlAround(outerCenter(center.h[j][k], 640), outerErrorAt(x.h[j][k], outerCenter(center.h[j][k], 640)))
+			z.h[j][k] = pqlAround(outerCenter(center.h[j][k], fraction), outerErrorAt(x.h[j][k], outerCenter(center.h[j][k], fraction)))
 		}
 	}
 	return z

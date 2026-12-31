@@ -191,7 +191,7 @@ func TestOuterDyadicScales(t *testing.T) {
 				t.Fatal("exact dyadic algebra was truncated")
 			}
 		}
-		inverse := outerReciprocal(g, x, 16)
+		inverse := outerReciprocal(g, x)
 		r := newOuterSession(t, owners, 128, []*big.Int{big.NewInt(1), big.NewInt(3)}, []uint{3, 3})
 		_, values, ok := r.evaluate(g, r.inputs(2), nil, []int{v, inverse}, nil)
 		r.r.Close()
@@ -236,6 +236,84 @@ func TestOuterPolynomialBlocks(t *testing.T) {
 			if v.lo.Cmp(want[j]) > 0 || v.hi.Cmp(want[j]) < 0 {
 				t.Fatal("block polynomial numerical enclosure", j)
 			}
+		}
+	}
+}
+
+func TestOuterTwoByTwo(t *testing.T) {
+	for _, owners := range []int{2, 3} {
+		g := &numericGraph{fraction: 256}
+		a := outerAlgebra{generalGraph{g, t}}
+		matrix := a.zeros(2, 2)
+		entries := []*big.Int{roundRat(big.NewRat(2, 1), 256), roundRat(big.NewRat(1, 2), 256), roundRat(big.NewRat(1, 1), 256)}
+		for j, pair := range [][2]int{{0, 0}, {1, 0}, {1, 1}} {
+			matrix[pair[0]][pair[1]] = a.constant(pqlGraphInput(g, j, new(big.Rat), big.NewRat(3, 1), fixed.ULP(220)))
+		}
+		matrix[0][1] = matrix[1][0]
+		inverse, _ := a.inverse(matrix, big.NewRat(1, 2), big.NewRat(3, 1), false)
+		r := newOuterSession(t, owners, 256, entries, []uint{256, 256, 256})
+		_, values, ok := r.evaluate(g, r.inputs(3), nil, []int{inverse[0][0].v, inverse[1][0].v, inverse[1][1].v}, nil)
+		r.r.Close()
+		if !ok {
+			t.Fatal("two-by-two fixture")
+		}
+		for j, want := range []*big.Rat{big.NewRat(4, 7), big.NewRat(-2, 7), big.NewRat(8, 7)} {
+			if values[j].lo.Cmp(want) > 0 || values[j].hi.Cmp(want) < 0 {
+				t.Fatal("two-by-two enclosure", j)
+			}
+		}
+	}
+}
+
+func TestOuterLogBlocks(t *testing.T) {
+	for _, owners := range []int{2, 3} {
+		g := &numericGraph{fraction: 256}
+		entries := []*big.Int{big.NewInt(3), big.NewInt(12), big.NewInt(28)}
+		out := make([]int, len(entries))
+		want := make([]pqlInterval, len(entries))
+		for j, entry := range entries {
+			b, _ := fixed.New(big.NewRat(1, 2), big.NewRat(32, 1), fixed.ULP(220), 2)
+			x := g.node(numericNode{op: "input", a: j, bound: b})
+			out[j] = outerLog(t, g, x)
+			want[j] = mixedLogPoint(t, new(big.Rat).SetFrac(entry, big.NewInt(4)))
+		}
+		r := newOuterSession(t, owners, 256, entries, []uint{2, 2, 2})
+		_, values, ok := r.evaluate(g, r.inputs(len(entries)), nil, out, nil)
+		r.r.Close()
+		if !ok {
+			t.Fatal("logarithm fixture")
+		}
+		for j, v := range values {
+			if v.lo.Cmp(want[j].lo) > 0 || v.hi.Cmp(want[j].hi) < 0 {
+				t.Fatal("block logarithm numerical enclosure", j)
+			}
+		}
+	}
+}
+
+func TestOuterPrecisionStages(t *testing.T) {
+	for _, owners := range []int{2, 3} {
+		want := big.NewRat(3, 7)
+		r := newOuterSession(t, owners, 768, []*big.Int{roundRat(want, 640)}, []uint{640})
+		g := &numericGraph{fraction: 256}
+		b, _ := fixed.New(big.NewRat(1, 4), big.NewRat(1, 2), fixed.ULP(640), 640)
+		x := g.node(numericNode{op: "input", a: 0, bound: b})
+		out := g.cut(x, 256)
+		kept, _, ok := r.evaluate(g, r.inputs(1), []int{out}, nil, nil)
+		if !ok {
+			t.Fatal("precision-stage rescaling")
+		}
+		fine := &numericGraph{fraction: 384}
+		x = fine.node(numericNode{op: "input", a: 0, bound: g.bound(out)})
+		inverse := outerReciprocal(fine, x)
+		_, values, ok := r.evaluate(fine, kept, nil, []int{inverse}, nil)
+		for _, v := range kept {
+			clearValues(v)
+		}
+		r.r.Close()
+		expected := new(big.Rat).Inv(want)
+		if !ok || values[0].lo.Cmp(expected) > 0 || values[0].hi.Cmp(expected) < 0 {
+			t.Fatal("precision-stage numerical enclosure")
 		}
 	}
 }

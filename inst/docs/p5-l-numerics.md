@@ -117,7 +117,12 @@ constants retain their natural scales, and dot products are accumulated before
 one rescale. High-precision polynomials use block Horner evaluation with reused
 powers and the same coefficient and tail enclosures. Root-ball radii are rounded
 outward to a dyadic grid before interval evaluation. The unchanged graph
-field-fit check covers every intermediate.
+field-fit check covers every intermediate. Two-by-two inverses without an
+objective use the adjugate formula; likelihood evaluation retains the LDL
+log-determinant schedule to avoid a wider logarithm interval. The logarithm
+also uses block polynomial evaluation with the same atanh tail. Reciprocal
+round counts come from the existing public bounded Newton scheduler near its
+rounding floor; its complete residual and arithmetic error are retained.
 
 ## Laplace outer fit
 
@@ -133,7 +138,10 @@ certified mode. Log-determinant derivatives use `tr(H^-1 H_j)` and
 Outer Newton steps use only global scores and information. Early steps can use
 a looser certified conditional tolerance; the final pass tightens it before the
 whole-fit certificate. The protected likelihood value is needed only for final
-reporting. The covariance starts at a fixed public value, never an R estimate.
+reporting. The covariance starts at a fixed public diagonal `1/(16*w(0))`,
+with zero off-diagonal entries: w(0)=1/4 for binomial and 1 for Poisson. This
+working-variance seed uses neither R estimates nor observed response moments.
+Earlier diagnostic trials used 1/8 for both links.
 A step below its score-evaluation uncertainty can nominate a final candidate;
 only the subsequent complete certificate establishes convergence and accuracy.
 A separate parameter-ball graph encloses the Jacobian throughout the root ball;
@@ -158,10 +166,29 @@ profile including its estimated covariance and residual scale. With
 trace identities. This avoids differentiating a numerical factorization.
 The synthetic design assertions include `X'X>n/16 I` and a within-template
 response-variance lower bound. They imply the Schur-complement and residual-sum
-bounds used by the numerical graph. New coefficient and mode enclosures must
+bounds used by the numerical graph. At each public covariance box, let g bound
+`||G||` and p bound `||G^-1||`. The compiler uses `H>=I/g`,
+`V<=w_inverse+2*n*g`, and `A>=n/(16*(w_inverse+2*n*g)) I`.
+Energy bounds then give `||beta||^2<=z'Wz/lambda_min(A)`,
+`||b||^2<=g*z'Wz`, and `||G^-1 b||^2<=p*SSE`; T and Pz are
+bounded by p. These replace looser constants on the same validated domain.
+New coefficient and mode enclosures must
 remain in the working-link domain before the next pass.
 
-The initial GLM and every covariance root are certified. Their enclosures flow
+The initial GLM and every covariance root are certified. Binomial fixtures use
+640 initial fraction bits; Poisson starts with 768 for its longer finite
+sequence. An earlier fixed-832-bit trial timed out and is diagnostic only.
+Successive passes reduce the arithmetic precision by 128 bits to a floor of
+256. Protected retained modes are rescaled with outward rounding error, and
+the existing coefficient and mode enclosures continue across that rescaling.
+Public interval centers and solver tolerances follow the current precision.
+The recorded pass trace includes its fraction bits.
+Early covariance optimization uses a protected 256-bit copy of the working
+moments. Before any working root, coefficient/mode update or stopping decision
+is accepted, it switches back to that pass's original full-precision moments and
+re-evaluates the complete certificate. Early iterate errors do not replace
+or enter the final point enclosure; all final evaluations charge their own
+input and arithmetic errors. Their enclosures flow
 through the complete finite PQL sequence. Each stopping interval must lie
 strictly on one side of zero for
 `sum((eta_new-eta_old)^2)-1e-6*sum(eta_new^2)`; hitting the iteration cap is failure.

@@ -30,7 +30,7 @@ func (m outerMixed) glmGraph(t *testing.T, beta []*big.Rat) (*numericGraph, []in
 		ex := outerExp(t, g, eta)
 		mu, w := ex, ex
 		if m.d.Family == "binomial" {
-			mu = a.mul(ex, outerReciprocal(g, a.add(a.number(1), ex), 12))
+			mu = a.mul(ex, outerReciprocal(g, a.add(a.number(1), ex)))
 			mu = a.rangeOf(mu, big.NewRat(1, 4), big.NewRat(3, 4))
 			w = a.mul(mu, a.sub(a.number(1), mu))
 		}
@@ -59,8 +59,15 @@ func (m outerMixed) initialGLM(t *testing.T, r *outerSession) ([]pqlInterval, fi
 	for j := range beta {
 		beta[j] = new(big.Rat)
 	}
+	coarse := m
+	coarse.fraction = min(m.fraction, 256)
+	fine := coarse.fraction == m.fraction
 	for pass := 0; pass < 12; pass++ {
-		g, out := m.glmGraph(t, beta)
+		arithmetic := coarse
+		if fine {
+			arithmetic = m
+		}
+		g, out := arithmetic.glmGraph(t, beta)
 		_, v, ok := r.evaluate(g, r.inputs(len(m.entries)), nil, out, nil)
 		if !ok {
 			t.Fatal("PQL initial GLM")
@@ -80,8 +87,8 @@ func (m outerMixed) initialGLM(t *testing.T, r *outerSession) ([]pqlInterval, fi
 		for _, z := range step {
 			size = math.Max(size, math.Abs(toFloat(z)))
 		}
-		t.Logf("PQL initial GLM pass=%d step=%g", pass, size)
-		if size < 1e-170 {
+		t.Logf("PQL initial GLM pass=%d fraction=%d step=%g", pass, arithmetic.fraction, size)
+		if fine && size < toFloat(fixed.ULP(m.fraction-80)) {
 			me, fe := new(big.Rat), new(big.Rat)
 			for j := range I {
 				row := new(big.Rat)
@@ -112,6 +119,9 @@ func (m outerMixed) initialGLM(t *testing.T, r *outerSession) ([]pqlInterval, fi
 				out[j] = pqlAround(beta[j], root.Coefficient)
 			}
 			return out, root
+		}
+		if size < 1e-12 {
+			fine = true
 		}
 		for size > .1 {
 			for j := range step {
@@ -160,7 +170,7 @@ func (m outerMixed) workingGraph(t *testing.T, beta []pqlInterval, modeErrors []
 		ex := outerExp(t, g, eta)
 		mu, w := ex, ex
 		if m.d.Family == "binomial" {
-			mu = a.mul(ex, outerReciprocal(g, a.add(a.number(1), ex), 14))
+			mu = a.mul(ex, outerReciprocal(g, a.add(a.number(1), ex)))
 			mu = a.rangeOf(mu, big.NewRat(1, 16), big.NewRat(15, 16))
 			w = a.mul(mu, a.sub(a.number(1), mu))
 			w = a.rangeOf(w, big.NewRat(1, 32), big.NewRat(1, 4))
@@ -171,7 +181,7 @@ func (m outerMixed) workingGraph(t *testing.T, beta []pqlInterval, modeErrors []
 		delta := a.sub(ys[b], a.scale(mu, big.NewRat(int64(m.d.Repeat), 1)))
 		wz := a.add(a.mul(W, eta), delta)
 		residual2 := a.add(a.sub(y2[b], a.scale(a.mul(mu, ys[b]), big.NewRat(2, 1))), a.scale(a.mul(mu, mu), big.NewRat(int64(m.d.Repeat), 1)))
-		zz = a.add(zz, a.add(a.add(a.mul(W, a.mul(eta, eta)), a.scale(a.mul(eta, delta), big.NewRat(2, 1))), a.mul(residual2, outerReciprocal(g, w, 14))))
+		zz = a.add(zz, a.add(a.add(a.mul(W, a.mul(eta, eta)), a.scale(a.mul(eta, delta), big.NewRat(2, 1))), a.mul(residual2, outerReciprocal(g, w))))
 		for j := range row {
 			rhs[j] = a.add(rhs[j], a.mul(row[j], wz))
 			for k := 0; k <= j; k++ {
@@ -235,11 +245,30 @@ func (m outerMixed) profileGraph(t *testing.T, theta []*big.Rat, statsErrors []*
 	precision := a.zeros(m.q, m.q)
 	for j := range K {
 		for k := range K {
-			precision[j][k] = outerParameter(g, outerPublicAround(P[j][k], P0[j][k]).v)
+			precision[j][k] = outerParameter(g, outerPublicAround(P[j][k], P0[j][k], g.fraction).v)
 			K[j][k] = jet.constant(a.add(stats[(m.p+j)*d+m.p+k], precision[j][k]))
 		}
 	}
-	KI, _ := m.conditionalInverse(jet, K, false)
+	gUpper := m.covarianceUpper(pars)
+	pUpper := new(big.Rat)
+	for _, row := range P {
+		total := new(big.Rat)
+		for _, entry := range row {
+			limit := new(big.Rat).Abs(entry.v.lo)
+			if new(big.Rat).Abs(entry.v.hi).Cmp(limit) > 0 {
+				limit.Abs(entry.v.hi)
+			}
+			total.Add(total, limit)
+		}
+		if total.Cmp(pUpper) > 0 {
+			pUpper.Set(total)
+		}
+	}
+	pUpper = rat2(ceilLog2(pUpper))
+	if pUpper.Cmp(big.NewRat(64, 1)) > 0 {
+		pUpper.SetInt64(64)
+	}
+	KI, _ := m.conditionalInverse(jet, K, false, gUpper)
 	ki := a.zeros(m.q, m.q)
 	for j := range ki {
 		for k := range ki {
@@ -284,8 +313,14 @@ func (m outerMixed) profileGraph(t *testing.T, theta []*big.Rat, statsErrors []*
 	for j := range rhs {
 		rhs[j] = a.rangeOf(rhs[j], new(big.Rat).Neg(rhsBound), rhsBound)
 	}
-	betaBound := sqrtUpper(new(big.Rat).Mul(big.NewRat(32, 1), zzUpper))
-	BI, _ := jet.inverse(B, big.NewRat(1, 32), upper, false)
+	weightInverse := big.NewRat(32, 1)
+	if m.d.Family == "poisson" {
+		weightInverse.SetInt64(16)
+	}
+	vUpper := new(big.Rat).Add(weightInverse, new(big.Rat).Mul(big.NewRat(int64(2*m.n), 1), gUpper))
+	aLower := new(big.Rat).Quo(big.NewRat(int64(m.n), 16), vUpper)
+	betaBound := sqrtUpper(new(big.Rat).Quo(zzUpper, aLower))
+	BI, _ := jet.inverse(B, aLower, upper, false)
 	bi := a.zeros(m.p, m.p)
 	for j := range bi {
 		for k := range bi[j] {
@@ -302,29 +337,29 @@ func (m outerMixed) profileGraph(t *testing.T, theta []*big.Rat, statsErrors []*
 		sseUpper = big.NewRat(int64(64*m.n), 1)
 	}
 	sse = a.rangeOf(sse, big.NewRat(int64(m.n), 64), sseUpper)
-	reciprocal := outerReciprocal(g, sse, uint(12+max(0, ceilLog2(new(big.Rat).Quo(sseUpper, big.NewRat(int64(m.n), 64))))))
+	reciprocal := outerReciprocal(g, sse)
 	sigma := a.scale(sse, big.NewRat(1, int64(m.n)))
 	workingResidual := a.matVec(generalTranspose(XZ), beta)
 	for j := range workingResidual {
 		workingResidual[j] = a.sub(Zrhs[j], workingResidual[j])
 	}
 	modes := a.matVec(ki, workingResidual)
-	modeBound := sqrtUpper(new(big.Rat).Quo(zzUpper, big.NewRat(2, 1)))
+	modeBound := sqrtUpper(new(big.Rat).Mul(zzUpper, gUpper))
 	for j := range modes {
 		modes[j] = a.rangeOf(modes[j], new(big.Rat).Neg(modeBound), modeBound)
 	}
 	// Let T=Z'V^-1 Z, C=X'V^-1 Z and Pz=T-C'A^-1 C. Both T and
-	// Pz are positive semidefinite and bounded above by G^-1 <= 64 I.
+	// Pz are positive semidefinite and bounded above by G^-1 <= pUpper I.
 	KP := a.matMul(ki, precision)
 	PKP := a.matMul(precision, KP)
 	T := a.zeros(m.q, m.q)
 	for j := range T {
 		for k := range T[j] {
-			T[j][k] = a.rangeOf(a.sub(precision[j][k], PKP[j][k]), big.NewRat(-64, 1), big.NewRat(64, 1))
+			T[j][k] = a.rangeOf(a.sub(precision[j][k], PKP[j][k]), new(big.Rat).Neg(pUpper), pUpper)
 		}
 	}
 	C := a.matMul(XZ, KP)
-	cBound := sqrtUpper(new(big.Rat).Mul(upper, big.NewRat(64, 1)))
+	cBound := sqrtUpper(new(big.Rat).Mul(upper, pUpper))
 	for j := range C {
 		for k := range C[j] {
 			C[j][k] = a.rangeOf(C[j][k], new(big.Rat).Neg(cBound), cBound)
@@ -334,13 +369,13 @@ func (m outerMixed) profileGraph(t *testing.T, theta []*big.Rat, statsErrors []*
 	Pz := a.zeros(m.q, m.q)
 	for j := range Pz {
 		for k := range Pz[j] {
-			Pz[j][k] = a.rangeOf(a.sub(T[j][k], correction[j][k]), big.NewRat(-64, 1), big.NewRat(64, 1))
+			Pz[j][k] = a.rangeOf(a.sub(T[j][k], correction[j][k]), new(big.Rat).Neg(pUpper), pUpper)
 		}
 	}
 	v := a.matVec(precision, modes)
-	// b'G^-1 b <= SSE implies ||G^-1 b||^2 <= 64*SSE.
+	// b'G^-1 b <= SSE implies ||G^-1 b||^2 <= pUpper*SSE.
 	vBound := big.NewRat(1, 1)
-	for new(big.Rat).Mul(vBound, vBound).Cmp(new(big.Rat).Mul(big.NewRat(64, 1), sseUpper)) < 0 {
+	for new(big.Rat).Mul(vBound, vBound).Cmp(new(big.Rat).Mul(pUpper, sseUpper)) < 0 {
 		vBound.Mul(vBound, big.NewRat(2, 1))
 	}
 	for j := range v {
@@ -471,12 +506,41 @@ func (m outerMixed) pqlFit(t *testing.T) map[string]any {
 	for j := range theta {
 		theta[j] = new(big.Rat)
 		if j < 2 {
-			theta[j].SetFrac64(1, 8)
+			theta[j].Set(m.covarianceStart())
 		}
 	}
 	var variances, covariance []pqlInterval
 	stopped := false
+	initialFraction := m.fraction
 	for pass := 0; pass < 10; pass++ {
+		// Later members of the finite sequence need fewer arithmetic bits.
+		// Rescale only protected retained modes, preserving their complete
+		// propagated enclosures. Every root and final budget is still checked.
+		nextFraction := uint(256)
+		if uint(128*pass)+nextFraction < initialFraction {
+			nextFraction = initialFraction - uint(128*pass)
+		}
+		if nextFraction < m.fraction {
+			reduced := &numericGraph{fraction: nextFraction}
+			out := make([]int, m.q)
+			for j := range out {
+				b, e := fixed.New(big.NewRat(-1, 1), big.NewRat(1, 1), errors[j], m.fraction)
+				if e != nil {
+					t.Fatal(e)
+				}
+				input := reduced.node(numericNode{op: "input", a: j, bound: b})
+				out[j] = reduced.cut(input, nextFraction)
+				errors[j] = reduced.bound(out[j]).Error()
+			}
+			nextModes, _, ok := r.evaluate(reduced, modes, out, nil, nil)
+			if !ok {
+				t.Fatal("PQL retained mode rescaling")
+			}
+			for _, z := range modes {
+				clearValues(z)
+			}
+			modes, m.fraction = nextModes, nextFraction
+		}
 		previous := beta
 		previousErrors := errors
 		g, out := m.workingGraph(t, beta, errors)
@@ -492,19 +556,44 @@ func (m outerMixed) pqlFit(t *testing.T) map[string]any {
 		for j, node := range out {
 			statsErrors[j] = g.bound(node).Error()
 		}
+		// Early optimization does not need the final sequence precision.
+		// Make a protected rounded copy; the full moments remain live and are
+		// used again before any working-fit certificate or update is accepted.
+		coarse := m
+		coarse.fraction = min(m.fraction, 256)
+		coarseStats, coarseErrors := stats, statsErrors
+		fine := coarse.fraction == m.fraction
+		if !fine {
+			reduced := &numericGraph{fraction: coarse.fraction}
+			reducedOut := make([]int, len(out))
+			coarseErrors = make([]*big.Rat, len(out))
+			for j, node := range out {
+				input := reduced.node(numericNode{op: "input", a: j, bound: g.bound(node)})
+				reducedOut[j] = reduced.cut(input, coarse.fraction)
+				coarseErrors[j] = reduced.bound(reducedOut[j]).Error()
+			}
+			coarseStats, _, ok = r.evaluate(reduced, stats, reducedOut, nil, nil)
+			if !ok {
+				t.Fatal("PQL coarse working moments")
+			}
+		}
 		var prof outerPQLProfile
 		var v []pqlInterval
 		var next [][]value
 		var info fixed.Matrix
 		converged := false
 		for iter := 0; iter < 24; iter++ {
-			prof = m.profileGraph(t, theta, statsErrors, new(big.Rat))
+			arithmetic, working, workingErrors := coarse, coarseStats, coarseErrors
+			if fine {
+				arithmetic, working, workingErrors = m, stats, statsErrors
+			}
+			prof = arithmetic.profileGraph(t, theta, workingErrors, new(big.Rat))
 			if next != nil {
 				for _, z := range next {
 					clearValues(z)
 				}
 			}
-			next, v, ok = r.evaluate(prof.g, stats, prof.private, prof.public, nil)
+			next, v, ok = r.evaluate(prof.g, working, prof.private, prof.public, nil)
 			if !ok {
 				t.Fatal("PQL ML profile")
 			}
@@ -522,11 +611,14 @@ func (m outerMixed) pqlFit(t *testing.T) map[string]any {
 			for _, x := range step {
 				size = math.Max(size, math.Abs(toFloat(x)))
 			}
-			t.Logf("general PQL pass=%d ML=%d step=%g elapsed=%g", pass, iter, size, time.Since(start).Seconds())
-			covered := size < 1e-16 && outerPositive(info) && size <= toFloat(outerScoreNoise(t, info, v[:dim], m.fraction))
-			if size < 1e-175 || covered {
+			t.Logf("general PQL pass=%d ML=%d fraction=%d step=%g elapsed=%g", pass, iter, arithmetic.fraction, size, time.Since(start).Seconds())
+			covered := fine && size < 1e-16 && outerPositive(info) && size <= toFloat(outerScoreNoise(t, info, v[:dim], m.fraction))
+			if fine && (size < toFloat(fixed.ULP(m.fraction-64)) || covered) {
 				converged = true
 				break
+			}
+			if size < 1e-8 {
+				fine = true
 			}
 			for tries := 0; ; tries++ {
 				candidate := make([]*big.Rat, m.p+dim)
@@ -552,7 +644,7 @@ func (m outerMixed) pqlFit(t *testing.T) map[string]any {
 				theta[j].SetFrac(roundRat(theta[j], m.fraction), pow2(m.fraction))
 			}
 		}
-		if !converged || !outerPositive(info) {
+		if !converged || prof.g.fraction != m.fraction || !outerPositive(info) {
 			t.Fatal("PQL working covariance root not reached")
 		}
 		inverse := fittedInverse(t, info)
@@ -576,8 +668,8 @@ func (m outerMixed) pqlFit(t *testing.T) map[string]any {
 		}
 		radius.Add(radius, new(big.Rat).Mul(geeMatrixNorm(inverse), fe))
 		radius.Mul(radius, big.NewRat(4, 1))
-		if radius.Cmp(fixed.ULP(600)) < 0 {
-			radius.Set(fixed.ULP(600))
+		if radius.Cmp(fixed.ULP(m.fraction-40)) < 0 {
+			radius.Set(fixed.ULP(m.fraction - 40))
 		}
 		radius = laplaceGraphError(prof.g, radius)
 		box := m.profileGraph(t, theta, statsErrors, radius)
@@ -596,7 +688,7 @@ func (m outerMixed) pqlFit(t *testing.T) map[string]any {
 		if e != nil {
 			t.Fatal("PQL ML whole-ball certificate", e, "radius", toFloat(radius), "Hessian error", toFloat(matrixError))
 		}
-		t.Logf("PQL working root pass=%d certified elapsed=%g", pass, time.Since(start).Seconds())
+		t.Logf("PQL working root pass=%d certified radius=%g coefficient_error=%g elapsed=%g", pass, toFloat(radius), toFloat(root.Coefficient), time.Since(start).Seconds())
 		off := dim + dim*dim
 		enclosed := make([]pqlInterval, len(v)-off)
 		for j := range enclosed {
@@ -657,12 +749,17 @@ func (m outerMixed) pqlFit(t *testing.T) map[string]any {
 				z[j] = toFloat(outerCenter(v, m.fraction))
 			}
 			return z
-		}(), "pass": pass, "working_fit_certificate": true, "root_certificate": root, "stopping_decision_certified": true, "stopped": stopped, "criterion_lower": decision[0].lo, "criterion_upper": decision[0].hi})
+		}(), "pass": pass, "fraction_bits": m.fraction, "working_fit_certificate": true, "root_certificate": root, "stopping_decision_certified": true, "stopped": stopped, "criterion_lower": decision[0].lo, "criterion_upper": decision[0].hi})
 		for _, z := range modes {
 			clearValues(z)
 		}
 		for _, z := range stats {
 			clearValues(z)
+		}
+		if coarse.fraction < m.fraction {
+			for _, z := range coarseStats {
+				clearValues(z)
+			}
 		}
 		modes = next
 		if stopped {
@@ -716,7 +813,11 @@ func TestOuterPQLFile(t *testing.T) {
 		t.Fatal(e)
 	}
 	d.Kind = "pql"
-	m := outerPrepare(t, d, 640)
+	fraction := uint(640)
+	if d.Family == "poisson" {
+		fraction = 768
+	}
+	m := outerPrepare(t, d, fraction)
 	result := m.pqlFit(t)
 	b, e := json.Marshal(result)
 	if e != nil {
@@ -772,7 +873,7 @@ func TestOuterGraphPreflight(t *testing.T) {
 				d := m.p + m.q
 				se := make([]*big.Rat, d*d+d+1)
 				for j := range se {
-					se[j] = fixed.ULP(600)
+					se[j] = fixed.ULP(m.fraction - 40)
 				}
 				p := m.profileGraph(t, theta[m.p:], se, fixed.ULP(195))
 				check(t, p.g, p.public)

@@ -19,7 +19,7 @@ func (a outerAlgebra) num(v int64) outerValue           { return a.constant(a.nu
 func (a outerAlgebra) plus(x, y outerValue) outerValue  { return a.constant(a.add(x.v, y.v)) }
 func (a outerAlgebra) minus(x, y outerValue) outerValue { return a.constant(a.sub(x.v, y.v)) }
 func (a outerAlgebra) times(x, y outerValue) outerValue { return a.constant(a.mul(x.v, y.v)) }
-func (a outerAlgebra) inv(x outerValue) outerValue      { return a.constant(outerReciprocal(a.g, x.v, 12)) }
+func (a outerAlgebra) inv(x outerValue) outerValue      { return a.constant(outerReciprocal(a.g, x.v)) }
 func (a outerAlgebra) log(x outerValue) outerValue      { return a.constant(outerLog(a.t, a.g, x.v)) }
 func (a outerAlgebra) rangeOf(x outerValue, lo, hi *big.Rat) outerValue {
 	return a.constant(a.generalGraph.rangeOf(x.v, lo, hi))
@@ -65,9 +65,7 @@ func outerLog(t *testing.T, g *numericGraph, x int) int {
 	}
 	c := g.public(center, g.fraction)
 	den := a.add(x, c)
-	low, high := g.bound(den).Range()
-	steps := uint(12 + max(0, ceilLog2(new(big.Rat).Quo(high, low))))
-	z := a.mul(a.sub(x, c), outerReciprocal(g, den, steps))
+	z := a.mul(a.sub(x, c), outerReciprocal(g, den))
 	z = a.rangeOf(z, new(big.Rat).Neg(q), q)
 	q2 := new(big.Rat).Mul(q, q)
 	power := new(big.Rat).Mul(q, q2)
@@ -83,11 +81,11 @@ func outerLog(t *testing.T, g *numericGraph, x int) int {
 	}
 	polyBound := rat2(ceilLog2(new(big.Rat).Quo(big.NewRat(2, 1), new(big.Rat).Sub(big.NewRat(1, 1), q2))))
 	z2 := a.rangeOf(a.mul(z, z), new(big.Rat), q2)
-	poly := g.public(big.NewRat(2, int64(2*terms-1)), g.fraction)
-	for j := terms - 2; j >= 0; j-- {
-		poly = a.add(a.mul(poly, z2), g.public(big.NewRat(2, int64(2*j+1)), g.fraction))
-		poly = a.rangeOf(poly, new(big.Rat), polyBound)
+	coefficients := make([]*big.Rat, terms)
+	for j := range coefficients {
+		coefficients[j] = big.NewRat(2, int64(2*j+1))
 	}
+	poly := a.rangeOf(laplacePolynomial(g, z2, coefficients), new(big.Rat), polyBound)
 	lc := mixedLogPoint(t, center)
 	result := a.add(outerParameter(g, lc), a.mul(z, poly))
 	bound := g.bound(result)
@@ -99,6 +97,19 @@ func outerLog(t *testing.T, g *numericGraph, x int) int {
 // The step-K LDL algebra, with an optional log determinant. Public spectral bounds enclose each positive pivot.
 func (a outerAlgebra) inverseValue(A [][]outerValue, lower, upper *big.Rat, logdet bool) ([][]outerValue, outerValue) {
 	n := len(A)
+	if n == 2 && !logdet {
+		determinant := a.generalGraph.dot([]int{A[0][0].v, A[1][0].v}, []int{A[1][1].v, a.g.neg(A[1][0].v)})
+		det := a.rangeOf(a.constant(determinant), new(big.Rat).Mul(lower, lower), new(big.Rat).Mul(upper, upper))
+		di := a.inv(det)
+		out := a.zeros(2, 2)
+		limit := new(big.Rat).Inv(lower)
+		negative := new(big.Rat).Neg(limit)
+		out[0][0] = a.rangeOf(a.times(A[1][1], di), negative, limit)
+		out[1][1] = a.rangeOf(a.times(A[0][0], di), negative, limit)
+		out[1][0] = a.rangeOf(a.times(a.constant(a.g.neg(A[1][0].v)), di), negative, limit)
+		out[0][1] = out[1][0]
+		return out, a.num(0)
+	}
 	L, U := a.zeros(n, n), a.zeros(n, n)
 	d, di := make([]outerValue, n), make([]outerValue, n)
 	ld := a.num(0)
@@ -207,7 +218,7 @@ func (a outerAlgebra) inverse(A [][]outerValue, lower, upper *big.Rat, logdet bo
 // Separate the represented denominator from its mathematical enclosure, then
 // charge |1/x-1/y| <= |x-y|/(lower*(lower-error)). This is a numerical
 // triangle inequality around the unchanged reciprocal graph.
-func outerReciprocal(g *numericGraph, x int, steps uint) int {
+func outerReciprocal(g *numericGraph, x int) int {
 	b := g.bound(x)
 	lo, hi := b.Range()
 	e := b.Error()
@@ -218,8 +229,12 @@ func outerReciprocal(g *numericGraph, x int, steps uint) int {
 	}
 	seed := rat2(-ceilLog2(upper))
 	residual := new(big.Rat).Sub(big.NewRat(1, 1), new(big.Rat).Mul(lower, seed))
-	steps = max(steps, uint(12+max(0, ceilLog2(new(big.Rat).Quo(upper, lower)))))
-	profile, err := fixed.Newton(g.fraction, steps, lower, upper, residual)
+	// Use the existing public bounded scheduler near its rounding floor.
+	// The returned error, including the remaining residual, is charged below.
+	target := new(big.Rat).Add(new(big.Rat).Quo(big.NewRat(2, 1), lower), big.NewRat(1, 1))
+	target.Mul(target, new(big.Rat).Quo(upper, lower))
+	target.Mul(target, new(big.Rat).Mul(big.NewRat(4, 1), fixed.ULP(g.fraction)))
+	profile, err := fixed.NewtonSchedule(g.fraction, lower, upper, residual, target)
 	if err != nil {
 		g.err = err
 		return x
@@ -228,7 +243,7 @@ func outerReciprocal(g *numericGraph, x int, steps uint) int {
 	denominator := g.rebound(x, represented)
 	y := g.public(seed, g.fraction)
 	intermediate := exactBound(new(big.Rat).Neg(profile.MaxY), profile.MaxY, g.fraction)
-	for j := uint(0); j < steps; j++ {
+	for j := uint(0); j < profile.Steps; j++ {
 		product := g.product(denominator, y)
 		y = g.product(y, g.sub(g.public(big.NewRat(2, 1), g.fraction), product))
 		y = g.rebound(y, intermediate)

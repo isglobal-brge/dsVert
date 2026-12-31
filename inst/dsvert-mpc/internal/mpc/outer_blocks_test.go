@@ -19,8 +19,31 @@ func (m outerMixed) hessianUpper() *big.Rat {
 	}
 	return big.NewRat(int64(v), 1)
 }
-func (m outerMixed) conditionalInverse(a outerAlgebra, H [][]outerValue, logdet bool) ([][]outerValue, outerValue) {
-	lower, upper := big.NewRat(2, 1), m.hessianUpper()
+
+// The validated public covariance box also bounds H >= G^-1. Keeping its
+// actual row-norm bound avoids charging every iterate for the full band.
+func (m outerMixed) covarianceUpper(theta []pqlInterval) *big.Rat {
+	upper := new(big.Rat)
+	cross := new(big.Rat)
+	if m.d.Structure == "slope" {
+		cross.Abs(theta[2].lo)
+		if new(big.Rat).Abs(theta[2].hi).Cmp(cross) > 0 {
+			cross.Abs(theta[2].hi)
+		}
+	}
+	for j := 0; j < 2; j++ {
+		row := new(big.Rat).Add(theta[j].hi, cross)
+		if row.Cmp(upper) > 0 {
+			upper.Set(row)
+		}
+	}
+	if upper.Cmp(big.NewRat(1, 2)) > 0 {
+		upper.SetFrac64(1, 2)
+	}
+	return upper
+}
+func (m outerMixed) conditionalInverse(a outerAlgebra, H [][]outerValue, logdet bool, covarianceUpper *big.Rat) ([][]outerValue, outerValue) {
+	lower, upper := new(big.Rat).Inv(covarianceUpper), m.hessianUpper()
 	out := a.zeros(m.q, m.q)
 	ld := a.num(0)
 	if m.d.Structure == "slope" {

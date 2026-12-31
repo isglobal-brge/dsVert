@@ -33,7 +33,7 @@ func outerPrepare(t *testing.T, d outerMixedData, f uint) outerMixed {
 		t.Fatal("outer mixed fixture shape")
 	}
 	for i, y := range d.Y {
-		if y < 0 || y > 2 || d.Family == "binomial" && y > 1 || len(d.X[i]) != p || d.A[i] < 0 {
+		if math.IsNaN(y) || math.IsInf(y, 0) || y != math.Trunc(y) || y < 0 || y > 2 || d.Family == "binomial" && y > 1 || len(d.X[i]) != p || d.A[i] < 0 {
 			t.Fatal("outer mixed row")
 		}
 		for _, x := range d.X[i] {
@@ -164,6 +164,16 @@ func outerExp(t *testing.T, g *numericGraph, x int) int {
 	}
 	return y
 }
+
+// A fixed public seed in zero-predictor working-variance units. It depends
+// only on the link: w(0)=1/4 for binomial and 1 for Poisson. No R estimate,
+// observed response moment or private covariance initializes the optimizer.
+func (m outerMixed) covarianceStart() *big.Rat {
+	if m.d.Family == "binomial" {
+		return big.NewRat(1, 4)
+	}
+	return big.NewRat(1, 16)
+}
 func (m outerMixed) inputFractions() []uint {
 	out := make([]uint, len(m.entries))
 	for j := range out {
@@ -225,7 +235,7 @@ func (m outerMixed) modeGraph(t *testing.T, beta, theta []pqlInterval, modeError
 		ex := outerExp(t, g, eta)
 		mu, w := ex, ex
 		if m.d.Family == "binomial" {
-			mu = a.mul(ex, outerReciprocal(g, a.add(a.number(1), ex), 14))
+			mu = a.mul(ex, outerReciprocal(g, a.add(a.number(1), ex)))
 			mu = a.rangeOf(mu, big.NewRat(1, 16), big.NewRat(15, 16))
 			w = a.mul(mu, a.sub(a.number(1), mu))
 			w = a.rangeOf(w, big.NewRat(1, 32), big.NewRat(1, 4))
@@ -263,7 +273,7 @@ func (m outerMixed) modeGraph(t *testing.T, beta, theta []pqlInterval, modeError
 			HJ[j][k] = jet.constant(H[j][k])
 		}
 	}
-	IJ, _ := m.conditionalInverse(jet, HJ, false)
+	IJ, _ := m.conditionalInverse(jet, HJ, false, m.covarianceUpper(theta))
 	inv := a.zeros(m.q, m.q)
 	for j := range inv {
 		for k := range inv[j] {

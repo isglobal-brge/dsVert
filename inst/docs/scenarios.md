@@ -30,7 +30,7 @@
 | Partial overlap and duplicate IDs | Retain step-1 alignment behavior | `step1-alignment.R`, `step1-inputs.R` |
 | Repeat fits on the same aligned cohort | A later `ds.vert.align()` on the same servers, tables and identifier columns in the analyst's R session sends each server its own sealed row order from the last alignment: no matching, a fresh federation with fresh session keys, no session randomness or preprocessing reused (tickets hold rows, alignment id, roster and the identifier fingerprint only). The alignment's source revision is its identifier column: a server whose identifiers changed refuses its part and people are matched again; another roster has no cached part. Other columns may change, as the saved alignment allows | Client `alignment-reuse.R`: n=10,000, two owners: matching 8.5 s, 7.3 MB, 86 calls; reuse 1.4 s, 0.48 MB, 16 calls in the same login, 1.7 s after a new login; three owners: 15.8 s, 15.7 MB, 170 calls against 1.4 s, 0.73 MB, 24 calls (2.0 s after a new login); a changed identifier and a two-owner roster of the three match again; every fit within 1e-13 of R. Two consecutive fits at n=100,000: two owners 79.8 s, 73 MB against 9.3 s, 5.6 MB; three owners 147.6 s, 157 MB against 12.2 s, 8.4 MB |
 | Other R options | na.fail/pass/custom actions, pairwise correlation, nonseparable cross-owner subsets, grouped binomial outcomes and cross-owner iterative interactions remain unfinished | Explicit producer refusals; not represented as supported |
-| Three or more owners with filters or joint products | Gaussian and Poisson models (and correlation, PCA, ridge and lasso on them) admit a private cohort (subsets, missing values, zero weights at any owner) by the multi-owner joint admission, then run every total through every owner on the keyed chain; when every owner states a complete cohort, step 17 runs without admission. Logistic and its families keep step 17 | Native `TestMultiOwnerAdmission`; client `multi-owner-admission.R` (see "Three owners: joint admission") |
+| Three or more owners with filters or joint products | Gaussian and Poisson models (and correlation, PCA, ridge and lasso on them) admit a private cohort (subsets, missing values, zero weights at any owner) by the multi-owner joint admission, then run every total through every owner on the keyed chain; when every owner states a complete cohort, step 17 runs without admission. Three-owner logistic, NB, ordinal, survival, binomial lasso and Gaussian/binomial IPW use the same joint admission and multiply every owner's eligibility into their protected factors; local-total shortcuts require the complete cohort | Native `TestMultiOwnerAdmission`; client `multi-owner-admission.R` and `catalogue-row3-private.R` (see "Three owners: joint admission") |
 | Wider scope | Multi-owner iterative models, Cox ties/strata/start-stop and general grouped designs remain unfinished | No parity claim |
 
 Benchmark files identify installed-source snapshots, CPU affinity, peak process-tree
@@ -289,6 +289,14 @@ scope; no cryptographic parameters or checks change.
 
 
 | Three owners: logistic optimizer proposals (step D) | On a complete cohort with an intercept and no offset or IPW, released means and covariances propose a discriminant start and a Gaussian working metric. A protected score must improve before the start is accepted. Unsuitable moment matrices fall back. Distributional assumptions affect only the proposal; protected scores and the unchanged coefficient/SE certificate authorize the fit. The information-budget proposal still reserves over seven eighths of the same-point SE goal | Client `test-binomial-proposal.R`, `test-logistic-certification-stop.R` for two/three owners and `test-information-bound.R`; installed ordinary n=200/p=5 fit: five gradients, one information pass, 321.281 s under concurrent benchmark load, 3.128 GB, 3,255 calls, 1.106 GiB process-tree RSS; coefficient/SE errors 1.16e-10/3.77e-12 inside bounds 1.54e-9/2.74e-9. Separate repeats retain the observed host contention with the benchmark records |
+
+Three-owner DSLite row relays use 960 KiB incoming fragments, with the existing
+8 MiB outgoing blocks and one opaque literal per call. Remote frames retain
+their established size. The complete expression stays below the strict lexer
+boundary; the parser and all message checks remain in use. Client
+`test-model-envelope.R` passes through the real DSLite parser; native
+`TestChainWorkerRetainsOutgoingKeyFrame` checks the matching receive cap and
+cleanup.
 
 The completed step-C large three-owner fit has coefficient/SE errors
 1.393e-10 / 7.131e-13, below returned bounds 2.806e-9 / 2.513e-9;

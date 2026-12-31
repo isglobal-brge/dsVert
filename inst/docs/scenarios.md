@@ -574,6 +574,8 @@ plus 1e-9 at one person) were refused at every tau in all 54 cells.
 
 ## Phase 5 K: nonlinear general designs, partial
 
+This is the step-K snapshot; the current outer-fit state is recorded in step L below.
+
 `p5-k-designs.json` records actual completed, failed and cancelled trials; a kernel is not a fitted model.
 All additions remain unregistered and tests-only. Entry keeps the dealer; piece A remains deferred.
 
@@ -597,8 +599,8 @@ GLMM uses refined glmer deviance; PQL uses the independently refined glmmPQL/nlm
 | Family | State |
 | --- | --- |
 | GLMM | 3/8 small certified R comparisons complete; remaining combinations pending |
-| PQL | 2/8 small certified R comparisons complete; remaining combinations pending |
-| Nonlinear GEE | 10/12 small certified R comparisons complete; remaining combinations pending |
+| PQL | 3/8 small certified R comparisons complete; remaining combinations pending |
+| Nonlinear GEE | 12/12 small certified R comparisons complete; both rosters complete in the recorded numerical scope |
 
 `p5-l-fits.json` records completed and failed trials, exact coverage, reference errors and certificates.
 `tests/p5/test-fitted-gee.R` checks fitted correlation and scale against geeglm, plus robust coefficient SEs.

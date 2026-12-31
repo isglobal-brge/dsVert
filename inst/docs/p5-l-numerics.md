@@ -200,3 +200,25 @@ including stopping. Unrefined glmmPQL discrepancies are retained separately.
 The evidence ledger, scenario register and gate determine which combinations have
 actually completed their native certificate and R comparison. A compiler,
 preflight or conditional-only success is never counted as a complete fit.
+
+## Reproducing a recorded check
+
+The R drivers require jsonlite, lme4, numDeriv, MASS, nlme and geepack.
+From the client repository, with `P5_SCRATCH` set to a writable scratch directory,
+build the opt-in binary and run one case per watchdog command:
+
+```sh
+GOMAXPROCS=1 CGO_ENABLED=0 go -C ../dsVert/inst/dsvert-mpc test -c \
+  -tags dsvert_p5_test -o "$P5_SCRATCH/p5-l.test" ./internal/mpc
+python3 tests/p5-run.py "$P5_SCRATCH/l-glmm-binomial-slope-2" -- \
+  Rscript ../dsVert/tests/p5/test-outer-fit.R "$P5_SCRATCH/p5-l.test" \
+  "$P5_SCRATCH/l-glmm-binomial-slope-2/fixture" glmm binomial 2 slope
+```
+
+The mixed-model arguments select `glmm` or `pql`, `binomial` or `poisson`,
+two or three owners, and `slope` or `crossed`. For GEE, use
+`test-fitted-gee.R BINARY FIXTURE FAMILY OWNERS CORRELATION`, where correlation
+is `exchangeable`, `ar1` or `unstructured`. Use a fresh output directory for
+each attempt. The watchdog limits the whole R/native tree to one core, low
+priority, 2 GB and 885 seconds. The ledger importer qualifies only completed
+native certificates with passing R comparisons and the required resource record.

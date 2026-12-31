@@ -1,5 +1,5 @@
 suite,invocation,passed,failures,warnings,skips
-server R,server-suite-final,2710,0,0,0
+server R,server-suite-finish-2,2738,0,0,0
 client R,client-suite-r,5420,0,0,4
 Go packages,go-all-2,5,0,0,0
 reordered private information,private-information-order,62,0,0,0

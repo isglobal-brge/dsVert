@@ -78,7 +78,9 @@ parameters and admission checks were not changed.
 ## Evidence
 
 The [invocation ledger](row3-f/development-ledger.csv) includes successful,
-failed, interrupted and discarded work. The [R comparisons](row3-f/comparisons.csv)
+failed, interrupted and discarded measured work. Its `completed` field means
+a completed benchmark fit; validation rows report their process exit status
+and have separate assertion totals. The [R comparisons](row3-f/comparisons.csv)
 keep rejected enclosures as rejected rows. [Build fingerprints](row3-f/final-build.json),
 [validation results](row3-f/validation.csv), [reference package versions](row3-f/reference-packages.csv)
 and the [111-file removal inventory](row3-f/removed-files.txt) are retained here.
@@ -106,6 +108,24 @@ matching added 69,003,872 bytes and 251 calls. The largest R discrepancy was
 4.852130e-11; all eight comparison enclosures passed. Reported covariance
 bounds were 3.485924e-9 and 5.616146e-9. Its process tree peaked at
 1,440,272,384 bytes RSS and total scratch at 549,187,584 bytes.
+
+The final uncentred n=300, p=5 IPW fixture (R) completed in **545.874020
+seconds, or 9.097900 minutes**, including matching and cleanup. It relayed
+**8,035,594,809 bytes in 7,356 aggregate calls**, with five propensity scores,
+four outcome scores and one information pass for each model. All eight R
+comparisons are enclosed and below `1e-8`; the largest discrepancy is
+4.861545e-11. Propensity/outcome covariance bounds are 3.475691e-9 and
+5.616147e-9. Peak process-tree RSS was 1,450,070,016 bytes and total scratch
+539,975,680 bytes. The initial precise three-owner score proposal is `1e-5`.
+R's relay volume is 0.44% above Q's, with eleven fewer aggregate calls.
+Changing host contention prevents attributing their timing difference to
+that initial proposal alone; both complete measurements are retained.
+
+The full current R suites pass: server 2,738 assertions without skips; client
+5,420 assertions with four expected missing-connector skips; neither has a
+failure or warning. All five Go packages pass against the unchanged native
+sources. The final server rerun uses the exact configure build flags and
+records its earlier scratch-limited build attempts separately.
 
 The large continuation retains its frozen pre-correction client library;
 its ordinary logistic path is unchanged by the IPW-only correction. The fresh

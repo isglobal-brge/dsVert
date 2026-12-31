@@ -32,6 +32,7 @@ ipw-o-3,benchmark,0,228.19096910208464,223.23,1395732480,567046144,0,True,248363
 ipw-p-1,benchmark,0,642.4666586741805,630.05,1329651712,557133824,0,False,8513241947,7792,False,False,False,
 ipw-p-2,benchmark,0,36.81670315936208,35.77,1145692160,278953984,0,True,361176893,422,False,False,False,
 ipw-q-1,benchmark,0,604.6709427684546,592.72,1440272384,549187584,0,True,8000401338,7367,False,False,False,Fresh correction fit: all R comparisons and enclosures pass; 604.670943 seconds including matching and cleanup misses the ten-minute target. Evidence compression ran on another physical core.
+ipw-r-1,benchmark,0,545.8740204945207,537.74,1450070016,539975680,0,True,8035594809,7356,False,False,False,Final fresh uncentred IPW fit: all R comparisons and enclosures pass; 545.874020 seconds including matching and cleanup. Five propensity and four outcome scores. Shared-host timing is not a controlled comparison with Q.
 large-f-1,benchmark,1,290.0976133681834,280.29,1327050752,463065088,0,False,3378589645,3703,False,False,False,
 large-f-2,benchmark,0,380.2527947090566,374.87,1714454528,545705984,0,False,3486746036,2803,False,False,False,
 large-f-3,benchmark,0,144.61222469061613,143.57,1677819904,629411840,-9,False,1070431887,914,True,False,True,Scratch watchdog at 629411840 bytes during first information request. No information result completed; service state quarantined and fresh matching charged. New information requests use 12 outputs.
@@ -49,6 +50,7 @@ private-information-order,validation,1,3.8915583975613117,3.56,188252160,2716262
 private-moment-final,validation,3,201.52130291983485,148.13,1342509056,535547904,0,False,,,False,False,False,
 server-suite-final,validation,3,300.42683282494545,283.46,614641664,526548992,0,False,,,False,False,False,
 server-suite-finish,validation,0,337.15087428689003,317.61,603660288,602365952,-9,False,,,False,False,True,"Scratch watchdog during the configure build test, before suite completion; client suite ran on another physical core. Rerun with a warm configure build cache."
+server-suite-finish-2,validation,0,283.50618962943554,282.71,479346688,416448512,0,False,,,False,False,False,Full current server suite with a warm configure cache; only gmp and Rmpfr reference libraries restored.
 three-binomial-final,benchmark,3,317.661537181586,264.0,1179017216,413945856,0,True,2738245111,3045,False,False,False,
 two-binomial-final,benchmark,3,35.480130556970835,33.91,336515072,355151872,1,False,184381271,579,False,False,False,Uncentred two-owner comparison rejected covariance bound 2.178403e-8; covariance acceptance extended to both owner counts.
 two-binomial-final-2,benchmark,3,39.9718512147665,39.18,342724608,370233344,0,True,220235546,673,False,False,False,Functional comparison; reference packages compiling concurrently on other cores.

@@ -124,6 +124,15 @@ bounded using `U` and guarded person-period mass, without releasing constituent
 score totals. Positive arithmetic receives outward allowances; the existing
 local floating-point scope limitation above still applies.
 
+After that ball establishes existence, its uniform observed-curvature lower
+bound also sharpens the root distance: with `a` the centre observed lower bound
+and `K` the original ball's Fisher exponent, integration along the segment to
+the root gives `r_new <= g*exp(K)/a`. The client recomputes Fisher drift on this
+smaller established ball. It keeps the original ball when its existence check
+fails. On a traced uncentred n=100, p=3 native point this changes the reported
+SE bound from 1.010e-8 to 5.113e-9, without changing the 1e-8 threshold.
+That replay of public certificate inputs is a diagnostic, not a fresh fit price.
+
 The three-owner fit first requests only Fisher information. If this certificate
 or its reported-unit bounds fail, it requests the existing observed-information
 certificate. Final acceptance remains at 1e-8. A first accurate score can propose

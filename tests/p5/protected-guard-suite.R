@@ -6,7 +6,9 @@ output<-args[1];n<-as.integer(args[2]);first<-as.integer(strsplit(args[3],",",fi
 reps<-if(length(args)>4)as.integer(args[5]) else 200L
 indices<-if(length(first)==1L)seq.int(first,length.out=count) else first
 stopifnot(n%in%c(300L,1000L,10000L),all(indices>=1),count==length(indices),max(indices)<=21*reps)
-set.seed(20261231+n);designs<-p5_guard_designs();out<-list();index<-0L
+set.seed(20261231+n);designs<-p5_guard_designs()
+generate<-function() {
+out<-list();index<-0L
 for(p in c(5L,10L,20L))for(kind in names(designs))for(rep in seq_len(reps)) {
  x<-designs[[kind]](n,p);index<-index+1L
  if(index%in%indices) {
@@ -14,6 +16,9 @@ for(p in c(5L,10L,20L))for(kind in names(designs))for(rep in seq_len(reps)) {
   out[[length(out)+1L]]<-request
  }
 
+ if(index==max(indices))return(out)
 }
+}
+out<-generate()
 stopifnot(length(out)==count)
 write_json(out,output,auto_unbox=TRUE,digits=16)

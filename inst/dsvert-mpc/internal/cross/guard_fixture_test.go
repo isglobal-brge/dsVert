@@ -103,3 +103,61 @@ func TestGuardArithmeticIdentity(t *testing.T) {
 		}
 	}
 }
+
+func TestGuardMatrixProduct(t *testing.T) {
+	f := NewGuardFixture(t, 3)
+	a, b := guardZeros(9), guardZeros(9)
+	for i := range a {
+		a[i].SetInt64(int64(i - 4))
+		b[i].SetInt64(int64((i*i+3)%11 - 5))
+	}
+	sa, sb := f.Share(t, a, 0), f.Share(t, b, 1)
+	out := f.MatMul(t, sa, sb, 3)
+	for j := 0; j < 3; j++ {
+		for k := 0; k < 3; k++ {
+			want := new(big.Int)
+			for l := 0; l < 3; l++ {
+				want.Add(want, new(big.Int).Mul(a[3*j+l], b[3*l+k]))
+			}
+			if guardOpen(f, out, 3*j+k).Cmp(want) != 0 {
+				t.Fatal("noncommuting shared matrix product")
+			}
+		}
+	}
+}
+func TestGuardArithmeticCorrelated(t *testing.T) {
+	f := NewGuardFixture(t, 2)
+	z := [][]*big.Int{guardZeros(16), guardZeros(16)}
+	c00, c01, c11 := new(big.Int), new(big.Int), new(big.Int)
+	for i := range z[0] {
+		z[0][i].SetInt64(1 << 28)
+		z[1][i].SetInt64(375809638)
+		if i%2 != 0 {
+			z[1][i].SetInt64(-53687091)
+		}
+		c00.Add(c00, new(big.Int).Mul(z[0][i], z[0][i]))
+		c01.Add(c01, new(big.Int).Mul(z[0][i], z[1][i]))
+		c11.Add(c11, new(big.Int).Mul(z[1][i], z[1][i]))
+	}
+	x, r, h := f.Arithmetic(t, z, []int{0, 1}, 30)
+	// Independent exact 2x2 inverse, used only by the synthetic observer AFTER
+	// the protected computation. The two-level span has leverage exactly 1/8.
+	det := new(big.Int).Sub(new(big.Int).Mul(c00, c11), new(big.Int).Mul(c01, c01))
+	numerators := []*big.Int{c11, new(big.Int).Neg(c01), new(big.Int).Neg(c01), c00}
+	for i, v := range numerators {
+		target := new(big.Rat).SetFrac(new(big.Int).Lsh(v, 100), det)
+		difference := new(big.Rat).Sub(new(big.Rat).SetInt(guardOpen(f, x, i)), target)
+		if difference.Abs(difference).Cmp(big.NewRat(64, 1)) > 0 {
+			t.Fatal("protected correlated inverse differs from rational reference")
+		}
+		if new(big.Int).Abs(guardOpen(f, r, i)).Cmp(big.NewInt(1023)) > 0 {
+			t.Fatal("correlated exact residual")
+		}
+	}
+	for i := range h[0] {
+		gap := new(big.Int).Sub(guardOpen(f, h, i), big.NewInt(8192))
+		if gap.Abs(gap).Cmp(big.NewInt(2)) > 0 {
+			t.Fatal("correlated leverage")
+		}
+	}
+}

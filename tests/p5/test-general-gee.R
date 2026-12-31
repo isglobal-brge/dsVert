@@ -1,6 +1,6 @@
 # Conditional nonlinear GEE equations, public cluster/wave structure.
 # Usage: Rscript test-general-gee.R BINARY SCRATCH FAMILY OWNERS CORRELATION
-args<-commandArgs(TRUE);library(jsonlite);library(geepack)
+args<-commandArgs(TRUE);library(jsonlite)
 binary<-normalizePath(args[1]);root<-normalizePath(args[2],mustWork=FALSE);family<-args[3];owners<-as.integer(args[4]);correlation<-args[5]
 stopifnot(family%in%c("binomial","poisson"),owners%in%2:3,correlation%in%c("exchangeable","ar1","unstructured"))
 dir.create(root,recursive=TRUE,showWarnings=FALSE,mode="0700")

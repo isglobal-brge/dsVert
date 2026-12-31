@@ -579,8 +579,8 @@ All additions remain unregistered and tests-only. Entry keeps the dealer; piece 
 
 | Family | State and evidence |
 | --- | --- |
-| GLMM | conditional binomial/Poisson general working systems only; outer Laplace fitting and conditional-mode certificates pending. `tests/p5/test-general-working.R`; completed coverage is in the ledger |
-| PQL | general penalized working-system kernels only; estimated covariance, finite PQL sequence and whole-fit certificate pending. `tests/p5/test-general-working.R`; completed coverage is in the ledger |
+| GLMM | all 12 conditional binomial/Poisson working-design cases complete; outer Laplace fitting and conditional-mode certificates pending. `tests/p5/test-general-working.R`; completed coverage is in the ledger |
+| PQL | all 12 conditional binomial/Poisson working-design cases complete; estimated covariance, finite PQL sequence and whole-fit certificate pending. `tests/p5/test-general-working.R`; completed coverage is in the ledger |
 | Multinomial | small private-cohort covariate fits with per-iterate person guard, three/four classes and both rosters complete. `tests/p5/test-general-multinom.R`; completed coverage is in the ledger |
 | Cox | small general-covariate fits with the specified per-iterate weighted-row guard complete for both rosters; production admission and further tie/entry cases pending. `tests/p5/test-general-cox.R`; completed coverage is in the ledger |
 | Nonlinear GEE | public-structure conditional exchangeable/AR1/unstructured equations and sandwich kernels; fitted correlation and whole-fit certificate pending. `tests/p5/test-general-gee.R`; completed coverage is in the ledger |

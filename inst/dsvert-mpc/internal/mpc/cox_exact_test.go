@@ -16,14 +16,23 @@ import (
 	"github.com/isglobal-brge/dsVert/dsvert-mpc/internal/fixed"
 )
 
-const exactFraction uint = 128
+const exactFraction uint = 80
+
+// For d<=2, subset weights are at most 2^(2*owners); shifted second
+// derivatives add at most (2*d)^2. The remaining factor covers lower
+// orders and the temporary sums in the derivative recurrence.
+func exactRangeBits(n, owners int) uint {
+	return uint(new(big.Int).Binomial(int64(n), 2).BitLen() + 2*owners + 6)
+}
 
 type exactFrame struct {
-	e  [][]value
-	d1 [][2][]value
-	v  []value
-	vx [][2]value
-	x  [][2]value
+	e    [][]value
+	d1   [][2][]value
+	v    []value
+	vx   [][2]value
+	x    [][2]value
+	endE value
+	endD [2]value
 }
 
 func exactFactor(pass, event, row, owner int) string {
@@ -33,7 +42,6 @@ func exactX(row, j int) string            { return fmt.Sprintf("exact/x%d/%d", r
 func exactH(pass, event, j, k int) string { return coxName(pass, event, fmt.Sprintf("H%d%d", j, k)) }
 
 func exactFirst(s *Session, pass, event, n, d int) (*exactFrame, error) {
-	f := exactFraction
 	label := fmt.Sprintf("exact/p%d/e%d", pass, event)
 	frame := &exactFrame{e: make([][]value, n+1), d1: make([][2][]value, n+1), v: make([]value, n), vx: make([][2]value, n), x: make([][2]value, n)}
 	left, right := make([]value, n), make([]value, n)
@@ -52,12 +60,7 @@ func exactFirst(s *Session, pass, event, n, d int) (*exactFrame, error) {
 		if err != nil {
 			return nil, err
 		}
-		for i := range v {
-			frame.v[i], err = s.cut(fmt.Sprintf("%s/owners%d/r%d", label, owner, i), v[i], 2*f+32, f)
-			if err != nil {
-				return nil, err
-			}
-		}
+		copy(frame.v, v)
 	}
 	for j := 0; j < 2; j++ {
 		for i := 0; i < n; i++ {
@@ -82,7 +85,9 @@ func exactFirst(s *Session, pass, event, n, d int) (*exactFrame, error) {
 			frame.d1[0][j][k] = s.public(new(big.Int))
 		}
 	}
-	frame.e[0][0] = s.public(pow2(f))
+	// Order k has fraction k*owners*f. Products and additions are exact;
+	// only the completed moments are rescaled for the reciprocal/exit graph.
+	frame.e[0][0] = s.public(big.NewInt(1))
 	for i := 0; i < n; i++ {
 		frame.e[i+1] = append([]value{}, frame.e[i]...)
 		for j := 0; j < 2; j++ {
@@ -96,28 +101,33 @@ func exactFirst(s *Session, pass, event, n, d int) (*exactFrame, error) {
 			if err != nil {
 				return nil, err
 			}
-			z, err := s.cut(id+"/e", v[0], 2*f+32, f)
-			if err != nil {
-				return nil, err
-			}
-			frame.e[i+1][k] = s.plus(frame.e[i][k], z)
+			frame.e[i+1][k] = s.plus(frame.e[i][k], v[0])
 			for j := 0; j < 2; j++ {
-				z, err = s.cut(fmt.Sprintf("%s/d%d", id, j), s.plus(v[1+2*j], v[2+2*j]), 2*f+32, f)
-				if err != nil {
-					return nil, err
-				}
-				frame.d1[i+1][j][k] = s.plus(frame.d1[i][j][k], z)
+				frame.d1[i+1][j][k] = s.plus(frame.d1[i][j][k], s.plus(v[1+2*j], v[2+2*j]))
 			}
 		}
 	}
-	s.store(coxName(pass, event, "R"), frame.e[n][d])
+	rawFraction := uint(d*len(s.plan.Owners)) * exactFraction
+	integerBits := rawFraction + exactRangeBits(n, len(s.plan.Owners))
+	var err error
+	frame.endE, err = s.cut(label+"/end-e", frame.e[n][d], integerBits, rawFraction-exactFraction)
+	if err != nil {
+		return nil, err
+	}
+	s.store(coxName(pass, event, "R"), frame.endE)
 	for j := 0; j < 2; j++ {
-		s.store(coxName(pass, event, fmt.Sprint("G", j)), s.minus(frame.d1[n][j][d], s.times(frame.e[n][d], big.NewInt(int64(d)))))
+		frame.endD[j], err = s.cut(fmt.Sprintf("%s/end-d%d", label, j), frame.d1[n][j][d], integerBits, rawFraction-exactFraction)
+		if err != nil {
+			return nil, err
+		}
+		s.store(coxName(pass, event, fmt.Sprint("G", j)), s.minus(frame.endD[j], s.times(frame.endE, big.NewInt(int64(d)))))
 	}
 	return frame, nil
 }
 func exactSecond(s *Session, pass, event, d int, frame *exactFrame) error {
-	n, f := len(frame.v), exactFraction
+	n := len(frame.v)
+	rawFraction := uint(d*len(s.plan.Owners)) * exactFraction
+	integerBits := rawFraction + exactRangeBits(n, len(s.plan.Owners))
 	for j := 0; j < 2; j++ {
 		for k := j; k < 2; k++ {
 			label := fmt.Sprintf("exact/final/e%d/H%d%d", event, j, k)
@@ -142,14 +152,14 @@ func exactSecond(s *Session, pass, event, d int, frame *exactFrame) error {
 						return err
 					}
 					sum := s.plus(s.plus(v[0], v[1]), s.plus(v[2], v[3]))
-					z, err := s.cut(id+"/sum", sum, 2*f+32, f)
-					if err != nil {
-						return err
-					}
-					q[h] = s.plus(q[h], z)
+					q[h] = s.plus(q[h], sum)
 				}
 			}
-			corrected := s.plus(s.minus(q[d], s.times(s.plus(frame.d1[n][j][d], frame.d1[n][k][d]), big.NewInt(int64(d)))), s.times(frame.e[n][d], big.NewInt(int64(d*d))))
+			z, err := s.cut(label+"/end", q[d], integerBits, rawFraction-exactFraction)
+			if err != nil {
+				return err
+			}
+			corrected := s.plus(s.minus(z, s.times(s.plus(frame.endD[j], frame.endD[k]), big.NewInt(int64(d)))), s.times(frame.endE, big.NewInt(int64(d*d))))
 			s.store(exactH(pass, event, j, k), corrected)
 		}
 	}
@@ -175,31 +185,32 @@ func exactMomentError(t *testing.T, n, d, owners int) *big.Rat {
 		}
 		return v
 	}
-	zero := exactBound(new(big.Rat), new(big.Rat), f)
 	local, _ := fixed.New(new(big.Rat), big.NewRat(2, 1), fixed.ULP(f), f)
-	v := cut(fixed.Multiply(local, local))
+	v := fixed.Multiply(local, local)
 	if owners == 3 {
-		v = cut(fixed.Multiply(v, exactBound(new(big.Rat), big.NewRat(1, 1), f)))
+		v = fixed.Multiply(v, exactBound(new(big.Rat), big.NewRat(1, 1), f))
 	}
 	// The public joint predictor band is 1/2, hence exp(eta)<2 even though
 	// the independent local boxes are wider. Retain their full error bound.
-	v, _ = fixed.New(new(big.Rat), big.NewRat(2, 1), v.Error(), f)
+	v, _ = fixed.New(new(big.Rat), big.NewRat(2, 1), v.Error(), uint(owners)*f)
 	x := exactBound(new(big.Rat), big.NewRat(2, 1), 0)
 	vx := fixed.Multiply(v, x)
 	vxx := fixed.Multiply(vx, x)
 	e, a, b := make([]fixed.Bound, d+1), make([]fixed.Bound, d+1), make([]fixed.Bound, d+1)
 	for k := range e {
+		zero := exactBound(new(big.Rat), new(big.Rat), uint(k*owners)*f)
 		e[k], a[k], b[k] = zero, zero, zero
 	}
-	e[0] = exactBound(big.NewRat(1, 1), big.NewRat(1, 1), f)
+	e[0] = exactBound(big.NewRat(1, 1), big.NewRat(1, 1), 0)
 	for i := 0; i < n; i++ {
 		for k := d; k >= 1; k-- {
-			nextB := add(b[k], cut(add(add(fixed.Multiply(v, b[k-1]), fixed.Multiply(vx, a[k-1])), add(fixed.Multiply(vx, a[k-1]), fixed.Multiply(vxx, e[k-1])))))
-			nextA := add(a[k], cut(add(fixed.Multiply(v, a[k-1]), fixed.Multiply(vx, e[k-1]))))
-			nextE := add(e[k], cut(fixed.Multiply(v, e[k-1])))
+			nextB := add(b[k], add(add(fixed.Multiply(v, b[k-1]), fixed.Multiply(vx, a[k-1])), add(fixed.Multiply(vx, a[k-1]), fixed.Multiply(vxx, e[k-1]))))
+			nextA := add(a[k], add(fixed.Multiply(v, a[k-1]), fixed.Multiply(vx, e[k-1])))
+			nextE := add(e[k], fixed.Multiply(v, e[k-1]))
 			e[k], a[k], b[k] = nextE, nextA, nextB
 		}
 	}
+	e[d], a[d], b[d] = cut(e[d]), cut(a[d]), cut(b[d])
 	out := e[d].Error()
 	ge := new(big.Rat).Add(a[d].Error(), new(big.Rat).Mul(big.NewRat(int64(d), 1), e[d].Error()))
 	he := new(big.Rat).Add(b[d].Error(), new(big.Rat).Add(new(big.Rat).Mul(big.NewRat(int64(2*d), 1), a[d].Error()), new(big.Rat).Mul(big.NewRat(int64(d*d), 1), e[d].Error())))
@@ -252,8 +263,16 @@ func runExactCox(t *testing.T, D coxData) map[string]any {
 	}
 	momentRows := int(new(big.Int).Binomial(int64(n), 2).Int64())
 	p := coxPlan(t, momentRows, E, owners, exactFraction)
-	p.Prime = new(big.Int).Sub(pow2(521), big.NewInt(1)).String()
 	p.Family = "synthetic-exact-C-B"
+	// Charge the largest shifted moment at its exact uncut scale plus the
+	// unchanged mask margin. The bound grows with the public row count.
+	rawFraction := uint(2*owners) * exactFraction
+	p.Wires = append(p.Wires, Wire{Name: "exact/internal-bound", Op: "input", Owner: p.Owners[owners-1], Fraction: rawFraction, Bound: pow2(rawFraction + exactRangeBits(n, owners)).String()})
+	var err error
+	p, err = p.WithSizedField()
+	if err != nil {
+		t.Fatal(err)
+	}
 	for i := range D.X {
 		for j := 0; j < 2; j++ {
 			p.Wires = append(p.Wires, Wire{Name: exactX(i, j), Op: "input", Owner: p.Owners[j], Bound: "2"})
@@ -545,5 +564,5 @@ func runExactCox(t *testing.T, D coxData) map[string]any {
 	if backend == "" {
 		backend = "MASCOT"
 	}
-	return map[string]any{"coefficients": beta, "se": se, "loglik": toFloat(likelihood), "passes": iteration + 1, "owners": owners, "ties": "exact", "events": E, "fraction": exactFraction, "field_bits": 521, "certificate": certificate, "certificate_upper": map[string]float64{"coefficient": math.Nextafter(toFloat(certificate.Coefficient), math.Inf(1)), "se": math.Nextafter(toFloat(certificate.StandardError), math.Inf(1)), "loglik": math.Nextafter(toFloat(certificate.Objective), math.Inf(1))}, "evaluation_bounds": budgets, "recurrence_moment_error": momentError.RatString(), "chain": chain.Measurement(), "engine_peer_bytes": runner.count.Bytes, "engine_rounds": runner.count.Rounds, "wall_seconds": time.Since(start).Seconds(), "final_mean_products": 2 * E, "final_information_passes": 1, "cold_reciprocals": 0, "production_release": false, "test_dealer_entry": true, "preprocessing": map[string]any{"backend": backend, "bit_backend": "arithmetic", "dealer_entry_only": backend != "dealer"}, "scope": "synthetic exact Cox; two-column, tie size at most two, public predictor band 1/2; no production admission"}
+	return map[string]any{"coefficients": beta, "se": se, "loglik": toFloat(likelihood), "passes": iteration + 1, "owners": owners, "ties": "exact", "events": E, "fraction": exactFraction, "field_bits": runner.sessions[0].field.prime.BitLen(), "certificate": certificate, "certificate_upper": map[string]float64{"coefficient": math.Nextafter(toFloat(certificate.Coefficient), math.Inf(1)), "se": math.Nextafter(toFloat(certificate.StandardError), math.Inf(1)), "loglik": math.Nextafter(toFloat(certificate.Objective), math.Inf(1))}, "evaluation_bounds": budgets, "recurrence_moment_error": momentError.RatString(), "chain": chain.Measurement(), "engine_peer_bytes": runner.count.Bytes, "engine_rounds": runner.count.Rounds, "wall_seconds": time.Since(start).Seconds(), "final_mean_products": 2 * E, "final_information_passes": 1, "cold_reciprocals": 0, "production_release": false, "test_dealer_entry": true, "preprocessing": map[string]any{"backend": backend, "bit_backend": "arithmetic", "dealer_entry_only": backend != "dealer"}, "scope": "synthetic exact Cox; two-column, tie size at most two, public predictor band 1/2; no production admission"}
 }

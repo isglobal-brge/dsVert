@@ -10,13 +10,16 @@ for each column. Factor contrasts are columns of R's model matrix. Random
 effects are either correlated intercepts and slopes within groups, or two
 crossed random intercepts. Groups may have different sizes, crossings need
 not be complete, and fixed columns need not be centered or orthogonal to the
-random design. No signed-column transformation or balanced-variance identity
+random design. These tests require full-rank fixed columns and an interior
+positive definite random covariance; alias handling and variance boundaries
+remain pending. No signed-column transformation or balanced-variance identity
 is used. The random slope and group indicator may be held by different owners.
 
 The synthetic validator applies the existing Gaussian subset rule to each
 group and each nonempty crossing cell: at least `max(5,3*p)` people and at
-least five at either value of a two-valued fixed column. Empty cells need no
-release. This is input validation in a synthetic harness, not a production
+least five at either value of a two-valued fixed column. Empty cells have no
+nonempty subset to admit; their zero linear moments remain in the Gram matrix.
+This is input validation in a synthetic harness, not a production
 admission protocol. Small cells require the still-pending protected route.
 
 Each binary64 input is represented exactly as a dyadic rational. Owner-local

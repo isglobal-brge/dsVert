@@ -526,6 +526,25 @@ completed, failed, cancelled and censored attempts separately.
 | Private intercept-only multinomial | Owner-local eligibility intersection, protected class admission, start/final guard and whole-fit certificate in `test-multinom-private.R`, two/three owners; varying-covariate private guard composition remains pending |
 | Private multinomial cohort at N=64 or with a rare class | Only a refusal bit; no coefficient, SE, likelihood or inverse information; `test-multinom-private.R ... refuse` and `... rare` |
 
+## Phase 5 J: general designs, partial family coverage
+
+Everything below remains tests-only and unregistered. Entry keeps the test
+dealer where needed; piece A remains deferred. `p5-j-designs.json` records
+completed comparisons and interrupted attempts without scale extrapolation.
+
+| Scenario | Behaviour and evidence |
+| --- | --- |
+| General Gaussian fixed design and correlated random intercept/slope | Numeric and factor columns at several owners, unequal groups, exact owner-local factors and admitted linear Gram moments. General Woodbury REML with analytic interval derivatives and a whole-ball root certificate. `test-mixed-design.R ... slope`, both owner rosters; independently refined lmer and raw discrepancies retained |
+| Unbalanced complete and incomplete Gaussian crossings | The same solver handles nonorthogonal fixed designs and missing cells. Every nonempty cell passes the existing subset rule. `test-mixed-design.R ... unbalanced` and `... crossed`, both rosters; no balanced-eigenspace identity |
+| Insufficient Gaussian groups/cells | Stop before any Gram total is formed, with no fitted output. `test-mixed-design.R ... refuse`; numeric and binary/factor subset checks remain conservative. Small-cell protected fitting remains pending |
+| General nonlinear GLMM | Pending: arbitrary numeric/factor designs, correlated intercept/slopes, Poisson slopes and nonlinear unbalanced/incomplete crossings. Gaussian evidence above does not complete these. Step-I signed binomial slopes and restricted intercept fits remain the existing evidence |
+| Arbitrary PQL designs | Pending. Step-I unequal groups with paired signed strata remain the only covariate fitting evidence; no general nonlinear working-group moments are released |
+| Private multinomial covariates and guard, three/four classes | Pending as a combined fit. The private intercept fixture and separate covariate fixtures are not interchangeable evidence; four-class varying covariates explicitly refuse |
+| Arbitrary Cox covariates and integrated guard | Pending. The existing two-column certified Cox tests do not establish this composition |
+| Nonlinear exchangeable, AR1 and unstructured GEE | Pending. The conservative first target is public cluster/wave structure under steps 31–33; private permutations also remain pending. Only independence currently has a complete fit certificate |
+| Unsupported numerical fixture requests | Unknown design/correlation fields and extra GEE columns refuse instead of silently using an older fixture. `TestNumericalFixtureDesignRequests`; no new production method or accepted case |
+| Missing R component or incomplete numerical proof | Cannot complete the J ledger. `test-p5-j-designs.py` requires coefficient, variance, SE and likelihood comparisons, passing bounds, a root enclosure and explicit qualified-reference metadata |
+
 ## Influence guard, layer one: the local own-block check
 
 | Scenario | Behaviour | Evidence |

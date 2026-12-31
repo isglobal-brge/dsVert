@@ -354,9 +354,17 @@ func scaleGEE(t *testing.T, f *ScaleFixture, d scaleData) map[string]any {
 			root = ex
 		}
 	}
-	residual = f.Mul(t, residual, eligible)
-	root = f.Mul(t, root, eligible)
-	derivative := f.OwnerProducts(t, root, cols, d.ColumnOwners, scaleRat(-1), scaleRat(1), false)
+	if d.Eligibility != nil {
+		residual = f.Mul(t, residual, eligible)
+		root = f.Mul(t, root, eligible)
+	}
+	// A2/A5: with Gaussian variance one and a public complete frame, design
+	// factors are clear at their owners. No shared row product is needed.
+	localGaussian := d.Family == "gaussian" && d.Eligibility == nil && (d.Correlation == "independence" || d.Correlation == "exchangeable")
+	var derivative []ScaleValue
+	if !localGaussian {
+		derivative = f.OwnerProducts(t, root, cols, d.ColumnOwners, scaleRat(-1), scaleRat(1), false)
+	}
 	square := f.TotalProduct(t, residual, residual)
 	count := f.Total(t, eligible)
 	score := make([]ScaleTotal, p)
@@ -386,28 +394,64 @@ func scaleGEE(t *testing.T, f *ScaleFixture, d scaleData) map[string]any {
 			result["pair_count_twice"] = f.Total(t, f.Mul(t, nc, f.Sub(t, nc, f.Constant(t, scaleRat(1), len(ids)))))
 		}
 		bQ := f.Mul(t, b, Q)
-		for j := range P {
-			P[j] = f.Group(t, derivative[j], group, len(ids))
+		groupCols := make([][]*big.Rat, p)
+		if localGaussian {
+			for j, col := range cols {
+				groupCols[j] = make([]*big.Rat, len(ids))
+				for c := range ids {
+					groupCols[j][c] = scaleRat(0)
+				}
+				for i, v := range col {
+					groupCols[j][group[i]].Add(groupCols[j][group[i]], v)
+				}
+			}
+		} else {
+			for j := range P {
+				P[j] = f.Group(t, derivative[j], group, len(ids))
+			}
 		}
 		if !d.Final {
-			base := f.ProductSums(t, residual, derivative)
-			correction := f.ProductSums(t, bQ, P)
+			var base, correction []ScaleValue
+			if localGaussian {
+				base = f.OwnerProducts(t, residual, cols, d.ColumnOwners, scaleRat(-1), scaleRat(1), true)
+				correction = f.OwnerProducts(t, bQ, groupCols, d.ColumnOwners, scaleRat(-int64(T)), scaleRat(int64(T)), true)
+			} else {
+				base = f.ProductSums(t, residual, derivative)
+				correction = f.ProductSums(t, bQ, P)
+			}
 			for j := range P {
 				score[j] = f.Total(t, f.Sub(t, f.Scale(t, base[j], a), correction[j]))
 			}
 		} else {
-			for j := range P {
-				local := f.Group(t, f.Mul(t, derivative[j], residual), group, len(ids))
-				clusterScores[j] = f.Sub(t, f.Scale(t, local, a), f.Mul(t, P[j], bQ))
-				score[j] = f.Total(t, clusterScores[j])
+			if localGaussian {
+				products := f.OwnerProducts(t, residual, cols, d.ColumnOwners, scaleRat(-1), scaleRat(1), false)
+				correction := f.OwnerProducts(t, bQ, groupCols, d.ColumnOwners, scaleRat(-int64(T)), scaleRat(int64(T)), false)
+				for j := range P {
+					clusterScores[j] = f.Sub(t, f.Scale(t, f.Group(t, products[j], group, len(ids)), a), correction[j])
+					score[j] = f.Total(t, clusterScores[j])
+				}
+			} else {
+				for j := range P {
+					local := f.Group(t, f.Mul(t, derivative[j], residual), group, len(ids))
+					clusterScores[j] = f.Sub(t, f.Scale(t, local, a), f.Mul(t, P[j], bQ))
+					score[j] = f.Total(t, clusterScores[j])
+				}
 			}
 			for j := range P {
 				if d.FinalRowEnd > 0 && (j < d.FinalRowStart || j >= d.FinalRowEnd) {
 					continue
 				}
-				diagonal := f.ProductSums(t, derivative[j], derivative[j:])
-				bP := f.Mul(t, b, P[j])
-				correction := f.ProductSums(t, bP, P[j:])
+				var diagonal, correction []ScaleValue
+				if localGaussian {
+					column := f.Input(t, cols[j], d.ColumnOwners[j], scaleRat(-1), scaleRat(1))
+					diagonal = f.OwnerProducts(t, column, cols[j:], d.ColumnOwners[j:], scaleRat(-1), scaleRat(1), true)
+					bP := f.TimesOwner(t, b, groupCols[j], d.ColumnOwners[j], scaleRat(-int64(T)), scaleRat(int64(T)))
+					correction = f.OwnerProducts(t, bP, groupCols[j:], d.ColumnOwners[j:], scaleRat(-int64(T)), scaleRat(int64(T)), true)
+				} else {
+					diagonal = f.ProductSums(t, derivative[j], derivative[j:])
+					bP := f.Mul(t, b, P[j])
+					correction = f.ProductSums(t, bP, P[j:])
+				}
 				for k := j; k < p; k++ {
 					bread[j][k] = f.Total(t, f.Sub(t, f.Scale(t, diagonal[k-j], a), correction[k-j]))
 					bread[k][j] = bread[j][k]

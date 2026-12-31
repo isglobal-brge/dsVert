@@ -227,6 +227,7 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
     }
     if(p$parameters!=parameters)stop("The parameter count does not match the expanded design",call.=FALSE)
     if(!is.null(p$ipw)).model_ipw_prepare(state)
+    coordinates<-.model_coordinate_plan(state,terms);p<-state$plan
     # Three or more owners with a joint admission: every total of the model is a
     # chain product through every owner, each multiplying in its own eligibility.
     multi<-length(p$keys)>2L&&!is.null(state$admission_plan)
@@ -234,13 +235,13 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
     # protected-row factors carry every owner's eligibility.
     if(multi&&(!isTRUE(state$admitted)||!(state$family%in%c("gaussian","poisson")||(state$family=="survival"&&length(p$keys)==3L))))
       stop("A private cohort across three or more owners needs every owner's completed admission and a Gaussian, Poisson or (three owners) survival model",call.=FALSE)
-    if(multi||!is.null(p$ipw)||(!is.null(state$mask)&&state$eligible!=state$n)||identical(p$mode,"totals")||any(vapply(p$columns,function(x)x$site=="joint"||!is.null(x$components),logical(1)))||!is.null(p$weight)) {
+    if(!identical(p$normalize,FALSE)&&!is.null(p$normalize)||multi||!is.null(p$ipw)||(!is.null(state$mask)&&state$eligible!=state$n)||identical(p$mode,"totals")||any(vapply(p$columns,function(x)x$site=="joint"||!is.null(x$components),logical(1)))||!is.null(p$weight)) {
       if(length(p$keys)>2L) {
         out<-.model_chain_products(state);state$planned<-TRUE
-        return(c(list(ready=TRUE),out))
+        return(c(list(ready=TRUE,coordinates=coordinates),out))
       }
       .model_products(state);state$planned<-TRUE
-      return(list(ready=TRUE))
+      return(list(ready=TRUE,coordinates=coordinates))
     }
     local<-which(vapply(p$columns,function(x)identical(x$site,site),logical(1)))
     raw<-list()
@@ -261,7 +262,7 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
     .dsvert_guard_matrix_release(state$n,p$parameters)
     if(length(raw)).model_guard_products(state,raw)
     state$local<-local;state$done<-integer();state$planned<-TRUE
-    return(list(ready=TRUE))
+    return(list(ready=TRUE,coordinates=coordinates))
   }
   if(action=="local") {
     required<-which(vapply(.model_pairs(state$plan$keys),function(pair)state$site%in%pair,logical(1)))
@@ -432,9 +433,9 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
     }
     if(!is.null(state$mask))v[!state$mask]<-0
     if(any(!is.finite(v)))stop("A model product exceeds numerical range",call.=FALSE)
-    raw[[id]]<-v;m<-if(is.null(state$mask))mean(v) else 0;z<-v-m
+    raw[[id]]<-v;m<-if(is.null(state$mask)&&(is.null(state$plan$normalize)||identical(state$plan$normalize,FALSE)))mean(v) else 0;z<-v-m
     top<-max(abs(z));scale<-if(top==0)1 else top*sqrt(mean((z/top)^2))
-    if(!is.null(state$mask))scale<-2^ceiling(log2(scale))
+    if(!is.null(state$mask)||!identical(state$plan$normalize,FALSE)&&!is.null(state$plan$normalize))scale<-2^ceiling(log2(scale))
     if(scale==0)scale<-1
     state$means[id]<-m;state$scales[id]<-scale;state$values[[id]]<-z/scale
   }

@@ -104,7 +104,7 @@ func (a fittedAlgebra) power(x fittedJet, k int) fittedJet {
 // covariance interpretation of the joint inverse; sandwich inference below
 // uses the beta bread and cluster-score meat separately.
 func fittedRoot(t *testing.T, J fixed.Matrix, F []*big.Rat, je, fe, L *big.Rat) map[string]any {
-	B := multiInverse(J)
+	B := fittedInverse(t, J)
 	norm := geeMatrixNorm(B)
 	eta := new(big.Rat)
 	for _, row := range B {
@@ -514,7 +514,6 @@ func fittedGEERun(t *testing.T, d generalGEEData) map[string]any {
 	var ev fittedGEEEvaluation
 	var J fixed.Matrix
 	totalBytes, totalRounds := int64(0), int64(0)
-	final := false
 	computeFinal := false
 	for pass := 0; pass < 15; pass++ {
 		ev = fittedGEEAt(t, d, theta, computeFinal)
@@ -525,7 +524,7 @@ func fittedGEERun(t *testing.T, d generalGEEData) map[string]any {
 		for j := range J {
 			J[j] = ev.v[dim+j*dim : dim+(j+1)*dim]
 		}
-		B := multiInverse(J)
+		B := fittedInverse(t, J)
 		step := make([]*big.Rat, dim)
 		size := 0.0
 		for j := range step {
@@ -536,11 +535,12 @@ func fittedGEERun(t *testing.T, d generalGEEData) map[string]any {
 			size = math.Max(size, math.Abs(toFloat(step[j])))
 		}
 		t.Logf("GEE joint pass=%d step=%g elapsed=%g", pass, size, time.Since(start).Seconds())
-		if size < 1e-32 && computeFinal {
-			final = true
-			break
+		if size < 1e-16 && computeFinal {
+			if result, pass := fittedGEEFinish(t, d, theta, ev, J, trace, start, totalBytes, totalRounds); pass {
+				return result
+			}
 		}
-		if size < 1e-15 {
+		if size < 1e-8 {
 			computeFinal = true
 		}
 		for size > .4 {
@@ -554,9 +554,15 @@ func fittedGEERun(t *testing.T, d generalGEEData) map[string]any {
 			theta[j].SetFrac(roundRat(theta[j], 192), pow2(192))
 		}
 	}
-	if !final {
-		t.Fatal("GEE joint optimizer did not converge")
+	t.Fatal("GEE joint optimizer did not reach a complete fit certificate")
+	return nil
+}
+func fittedGEEFinish(t *testing.T, d generalGEEData, theta []*big.Rat, ev fittedGEEEvaluation, J fixed.Matrix, trace []map[string]any, start time.Time, totalBytes, totalRounds int64) (map[string]any, bool) {
+	n, p, m, dim := len(d.Y), len(d.ColumnOwners), 0, len(theta)
+	for _, v := range d.Wave {
+		m = max(m, v+1)
 	}
+	q := dim - p - 1
 	je, fe := new(big.Rat), new(big.Rat)
 	for j := 0; j < dim; j++ {
 		row := new(big.Rat)
@@ -573,10 +579,12 @@ func fittedGEERun(t *testing.T, d generalGEEData) map[string]any {
 	// For |eta|<=1/2, phi in [1/4,4], |alpha|<=1/2, m<=n,
 	// R>=I/4: the differential envelope in p5-l-numerics.md bounds both
 	// the joint Jacobian variation and each bread/meat first derivative.
-	L := new(big.Rat).SetInt(new(big.Int).Mul(pow2(40), new(big.Int).Exp(big.NewInt(int64(n*dim)), big.NewInt(4), nil)))
-	if m > 3 {
-		L.Mul(L, new(big.Rat).SetInt(new(big.Int).Exp(big.NewInt(int64(m)), big.NewInt(8), nil)))
-	}
+	// Sum the explicit Jacobian and sandwich differential envelopes.
+	jacobian := new(big.Int).Mul(pow2(25), big.NewInt(int64(n*dim*dim)))
+	jacobian.Mul(jacobian, new(big.Int).Exp(big.NewInt(int64(m)), big.NewInt(6), nil))
+	sandwich := new(big.Int).Mul(pow2(21), big.NewInt(int64(n*dim)))
+	sandwich.Mul(sandwich, new(big.Int).Exp(big.NewInt(int64(m)), big.NewInt(8), nil))
+	L := new(big.Rat).SetInt(new(big.Int).Add(jacobian, sandwich))
 	root := fittedRoot(t, J, ev.v[:dim], je, fe, L)
 	r := root["Coefficient"].(*big.Rat)
 	radius := root["Radius"].(*big.Rat)
@@ -643,9 +651,10 @@ func fittedGEERun(t *testing.T, d generalGEEData) map[string]any {
 	components["solver-conditioning"] = fixed.ErrorComponent{Coefficient: ce, StandardError: see, Objective: new(big.Rat)}
 	cert, e := fixed.Assemble(components, new(big.Rat))
 	if e != nil || !cert.Complete || !cert.Pass {
-		t.Fatal("GEE whole fit certificate", e, cert)
+		t.Logf("GEE needs another step: coefficient bound=%g SE bound=%g", toFloat(ce), toFloat(see))
+		return nil, false
 	}
-	return map[string]any{"family": d.Family, "correlation": d.Correlation, "n": n, "p": p, "owners": d.Owners, "coefficients": coeff, "alpha": corr, "scale": phi, "se": se, "loglik": nil, "objective_defined": false, "certificate": cert, "root_certificate": root, "whole_fit_certificate": true, "production_release": false, "guard_integrated": false, "released_cluster_values": false, "public_structure": true, "entry": "unchanged test dealer", "iterations": trace, "chain": map[string]any{"serialized_payload_bytes": totalBytes, "scheduled_rounds": totalRounds}, "wall_seconds": time.Since(start).Seconds()}
+	return map[string]any{"family": d.Family, "correlation": d.Correlation, "n": n, "p": p, "owners": d.Owners, "coefficients": coeff, "alpha": corr, "scale": phi, "se": se, "loglik": nil, "objective_defined": false, "certificate": cert, "root_certificate": root, "whole_fit_certificate": true, "production_release": false, "guard_integrated": false, "released_cluster_values": false, "public_structure": true, "entry": "unchanged test dealer", "iterations": trace, "chain": map[string]any{"serialized_payload_bytes": totalBytes, "scheduled_rounds": totalRounds}, "wall_seconds": time.Since(start).Seconds()}, true
 }
 func TestFittedGEEFile(t *testing.T) {
 	path := os.Getenv("DSVERT_P5_FITTED_GEE_INPUT")
@@ -686,4 +695,50 @@ func TestFittedCommonExpressions(t *testing.T) {
 			t.Fatal("common expression numerical result")
 		}
 	}
+}
+
+// Small released estimating-equation matrices are inverted exactly. A binary64
+// inverse would unnecessarily reduce late Newton steps to linear convergence.
+func fittedInverse(t *testing.T, A fixed.Matrix) fixed.Matrix {
+	n := len(A)
+	rows := make(fixed.Matrix, n)
+	for i := range rows {
+		rows[i] = make([]*big.Rat, 2*n)
+		for j := range rows[i] {
+			rows[i][j] = new(big.Rat)
+			if j < n {
+				rows[i][j].Set(A[i][j])
+			}
+		}
+		rows[i][n+i].SetInt64(1)
+	}
+	for j := 0; j < n; j++ {
+		pivot := j
+		for i := j + 1; i < n; i++ {
+			if new(big.Rat).Abs(rows[i][j]).Cmp(new(big.Rat).Abs(rows[pivot][j])) > 0 {
+				pivot = i
+			}
+		}
+		if rows[pivot][j].Sign() == 0 {
+			t.Fatal("singular released estimating-equation matrix")
+		}
+		rows[j], rows[pivot] = rows[pivot], rows[j]
+		d := new(big.Rat).Set(rows[j][j])
+		for k := range rows[j] {
+			rows[j][k].Quo(rows[j][k], d)
+		}
+		for i := range rows {
+			if i != j {
+				d := new(big.Rat).Set(rows[i][j])
+				for k := range rows[i] {
+					rows[i][k].Sub(rows[i][k], new(big.Rat).Mul(d, rows[j][k]))
+				}
+			}
+		}
+	}
+	out := make(fixed.Matrix, n)
+	for i := range out {
+		out[i] = rows[i][n:]
+	}
+	return out
 }

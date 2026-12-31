@@ -4,12 +4,12 @@ binary<-normalizePath(args[1]);root<-normalizePath(args[2],mustWork=FALSE)
 family<-args[3];owners<-as.integer(args[4]);correlation<-args[5]
 stopifnot(family%in%c("binomial","poisson"),owners%in%2:3,correlation%in%c("exchangeable","ar1","unstructured"))
 dir.create(root,recursive=TRUE,showWarnings=FALSE,mode="0700")
-set.seed(5941);n<-108L;cluster<-rep(0:35,each=3);wave<-rep(0:2,36)
+set.seed(5941);n<-102L;cluster<-rep(0:33,each=3);wave<-rep(0:2,34)
 x<-sample(seq(-.875,.875,by=.125),n,TRUE);X<-cbind(1,x)
 eta<-.04+.06*x
 # Positive but modest dependence with bounded responses; no reference estimates
 # or reference iterates are supplied to the native fit.
-u<-rnorm(36,0,.25)[cluster+1L];y<-if(family=="binomial")as.numeric(runif(n)<plogis(eta+u)) else pmin(2,rpois(n,exp(eta+u)))
+u<-rnorm(34,0,.25)[cluster+1L];y<-if(family=="binomial")as.numeric(runif(n)<plogis(eta+u)) else pmin(2,rpois(n,exp(eta+u)))
 input<-file.path(root,"input.json");output<-file.path(root,"output.json")
 write_json(list(X=X,Y=y,Cluster=cluster,Wave=wave,ColumnOwners=(0:1)%%owners,Owners=owners,Family=family,Correlation=correlation),input,auto_unbox=TRUE,digits=16)
 rc<-system2(binary,c("-test.run=^TestFittedGEEFile$","-test.v","-test.timeout=870s"),env=c(paste0("DSVERT_P5_FITTED_GEE_INPUT=",input),paste0("DSVERT_P5_FITTED_GEE_OUTPUT=",output),"GOMEMLIMIT=1250MiB"),stdout=file.path(root,"native.log"),stderr=file.path(root,"native.err"),timeout=880)

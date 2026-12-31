@@ -597,7 +597,7 @@ Conditional convergence work has no full-fit price. Only a passing complete cert
 | --- | --- |
 | GLMM | 0/8 small certified R comparisons complete; remaining combinations pending |
 | PQL | 0/8 small certified R comparisons complete; remaining combinations pending |
-| Nonlinear GEE | 4/12 small certified R comparisons complete; remaining combinations pending |
+| Nonlinear GEE | 5/12 small certified R comparisons complete; remaining combinations pending |
 
 `p5-l-fits.json` records completed and failed trials, exact coverage, reference errors and certificates.
 `tests/p5/test-fitted-gee.R` checks fitted correlation and scale against geeglm, plus robust coefficient SEs.

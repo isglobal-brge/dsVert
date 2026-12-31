@@ -120,6 +120,11 @@
         ],
         [
           "binomial",
+          "ar1",
+          3
+        ],
+        [
+          "binomial",
           "exchangeable",
           2
         ],
@@ -135,11 +140,6 @@
         ]
       ],
       "missing": [
-        [
-          "binomial",
-          "ar1",
-          3
-        ],
         [
           "binomial",
           "unstructured",
@@ -327,6 +327,220 @@
       "binary_sha256": "7392e7851235404ac463fed46ce7bd6d7258284bd6a8c9ff4a5c7535df3aec5c",
       "input_sha256": "07802e9d68bb2ecfd177728a6e5f5d473e6cdb3f3e0bfafdeaf9574741dbad98",
       "result_sha256": "f0a3e48ed28b7bf7d510dade7466112017a676d833bde0c569df8cd439c7df8a"
+    },
+    {
+      "status": "failed",
+      "wall_seconds": 870.7727733030915,
+      "core_seconds": 843.705398,
+      "peak_rss_bytes": 1393618944,
+      "workers": 1,
+      "nice": 10,
+      "affinity": [
+        2
+      ],
+      "contention": {
+        "load_average_before": [
+          3.623046875,
+          4.677734375,
+          4.59130859375
+        ],
+        "load_average_after": [
+          5.09375,
+          5.26806640625,
+          5.064453125
+        ],
+        "busy_fraction": {
+          "cpu": 0.574524612933064,
+          "cpu2": 0.9999540636448201
+        },
+        "note": "shared host; counters include this job and do not isolate competing work"
+      },
+      "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+      "script_sha256": "9e10039df9e57fcacb4799d933838c0c8dbd39375ce916ca7a4bfc2f0096641b",
+      "id": "l-gee-binomial-ar1-3-v16",
+      "scope": "diagnostic-only",
+      "fit_price": null
+    },
+    {
+      "status": "failed",
+      "wall_seconds": 871.1309873871505,
+      "core_seconds": 842.6056070000001,
+      "peak_rss_bytes": 1394638848,
+      "workers": 1,
+      "nice": 10,
+      "affinity": [
+        2
+      ],
+      "contention": {
+        "load_average_before": [
+          4.892578125,
+          4.794921875,
+          4.89111328125
+        ],
+        "load_average_after": [
+          4.4599609375,
+          5.20654296875,
+          5.103515625
+        ],
+        "busy_fraction": {
+          "cpu": 0.6005761405783011,
+          "cpu2": 0.9999655623665542
+        },
+        "note": "shared host; counters include this job and do not isolate competing work"
+      },
+      "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+      "script_sha256": "1ec2abd6f3612df0ffbabf155a2a9ae247f99c0b8eaacf9d1d90be074fe083c9",
+      "id": "l-gee-binomial-ar1-3-v25",
+      "scope": "diagnostic-only",
+      "fit_price": null
+    },
+    {
+      "status": "completed",
+      "wall_seconds": 868.6424752809107,
+      "core_seconds": 836.055563,
+      "peak_rss_bytes": 1390456832,
+      "workers": 1,
+      "nice": 10,
+      "affinity": [
+        2
+      ],
+      "contention": {
+        "load_average_before": [
+          4.41259765625,
+          5.14013671875,
+          5.08349609375
+        ],
+        "load_average_after": [
+          4.8251953125,
+          5.15087890625,
+          5.158203125
+        ],
+        "busy_fraction": {
+          "cpu": 0.6109203038793726,
+          "cpu2": 0.9999309257106017
+        },
+        "note": "shared host; counters include this job and do not isolate competing work"
+      },
+      "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+      "script_sha256": "1ec2abd6f3612df0ffbabf155a2a9ae247f99c0b8eaacf9d1d90be074fe083c9",
+      "id": "l-gee-binomial-ar1-3-v32",
+      "scope": "native-numerical-fit",
+      "fit_price": {
+        "native_serialized_bytes": 889659684,
+        "scheduled_rounds": 69804,
+        "excludes": [
+          "production admission/entry",
+          "integrated influence guard",
+          "real preprocessing",
+          "DSI encoding"
+        ]
+      },
+      "kind": "fitted-gee",
+      "result": {
+        "alpha": -0.17451450130015314,
+        "certificate": {
+          "Complete": true,
+          "Pass": true,
+          "Coefficient": "1093375441620221153031758015176968062568223636923300009285286466134096141819715862828787606990727481164239447912148263784293738764357231661851864795527816347499939399170023916353102186950361883341368228760675914710441726918164539430166986039877544264850864510062979663202614694797257179578212437449924166861235896787073900218498950966638172726181858684068264154044288272812723090161752999481900976414949139245971092262669656968285539115280566868444506654412223339459554622783925764852905626637155068666626564689705957240379116901862778419838962888353857506297057194973910759032604931754644670237855978530790983/27490786920937061810519823956041799133977375277894101920784843685344933750472680485903318892540076384094608492567029936360914953130206570181400191355916646917435299122427913562346196325889931934813302068311731920025004501094071038781604130221424310162091486651011168269808370860700665906811180330801111590354424152218562993744041325573173971197283799296584543043852120942873764869961733142893889033544824087208988726762427919381531615060816556344443391105624289840146321207205648441572032489790903252794546762504309588166492928189609381160708972908672837440037187957317113468061643291626596799252859314883439633441336625987584",
+          "StandardError": "902136999046399886584613617046578673989876321242523116680064693251640522747333512242567773235083244037990964085277171561095914945435436963/2615529242661481295833360480921074839653953859835778102658681719373806808859893700932883254616897383964452131467900480986622011151426821257457383344439296",
+          "Objective": "0",
+          "Missing": {}
+        },
+        "chain": {
+          "scheduled_rounds": 30,
+          "serialized_payload_bytes": 723205728
+        },
+        "coefficients": [
+          0.14231220000082623,
+          0.2165191353519462
+        ],
+        "correlation": "ar1",
+        "entry": "unchanged test dealer",
+        "family": "binomial",
+        "guard_integrated": false,
+        "iterations": [
+          {
+            "engine_peer_bytes": 26077686,
+            "engine_rounds": 10949,
+            "fraction": 192,
+            "nodes": 45508,
+            "preprocessing": "dealer",
+            "test_dealer_entry": true
+          },
+          {
+            "engine_peer_bytes": 27326166,
+            "engine_rounds": 11459,
+            "fraction": 192,
+            "nodes": 47464,
+            "preprocessing": "dealer",
+            "test_dealer_entry": true
+          },
+          {
+            "engine_peer_bytes": 27326166,
+            "engine_rounds": 11459,
+            "fraction": 192,
+            "nodes": 47464,
+            "preprocessing": "dealer",
+            "test_dealer_entry": true
+          },
+          {
+            "engine_peer_bytes": 27326166,
+            "engine_rounds": 11459,
+            "fraction": 192,
+            "nodes": 47464,
+            "preprocessing": "dealer",
+            "test_dealer_entry": true
+          },
+          {
+            "engine_peer_bytes": 27326166,
+            "engine_rounds": 11459,
+            "fraction": 192,
+            "nodes": 47464,
+            "preprocessing": "dealer",
+            "test_dealer_entry": true
+          },
+          {
+            "engine_peer_bytes": 31071606,
+            "engine_rounds": 12989,
+            "fraction": 192,
+            "nodes": 54095,
+            "preprocessing": "dealer",
+            "test_dealer_entry": true
+          }
+        ],
+        "loglik": {},
+        "n": 102,
+        "objective_defined": false,
+        "owners": 3,
+        "p": 2,
+        "production_release": false,
+        "public_structure": true,
+        "released_cluster_values": false,
+        "root_certificate": {
+          "Coefficient": "586246450166353459916622991033930723684511450607965025636293275625782250321863804458779123915887528188216453953408778530861507133109885217260265786974408100300072310594319459842651248953868940220480369105856966560970959788987732226169485245461303370589114888192639755493204278235224818875790530423369865724254575552861066469153381318930850430021045129133806244007199234698912772302114071636869176009439461760289882610654670450737423899355361628650460150738546766553322942510783434027802635126939340686555202735085674831492186963306731112065/17518140109764258814176009568492549854454924278265322464501064721964624855357180887269161097986663195878985602909726352382620809805964807067616966514004129427122148936178523285366575420929883953545702878010623896982299213750756958038737968091114707716923080812224952481068247836432312418692272289175611345446868304896924162649813112371234556508359871158140811813020442438870424335925204129227631735153462047034782454814169598031723788814763561790927534598351900823821797054815599785534413088327913467500310308180040330959552603514685101373947833441014097179539160026516",
+          "Contraction": "4048630351981758989459878285800129266204710679672939372024420699947791594540515227469435141275296151676980353723969041899805742390561194161996110251416910972219814810582773420329277432416631611255889590992026600145529401232013589817094840414717357959431527467329684720725481528364079944204060443812911563687788930865633695723714519330611496917955871286413295059746607705578634494974908035009292429684933924656018196170543848211835751922771017275622865386204204179419593895228485680308630330783925196686312875307974498347484338368967123881919437258198171/4379535027441068752174354373882126923492016869695596820835945853430528238259995169608884815011893268404887676023583265076008926420533101572646632189695194352890788650955603041156454438005891317663858136134267230135165795464289385039085724036368494024071184920414197551794529288792798830154596436373847040422160889135794728451384143726504362841609298401032120909126397023012665830589006610941402908696400521051125298637467055526127117747539102283483806420605250828820835467908079365977498500567658675505408360970206769052763458853169622827825327327377406214322048204800",
+          "Radius": "110618294990034888722125848369571554948420150472506520666961706083276922711904821237805925708664045969051033300481434913488110822742853661232103989389050226413120963907206664158434049488570954553255856573534636897547028990981953163105820343259090058460448163890108719659138729528400963800898097448307861481/826370372813681198000194687001951449003957132325117903271161575899100031336866829169380352633862845051719729581455924667711888226657565043441755217100616266787262213578606727838357844732063756577987407879391043594111352313153954581600395781509710846307753421925349731391114941493563991255122765797304216082499879526934733238325739520",
+          "Residual": "110618294990034888722125848369571554948420150472506520666961706083276922711904821237805925708664045969051033300481434913488110822742853661232103989389050226413120963907206664158434049488570954553255856573534636897547028990981953163105820343259090058460448163890108719659138729528400963800898097448307861481/3305481491254724792000778748007805796015828529300471613084646303596400125347467316677521410535451380206878918325823698670847552906630260173767020868402465067149048854314426911353431378928255026311949631517564174376445409252615818326401583126038843385231013687701398925564459765974255965020491063189216864329999518107738932953302958080",
+          "jacobian_variation": "4112677589434507127799916916532300841427312774417319931876969270470152709505909348800386511922420565083348367078599268648574472278756556270948394221495498367813424317106036566746419525935579519335499491547444265213900990855718036651111294542029709283501002285270352088207118825136419433153590365030637982002099/674733048280364191695594368733732217798459311319636893003902676904936384939875365258390244256848215282551009019315997760354564799558271319443032526888762652700292095402011093896021454899330462966869471725855007232142925518141996845480837055681266887798499915636851143666420033119773204404297565595176298391737251679321456640"
+        },
+        "scale": 0.9962767631758873,
+        "se": [
+          0.15524291948047791,
+          0.3901501656837471
+        ],
+        "wall_seconds": 867.799354028,
+        "whole_fit_certificate": true,
+        "reference_errors": {
+          "coefficient": 8.743006318923108e-15,
+          "alpha": 1.3877787807814457e-15,
+          "scale": 1.1102230246251565e-16,
+          "se": 2.7755575615628914e-16
+        },
+        "reference_method": "geepack::geeglm; epsilon=1e-13, maxit=200; default fitted scale, robust sandwich"
+      },
+      "binary_sha256": "f82b9d4bf14b224fd6babcaeba834baa3a2768dd93e8f2f039228716e80cf743",
+      "input_sha256": "45d4eb397ef166c4698ae8be9693bbc25664012e78a718185114c702366e68db",
+      "result_sha256": "b9e6e52177074afc7394766d72efcc772091e83ecc6b8bd5658fa29e524344b3"
     },
     {
       "status": "failed",
@@ -845,6 +1059,74 @@
     },
     {
       "status": "cancelled-superseded",
+      "wall_seconds": 545.132222443819,
+      "core_seconds": 518.0058469999999,
+      "peak_rss_bytes": 608067584,
+      "workers": 1,
+      "nice": 10,
+      "affinity": [
+        0
+      ],
+      "contention": {
+        "load_average_before": [
+          5.35009765625,
+          5.1669921875,
+          4.93798828125
+        ],
+        "load_average_after": [
+          4.892578125,
+          4.794921875,
+          4.89111328125
+        ],
+        "busy_fraction": {
+          "cpu": 0.5592515688233479,
+          "cpu0": 0.9999266243533771
+        },
+        "note": "shared host; counters include this job and do not isolate competing work"
+      },
+      "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+      "script_sha256": "1a6b3fb41dd8fda9214d2471c82c627ad0558e60204a7a4da5ac031523211a45",
+      "id": "l-glmm-binomial-slope-2-v23",
+      "scope": "diagnostic-only",
+      "fit_price": null,
+      "note": "Superseded by exact dyadic-scale preservation and a smaller graph-checked arithmetic field; the unfinished outer trial has no full-fit price."
+    },
+    {
+      "status": "cancelled-superseded",
+      "wall_seconds": 677.1660714522004,
+      "core_seconds": 575.578989,
+      "peak_rss_bytes": 681517056,
+      "workers": 1,
+      "nice": 10,
+      "affinity": [
+        0
+      ],
+      "contention": {
+        "load_average_before": [
+          3.833984375,
+          4.1806640625,
+          4.61328125
+        ],
+        "load_average_after": [
+          4.7646484375,
+          5.23046875,
+          5.1123046875
+        ],
+        "busy_fraction": {
+          "cpu": 0.6453986252385452,
+          "cpu0": 1.0
+        },
+        "note": "shared host; counters include this job and do not isolate competing work"
+      },
+      "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+      "script_sha256": "2968297d8df6869953e451c541c6cc0f5fb7beb655ccfb0f317500efac4c81f7",
+      "id": "l-glmm-binomial-slope-2-v27",
+      "scope": "diagnostic-only",
+      "fit_price": null,
+      "note": "Superseded by sum-before-rescale matrix products and exact released-matrix Newton solves; no complete fit certificate."
+    },
+    {
+      "status": "cancelled-superseded",
       "wall_seconds": 155.46117883175611,
       "core_seconds": 147.070343,
       "peak_rss_bytes": 334446592,
@@ -1029,6 +1311,105 @@
       "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
       "script_sha256": "2898af2b83518edfa7d091aa7414e440cce7bfe1303102f8cb3705c866bc6ea0",
       "id": "l-modes-binomial-slope-2-v9",
+      "scope": "diagnostic-only",
+      "fit_price": null
+    },
+    {
+      "status": "failed",
+      "wall_seconds": 361.7780675403774,
+      "core_seconds": 349.4974179999999,
+      "peak_rss_bytes": 288817152,
+      "workers": 1,
+      "nice": 10,
+      "affinity": [
+        3
+      ],
+      "contention": {
+        "load_average_before": [
+          4.54833984375,
+          5.01708984375,
+          4.861328125
+        ],
+        "load_average_after": [
+          5.52197265625,
+          5.33642578125,
+          5.07275390625
+        ],
+        "busy_fraction": {
+          "cpu": 0.6188461338373766,
+          "cpu3": 0.9998341441839894
+        },
+        "note": "shared host; counters include this job and do not isolate competing work"
+      },
+      "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+      "script_sha256": "1a6b3fb41dd8fda9214d2471c82c627ad0558e60204a7a4da5ac031523211a45",
+      "id": "l-pql-binomial-slope-2-v22",
+      "scope": "diagnostic-only",
+      "fit_price": null
+    },
+    {
+      "status": "failed",
+      "wall_seconds": 3.2530601359903812,
+      "core_seconds": 3.008494,
+      "peak_rss_bytes": 149553152,
+      "workers": 1,
+      "nice": 10,
+      "affinity": [
+        3
+      ],
+      "contention": {
+        "load_average_before": [
+          4.82080078125,
+          4.78125,
+          4.88623046875
+        ],
+        "load_average_after": [
+          4.82080078125,
+          4.78125,
+          4.88623046875
+        ],
+        "busy_fraction": {
+          "cpu": 0.7496141975308642,
+          "cpu3": 0.9784615384615385
+        },
+        "note": "shared host; counters include this job and do not isolate competing work"
+      },
+      "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+      "script_sha256": "1a6b3fb41dd8fda9214d2471c82c627ad0558e60204a7a4da5ac031523211a45",
+      "id": "l-pql-binomial-slope-2-v25",
+      "scope": "diagnostic-only",
+      "fit_price": null
+    },
+    {
+      "status": "failed",
+      "wall_seconds": 502.9948106519878,
+      "core_seconds": 484.53130400000003,
+      "peak_rss_bytes": 332709888,
+      "workers": 1,
+      "nice": 10,
+      "affinity": [
+        3
+      ],
+      "contention": {
+        "load_average_before": [
+          3.833984375,
+          4.1806640625,
+          4.61328125
+        ],
+        "load_average_after": [
+          6.4169921875,
+          5.7451171875,
+          5.22509765625
+        ],
+        "busy_fraction": {
+          "cpu": 0.6901560193128766,
+          "cpu3": 0.9998409542743538
+        },
+        "note": "shared host; counters include this job and do not isolate competing work"
+      },
+      "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+      "script_sha256": "2968297d8df6869953e451c541c6cc0f5fb7beb655ccfb0f317500efac4c81f7",
+      "id": "l-pql-binomial-slope-2-v27",
       "scope": "diagnostic-only",
       "fit_price": null
     }

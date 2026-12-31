@@ -7,6 +7,7 @@ client-suite-final-3,validation,2,53.104432087391615,52.76,508952576,357216256,0
 client-suite-p,validation,1,102.80038937553763,101.92,513626112,361648128,0,False,,,False,False,False,
 client-suite-q,validation,1,70.61163052543998,70.24,517185536,334278656,0,False,,,False,False,False,
 client-suite-r,validation,1,84.1674275174737,83.64,517234688,329981952,0,False,,,False,False,False,Full client suite with 1e-5 precise initial proposal and persistent information subdivision; server suite ran on another physical core.
+client-suite-shared,validation,1,52.23725067824125,51.87,520622080,269565952,0,False,,,False,False,False,"Final full client suite with actual producer graph-sharing checks: 5470 assertions, zero failures or warnings, four expected connector skips."
 configure-warm,validation,0,37.41368750855327,19.78,293740544,602202112,-9,False,,,False,False,True,Default-flag warmup hit scratch watchdog; temporary files cleared. Validation preparation only.
 configure-warm-2,validation,0,12.214727867394686,9.17,214102016,568467456,0,False,,,False,False,False,Default-flag build completed; those cache entries were discarded because configure uses different flags.
 configure-warm-3,validation,0,5.002997200936079,3.44,192471040,417841152,0,False,,,False,False,False,Build with the exact configure flags completed and warmed the server-suite cache.
@@ -41,6 +42,28 @@ large-f-4,benchmark,0,352.704400960356,343.84,1655889920,450400256,0,False,39228
 large-f-5,benchmark,0,433.0622216425836,342.17,1558351872,573980672,1,False,4190782873,4309,False,False,False,Repeated moments after recovered identities because the benchmark retained the old cache signature. A 24-output information request completed; a live-runner edit caused a parse error only after cleanup. CPU 0 contention; tree paused for 0.001 seconds and moved together to CPU 1 at 425 seconds. All elapsed time charged; 36 information outputs complete in this discontinued chain.
 large-f-align,benchmark,1,339.1203507594764,337.63,1048055808,271507456,0,False,1780233211,2239,False,False,False,Initial matching with CPU 1 SMT sibling contention; charged to the large continuation chain.
 large-f-align-2,benchmark,0,189.21553894877434,188.77,1092034560,334487552,0,False,1780235088,2245,False,False,False,Fresh identities and matching after F3 interruption; charged in full. Full client suite overlapped on another core.
+large-final-1,benchmark,1,304.83892427012324,298.61,1384521728,419385344,0,False,4166147705,4370,False,False,False,
+large-final-2,benchmark,1,281.5994111225009,279.12,1704275968,514015232,0,False,2666157671,2124,False,False,False,
+large-final-3,benchmark,1,282.48260379210114,279.01,1738240000,622305280,-9,False,2805878417,2273,True,False,True,Scratch watchdog at 622305280 bytes during information batch 2; batch 1 completed (24 outputs). Interrupted service state quarantined; fresh identities and matching charged. Incomplete traffic is a lower bound.
+large-final-4,benchmark,1,506.96970173716545,497.16,1689112576,580866048,0,False,5543295655,4506,False,False,False,
+large-final-5,benchmark,1,151.87658290565014,150.45,1673191424,600420352,-9,False,1260226487,1052,True,False,True,Scratch watchdog at 600420352 bytes during information batch 5; no new output completed. The prior 96 outputs remain verified. Interrupted service state quarantined; fresh matching charged. New incomplete requests subdivided to twelve outputs.
+large-final-6,benchmark,1,497.060630120337,490.8,1682604032,388005888,0,False,5383554185,4454,False,False,False,
+large-final-7,benchmark,1,517.5844299048185,508.52,1575616512,369020928,0,False,5846810589,4795,False,False,False,Second candidate stopped at a completed checkpoint after information batch 9 (195 of 231 outputs). Whole chain 3186.093510 seconds; six information groups and objective remained. Retained as incomplete development work before a revised production grouping.
+large-final-align,benchmark,1,177.9622216373682,177.61,1031348224,227348480,0,False,1780233211,2239,False,False,False,
+large-final-align-2,benchmark,1,179.9034877307713,179.51,1083076608,164622336,0,False,1780233211,2239,False,False,False,Fresh identities and matching after final batch-2 scratch interruption; charged in full. Only completed public totals may replay after fresh admission and exact fixture/build/request checks.
+large-final-align-3,benchmark,1,180.973665792495,180.59,1073283072,161734656,0,False,1780230445,2230,False,False,False,"Fresh identities and matching after final batch-5 scratch interruption, charged in full. No interrupted native state reused."
+large-final-log-repack,benchmark,1,0.30315468087792397,0.0,786432,167325696,0,False,,,False,False,False,Losslessly compress the closed reference-install log for extra scratch headroom. It shared CPU 1 with final segment 5; both elapsed durations are charged conservatively.
+large-final-repack,benchmark,1,0.28644080832600594,0.0,917504,230993920,1,False,,,False,False,False,Recovery preparation: archive writer rejected an unsupported streaming option before writing data; original archive untouched. Charged to final chain.
+large-final-repack-2,benchmark,1,73.60064028576016,73.31,176373760,268128256,0,False,,,False,False,False,"Recovery preparation: retain every archived file, expand gzip RDS serialization before solid compression, and verify every payload digest. No numerical data changes. Charged to final chain."
+large-final-repack-3,benchmark,1,30.65161505714059,30.33,128212992,205443072,0,False,,,False,False,False,Recovery preparation: apply the same verified serialization-preserving repack to older C/D evidence. Every file retained; charged to final chain.
+large-shared-1,benchmark,1,249.16104558110237,240.87,1380831232,365965312,0,False,3378589552,3703,False,False,False,
+large-shared-2,benchmark,1,343.4770415201783,341.08,1708654592,460836864,0,False,3486745923,2803,False,False,False,
+large-shared-3,benchmark,1,600.1859921179712,518.5,1603969024,521658368,0,False,5770502952,4494,False,False,False,"Competing cross-batch native tests shared CPU 1. At about 538 seconds the whole benchmark tree, including separate worker process groups, was stopped for 0.001467 seconds and moved together to CPU 3. All elapsed time charged; logical_cpu records the initial CPU."
+large-shared-4,benchmark,3,444.64833736792207,280.0,1640620032,492122112,0,False,2848739674,2234,False,False,False,"External native tests occupied CPUs 0 through 3, including direct competition on CPU 3. Benchmark stayed on one core; all elapsed time charged."
+large-shared-5,benchmark,3,564.6164333298802,401.42,1719484416,513536000,0,False,4021613031,3174,False,False,False,
+large-shared-6,benchmark,3,485.1783737465739,378.45,1567420416,267943936,0,False,3075526979,2568,False,False,False,
+large-shared-7,benchmark,3,490.64132003486156,408.52,1552257024,269463552,0,True,3710063951,3075,False,False,False,
+large-shared-align,benchmark,1,182.0388952679932,181.68,1107451904,174202880,0,False,1780230445,2230,False,False,False,
 moment-native-2,validation,1,94.48285007476807,89.16,1105170432,614400000,-9,False,,,False,False,True,Scratch watchdog; interrupted identity state quarantined and never reused.
 moment-native-3,validation,1,32.53819137439132,30.58,1060835328,365096960,1,False,,,False,False,False,R comparison rounding omitted by the test; no producer bound was changed.
 moment-native-4,validation,1,31.82687509804964,30.28,944812032,365146112,1,False,,,False,False,False,Diagnostic repeat; compensated reference confirmed the three local totals.
@@ -51,6 +74,7 @@ moment-schedule-n,validation,3,93.33198197185993,90.12,1329729536,528252928,0,Fa
 private-information-order,validation,1,3.8915583975613117,3.56,188252160,271626240,0,False,,,False,False,False,
 private-moment-final,validation,3,201.52130291983485,148.13,1342509056,535547904,0,False,,,False,False,False,
 restore-final-references,validation,1,267.9536220468581,210.12,1236279296,362184704,0,False,,,False,False,False,Rebuilt the same reference versions for final full-client validation after the production grouping change.
+restore-shared-references,validation,1,266.82830810919404,208.6,1236418560,314638336,0,False,,,False,False,False,Restore the same 25 reference-package versions for the final forwarded-row-sharing client build; versions match the retained inventory exactly.
 server-suite-final,validation,3,300.42683282494545,283.46,614641664,526548992,0,False,,,False,False,False,
 server-suite-finish,validation,0,337.15087428689003,317.61,603660288,602365952,-9,False,,,False,False,True,"Scratch watchdog during the configure build test, before suite completion; client suite ran on another physical core. Rerun with a warm configure build cache."
 server-suite-finish-2,validation,0,283.50618962943554,282.71,479346688,416448512,0,False,,,False,False,False,Full current server suite with a warm configure cache; only gmp and Rmpfr reference libraries restored.

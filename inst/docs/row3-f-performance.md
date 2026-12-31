@@ -199,6 +199,34 @@ as separate inputs. Its 99-to-74 count was therefore not a traffic saving.
 The final test evaluates the actual producer graphs, confirms the 28
 forwarded pairs, and encloses all 231 reconstructed totals within `1e-8`.
 
-Final target prices will be recorded after both fixtures complete.
+The final centred n=10,000, p=20 logistic fit completed in **3359.947439
+seconds, or 55.999124 minutes**, across fresh matching and seven fitting
+invocations. Every continuation, repeated admission and cleanup is charged.
+The chain relayed **28,072,012,507 bytes in 24,281 aggregate calls**. It used
+four score evaluations, one information pass containing 15 complete requests,
+and one objective pass. All four R comparisons passed:
+
+| Metric | R discrepancy | Certificate bound |
+|---|---:|---:|
+| Coefficients | 1.321000e-10 | 6.829748e-10 |
+| Standard errors | 2.228322e-13 | 8.578462e-10 |
+| Covariance | 1.393480e-14 | 2.279702e-10 |
+| Relative deviance | 4.158907e-16 | 5.085855e-10 |
+
+Peak process-tree RSS was 1,719,484,416 bytes and total scratch was
+521,658,368 bytes. Sampled process CPU time was 2750.52 seconds, or 81.86%
+of elapsed time. External native tests competed directly with the third
+fitting invocation on CPU 1. At about 538 seconds its whole process tree
+was stopped for 0.001467 seconds and moved together to CPU 3. Subsequent
+external tests occupied CPUs 0 through 3, including CPU 3. The fit always
+used one logical CPU; all contended and paused time remains charged.
+Occupancy cannot quantify the additional throughput lost to SMT contention.
+
+The [complete price summary](row3-f/final-prices.json) records both successful
+targets and both incomplete large candidates. The ledger contains 83 measured
+invocations totaling 356.438435 minutes, including validation and discarded
+work; this sum is not calendar duration. The largest measured development
+scratch peak was 699,187,200 bytes. No final-chain invocation was interrupted,
+and its traffic totals are complete.
 The inherited certificate scope limitation remains: local floating-point and
 library arithmetic is not completely certified end to end.

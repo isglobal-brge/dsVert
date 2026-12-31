@@ -1,0 +1,124 @@
+{
+  "ipw_p": {
+    "invocations": [
+      "ipw-p-1",
+      "ipw-p-2"
+    ],
+    "seconds": 679.2833618335426,
+    "minutes": 11.321389363892376,
+    "completed": true,
+    "limit_seconds": 600,
+    "target_met": false,
+    "relay_bytes": 8874418840,
+    "calls": 8214,
+    "traffic_lower_bound": false,
+    "peak_rss_bytes": 1329651712,
+    "scratch_peak_bytes": 557133824
+  },
+  "ipw_q": {
+    "invocations": [
+      "ipw-q-1"
+    ],
+    "seconds": 604.6709427684546,
+    "minutes": 10.077849046140908,
+    "completed": true,
+    "limit_seconds": 600,
+    "target_met": false,
+    "relay_bytes": 8000401338,
+    "calls": 7367,
+    "traffic_lower_bound": false,
+    "peak_rss_bytes": 1440272384,
+    "scratch_peak_bytes": 549187584
+  },
+  "ipw_r": {
+    "invocations": [
+      "ipw-r-1"
+    ],
+    "seconds": 545.8740204945207,
+    "minutes": 9.097900341575345,
+    "completed": true,
+    "limit_seconds": 600,
+    "target_met": true,
+    "relay_bytes": 8035594809,
+    "calls": 7356,
+    "traffic_lower_bound": false,
+    "peak_rss_bytes": 1450070016,
+    "scratch_peak_bytes": 539975680
+  },
+  "large_previous": {
+    "invocations": [
+      "large-f-1",
+      "large-f-2",
+      "large-f-3",
+      "large-f-4",
+      "large-f-5",
+      "large-f-align",
+      "large-f-align-2"
+    ],
+    "seconds": 2129.0651450790465,
+    "minutes": 35.484419084650774,
+    "completed": false,
+    "limit_seconds": 3600,
+    "target_met": false,
+    "relay_bytes": 19609836905,
+    "calls": 20330,
+    "traffic_lower_bound": true,
+    "peak_rss_bytes": 1714454528,
+    "scratch_peak_bytes": 629411840
+  },
+  "large_interrupted": {
+    "invocations": [
+      "large-final-1",
+      "large-final-2",
+      "large-final-3",
+      "large-final-4",
+      "large-final-5",
+      "large-final-6",
+      "large-final-7",
+      "large-final-align",
+      "large-final-align-2",
+      "large-final-align-3",
+      "large-final-log-repack",
+      "large-final-repack",
+      "large-final-repack-2",
+      "large-final-repack-3"
+    ],
+    "seconds": 3186.0935098454356,
+    "minutes": 53.10155849742393,
+    "completed": false,
+    "limit_seconds": 3600,
+    "target_met": false,
+    "relay_bytes": 33012767576,
+    "calls": 30282,
+    "traffic_lower_bound": true,
+    "peak_rss_bytes": 1738240000,
+    "scratch_peak_bytes": 622305280
+  },
+  "large_final": {
+    "invocations": [
+      "large-shared-1",
+      "large-shared-2",
+      "large-shared-3",
+      "large-shared-4",
+      "large-shared-5",
+      "large-shared-6",
+      "large-shared-7",
+      "large-shared-align"
+    ],
+    "seconds": 3359.947438966483,
+    "minutes": 55.99912398277471,
+    "completed": true,
+    "limit_seconds": 3600,
+    "target_met": true,
+    "relay_bytes": 28072012507,
+    "calls": 24281,
+    "traffic_lower_bound": false,
+    "peak_rss_bytes": 1719484416,
+    "scratch_peak_bytes": 521658368
+  },
+  "development": {
+    "invocations": 83,
+    "seconds": 21386.306102160364,
+    "scratch_peak_bytes": 699187200
+  }
+}

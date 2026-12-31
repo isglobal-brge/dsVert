@@ -68,6 +68,10 @@ ipw-r-1,ipw-binomial,3,300,5,uncentred,coef,9.89208714941014e-14,1.9521281524480
 ipw-r-1,ipw-binomial,3,300,5,uncentred,se,3.24386073558003e-11,3.08364651074905e-09,True,True,0
 ipw-r-1,ipw-binomial,3,300,5,uncentred,deviance,1.40969259336725e-13,6.72266869112715e-10,True,True,0
 ipw-r-1,ipw-binomial,3,300,5,uncentred,covariance,4.86154450030085e-11,5.61614675288014e-09,True,True,0
+large-shared-7,three binomial,3,10000,20,centred,coef,1.32099962912857e-10,6.82974842580874e-10,True,True,0
+large-shared-7,three binomial,3,10000,20,centred,se,2.22832169383125e-13,8.57846188378186e-10,True,True,0
+large-shared-7,three binomial,3,10000,20,centred,deviance,4.15890724471031e-16,5.08585499746674e-10,True,True,0
+large-shared-7,three binomial,3,10000,20,centred,covariance,1.39348024425271e-14,2.27970217169408e-10,True,True,0
 three-binomial-final,binomial,3,100,3,uncentred,coef,1.75900960464048e-14,2.08733814231391e-10,True,True,0
 three-binomial-final,binomial,3,100,3,uncentred,se,1.08357767203415e-13,1.30657231696641e-09,True,True,0
 three-binomial-final,binomial,3,100,3,uncentred,deviance,6.43371276596551e-13,5.54707835848398e-10,True,True,0

@@ -1,0 +1,39 @@
+invocation,kind,logical_cpu,process_seconds,sampled_cpu_seconds,peak_rss_bytes,scratch_peak_bytes,exit_code,completed,relay_bytes,calls,traffic_lower_bound,memory_limit_stop,scratch_limit_stop,note
+cache-native,validation,1,128.03834092989564,122.87,766271488,299704320,0,False,,,False,False,False,
+client-suite-final,validation,2,51.0403197593987,50.71,501604352,232460288,0,False,,,False,False,False,
+client-suite-final-2,validation,3,49.32487154006958,48.97,427536384,252293120,0,False,,,False,False,False,Missing shared reference dependencies caused 10 extra numerical skips. Restored and rerun in client-suite-final-3.
+client-suite-final-3,validation,2,53.104432087391615,52.76,508952576,357216256,0,False,,,False,False,False,
+client-suite-p,validation,1,102.80038937553763,101.92,513626112,361648128,0,False,,,False,False,False,
+go-all,validation,1,77.42973745986819,44.14,315158528,612433920,-9,False,,,False,False,True,Scratch watchdog during cold compilation; completed tests are in go-all-2.
+go-all-2,validation,1,393.8219472877681,365.97,496074752,461385728,0,False,,,False,False,False,
+information-cba,validation,0,202.0870291106403,198.64,1361137664,538697728,0,True,1530008711,1381,False,False,False,"Component study: fresh admission, O public results, new IPW information order. Not a fresh full-fit price. SMT sibling became occupied."
+ipw-baseline-1,benchmark,1,351.3424450047314,333.68,1276145664,699187200,-9,False,3552080139,3494,True,False,True,Stopped by scratch watchdog during concurrent Go compilation; incomplete fit.
+ipw-f-1,benchmark,1,527.6925983354449,510.28,1270317056,571981824,0,False,6669288482,7166,False,False,False,
+ipw-f-2,benchmark,1,507.96322317793965,498.03,1375051776,591745024,0,True,6448421365,6593,False,False,False,
+ipw-g-1,benchmark,1,519.8038419596851,513.39,1295192064,576520192,0,False,7472318873,6905,False,False,False,"Discarded eight-output moment schedule; verified checkpoint, incomplete fit."
+ipw-h-1,benchmark,1,541.8056104555726,526.2,1268985856,577478656,0,False,6861685435,6374,False,False,False,Discarded finer-start proposal; shell wrapper parse error after verified checkpoint (wrapper exit 2).
+ipw-i-1,benchmark,3,740.0960210412741,726.89,1509765120,539140096,0,False,10418554008,9431,False,False,False,
+ipw-i-2,benchmark,3,32.84458404779434,32.01,1118855168,250384384,0,True,361176901,422,False,False,False,
+ipw-j-1,benchmark,3,204.9381010569632,203.03,1213173760,625164288,-9,False,2775120278,2860,True,False,True,Scratch watchdog with disposable Go cache left by the R suite; interrupted identities quarantined. K is a fresh repeat of the same build.
+ipw-k-1,benchmark,3,285.8390005864203,276.6,1272696832,628273152,-9,False,3915595592,3882,True,False,True,Scratch watchdog during weighted moments at width 48; interrupted identities quarantined. Final width is 24.
+ipw-l-1,benchmark,3,281.13710487261415,276.81,1260765184,619220992,-9,False,3860525524,3827,True,False,True,Scratch watchdog during weighted moments at width 32; interrupted identities quarantined. Final width is 24.
+ipw-m-1,benchmark,3,630.3021107129753,617.42,1376395264,554917888,0,False,9086804829,8353,False,False,False,
+ipw-m-2,benchmark,3,31.980866838246584,31.48,1150504960,259448832,0,True,361176769,422,False,False,False,
+ipw-n-1,benchmark,3,674.3738798759878,660.31,1388089344,553639936,0,False,8732659222,8021,False,False,False,
+ipw-n-2,benchmark,3,33.730618201196194,32.73,1121116160,262758400,1,False,361176809,422,False,False,False,Comparison rejected propensity covariance bound 1.179218e-8. Propensity proposal restored and final covariance acceptance tightened.
+ipw-o-1,benchmark,2,673.5990765653551,669.59,1293692928,554258432,0,False,6718611670,6249,False,False,False,CPU 2 sibling CPU 6 occupied by external native tests during the run.
+ipw-o-2,benchmark,0,0.8511343635618687,0.53,76185600,255918080,1,False,,,False,False,False,Runner received an absolute cache path where a relative name was required; stopped before matching. Charged to O.
+ipw-o-3,benchmark,0,228.19096910208464,223.23,1395732480,567046144,0,True,2483638234,2226,False,False,False,O continuation; CPU 0 sibling CPU 4 became occupied by external native tests.
+moment-native-2,validation,1,94.48285007476807,89.16,1105170432,614400000,-9,False,,,False,False,True,Scratch watchdog; interrupted identity state quarantined and never reused.
+moment-native-3,validation,1,32.53819137439132,30.58,1060835328,365096960,1,False,,,False,False,False,R comparison rounding omitted by the test; no producer bound was changed.
+moment-native-4,validation,1,31.82687509804964,30.28,944812032,365146112,1,False,,,False,False,False,Diagnostic repeat; compensated reference confirmed the three local totals.
+moment-native-5,validation,1,423.46087327972054,419.46,1263411200,450441216,1,False,,,False,False,False,Existing joint derived-category guard refused the private weighted fixture.
+moment-native-6,validation,1,386.4425650648773,375.17,1366347776,569802752,0,False,,,False,False,False,
+moment-probe,validation,3,15.429293636232615,15.07,387674112,240517120,0,False,,,False,False,False,
+moment-schedule-n,validation,3,93.33198197185993,90.12,1329729536,528252928,0,False,,,False,False,False,
+private-moment-final,validation,3,201.52130291983485,148.13,1342509056,535547904,0,False,,,False,False,False,
+server-suite-final,validation,3,300.42683282494545,283.46,614641664,526548992,0,False,,,False,False,False,
+three-binomial-final,benchmark,3,317.661537181586,264.0,1179017216,413945856,0,True,2738245111,3045,False,False,False,
+two-binomial-final,benchmark,3,35.480130556970835,33.91,336515072,355151872,1,False,184381271,579,False,False,False,Uncentred two-owner comparison rejected covariance bound 2.178403e-8; covariance acceptance extended to both owner counts.
+two-binomial-final-2,benchmark,3,39.9718512147665,39.18,342724608,370233344,0,True,220235546,673,False,False,False,Functional comparison; reference packages compiling concurrently on other cores.
+two-ipw-final,benchmark,3,112.83011078462005,111.22,425570304,395526144,0,True,677231079,1615,False,False,False,Functional comparison; reference installation and client suite overlapped on other cores.

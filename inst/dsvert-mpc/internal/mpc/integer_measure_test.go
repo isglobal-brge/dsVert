@@ -54,6 +54,7 @@ func TestIntegerBatchMeasurement(t *testing.T) {
 	parallelMASCOTPlan(t, p, func(i int, outer *mascot) error {
 		relay := &binaryMeasure{outer.transport, p.Owners[i], &counters[i]}
 		backend := NewMASCOTEdaBits(relay, outer.journal)
+		backend.bitBatch = os.Getenv("DSVERT_P5_BIT_BATCH") == "1"
 		s, err := NewOnline(p, p.Owners[i], relay, outer.journal, backend)
 		if err != nil {
 			return err
@@ -117,6 +118,7 @@ func TestIntegerBatchMeasurement(t *testing.T) {
 		"raw_peer_bytes": bytes, "rounds": rounds, "wall_seconds": time.Since(start).Seconds(),
 		"scope": "native-only", "bit_backend": "edabits", "status": "completed",
 		"includes": "real MASCOT, Tinier, checked daBits, both mask widths, input, online and MAC checks",
-		"excludes": "federation envelopes and DSI encoding", "ot_padding_rows": 192})
+		"excludes": "federation envelopes and DSI encoding", "binary_ot_padding_rows": 192,
+		"ot_extension": measuredOT(), "batched_random_bits": os.Getenv("DSVERT_P5_BIT_BATCH") == "1"})
 	fmt.Println("P5_INTEGER_BATCH " + string(result))
 }

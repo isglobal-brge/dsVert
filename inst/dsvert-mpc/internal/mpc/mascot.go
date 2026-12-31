@@ -17,6 +17,10 @@ import (
 // (Protocol 4). This implementation has no registered or real-data endpoint.
 // Relay checks and output ordering are provisional, for the outside reviewer.
 type mascot struct {
+	extension   io.Closer
+	bitBatch    bool
+	bitPool     []LocalMaterial
+	bitSerial   uint64
 	prfValues   [4]big.Int
 	prfFour     *keccakf1600.StateX4
 	prfHash     sha3.ShakeHash
@@ -71,6 +75,14 @@ func (m *mascot) clearPRF() {
 	m.prfBuffer = nil
 }
 func (m *mascot) Close() {
+	for _, v := range m.bitPool {
+		v.clear()
+	}
+	m.bitPool = nil
+	if m.extension != nil {
+		m.extension.Close()
+		m.extension = nil
+	}
 	m.clearPRF()
 	for width, v := range m.edaPool {
 		clearEdaBits(v)

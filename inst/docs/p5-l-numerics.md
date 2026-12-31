@@ -45,17 +45,25 @@ inside these parameter bands. Its correlation perturbation is at most
 Here m is the number of possible waves and d the joint parameter dimension.
 These are synthetic numerical-domain assertions, not production admission.
 
-An intentionally loose differential bound is `L=2^40*(n*d)^4` for m<=3;
-for m>3 multiply L by m^8. To see the bound, scaled rows and their first two
-beta derivatives are bounded by 8 on the predictor band. Correlation entries and their first two alpha derivatives are bounded by 8;
-the third derivatives are bounded by 64 (including the geometric AR1 powers). In infinity norm, `Q=R^-1` is bounded by 8m,
-`Q'=-Q R' Q`, and `Q''=Q R' Q R' Q + Q R' Q R' Q - Q R'' Q` are bounded
-by 2^17*m^5. Substituting these into the sums bounds beta-equation second
-partials by 2^25*n*m^6. Scale and correlation equations have smaller bounds.
-A cluster score is at most 2^7*m^3 and its first derivatives at most
-2^13*m^5, so each meat derivative is at most 2^21*n*m^8. Bread derivatives
-are smaller. Summing parameter indices and using m<=3, or the extra m^8
-factor, gives L for the Jacobian variation and each bread/meat perturbation.
+Use `L_J=2^25*n*m^6*d^2` and `L_S=2^21*n*m^8*d`, and take
+`L=L_J+L_S`. On the predictor band, scaled design entries are at most 2,
+Pearson residuals at most 4, and their first two beta derivatives at most 4.
+Correlation entries and their first two alpha derivatives are bounded by 8;
+the third derivatives are bounded by 64, including arbitrary AR1 lag powers.
+With `Q=R^-1`, infinity norms satisfy `||Q||<=8m`,
+`||Q_j||<=512m^3` and `||Q_jk||<=2^17*m^5` by the inverse derivative
+identities. Substitution in the estimating equations bounds every second
+partial by `2^25*n*m^6`; the scale and correlation equations have smaller
+bounds. Summing the two parameter indices gives L_J for Jacobian variation.
+
+A cluster score is at most `2^7*m^3` and its first derivatives at most
+`2^13*m^5`. Differentiating the outer products therefore bounds each meat
+first derivative by `2^21*n*m^8`; bread derivatives are smaller. Summing
+parameter indices gives L_S for each bread/meat entry. These explicit envelopes
+replace the earlier, larger `2^40*(n*d)^4` envelope in new trials. The solver
+tries the complete certificate near convergence and takes another Newton step
+if its coefficient or sandwich-SE budget still fails. Historical trials retain
+their original certificates and costs.
 
 The rational contraction check includes the inverse residual, evaluation errors,
 and `L*r` on the entire ball. It certifies a unique joint root within that
@@ -72,10 +80,96 @@ R discrepancy never substitutes for the whole-fit certificate. Graph reachabilit
 pruning removes only unused numerical nodes; it changes no primitive, range,
 error propagation, release rule or production code.
 
-## General mixed conditional-mode work
+## Mixed-model numerical compilers
 
-The new resident test harness retains random modes and numerical intermediate
-matrices as live shares. Domain and convergence conditions release only a
-combined bit. Conditional convergence, covariance optimization, and full GLMM/PQL
-certification remain separate evidence requirements. Their implementations and
-trial state are still in progress; this document does not mark them complete.
+These are opt-in test compilers, not registered methods. A declared replication
+count permits identical private design rows to share a working evaluation;
+response sums and squared-response sums remain protected. The entry asserts the
+replication, bounded covariates, response support and design shape. The current
+fixtures use two covariate levels, with 450 rows for correlated slopes and 432
+for a two-by-two crossing. Earlier diagnostic trials used three covariate levels
+and 477/432 rows with three-by-two crossings; input hashes distinguish those
+designs. Their parameter bands and every complete-fit requirement are unchanged.
+The ordinary rowwise compiler is the replication-one case. These synthetic
+assertions do not define production admission or complete the catalogue scope.
+
+The numerical domain has `|beta|_1<1/2` and covariance eigenvalues strictly between
+1/64 and 1/2. Existing protected operations retain conditional modes, Hessians,
+working moments and intermediate solves as shares. Mode-domain comparisons open
+only their conjunction. The current slope check bounds each two-coordinate block
+norm by 7/8; crossed coordinates use singleton blocks. A protected squared score
+norm is compared at its full product precision, with outward error margins.
+Since the conditional negative Hessian is at least `G^-1 >= 2 I`, a score norm
+below `2^-t` certifies mode error below `2^(-t-1)`. Convergence comparisons progress
+through public precision stages; no residual or group mode is opened.
+
+For covariance inverses, separate the represented matrix B from its mathematical
+enclosure A. If A has eigenvalues at least l and the symmetric perturbation has
+norm at most e<l, the resolvent identity gives
+`||A^-1-B^-1||_2 <= e/(l*(l-e))`. The existing LDL algebra and published bounded Newton reciprocal arithmetic
+compute B's inverse; its outward arithmetic error is added to that perturbation
+bound. Log-determinant perturbation is at most `dimension*e/(l-e)`. The scalar
+reciprocal uses the same triangle inequality. These are numerical error-accounting
+changes around unchanged session operations. Public atanh-series logarithms use
+an explicit geometric tail and an outward dyadic range; their tail enters the
+objective certificate. No observed R discrepancy substitutes for a bound. Exact dyadic inputs and
+constants retain their natural scales, and dot products are accumulated before
+one rescale. High-precision polynomials use block Horner evaluation with reused
+powers and the same coefficient and tail enclosures. Root-ball radii are rounded
+outward to a dyadic grid before interval evaluation. The unchanged graph
+field-fit check covers every intermediate.
+
+## Laplace outer fit
+
+The profiled log likelihood is the conditional log joint minus
+`(log|G|+log|H|)/2`. With conditional score F=0, implicit differentiation gives
+`b_j=H^-1 F_j`. Its second derivative includes the weighted third derivative of
+the conditional log likelihood, the covariance-precision derivatives, and the
+first mode derivatives. The compiler evaluates these identities directly.
+The conditional-score term in the differentiated log joint vanishes at the
+certified mode. Log-determinant derivatives use `tr(H^-1 H_j)` and
+`tr(H^-1 H_jk-H^-1 H_j H^-1 H_k)`.
+
+Outer Newton steps use only global scores and information. Early steps can use
+a looser certified conditional tolerance; the final pass tightens it before the
+whole-fit certificate. The protected likelihood value is needed only for final
+reporting. The covariance starts at a fixed public value, never an R estimate.
+A step below its score-evaluation uncertainty can nominate a final candidate;
+only the subsequent complete certificate establishes convergence and accuracy.
+A separate parameter-ball graph encloses the Jacobian throughout the root ball;
+mode uncertainty includes movement over that ball. The point error plus twice
+the box error also covers different numerical schedules at the two enclosures.
+The rational root contraction, inverse residual, covariance-to-SE conversion and
+likelihood enclosure all enter the assembled fit certificate. This certifies an
+interior local optimum, not uniqueness of every covariance optimum.
+
+The R comparison starts with `glmer(nAGQ=1)` and independently refines its deviance
+with the Richardson procedure used in step H. Both unrefined discrepancies and
+the refined comparisons are retained. The comparison includes fixed coefficients,
+natural covariance components, their SEs, fixed-effect SEs and log likelihood.
+
+## PQL finite sequence
+
+Each pass retains the working weighted moments, then maximizes the Gaussian ML
+profile including its estimated covariance and residual scale. With
+`V=W^-1+ZGZ'`, `A=X'V^-1 X`, `v=Z'V^-1(z-X beta)`,
+`T=Z'V^-1 Z` and `Pz=T-Z'V^-1 X A^-1 X'V^-1 Z`, the profile uses
+`S_j=-v'G_j v`, `S_jk=2 v'G_j Pz G_k v` and the corresponding log-determinant
+trace identities. This avoids differentiating a numerical factorization.
+The synthetic design assertions include `X'X>n/16 I` and a within-template
+response-variance lower bound. They imply the Schur-complement and residual-sum
+bounds used by the numerical graph. New coefficient and mode enclosures must
+remain in the working-link domain before the next pass.
+
+The initial GLM and every covariance root are certified. Their enclosures flow
+through the complete finite PQL sequence. Each stopping interval must lie
+strictly on one side of zero for
+`sum((eta_new-eta_old)^2)-1e-6*sum(eta_new^2)`; hitting the iteration cap is failure.
+The reported ML coefficient covariance includes nlme's final `n/(n-p)` adjustment.
+There is no PQL likelihood slot. The R harness follows the MASS glmmPQL sequence,
+independently refining each nlme ML covariance fit and checking every pass,
+including stopping. Unrefined glmmPQL discrepancies are retained separately.
+
+The evidence ledger, scenario register and gate determine which combinations have
+actually completed their native certificate and R comparison. A compiler,
+preflight or conditional-only success is never counted as a complete fit.

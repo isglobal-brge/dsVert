@@ -5,6 +5,9 @@ with BLAS and Go restricted to one thread and the benchmark process tree pinned
 to one logical CPU. Other jobs shared the host. Wall time includes contention;
 sampled process-tree CPU is only a lower bound and is not substituted for wall
 time. Native-boundary timings include the R wrapper, not just Go execution.
+Traffic counts serialized expressions and fetched replies at the DSI boundary;
+calls count aggregate/assignment requests. This includes both relay legs, but
+is not an HTTP packet capture. Process wall time includes login and cleanup.
 
 ## Profile observations
 

@@ -1,6 +1,7 @@
 package mpc
 
 import (
+	"encoding/json"
 	"errors"
 	"math/big"
 	"math/bits"
@@ -22,6 +23,43 @@ func (p Plan) WithSizedField() (Plan, error) {
 	}
 	integer := func(k uint) { charge(new(big.Int).Add(pow2(k+p.MaskBits), pow2(k))) }
 	wires := map[string]Wire{}
+	// Identical public numerical graphs occur once per row/event/pass. Their
+	// integer bounds depend on the complete descriptors, not wire names.
+	// Cache only within this sizing call; no session material is retained.
+	composites := map[string]*big.Int{}
+	composite := func(input, output Wire, build func() (*numericGraph, error)) error {
+		input.Name, input.Owner, input.Inputs = "", "", nil
+		output.Name, output.Owner, output.Inputs = "", "", nil
+		encoded, err := json.Marshal([]Wire{input, output})
+		if err != nil {
+			return err
+		}
+		key := string(encoded)
+		if cached := composites[key]; cached != nil {
+			charge(cached)
+			return nil
+		}
+		graph, err := build()
+		if err != nil {
+			return err
+		}
+		upper := new(big.Int)
+		for _, n := range graph.nodes {
+			v := new(big.Int).Lsh(n.bound.IntegerBound(), p.MaskBits+1)
+			if v.Cmp(upper) > 0 {
+				upper.Set(v)
+			}
+			if n.op == "cut" || n.op == "decompose" {
+				v.Add(pow2(n.k+p.MaskBits), pow2(n.k))
+				if v.Cmp(upper) > 0 {
+					upper.Set(v)
+				}
+			}
+		}
+		composites[key] = upper
+		charge(upper)
+		return nil
+	}
 	for _, w := range p.Wires {
 		b, ok := new(big.Int).SetString(w.Bound, 10)
 		if !ok || b.Sign() < 0 {
@@ -34,15 +72,11 @@ func (p Plan) WithSizedField() (Plan, error) {
 			if len(w.Inputs) != 1 {
 				return Plan{}, errors.New("missing transcendental input")
 			}
-			graph, err := transcendentalGraph(wires[w.Inputs[0]], w, p.MemoryBytes)
+			err := composite(wires[w.Inputs[0]], w, func() (*numericGraph, error) {
+				return transcendentalGraph(wires[w.Inputs[0]], w, p.MemoryBytes)
+			})
 			if err != nil {
 				return Plan{}, err
-			}
-			for _, n := range graph.nodes {
-				charge(new(big.Int).Lsh(n.bound.IntegerBound(), p.MaskBits+1))
-				if n.op == "cut" || n.op == "decompose" {
-					integer(n.k)
-				}
 			}
 		case "truncpr", "ltz", "eqz":
 			if w.IntegerBits < 2 {
@@ -56,15 +90,11 @@ func (p Plan) WithSizedField() (Plan, error) {
 			if w.Power > int(p.MemoryBytes) || w.Power < -int(p.MemoryBytes) {
 				return Plan{}, errors.New("reciprocal exponent exceeds its working budget")
 			}
-			graph, err := goldschmidtGraph(wires[w.Inputs[0]], w)
+			err := composite(wires[w.Inputs[0]], w, func() (*numericGraph, error) {
+				return goldschmidtGraph(wires[w.Inputs[0]], w)
+			})
 			if err != nil {
 				return Plan{}, err
-			}
-			for _, n := range graph.nodes {
-				charge(new(big.Int).Lsh(n.bound.IntegerBound(), p.MaskBits+1))
-				if n.op == "cut" || n.op == "decompose" {
-					integer(n.k)
-				}
 			}
 		case "newton":
 			if len(w.Inputs) != 2 {

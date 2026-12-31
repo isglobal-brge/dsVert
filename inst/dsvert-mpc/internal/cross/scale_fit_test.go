@@ -150,7 +150,7 @@ func scaleFitPlan(d scaleData, refinement uint) ScalePlan {
 		fraction += 96
 	}
 	if d.Family == "binomial" {
-		fraction += 96
+		fraction += 32
 	}
 	work := uint64(n) * uint64(100000+1000*q*q)
 	magnitude := uint(64 + bits.Len(uint(n)))
@@ -405,7 +405,7 @@ func scaleFit(t *testing.T, d scaleData) map[string]any {
 		}
 		trace := []map[string]any{}
 		var previous, step []*big.Rat
-		target := fixed.ULP(plan.Fraction / 2)
+		target := fixed.ULP(min(plan.Fraction/2, 96+16*refinement))
 		first := 0
 		if state.Theta != nil {
 			theta, J, previous, step, trace = state.Theta, state.J, state.Previous, state.Step, state.Trace

@@ -178,6 +178,16 @@ func scaleGEE(t *testing.T, f *ScaleFixture, d scaleData) map[string]any {
 	if scaleGEERoute(d) != "share" {
 		return map[string]any{"route": "engine", "production_release": false}
 	}
+	if d.Correlation == "ar1" || d.Correlation == "unstructured" {
+		for _, v := range d.Eligibility {
+			for _, e := range v {
+				if e != 1 {
+					return map[string]any{"route": "engine", "production_release": false}
+				}
+			}
+		}
+	}
+
 	cols := scaleColumns(t, d)
 	n, p := len(d.Y), len(cols)
 	if len(d.Beta) != p {
@@ -299,13 +309,6 @@ func scaleGEE(t *testing.T, f *ScaleFixture, d scaleData) map[string]any {
 	} else {
 		// Public patterns: assemble the corresponding inverse submatrix locally.
 		// Private eligibility beyond that pattern must retain the engine route.
-		for _, v := range d.Eligibility {
-			for _, e := range v {
-				if e != 1 {
-					return map[string]any{"route": "engine", "production_release": false}
-				}
-			}
-		}
 		R := make([][]*big.Rat, T)
 		for j := range R {
 			R[j] = make([]*big.Rat, T)
@@ -475,5 +478,16 @@ func TestScaleGEERoutes(t *testing.T) {
 			t.Fatal("public pattern refused")
 		}
 		d.PublicPattern = false
+	}
+}
+
+func TestScalePatternPreflight(t *testing.T) {
+	for _, owners := range []int{2, 3} {
+		f := NewScaleFixture(t, ScalePlan{owners, 48, 30, 100})
+		d := scaleData{Owners: owners, Y: []float64{0, 1}, Cluster: []int{0, 0}, Wave: []int{0, 1}, Correlation: "ar1", PublicPattern: true, Eligibility: [][]int{{1, 0}}}
+		result := scaleGEE(t, f, d)
+		if result["route"] != "engine" || f.Totals != 0 || f.Cuts != 0 {
+			t.Fatal("private eligibility left totals before engine fallback")
+		}
 	}
 }

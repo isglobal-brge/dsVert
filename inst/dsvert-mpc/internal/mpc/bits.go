@@ -98,6 +98,29 @@ func (m *mascot) RandomBits(id string, width uint) ([]LocalMaterial, error) {
 		return nil, ErrPreprocessing
 	}
 	m.used["bits/"+id] = true
+	if !m.bitBatch {
+		return m.randomBits(id, width)
+	}
+	if len(m.bitPool) < int(width) {
+		// PRandBit is vectorized over independent random field elements. The
+		// same squares, sacrificed products and final MAC checks run for every
+		// generated bit. Only unused checked outputs are kept in this session.
+		per := uint64(m.s.field.prime.BitLen()) * uint64(512+64*len(m.s.plan.Owners))
+		count := max(int(width)-len(m.bitPool), int(m.s.plan.MemoryBytes/(per*4)))
+		m.bitSerial++
+		v, err := m.randomBits(fmt.Sprintf("pool/%d", m.bitSerial), uint(count))
+		if err != nil {
+			return nil, err
+		}
+		m.bitPool = append(m.bitPool, v...)
+	}
+	out := append([]LocalMaterial{}, m.bitPool[:width]...)
+	clear(m.bitPool[:width])
+	m.bitPool = m.bitPool[width:]
+	return out, nil
+}
+
+func (m *mascot) randomBits(id string, width uint) ([]LocalMaterial, error) {
 	ids := make([]string, width)
 	for i := range ids {
 		ids[i] = fmt.Sprintf("bit-square/%s/%d", id, i)
@@ -125,7 +148,7 @@ func (m *mascot) RandomBits(id string, width uint) ([]LocalMaterial, error) {
 				}
 			}
 		}
-		part, err := m.authenticate(owner, local, int(width))
+		part, err := m.authenticateTiles(owner, local, int(width))
 		for _, x := range local {
 			wipe(x)
 		}

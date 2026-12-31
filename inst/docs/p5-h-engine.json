@@ -1,0 +1,2007 @@
+{
+  "scope": "step-H native observations; no production accepted case",
+  "records": [
+    {
+      "status": "censored-time",
+      "exit_code": 2,
+      "workers": 1,
+      "affinity": [
+        2
+      ],
+      "nice": 10,
+      "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+      "contention": {
+        "load_average_before": [
+          7.1806640625,
+          8.359375,
+          9.0
+        ],
+        "load_average_after": [
+          11.642578125,
+          8.77734375,
+          8.51611328125
+        ],
+        "busy_fraction": {
+          "cpu": 0.8478213297475662,
+          "cpu2": 1.0
+        },
+        "note": "shared host; counters include this job and do not isolate competing work"
+      },
+      "wall_seconds": 870.165045760572,
+      "core_seconds": 740.616217,
+      "peak_rss_bytes": 520347648,
+      "time_limit_seconds": 885.0,
+      "memory_limit_bytes": 2000000000,
+      "script_sha256": null,
+      "watchdog_sha256": "7807302e5805615887363b424fed58d3296b3562192fedf152e3968f69b6434f",
+      "id": "native-h-compare-softspoken-3-1024",
+      "price": null,
+      "scope": "diagnostic-only",
+      "full_protected_fit": false,
+      "production_release": false,
+      "binary_sha256": "684ca9c425012c40feb57f66e2eaaabd57ca24322ea02c25f99080901c2a7cc5"
+    },
+    {
+      "status": "censored-time",
+      "exit_code": 1,
+      "workers": 1,
+      "affinity": [
+        0
+      ],
+      "nice": 10,
+      "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+      "contention": {
+        "load_average_before": [
+          7.37353515625,
+          9.66162109375,
+          9.49462890625
+        ],
+        "load_average_after": [
+          5.775390625,
+          6.62939453125,
+          7.93408203125
+        ],
+        "busy_fraction": {
+          "cpu": 0.8078245037779318,
+          "cpu0": 0.9999426408167947
+        },
+        "note": "shared host; counters include this job and do not isolate competing work"
+      },
+      "wall_seconds": 871.6988233625889,
+      "core_seconds": 788.544096,
+      "peak_rss_bytes": 1258704896,
+      "time_limit_seconds": 885.0,
+      "memory_limit_bytes": 2000000000,
+      "script_sha256": "ec2facc470ea289e87dc20bd8d4537ae018d42e463eb1706af1dbad7a61a3525",
+      "watchdog_sha256": "7807302e5805615887363b424fed58d3296b3562192fedf152e3968f69b6434f",
+      "id": "native-h-cox-E100-softspoken-2",
+      "price": null,
+      "scope": "diagnostic-only",
+      "full_protected_fit": false,
+      "production_release": false,
+      "binary_sha256": "684ca9c425012c40feb57f66e2eaaabd57ca24322ea02c25f99080901c2a7cc5",
+      "input_sha256": "1db739418a9e9c117d426000d2bdef7c975bf6f759fac801b2b5c405bb90f9e6",
+      "owners": 2,
+      "rows": 1000,
+      "family": "cox",
+      "events": 100
+    },
+    {
+      "status": "censored-time",
+      "exit_code": 1,
+      "workers": 1,
+      "affinity": [
+        0
+      ],
+      "nice": 10,
+      "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+      "contention": {
+        "load_average_before": [
+          6.80078125,
+          6.78076171875,
+          7.94189453125
+        ],
+        "load_average_after": [
+          9.578125,
+          9.78125,
+          9.37939453125
+        ],
+        "busy_fraction": {
+          "cpu": 0.9760503822631064,
+          "cpu0": 0.999942759015455
+        },
+        "note": "shared host; counters include this job and do not isolate competing work"
+      },
+      "wall_seconds": 873.521721471101,
+      "core_seconds": 607.1575780000001,
+      "peak_rss_bytes": 1589649408,
+      "time_limit_seconds": 885.0,
+      "memory_limit_bytes": 2000000000,
+      "script_sha256": "ec2facc470ea289e87dc20bd8d4537ae018d42e463eb1706af1dbad7a61a3525",
+      "watchdog_sha256": "7807302e5805615887363b424fed58d3296b3562192fedf152e3968f69b6434f",
+      "id": "native-h-cox-E100-softspoken-eda-2",
+      "price": null,
+      "scope": "diagnostic-only",
+      "full_protected_fit": false,
+      "production_release": false,
+      "binary_sha256": "684ca9c425012c40feb57f66e2eaaabd57ca24322ea02c25f99080901c2a7cc5",
+      "input_sha256": "762a3532e06a9afb207baf8400a705445e2c378d087bbb160ee7196538a5d9be",
+      "owners": 2,
+      "rows": 1000,
+      "family": "cox",
+      "events": 100
+    },
+    {
+      "status": "completed",
+      "exit_code": 0,
+      "workers": 1,
+      "affinity": [
+        0
+      ],
+      "nice": 10,
+      "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+      "contention": {
+        "load_average_before": [
+          10.9189453125,
+          9.91748046875,
+          8.83251953125
+        ],
+        "load_average_after": [
+          9.66455078125,
+          9.92822265625,
+          8.95361328125
+        ],
+        "busy_fraction": {
+          "cpu": 0.965030121662768,
+          "cpu0": 0.9997911663360134
+        },
+        "note": "shared host; counters include this job and do not isolate competing work"
+      },
+      "wall_seconds": 95.76893384754658,
+      "core_seconds": 73.651653,
+      "peak_rss_bytes": 111767552,
+      "time_limit_seconds": 885.0,
+      "memory_limit_bytes": 2000000000,
+      "script_sha256": null,
+      "watchdog_sha256": "7807302e5805615887363b424fed58d3296b3562192fedf152e3968f69b6434f",
+      "id": "native-h-dabit-iknp-3-256",
+      "price": {
+        "raw_peer_bytes": 712487056,
+        "rounds": 2311,
+        "includes": "complete checked generation; process time includes functional validation",
+        "excludes": "DSI/federation encoding; generation bytes exclude validation opens"
+      },
+      "scope": "native-checked-preprocessing",
+      "full_protected_fit": false,
+      "production_release": false,
+      "binary_sha256": "d8eb13fd14761fe3b857871c82091a553d6228bcb793808271121cc8951a172a",
+      "result": {
+        "batch": 256,
+        "checks_unchanged": true,
+        "count": 256,
+        "generation_peer_bytes": 712487056,
+        "generation_rounds": 2311,
+        "generation_seconds": 95.628063191,
+        "kind": "dabit",
+        "ot": "iknp",
+        "owners": 3,
+        "production_release": false,
+        "validation_peer_bytes": 76236,
+        "validation_rounds": 14,
+        "whole_preprocessing": true
+      },
+      "result_sha256": "141c14e23b879b57bb1219436ee454e604f0407a4f6f8c417f9d072a900f5b93",
+      "owners": 3
+    },
+    {
+      "status": "completed",
+      "exit_code": 0,
+      "workers": 1,
+      "affinity": [
+        2
+      ],
+      "nice": 10,
+      "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+      "contention": {
+        "load_average_before": [
+          7.921875,
+          9.75830078125,
+          9.18017578125
+        ],
+        "load_average_after": [
+          9.27099609375,
+          9.73583984375,
+          9.2216796875
+        ],
+        "busy_fraction": {
+          "cpu": 0.9920127795527156,
+          "cpu2": 1.0
+        },
+        "note": "shared host; counters include this job and do not isolate competing work"
+      },
+      "wall_seconds": 85.33790265768766,
+      "core_seconds": 69.49312800000001,
+      "peak_rss_bytes": 172531712,
+      "time_limit_seconds": 885.0,
+      "memory_limit_bytes": 2000000000,
+      "script_sha256": null,
+      "watchdog_sha256": "7807302e5805615887363b424fed58d3296b3562192fedf152e3968f69b6434f",
+      "id": "native-h-dabit-softspoken-3-1024-b1024",
+      "price": {
+        "raw_peer_bytes": 894911833,
+        "rounds": 3159,
+        "includes": "complete checked generation; process time includes functional validation",
+        "excludes": "DSI/federation encoding; generation bytes exclude validation opens"
+      },
+      "scope": "native-checked-preprocessing",
+      "full_protected_fit": false,
+      "production_release": false,
+      "binary_sha256": "684ca9c425012c40feb57f66e2eaaabd57ca24322ea02c25f99080901c2a7cc5",
+      "result": {
+        "batch": 1024,
+        "batched_random_bits": false,
+        "checks_unchanged": true,
+        "count": 1024,
+        "generation_peer_bytes": 894911833,
+        "generation_rounds": 3159,
+        "generation_seconds": 85.264576049,
+        "kind": "dabit",
+        "ot": "softspoken",
+        "owners": 3,
+        "production_release": false,
+        "validation_peer_bytes": 297996,
+        "validation_rounds": 14,
+        "whole_preprocessing": true
+      },
+      "result_sha256": "0d080dc35a9af1ffbb8d250ad2576dd15a53e5fd1b52af76cca4976497bf7a8d",
+      "owners": 3
+    },
+    {
+      "status": "completed",
+      "exit_code": 0,
+      "workers": 1,
+      "affinity": [
+        1
+      ],
+      "nice": 10,
+      "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+      "contention": {
+        "load_average_before": [
+          7.921875,
+          9.75830078125,
+          9.18017578125
+        ],
+        "load_average_after": [
+          10.0595703125,
+          9.943359375,
+          9.3779296875
+        ],
+        "busy_fraction": {
+          "cpu": 0.9912823275862069,
+          "cpu1": 1.0
+        },
+        "note": "shared host; counters include this job and do not isolate competing work"
+      },
+      "wall_seconds": 232.09755492582917,
+      "core_seconds": 173.730162,
+      "peak_rss_bytes": 167301120,
+      "time_limit_seconds": 885.0,
+      "memory_limit_bytes": 2000000000,
+      "script_sha256": null,
+      "watchdog_sha256": "7807302e5805615887363b424fed58d3296b3562192fedf152e3968f69b6434f",
+      "id": "native-h-dabit-softspoken-3-1024-b256",
+      "price": {
+        "raw_peer_bytes": 2229285832,
+        "rounds": 9506,
+        "includes": "complete checked generation; process time includes functional validation",
+        "excludes": "DSI/federation encoding; generation bytes exclude validation opens"
+      },
+      "scope": "native-checked-preprocessing",
+      "full_protected_fit": false,
+      "production_release": false,
+      "binary_sha256": "684ca9c425012c40feb57f66e2eaaabd57ca24322ea02c25f99080901c2a7cc5",
+      "result": {
+        "batch": 256,
+        "batched_random_bits": false,
+        "checks_unchanged": true,
+        "count": 1024,
+        "generation_peer_bytes": 2229285832,
+        "generation_rounds": 9506,
+        "generation_seconds": 231.962732116,
+        "kind": "dabit",
+        "ot": "softspoken",
+        "owners": 3,
+        "production_release": false,
+        "validation_peer_bytes": 297996,
+        "validation_rounds": 14,
+        "whole_preprocessing": true
+      },
+      "result_sha256": "bb95785ad7b25eb36de90671b21c7beafdcc5a1e2979d83ebcacbe9cc3e8aaa6",
+      "owners": 3
+    },
+    {
+      "status": "completed",
+      "exit_code": 0,
+      "workers": 1,
+      "affinity": [
+        0
+      ],
+      "nice": 10,
+      "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+      "contention": {
+        "load_average_before": [
+          10.07568359375,
+          10.14892578125,
+          9.21484375
+        ],
+        "load_average_after": [
+          9.00927734375,
+          9.8466796875,
+          9.16064453125
+        ],
+        "busy_fraction": {
+          "cpu": 0.9209914385371525,
+          "cpu0": 0.9991559400717451
+        },
+        "note": "shared host; counters include this job and do not isolate competing work"
+      },
+      "wall_seconds": 47.3978307954967,
+      "core_seconds": 42.007282999999994,
+      "peak_rss_bytes": 156811264,
+      "time_limit_seconds": 885.0,
+      "memory_limit_bytes": 2000000000,
+      "script_sha256": null,
+      "watchdog_sha256": "7807302e5805615887363b424fed58d3296b3562192fedf152e3968f69b6434f",
+      "id": "native-h-dabit-softspoken-3-256",
+      "price": {
+        "raw_peer_bytes": 557722090,
+        "rounds": 2399,
+        "includes": "complete checked generation; process time includes functional validation",
+        "excludes": "DSI/federation encoding; generation bytes exclude validation opens"
+      },
+      "scope": "native-checked-preprocessing",
+      "full_protected_fit": false,
+      "production_release": false,
+      "binary_sha256": "f2ab4c4c39d38ca1e28adf32d9a7f5ca3c394499a9d1a4275387ee034bb93056",
+      "result": {
+        "batch": 256,
+        "checks_unchanged": true,
+        "count": 256,
+        "generation_peer_bytes": 557722090,
+        "generation_rounds": 2399,
+        "generation_seconds": 47.192371197,
+        "kind": "dabit",
+        "ot": "softspoken",
+        "owners": 3,
+        "production_release": false,
+        "validation_peer_bytes": 76236,
+        "validation_rounds": 14,
+        "whole_preprocessing": true
+      },
+      "result_sha256": "bcd9825a121c97578652602e4de5d16b93145c31e5d292b2235cc706bcc03158",
+      "owners": 3
+    },
+    {
+      "status": "completed",
+      "exit_code": 0,
+      "workers": 1,
+      "affinity": [
+        0
+      ],
+      "nice": 10,
+      "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+      "contention": {
+        "load_average_before": [
+          13.10546875,
+          10.63671875,
+          9.62158203125
+        ],
+        "load_average_after": [
+          11.7939453125,
+          10.984375,
+          9.84521484375
+        ],
+        "busy_fraction": {
+          "cpu": 0.9934747631249627,
+          "cpu0": 0.9997616777883699
+        },
+        "note": "shared host; counters include this job and do not isolate competing work"
+      },
+      "wall_seconds": 83.9266145080328,
+      "core_seconds": 44.204623,
+      "peak_rss_bytes": 161214464,
+      "time_limit_seconds": 885.0,
+      "memory_limit_bytes": 2000000000,
+      "script_sha256": null,
+      "watchdog_sha256": "7807302e5805615887363b424fed58d3296b3562192fedf152e3968f69b6434f",
+      "id": "native-h-dabit-softspoken-batch-3-256",
+      "price": {
+        "raw_peer_bytes": 565522249,
+        "rounds": 1277,
+        "includes": "complete checked generation; process time includes functional validation",
+        "excludes": "DSI/federation encoding; generation bytes exclude validation opens"
+      },
+      "scope": "native-checked-preprocessing",
+      "full_protected_fit": false,
+      "production_release": false,
+      "binary_sha256": "d392ddbfd281e5c7244f39225f3f9f339e303473a0c6a40e58cff28e582df1da",
+      "result": {
+        "batch": 256,
+        "batched_random_bits": true,
+        "checks_unchanged": true,
+        "count": 256,
+        "generation_peer_bytes": 565522249,
+        "generation_rounds": 1277,
+        "generation_seconds": 83.015570933,
+        "kind": "dabit",
+        "ot": "softspoken",
+        "owners": 3,
+        "production_release": false,
+        "validation_peer_bytes": 76236,
+        "validation_rounds": 14,
+        "whole_preprocessing": true
+      },
+      "result_sha256": "f34ac0c20ab1111f7b7445606c9956fee47b166b37788919887861d27075b048",
+      "owners": 3
+    },
+    {
+      "status": "cancelled-superseded",
+      "exit_code": 1,
+      "workers": 1,
+      "affinity": [
+        0
+      ],
+      "nice": 10,
+      "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+      "contention": {
+        "load_average_before": [
+          10.61962890625,
+          10.10595703125,
+          9.33935546875
+        ],
+        "load_average_after": [
+          13.10546875,
+          10.63671875,
+          9.62158203125
+        ],
+        "busy_fraction": {
+          "cpu": 0.9056167086101486,
+          "cpu0": 1.0
+        },
+        "note": "shared host; counters include this job and do not isolate competing work"
+      },
+      "wall_seconds": 179.689219776541,
+      "core_seconds": 124.087817,
+      "peak_rss_bytes": 504672256,
+      "time_limit_seconds": 885.0,
+      "memory_limit_bytes": 2000000000,
+      "script_sha256": "d597178b94ceb044cd8546bb6b44d8122b03c44a49b43f89ec4db26e03df05b7",
+      "watchdog_sha256": "7807302e5805615887363b424fed58d3296b3562192fedf152e3968f69b6434f",
+      "id": "native-h-glmm-binomial-2",
+      "price": null,
+      "scope": "diagnostic-only",
+      "full_protected_fit": false,
+      "production_release": false,
+      "binary_sha256": "c845b3959824d9500e3d424f1cbf4764d8e20431545eee270b0433a301420035",
+      "input_sha256": "928fe1549d86d0bc42c6f954763bee90c03932db97b8c6133a89e2bbbed02881",
+      "owners": 2,
+      "rows": 256,
+      "family": "binomial",
+      "note": "Superseded by direct bounded exponential/logarithm series; no completed fit price."
+    },
+    {
+      "status": "failed",
+      "exit_code": 1,
+      "workers": 1,
+      "affinity": [
+        1
+      ],
+      "nice": 10,
+      "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+      "contention": {
+        "load_average_before": [
+          9.11181640625,
+          8.95361328125,
+          9.1171875
+        ],
+        "load_average_after": [
+          9.50341796875,
+          9.03759765625,
+          9.1435546875
+        ],
+        "busy_fraction": {
+          "cpu": 0.9931486446231754,
+          "cpu1": 0.9952380952380953
+        },
+        "note": "shared host; counters include this job and do not isolate competing work"
+      },
+      "wall_seconds": 4.19538764283061,
+      "core_seconds": 3.3493910000000002,
+      "peak_rss_bytes": 269737984,
+      "time_limit_seconds": 885.0,
+      "memory_limit_bytes": 2000000000,
+      "script_sha256": "d597178b94ceb044cd8546bb6b44d8122b03c44a49b43f89ec4db26e03df05b7",
+      "watchdog_sha256": "7807302e5805615887363b424fed58d3296b3562192fedf152e3968f69b6434f",
+      "id": "native-h-glmm-fit192-binomial-2",
+      "price": null,
+      "scope": "diagnostic-only",
+      "full_protected_fit": false,
+      "production_release": false,
+      "binary_sha256": "8ff774c1fd58cb030fc296db5bb67eeb695b633adec77f43f6b0c8714c9a3508",
+      "input_sha256": "928fe1549d86d0bc42c6f954763bee90c03932db97b8c6133a89e2bbbed02881",
+      "owners": 2,
+      "rows": 256,
+      "family": "binomial"
+    },
+    {
+      "status": "cancelled-superseded",
+      "exit_code": 1,
+      "workers": 1,
+      "affinity": [
+        1
+      ],
+      "nice": 10,
+      "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+      "contention": {
+        "load_average_before": [
+          6.67822265625,
+          8.32666015625,
+          9.00048828125
+        ],
+        "load_average_after": [
+          9.11181640625,
+          8.95361328125,
+          9.1171875
+        ],
+        "busy_fraction": {
+          "cpu": 0.9776312691311514,
+          "cpu1": 1.0
+        },
+        "note": "shared host; counters include this job and do not isolate competing work"
+      },
+      "wall_seconds": 249.66018783301115,
+      "core_seconds": 205.082165,
+      "peak_rss_bytes": 432197632,
+      "time_limit_seconds": 885.0,
+      "memory_limit_bytes": 2000000000,
+      "script_sha256": "d597178b94ceb044cd8546bb6b44d8122b03c44a49b43f89ec4db26e03df05b7",
+      "watchdog_sha256": "7807302e5805615887363b424fed58d3296b3562192fedf152e3968f69b6434f",
+      "id": "native-h-glmm-fit9-binomial-2",
+      "price": null,
+      "scope": "diagnostic-only",
+      "full_protected_fit": false,
+      "production_release": false,
+      "binary_sha256": "fbbb42b079ac1d2e0d2f5d69ef820131e799a6bdb3f6b3a64496fa815920ba3d",
+      "input_sha256": "928fe1549d86d0bc42c6f954763bee90c03932db97b8c6133a89e2bbbed02881",
+      "owners": 2,
+      "rows": 256,
+      "family": "binomial",
+      "note": "Superseded after the constant logarithm oracle enclosure exceeded budget; normalized constants, compressed public bounds, and explicitly sized field. No completed fit price."
+    },
+    {
+      "status": "failed",
+      "exit_code": 1,
+      "workers": 1,
+      "affinity": [
+        1
+      ],
+      "nice": 10,
+      "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+      "contention": {
+        "load_average_before": [
+          5.9140625,
+          6.748046875,
+          8.01513671875
+        ],
+        "load_average_after": [
+          12.65087890625,
+          10.814453125,
+          9.41259765625
+        ],
+        "busy_fraction": {
+          "cpu": 0.9685504425889886,
+          "cpu1": 1.0
+        },
+        "note": "shared host; counters include this job and do not isolate competing work"
+      },
+      "wall_seconds": 498.03658086806536,
+      "core_seconds": 323.354984,
+      "peak_rss_bytes": 496435200,
+      "time_limit_seconds": 885.0,
+      "memory_limit_bytes": 2000000000,
+      "script_sha256": "d597178b94ceb044cd8546bb6b44d8122b03c44a49b43f89ec4db26e03df05b7",
+      "watchdog_sha256": "7807302e5805615887363b424fed58d3296b3562192fedf152e3968f69b6434f",
+      "id": "native-h-glmm-scheduled-binomial-2",
+      "price": null,
+      "scope": "diagnostic-only",
+      "full_protected_fit": false,
+      "production_release": false,
+      "binary_sha256": "ba86aca9cbd6fc028291914748e8bc8fffeeef2b8a51b7d9be9ee0ad581397c1",
+      "input_sha256": "928fe1549d86d0bc42c6f954763bee90c03932db97b8c6133a89e2bbbed02881",
+      "owners": 2,
+      "rows": 256,
+      "family": "binomial"
+    },
+    {
+      "status": "failed",
+      "exit_code": 1,
+      "workers": 1,
+      "affinity": [
+        3
+      ],
+      "nice": 10,
+      "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+      "contention": {
+        "load_average_before": [
+          5.693359375,
+          6.67333984375,
+          7.97705078125
+        ],
+        "load_average_after": [
+          10.66162109375,
+          10.53076171875,
+          9.369140625
+        ],
+        "busy_fraction": {
+          "cpu": 0.9751604377193531,
+          "cpu3": 1.0
+        },
+        "note": "shared host; counters include this job and do not isolate competing work"
+      },
+      "wall_seconds": 519.5678641721606,
+      "core_seconds": 328.759986,
+      "peak_rss_bytes": 481910784,
+      "time_limit_seconds": 885.0,
+      "memory_limit_bytes": 2000000000,
+      "script_sha256": "d597178b94ceb044cd8546bb6b44d8122b03c44a49b43f89ec4db26e03df05b7",
+      "watchdog_sha256": "7807302e5805615887363b424fed58d3296b3562192fedf152e3968f69b6434f",
+      "id": "native-h-glmm-scheduled-poisson-2",
+      "price": null,
+      "scope": "diagnostic-only",
+      "full_protected_fit": false,
+      "production_release": false,
+      "binary_sha256": "ba86aca9cbd6fc028291914748e8bc8fffeeef2b8a51b7d9be9ee0ad581397c1",
+      "input_sha256": "090483e2797f9830033e392efa0a810c3e860d9e19f64dc510575080e8b5a26b",
+      "owners": 2,
+      "rows": 256,
+      "family": "poisson"
+    },
+    {
+      "status": "cancelled-superseded",
+      "exit_code": 1,
+      "workers": 1,
+      "affinity": [
+        0
+      ],
+      "nice": 10,
+      "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+      "contention": {
+        "load_average_before": [
+          10.81640625,
+          10.833984375,
+          9.82080078125
+        ],
+        "load_average_after": [
+          7.37353515625,
+          9.66162109375,
+          9.49462890625
+        ],
+        "busy_fraction": {
+          "cpu": 0.766186306281459,
+          "cpu0": 1.0
+        },
+        "note": "shared host; counters include this job and do not isolate competing work"
+      },
+      "wall_seconds": 91.05881731212139,
+      "core_seconds": 84.599527,
+      "peak_rss_bytes": 395370496,
+      "time_limit_seconds": 885.0,
+      "memory_limit_bytes": 2000000000,
+      "script_sha256": "d597178b94ceb044cd8546bb6b44d8122b03c44a49b43f89ec4db26e03df05b7",
+      "watchdog_sha256": "7807302e5805615887363b424fed58d3296b3562192fedf152e3968f69b6434f",
+      "id": "native-h-glmm-series-binomial-2",
+      "price": null,
+      "scope": "diagnostic-only",
+      "full_protected_fit": false,
+      "production_release": false,
+      "binary_sha256": "d4d66bd2cfd3a8443c138ae36521ac85a304d77d545d45232d25123aef1a7a6a",
+      "input_sha256": "928fe1549d86d0bc42c6f954763bee90c03932db97b8c6133a89e2bbbed02881",
+      "owners": 2,
+      "rows": 256,
+      "family": "binomial",
+      "note": "Superseded while diagnosing graph compilation; reduce certified reciprocal steps and add phase timing. No completed fit price."
+    },
+    {
+      "status": "failed",
+      "exit_code": 1,
+      "workers": 1,
+      "affinity": [
+        1
+      ],
+      "nice": 10,
+      "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+      "contention": {
+        "load_average_before": [
+          5.779296875,
+          7.318359375,
+          8.412109375
+        ],
+        "load_average_after": [
+          6.419921875,
+          6.99072265625,
+          8.16845703125
+        ],
+        "busy_fraction": {
+          "cpu": 0.7035392466815862,
+          "cpu1": 0.9994339088593264
+        },
+        "note": "shared host; counters include this job and do not isolate competing work"
+      },
+      "wall_seconds": 106.00148643553257,
+      "core_seconds": 100.608764,
+      "peak_rss_bytes": 391389184,
+      "time_limit_seconds": 885.0,
+      "memory_limit_bytes": 2000000000,
+      "script_sha256": "d597178b94ceb044cd8546bb6b44d8122b03c44a49b43f89ec4db26e03df05b7",
+      "watchdog_sha256": "7807302e5805615887363b424fed58d3296b3562192fedf152e3968f69b6434f",
+      "id": "native-h-glmm-wide-binomial-2",
+      "price": null,
+      "scope": "diagnostic-only",
+      "full_protected_fit": false,
+      "production_release": false,
+      "binary_sha256": "fb852810f9c6eb7abc2aaf04df19bfda44b18554fc8d953f11593d87220af767",
+      "input_sha256": "928fe1549d86d0bc42c6f954763bee90c03932db97b8c6133a89e2bbbed02881",
+      "owners": 2,
+      "rows": 256,
+      "family": "binomial"
+    },
+    {
+      "status": "cancelled-superseded",
+      "exit_code": 1,
+      "workers": 1,
+      "affinity": [
+        3
+      ],
+      "nice": 10,
+      "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+      "contention": {
+        "load_average_before": [
+          6.22607421875,
+          6.94091796875,
+          8.14599609375
+        ],
+        "load_average_after": [
+          5.9140625,
+          6.748046875,
+          8.01513671875
+        ],
+        "busy_fraction": {
+          "cpu": 0.7008508967142296,
+          "cpu3": 0.9997914059240718
+        },
+        "note": "shared host; counters include this job and do not isolate competing work"
+      },
+      "wall_seconds": 47.93830716982484,
+      "core_seconds": 45.064532,
+      "peak_rss_bytes": 356052992,
+      "time_limit_seconds": 885.0,
+      "memory_limit_bytes": 2000000000,
+      "script_sha256": "d597178b94ceb044cd8546bb6b44d8122b03c44a49b43f89ec4db26e03df05b7",
+      "watchdog_sha256": "7807302e5805615887363b424fed58d3296b3562192fedf152e3968f69b6434f",
+      "id": "native-h-glmm-wide-poisson-2",
+      "price": null,
+      "scope": "diagnostic-only",
+      "full_protected_fit": false,
+      "production_release": false,
+      "binary_sha256": "fb852810f9c6eb7abc2aaf04df19bfda44b18554fc8d953f11593d87220af767",
+      "input_sha256": "090483e2797f9830033e392efa0a810c3e860d9e19f64dc510575080e8b5a26b",
+      "owners": 2,
+      "rows": 256,
+      "family": "poisson",
+      "note": "Superseded after the binomial run exposed reuse of a planned release name on pass two."
+    },
+    {
+      "status": "completed",
+      "exit_code": 0,
+      "workers": 1,
+      "affinity": [
+        1
+      ],
+      "nice": 10,
+      "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+      "contention": {
+        "load_average_before": [
+          9.11572265625,
+          9.73095703125,
+          9.34375
+        ],
+        "load_average_after": [
+          9.2041015625,
+          8.77490234375,
+          9.0068359375
+        ],
+        "busy_fraction": {
+          "cpu": 0.8579114954183706,
+          "cpu1": 1.0
+        },
+        "note": "shared host; counters include this job and do not isolate competing work"
+      },
+      "wall_seconds": 334.8287929184735,
+      "core_seconds": 297.514097,
+      "peak_rss_bytes": 522928128,
+      "time_limit_seconds": 885.0,
+      "memory_limit_bytes": 2000000000,
+      "script_sha256": "38c8e079dc0d1a4d2ae44d20e03e15575f82495c11ae278f0c8414dee6f88eee",
+      "watchdog_sha256": "7807302e5805615887363b424fed58d3296b3562192fedf152e3968f69b6434f",
+      "id": "native-h-laplace-binomial-2",
+      "price": {
+        "native_serialized_bytes": 27422316,
+        "scheduled_rounds": 46374,
+        "preprocessing": "dealer",
+        "excludes": [
+          "production admission/entry",
+          "DSI/federation encoding",
+          "real engine preprocessing",
+          "integrated protected influence guard"
+        ]
+      },
+      "scope": "native-numerical-fit",
+      "full_protected_fit": false,
+      "production_release": false,
+      "binary_sha256": "7b1f479a96efae1a65f5930b8d4e37f051e640f975d18a9a1cfb1b2f9365816d",
+      "input_sha256": "928fe1549d86d0bc42c6f954763bee90c03932db97b8c6133a89e2bbbed02881",
+      "owners": 2,
+      "rows": 256,
+      "family": "binomial",
+      "result_sha256": "805d318cb9221fb57779884a89e4d3d8bf305d03e4f772ed7290c6e8d3ef2f5d",
+      "result": {
+        "certificate": {
+          "Complete": true,
+          "Pass": true,
+          "Coefficient": "1270461390310231899060788234341233857721320374594190232412722971513027363713759395186903947956608882730614376493013322503244868195744230238168940937612401526629065922484989994552379184602852384838189326737449882591160098791366902192136693994137013072859451221264645574257550915827342557478327643403498085348007309824403/1368676745606235371276095102785112606826298963006716942572964255320244348205557169124983260594572328614081362788880355750564608569365895829380906591182411399906269791999549617395030088628989785046365992430511963115550633009163994653771091800546581546525525583045032520503576483240279890543048169907386040428744240747760812595899275411456",
+          "StandardError": "327089540228062512446524096752354467279327904739771193997076338893339872109704508315547175149341239129636003104509268897853926204614572604874929774374536834236813370626530232438267542612095879723710718332671577708141068316826902556732178076439676655867513717047290638809120515443360997747579112492326219111824248986210624175187718155901489452905328007520108680819505/7626604384664163105949250331475964433828771188264798696648364070381140450293428093520523487317796459653114154723146320821508054945009995497326665430622689333069023807637682539916218658652957566664845786178527891213581507621700916474953046029786906313732023513008473427370758977871930566988821614389223624817863948437069656047078681179425933341147358219141651767920427290711927291904",
+          "Objective": "2182090221898884795364173946294415864093131637002815019144442454706474467777742094385806718860930480076168385945595092989598230141739773597543920140963030733010925336619442612075876045206257837190214111117468242893121421580528585495827340158146851307707076127282542177220632220515479796053903086470185786361378551244767150880084512051130219790703161544264913268405264419384551101431217555843599675950904037440171214290884394192826312152431429902624697348666456169877634431786657600529646298579120596155392648425574904059377024014905177292777014583658626640774765919847527674949671135300748696171935434266408930005485220755725177186445380192461686091832729124096192320554267348291663892606786770135/159360700683322927103917820875280116062132274564617555502024344449886436400860308546414451070732371664028627957464924874884632044053655853872252966891757021559576216787176217009390923173173023587105886740565435466761913443666001716149442477607580353689387814904962168961752985556639001028524272337220123559856927061730769769032600834286644657261216969448761963229026425551392598989340787982242273138677425687999054171115321910767695879149640307476894013999577471954746797752068269577041121556439610763188263543343721177848152196493884720489871081239058191970220150529930386502687265049495726344521696086712551917764669233915556101500843740073330326009234754943824341673660268426983192922907312863657160767176704",
+          "Missing": {}
+        },
+        "chain": {
+          "cross_sums": 0,
+          "scheduled_rounds": 4,
+          "serialized_payload_bytes": 2949376,
+          "uploads": 1
+        },
+        "coefficients": 4.779275733397357e-58,
+        "engine_peer_bytes": 24472940,
+        "engine_rounds": 46370,
+        "family": "binomial",
+        "groups": 4,
+        "guard_integrated": false,
+        "loglik": -177.39162740364497,
+        "n": 256,
+        "owners": 2,
+        "passes": 5,
+        "preprocessing": "dealer",
+        "production_release": false,
+        "released_group_values": false,
+        "scope": "interior random-intercept Laplace fit; synthetic entry; admission and influence guard pending",
+        "se": 0.14011995507886227,
+        "test_dealer_entry": true,
+        "variance_component_se": 0.05583753573119551,
+        "variance_components": 0.015787480716902575,
+        "wall_seconds": 330.261067617,
+        "whole_fit_certificate": true,
+        "reference_errors": {
+          "coefficient": 9.894738078864034e-12,
+          "variance": 3.963843142607004e-14,
+          "se": 9.123607702665737e-10,
+          "variance_component_se": 1.6148542919536268e-10,
+          "loglik": 5.684341886080801e-13
+        },
+        "unrefined_glmer_errors": {
+          "coefficient": 1.739434351380044e-17,
+          "variance": 2.5822111518469804e-08,
+          "se": 2.5272115622421154e-07,
+          "loglik": 6.821210263296962e-13
+        },
+        "reference_method": "glmer nAGQ=1 deviance; Richardson gradient/Hessian refinement"
+      }
+    },
+    {
+      "status": "completed",
+      "exit_code": 0,
+      "workers": 1,
+      "affinity": [
+        2
+      ],
+      "nice": 10,
+      "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+      "contention": {
+        "load_average_before": [
+          9.89453125,
+          9.85107421875,
+          9.2880859375
+        ],
+        "load_average_after": [
+          9.9130859375,
+          9.025390625,
+          9.08056640625
+        ],
+        "busy_fraction": {
+          "cpu": 0.9066428871268116,
+          "cpu2": 0.999981474963413
+        },
+        "note": "shared host; counters include this job and do not isolate competing work"
+      },
+      "wall_seconds": 539.8144419640303,
+      "core_seconds": 454.649317,
+      "peak_rss_bytes": 538599424,
+      "time_limit_seconds": 885.0,
+      "memory_limit_bytes": 2000000000,
+      "script_sha256": "38c8e079dc0d1a4d2ae44d20e03e15575f82495c11ae278f0c8414dee6f88eee",
+      "watchdog_sha256": "7807302e5805615887363b424fed58d3296b3562192fedf152e3968f69b6434f",
+      "id": "native-h-laplace-binomial-3",
+      "price": {
+        "native_serialized_bytes": 92729628,
+        "scheduled_rounds": 46375,
+        "preprocessing": "dealer",
+        "excludes": [
+          "production admission/entry",
+          "DSI/federation encoding",
+          "real engine preprocessing",
+          "integrated protected influence guard"
+        ]
+      },
+      "scope": "native-numerical-fit",
+      "full_protected_fit": false,
+      "production_release": false,
+      "binary_sha256": "7b1f479a96efae1a65f5930b8d4e37f051e640f975d18a9a1cfb1b2f9365816d",
+      "input_sha256": "3dd7ae39b2b4d55d8b5c1b66d0f1903dc2c27d0860758f502efb75d4a89f4506",
+      "owners": 3,
+      "rows": 256,
+      "family": "binomial",
+      "result_sha256": "2182664ac0d8514a0e8f7f9185739f6b4a4727ccfa616d950b741a699e8e0dae",
+      "result": {
+        "certificate": {
+          "Complete": true,
+          "Pass": true,
+          "Coefficient": "51643511105140041795317680256321671740745696343123659609250565367746765063992937674470046168636900168440514783892844260157732199191310175681340848311781227734073184569701128744113225096898355474242409244460847183684990516687917493556240533310583744116222881209841266697358000158673820771644916508015375229067315845255/55635907749862839188835385564874888143004979722490995527507881984284189379602297822635928461768766967833528311027050843393168595614433924641273727177666464425927032971893905658590291734898652546805757260896592904670554230627156875144012150285461900751786247829696166156103506497028869000535525131037019069717589509167811085949607084032",
+          "StandardError": "69249990515865206037871370670452463951165732536880484233870297555483564931678944076871057904179864420194727026792615529071781207282287023008747687000149458783462920718344936275444594860890688308100700818551771633008950671951623391167946901807572466572452961374094398091600232286725158845923132373217267508153246684964377839497452025777013173753866913071370803959/1614671872516102036972742686225840459441251420060787640110174073844428649500421764306795893852008242763490166836697628969027051929419853669161880678987505638130615124375549879964422190385642044770547216754961634264905311904619905901602512445289329411976250039671606602904244360216386998216114437334978153755036312301962804491315570829889922665020569465610776704004799701350088704",
+          "Objective": "14422524131306733851023774282571755635889701453410563903811173440588217100280071130855526823313717913187331286215097181055458629673877922238276225250211386132344577126534215213575529126860595928075328269306540483188881481113521920577532348093471910071800790450063302207016676375923513096333325822861784593702492329208848663845548399680150245295951091735995637458640753302730395340775222048301115755353966231857844107659265220393130271846931891376229625240117990122692964532046624626222134008069417328781109936336446500533373505296493172416273503056897928925315999359258305770218210811619520395616074819557326228073015122233492838162223720549063099715801624841592253335723617286708297955002607127/1053294464234888318993230369849983634587584294525482249447856146710796831172008356270156625646331083031583345627483976946707307079129950387046354504803541767191882013789171839584323055960399510107048920079548473113469737708125866606992778434668666980162810939424298107744037956881032226201497658466150198539772330778435199657453806413820874356172819868112513200496316357766341486196425147126061909902326364180168168668948735170927783329027651704188866687926911296313336665830346527881036160187916866081052458535069489929025449406145323363800187782339509209019279528363166420358998651602048791167040115967828728710011062579109887719078206680049174312834866070488748588133831320405402270555117306979383659986944",
+          "Missing": {}
+        },
+        "chain": {
+          "cross_sums": 0,
+          "scheduled_rounds": 5,
+          "serialized_payload_bytes": 19310808,
+          "uploads": 1
+        },
+        "coefficients": 0,
+        "engine_peer_bytes": 73418820,
+        "engine_rounds": 46370,
+        "family": "binomial",
+        "groups": 4,
+        "guard_integrated": false,
+        "loglik": -177.39162740364497,
+        "n": 256,
+        "owners": 3,
+        "passes": 5,
+        "preprocessing": "dealer",
+        "production_release": false,
+        "released_group_values": false,
+        "scope": "interior random-intercept Laplace fit; synthetic entry; admission and influence guard pending",
+        "se": 0.14011995507886227,
+        "test_dealer_entry": true,
+        "variance_component_se": 0.05583753573119551,
+        "variance_components": 0.015787480716902575,
+        "wall_seconds": 535.307413623,
+        "whole_fit_certificate": true,
+        "reference_errors": {
+          "coefficient": 9.894738078864034e-12,
+          "variance": 3.963843142607004e-14,
+          "se": 9.123607702665737e-10,
+          "variance_component_se": 1.6148542919536268e-10,
+          "loglik": 5.684341886080801e-13
+        },
+        "unrefined_glmer_errors": {
+          "coefficient": 1.739434351380044e-17,
+          "variance": 2.5822111518469804e-08,
+          "se": 2.5272115622421154e-07,
+          "loglik": 6.821210263296962e-13
+        },
+        "reference_method": "glmer nAGQ=1 deviance; Richardson gradient/Hessian refinement"
+      }
+    },
+    {
+      "status": "cancelled-superseded",
+      "exit_code": 1,
+      "workers": 1,
+      "affinity": [
+        0
+      ],
+      "nice": 10,
+      "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+      "contention": {
+        "load_average_before": [
+          7.1748046875,
+          8.490234375,
+          8.943359375
+        ],
+        "load_average_after": [
+          19.6630859375,
+          17.9765625,
+          13.43505859375
+        ],
+        "busy_fraction": {
+          "cpu": 0.9933884612453319,
+          "cpu0": 1.0
+        },
+        "note": "shared host; counters include this job and do not isolate competing work"
+      },
+      "wall_seconds": 590.5460742488503,
+      "core_seconds": 207.57760800000003,
+      "peak_rss_bytes": 432996352,
+      "time_limit_seconds": 885.0,
+      "memory_limit_bytes": 2000000000,
+      "script_sha256": "38c8e079dc0d1a4d2ae44d20e03e15575f82495c11ae278f0c8414dee6f88eee",
+      "watchdog_sha256": "7807302e5805615887363b424fed58d3296b3562192fedf152e3968f69b6434f",
+      "id": "native-h-laplace-poisson-2",
+      "price": null,
+      "scope": "diagnostic-only",
+      "full_protected_fit": false,
+      "production_release": false,
+      "binary_sha256": "7b1f479a96efae1a65f5930b8d4e37f051e640f975d18a9a1cfb1b2f9365816d",
+      "input_sha256": "090483e2797f9830033e392efa0a810c3e860d9e19f64dc510575080e8b5a26b",
+      "owners": 2,
+      "rows": 256,
+      "family": "poisson",
+      "note": "Shared-host CPU contention at nice 10; retained unpriced and superseded by a separately recorded one-CPU nice-0 correctness run."
+    },
+    {
+      "status": "completed",
+      "exit_code": 0,
+      "workers": 1,
+      "affinity": [
+        0
+      ],
+      "nice": 0,
+      "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+      "contention": {
+        "load_average_before": [
+          19.6630859375,
+          17.9765625,
+          13.43505859375
+        ],
+        "load_average_after": [
+          10.69140625,
+          13.89794921875,
+          13.21826171875
+        ],
+        "busy_fraction": {
+          "cpu": 0.9955253360944131,
+          "cpu0": 1.0
+        },
+        "note": "shared host; counters include this job and do not isolate competing work"
+      },
+      "wall_seconds": 379.1411347128451,
+      "core_seconds": 299.01771,
+      "peak_rss_bytes": 457203712,
+      "time_limit_seconds": 885.0,
+      "memory_limit_bytes": 2000000000,
+      "script_sha256": "38c8e079dc0d1a4d2ae44d20e03e15575f82495c11ae278f0c8414dee6f88eee",
+      "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+      "id": "native-h-laplace-poisson-2-nice0",
+      "price": {
+        "native_serialized_bytes": 24194584,
+        "scheduled_rounds": 43528,
+        "preprocessing": "dealer",
+        "excludes": [
+          "production admission/entry",
+          "DSI/federation encoding",
+          "real engine preprocessing",
+          "integrated protected influence guard"
+        ]
+      },
+      "scope": "native-numerical-fit",
+      "full_protected_fit": false,
+      "production_release": false,
+      "binary_sha256": "7b1f479a96efae1a65f5930b8d4e37f051e640f975d18a9a1cfb1b2f9365816d",
+      "input_sha256": "090483e2797f9830033e392efa0a810c3e860d9e19f64dc510575080e8b5a26b",
+      "owners": 2,
+      "rows": 256,
+      "family": "poisson",
+      "result_sha256": "5d5ebf5ac2e14921598030d86c027446074470fb19a611e299c49a191fea735d",
+      "result": {
+        "certificate": {
+          "Complete": true,
+          "Pass": true,
+          "Coefficient": "621368046296861065731804632298825878652346076859888356253195394267539921641579687088242712512448174600339922853236458340311616125950747874480821690331519710118389777137070643569252464786520721063933532302128702149/388129523075177212637263681288076827725804110955292672342804259972624204440478646603969989529641025081017609050579496257614961217864244807559555187676203255434684729348807066157144460710054013277356685219410805492079367498128949248",
+          "StandardError": "1286338753890380611125522574897604803623165365224560999441502761307185367417226949410728345371220089654576612853685782349696013704096071907167900707431650832035559661201695374344947650045834497392120942392904073318874973347725990647744286939/96144573196455428553335409881126053360021198907540021677416094466609124108536535098372666759390984113555858283789937354670593329427670034579965310336019338076314871654072193781058542469018345931876327369879648374628491274540568964310871447491336036753080320",
+          "Objective": "423114787897388678413541605735315903375423584790027613691823955659867920514042555047292815938037435783483233179053796894033235406438803462725582706584966275363380341777341028754121226764400969124210373655605063200668234203557308366524017607156836341633187224209686697393896067717844984908920218571246344522538304353808690119841174280108792018601512315619414948162679293928012516870817977921950303718275444700057603780835020283683005872785751996819267960900365932526075353540844949987951564175091985353330458632060033136073844198607594413808361740073613937820950662795977635021264683179473821803982920632734151896793225167526010317334906936496076090703805492023228371801187063672368365309622300552341809432949221101/163625964968086738048542805093912072148205798136509155175021008147869333598293957710891347218279201398700308528900080740733733613388036107622955920610267115262297143582962150063420985457691444499980382457489524904108352839960950835825823646138467810126561909820661787300183678488281463499199827244336389112860818741777169933187239892798629279965150803443406615783813603480762523843733939359783984511366934977061286851994667721696092291538012360769408085608920128326290636162313398018209819637853293488035001037853458265451661062115996642237180321620932624605078271924600389240400273555946590045216211406387249638295204108046655600346610986757365015161982043227712767165501044265251852557804744692851950485664288789853112369152000",
+          "Missing": {}
+        },
+        "chain": {
+          "cross_sums": 0,
+          "scheduled_rounds": 4,
+          "serialized_payload_bytes": 2949376,
+          "uploads": 1
+        },
+        "coefficients": -0.009903960072077597,
+        "engine_peer_bytes": 21245208,
+        "engine_rounds": 43524,
+        "family": "poisson",
+        "groups": 4,
+        "guard_integrated": false,
+        "loglik": -271.75036791156003,
+        "n": 256,
+        "owners": 2,
+        "passes": 6,
+        "preprocessing": "dealer",
+        "production_release": false,
+        "released_group_values": false,
+        "scope": "interior random-intercept Laplace fit; synthetic entry; admission and influence guard pending",
+        "se": 0.09479490267650964,
+        "test_dealer_entry": true,
+        "variance_component_se": 0.025380886310258137,
+        "variance_components": 0.019880243192722462,
+        "wall_seconds": 375.128909811,
+        "whole_fit_certificate": true,
+        "reference_errors": {
+          "coefficient": 6.917008632534305e-12,
+          "variance": 5.4605625576797934e-14,
+          "se": 1.24458748862466e-10,
+          "variance_component_se": 9.33151125814824e-12,
+          "loglik": 3.410605131648481e-13
+        },
+        "unrefined_glmer_errors": {
+          "coefficient": 1.841314638956204e-09,
+          "variance": 1.1164632822413534e-08,
+          "se": 1.092294693028073e-07,
+          "loglik": 1.4210854715202004e-12
+        },
+        "reference_method": "glmer nAGQ=1 deviance; Richardson gradient/Hessian refinement"
+      }
+    },
+    {
+      "status": "completed",
+      "exit_code": 0,
+      "workers": 1,
+      "affinity": [
+        3
+      ],
+      "nice": 10,
+      "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+      "contention": {
+        "load_average_before": [
+          9.93701171875,
+          9.8984375,
+          9.3359375
+        ],
+        "load_average_after": [
+          7.8759765625,
+          8.54736328125,
+          8.94970703125
+        ],
+        "busy_fraction": {
+          "cpu": 0.8798731316854242,
+          "cpu3": 1.0
+        },
+        "note": "shared host; counters include this job and do not isolate competing work"
+      },
+      "wall_seconds": 399.62035270035267,
+      "core_seconds": 349.215745,
+      "peak_rss_bytes": 520564736,
+      "time_limit_seconds": 885.0,
+      "memory_limit_bytes": 2000000000,
+      "script_sha256": "38c8e079dc0d1a4d2ae44d20e03e15575f82495c11ae278f0c8414dee6f88eee",
+      "watchdog_sha256": "7807302e5805615887363b424fed58d3296b3562192fedf152e3968f69b6434f",
+      "id": "native-h-laplace-poisson-3",
+      "price": {
+        "native_serialized_bytes": 83046432,
+        "scheduled_rounds": 43529,
+        "preprocessing": "dealer",
+        "excludes": [
+          "production admission/entry",
+          "DSI/federation encoding",
+          "real engine preprocessing",
+          "integrated protected influence guard"
+        ]
+      },
+      "scope": "native-numerical-fit",
+      "full_protected_fit": false,
+      "production_release": false,
+      "binary_sha256": "7b1f479a96efae1a65f5930b8d4e37f051e640f975d18a9a1cfb1b2f9365816d",
+      "input_sha256": "791d1ecacd63de998c63e5198c872e9e7dc705efd67deb4ccfd5dd6514c18e21",
+      "owners": 3,
+      "rows": 256,
+      "family": "poisson",
+      "result_sha256": "7358a618b1dbbba586ac161defeabe4dbf77bad7fa1e9e5b3926cde677c46e08",
+      "result": {
+        "certificate": {
+          "Complete": true,
+          "Pass": true,
+          "Coefficient": "621368046296861065731804632298825878652337236811691447935317316690046197691410300859964163984782070700268236415609993532445647794927901657519231711428141075393734439387326551646704918319187256800816575620857717445/388129523075177212637263681288076827725735590980093113487004515513559597650902020920227802992504938835422757576286143075716247044930224479519658336156581177091287298135242222491440035535919524802024823841440460736565584710118408192",
+          "StandardError": "1286338753890380611125525653587469456728217161241784759825432368455553577842332861680454177339300599432993649615254195731285954388476021520109741585503170273171273947931868336846856545380614128972123203907436239458767845156530483938807369947/96144573196455428553335409881126053360004225646349279187554420146081621684844971649060421669831146209162449048643730175379632749771002900424554742464109034295961511152392924413499871537983572651578330237257054065010385416081001603072993928774374342818529280",
+          "Objective": "423114787897388678413541605735315903375271324933169631615135317555027669619008562804060188776761727157314748097047396478937630196793481409324003001752999190596810066308958052812954796096552287234753223847163811945508954205722121777403765388288088709027934498442599010375593348886790194908723009220178265628541946039315679740885280727979055848529967185938579805882783444257472834328860832017923826572333433688474178494966594002600473550161337405485283193890760788310468621931937824374149401027342163153953425106067456454232818034106450222395741013503892488544697690147327139087622638347116902262524936745479801487374195276769913286230606966092949604671397107861396661499267522677242200261741726437704670795686536941/163625964968086738048542805093912072148148025427168280872038891051701678976038309682194386451674085169427391958122851349531026791772808633578694788024239655184203337118604554532474123101437910839513884035522426479580324872817864892907169815095342975558823856283090984195053819040613577459247529886338188652955519316708766526368469278054280099887825269604315047968979480884829574888765752570657614495322445891593311794092673065310688581296802363672842708930505956499139857794940944897726983672028410269566719993877114364726666736746220857223952586731034842755484708782636001830284671066745785185616139296868714664925045567524402230438964738818786839801024321546712219476739702633732183715356087067145041080360851979142359416832000",
+          "Missing": {}
+        },
+        "chain": {
+          "cross_sums": 0,
+          "scheduled_rounds": 5,
+          "serialized_payload_bytes": 19310808,
+          "uploads": 1
+        },
+        "coefficients": -0.009903960072077597,
+        "engine_peer_bytes": 63735624,
+        "engine_rounds": 43524,
+        "family": "poisson",
+        "groups": 4,
+        "guard_integrated": false,
+        "loglik": -271.75036791156003,
+        "n": 256,
+        "owners": 3,
+        "passes": 6,
+        "preprocessing": "dealer",
+        "production_release": false,
+        "released_group_values": false,
+        "scope": "interior random-intercept Laplace fit; synthetic entry; admission and influence guard pending",
+        "se": 0.09479490267650964,
+        "test_dealer_entry": true,
+        "variance_component_se": 0.025380886310258137,
+        "variance_components": 0.019880243192722462,
+        "wall_seconds": 394.647972922,
+        "whole_fit_certificate": true,
+        "reference_errors": {
+          "coefficient": 6.917008632534305e-12,
+          "variance": 5.4605625576797934e-14,
+          "se": 1.24458748862466e-10,
+          "variance_component_se": 9.33151125814824e-12,
+          "loglik": 3.410605131648481e-13
+        },
+        "unrefined_glmer_errors": {
+          "coefficient": 1.841314638956204e-09,
+          "variance": 1.1164632822413534e-08,
+          "se": 1.092294693028073e-07,
+          "loglik": 1.4210854715202004e-12
+        },
+        "reference_method": "glmer nAGQ=1 deviance; Richardson gradient/Hessian refinement"
+      }
+    },
+    {
+      "status": "completed",
+      "exit_code": 0,
+      "workers": 1,
+      "affinity": [
+        2
+      ],
+      "nice": 10,
+      "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+      "contention": {
+        "load_average_before": [
+          10.90478515625,
+          9.4267578125,
+          8.7900390625
+        ],
+        "load_average_after": [
+          12.5185546875,
+          10.81787109375,
+          9.42138671875
+        ],
+        "busy_fraction": {
+          "cpu": 0.9969379880340887,
+          "cpu2": 0.999867268383329
+        },
+        "note": "shared host; counters include this job and do not isolate competing work"
+      },
+      "wall_seconds": 150.67720841243863,
+      "core_seconds": 90.97867500000001,
+      "peak_rss_bytes": 204120064,
+      "time_limit_seconds": 885.0,
+      "memory_limit_bytes": 2000000000,
+      "script_sha256": "fe3b90e02b842af6c8da5029e092a8b5aeacdd449291535ef2dd39a97321fc5c",
+      "watchdog_sha256": "7807302e5805615887363b424fed58d3296b3562192fedf152e3968f69b6434f",
+      "id": "native-h-multicov-2",
+      "price": {
+        "native_serialized_bytes": 959629439,
+        "scheduled_rounds": 229,
+        "preprocessing": "chain-only",
+        "excludes": [
+          "production admission/entry",
+          "DSI/federation encoding",
+          "integrated protected influence guard"
+        ]
+      },
+      "scope": "native-numerical-fit",
+      "full_protected_fit": false,
+      "production_release": false,
+      "binary_sha256": "2c4727777df1286e2d61dd2fcbc798660d4d385e5f8bab21c5ad1b6061c4fff7",
+      "input_sha256": "a41ba8bf73193e13416d56cd32774e63b280e1586c51a18d70a0bddb586df8b9",
+      "owners": 2,
+      "rows": 120,
+      "family": "multinomial",
+      "result_sha256": "fd0be730ceecefe802ae1973e8c4a3fa7765eaf4763409c46ba3def0f4de6d9a",
+      "result": {
+        "certificate": {
+          "Complete": true,
+          "Pass": true,
+          "Coefficient": "95312328160032423483758706489727039728003936510751192821797982773328526228436299273478909283544921875/3159683749047266205037533579978883275964029802478421895666814739122338738516840710164040017562397809899693046276712",
+          "StandardError": "2081205678254000547282843790715557672092930384893358583184679263643587802423084300173337003064248969743782938068386136574888741324211985289946274691206471794972261916298705598340899009354633535328586902947642851728249319/4504901346191334994959230457277387397907765208917532684260729223630479602765747273958422492118705342229583831704746297055739046888696912288325617092689682804631081334464340843809882853441330931308718444630331690804028099390341120",
+          "Objective": "4885692223247107795475536082303678035880796765234604472068380626416335889202416881504648139399181297377811078841617056897696985894569958683571996074277268986006144794653987419815208053026028108334781760735120001400488300833371198996771264328857461702788715526520814919547143833231476262423792454045287042906265533059847967132854013721604045910066099424787827402976384786188132225806616351718407618316063025346613032927721019249352177605890218709558233/911737567370801894596511641169566713756819879848252653579561504507058975393874812277632734860612538319074684177611278542776070568723800129693032393707194500568832121087816927832820071023607483234298789321977058948551009521892595305779905303645727358149747294998630582973524924822754463317714154950309526714358003450761283035844372294237721613271287840298181389491156683890053737463778753292051658233671180218656261025965639000087942643920164444969698918952809267200",
+          "Missing": {}
+        },
+        "chain": {
+          "cross_sums": 0,
+          "encoding": "raw public keys plus JSON chain packets and release replies",
+          "scheduled_rounds": 229,
+          "serialized_payload_bytes": 959629439,
+          "uploads": 146
+        },
+        "classes": 3,
+        "coefficients": [
+          -0.025975760860358025,
+          -0.02565735102212497,
+          -0.02565735102212497,
+          0.024097303245162693,
+          0.02440526377536417,
+          0.02440526377536417
+        ],
+        "column_owners": [
+          0,
+          0,
+          1
+        ],
+        "columns": 3,
+        "degree": 14,
+        "engine_reciprocals": 0,
+        "family": "multinomial",
+        "final_information_passes": 1,
+        "fraction": 72,
+        "guard_integrated": false,
+        "loglik": -131.75842509819805,
+        "n": 120,
+        "owners": 2,
+        "passes": 7,
+        "predictor_band": "1/8",
+        "production_release": false,
+        "scope": "synthetic tensor fit with covariates across owners; admission and influence guard pending",
+        "se": [
+          0.22511059841450878,
+          0.22508530856721862,
+          0.22508530856721862,
+          0.2223045095749874,
+          0.222283018451848,
+          0.222283018451848
+        ],
+        "terms": 120,
+        "wall_seconds": 150.231965212,
+        "reference_errors": {
+          "coefficient": 9.067728477807346e-09,
+          "se": 3.600242326484704e-11,
+          "loglik": 8.526512829121202e-14
+        }
+      }
+    },
+    {
+      "status": "cancelled-superseded",
+      "exit_code": 1,
+      "workers": 1,
+      "affinity": [
+        3
+      ],
+      "nice": 10,
+      "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+      "contention": {
+        "load_average_before": [
+          9.2041015625,
+          8.77490234375,
+          9.0068359375
+        ],
+        "load_average_after": [
+          19.6630859375,
+          17.9765625,
+          13.43505859375
+        ],
+        "busy_fraction": {
+          "cpu": 0.9981192084278753,
+          "cpu3": 1.0
+        },
+        "note": "shared host; counters include this job and do not isolate competing work"
+      },
+      "wall_seconds": 518.4393046498299,
+      "core_seconds": 87.12731,
+      "peak_rss_bytes": 445841408,
+      "time_limit_seconds": 885.0,
+      "memory_limit_bytes": 2000000000,
+      "script_sha256": "fe3b90e02b842af6c8da5029e092a8b5aeacdd449291535ef2dd39a97321fc5c",
+      "watchdog_sha256": "7807302e5805615887363b424fed58d3296b3562192fedf152e3968f69b6434f",
+      "id": "native-h-multicov-3",
+      "price": null,
+      "scope": "diagnostic-only",
+      "full_protected_fit": false,
+      "production_release": false,
+      "binary_sha256": "7b1f479a96efae1a65f5930b8d4e37f051e640f975d18a9a1cfb1b2f9365816d",
+      "input_sha256": "6f36a57568777fd73d4d924e89da9bb0a776a8dad92afb3fc7afcd5aeccc1634",
+      "owners": 3,
+      "rows": 120,
+      "family": "multinomial",
+      "note": "Shared-host CPU contention at nice 10; retained unpriced and superseded by a separately recorded one-CPU nice-0 correctness run."
+    },
+    {
+      "status": "completed",
+      "exit_code": 0,
+      "workers": 1,
+      "affinity": [
+        3
+      ],
+      "nice": 0,
+      "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+      "contention": {
+        "load_average_before": [
+          19.6630859375,
+          17.9765625,
+          13.43505859375
+        ],
+        "load_average_after": [
+          12.4853515625,
+          15.06640625,
+          13.50048828125
+        ],
+        "busy_fraction": {
+          "cpu": 0.9980430854297301,
+          "cpu3": 1.0
+        },
+        "note": "shared host; counters include this job and do not isolate competing work"
+      },
+      "wall_seconds": 300.24825159832835,
+      "core_seconds": 232.728486,
+      "peak_rss_bytes": 442363904,
+      "time_limit_seconds": 885.0,
+      "memory_limit_bytes": 2000000000,
+      "script_sha256": "fe3b90e02b842af6c8da5029e092a8b5aeacdd449291535ef2dd39a97321fc5c",
+      "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+      "id": "native-h-multicov-3-nice0",
+      "price": {
+        "native_serialized_bytes": 4570621138,
+        "scheduled_rounds": 305,
+        "preprocessing": "chain-only",
+        "excludes": [
+          "production admission/entry",
+          "DSI/federation encoding",
+          "integrated protected influence guard"
+        ]
+      },
+      "scope": "native-numerical-fit",
+      "full_protected_fit": false,
+      "production_release": false,
+      "binary_sha256": "7b1f479a96efae1a65f5930b8d4e37f051e640f975d18a9a1cfb1b2f9365816d",
+      "input_sha256": "6f36a57568777fd73d4d924e89da9bb0a776a8dad92afb3fc7afcd5aeccc1634",
+      "owners": 3,
+      "rows": 120,
+      "family": "multinomial",
+      "result_sha256": "445029259cdbd42bbe00383509a7b54e3ccca1cbca71d75aa7f0fb93ec30c588",
+      "result": {
+        "certificate": {
+          "Complete": true,
+          "Pass": true,
+          "Coefficient": "12972423153964226123764656317165877382908011843289625979715538255256876128074443917538956612006750125349191507056689453125/414477350915773686794788441523370986265805353031635028926523101358966262246831752446458822018838053199529689672980104369823947117453298",
+          "StandardError": "17613670979212192120806572156197746599809535095760684818331582455126809794009828201558092183407329525164816298590254998638671228857833396216135154659195338251662441057935361088117650966706529971690241755287167177865054964663890727179060111/38125080870763659425263120460326924379583853127435027204906031670936748556449079526405838860476973471504324094905553706039945761846116141487288812557136650326842944797758134323026782884685849205204247433368062021234949274684475860004070838138568704",
+          "Objective": "8844079699014825529122781615460900047380987706855604297741585621185344662644082787133724072007797996873589899197652139373581915798623817900767252433334720445287379439891126150468674236164632378317099626175350007992489215701004845405021066090390764231359108616433263635110004704648566676596270499433907069747128937851355166531733758823755579875085962585828846650967987890758051536864069973490152845926068044770788614259705777382584651306499299524373490570524703891159305180579745693318339934549973384711126816243297/1185397192841032379125578307352697188473321965339853118637941132874384479785707117501341072349554370781636614917120687588283249964234688060447985635447712691761083238942581273771825295992159747067400453684559876888486341675753606903662675181288126877778903502854714238209778173047168040008587204413795056457365620549800535566294339456529202245089697001715361166291595007137576534463451795765390162896048781243886154425871092731331111316590604106807878352750167041813589046621101500610192445815949698079335332671889416438100787200",
+          "Missing": {}
+        },
+        "chain": {
+          "cross_sums": 0,
+          "encoding": "raw public keys plus JSON chain packets and release replies",
+          "scheduled_rounds": 305,
+          "serialized_payload_bytes": 4570621138,
+          "uploads": 76
+        },
+        "classes": 3,
+        "coefficients": [
+          -0.025975760860358025,
+          -0.02565735102212497,
+          -0.02565735102212497,
+          0.024097303245162693,
+          0.02440526377536417,
+          0.02440526377536417
+        ],
+        "column_owners": [
+          0,
+          1,
+          2
+        ],
+        "columns": 3,
+        "degree": 14,
+        "engine_reciprocals": 0,
+        "family": "multinomial",
+        "final_information_passes": 1,
+        "fraction": 72,
+        "guard_integrated": false,
+        "loglik": -131.75842509819805,
+        "n": 120,
+        "owners": 3,
+        "passes": 7,
+        "predictor_band": "1/8",
+        "production_release": false,
+        "scope": "synthetic tensor fit with covariates across owners; admission and influence guard pending",
+        "se": [
+          0.22511059841450878,
+          0.22508530856721862,
+          0.22508530856721862,
+          0.2223045095749874,
+          0.222283018451848,
+          0.222283018451848
+        ],
+        "terms": 120,
+        "wall_seconds": 299.450927392,
+        "reference_errors": {
+          "coefficient": 9.067728477807346e-09,
+          "se": 3.600242326484704e-11,
+          "loglik": 8.526512829121202e-14
+        }
+      }
+    },
+    {
+      "status": "completed",
+      "exit_code": 0,
+      "workers": 1,
+      "affinity": [
+        1
+      ],
+      "nice": 10,
+      "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+      "contention": {
+        "load_average_before": [
+          9.818359375,
+          8.99169921875,
+          9.06982421875
+        ],
+        "load_average_after": [
+          20.85791015625,
+          18.01318359375,
+          13.32080078125
+        ],
+        "busy_fraction": {
+          "cpu": 0.9983386431066006,
+          "cpu1": 1.0
+        },
+        "note": "shared host; counters include this job and do not isolate competing work"
+      },
+      "wall_seconds": 456.7390080690384,
+      "core_seconds": 117.528484,
+      "peak_rss_bytes": 371130368,
+      "time_limit_seconds": 885.0,
+      "memory_limit_bytes": 2000000000,
+      "script_sha256": "fe3b90e02b842af6c8da5029e092a8b5aeacdd449291535ef2dd39a97321fc5c",
+      "watchdog_sha256": "7807302e5805615887363b424fed58d3296b3562192fedf152e3968f69b6434f",
+      "id": "native-h-multicov-local-3",
+      "price": {
+        "native_serialized_bytes": 2285885748,
+        "scheduled_rounds": 189,
+        "preprocessing": "chain-only",
+        "excludes": [
+          "production admission/entry",
+          "DSI/federation encoding",
+          "integrated protected influence guard"
+        ]
+      },
+      "scope": "native-numerical-fit",
+      "full_protected_fit": false,
+      "production_release": false,
+      "binary_sha256": "7b1f479a96efae1a65f5930b8d4e37f051e640f975d18a9a1cfb1b2f9365816d",
+      "input_sha256": "17ee531abb0c64d1d74c6d571e24cca9fa8c2208d073e896fa2c7a82b013ed9c",
+      "owners": 3,
+      "rows": 60,
+      "family": "multinomial",
+      "result_sha256": "3d6fb58befdbee930f4018799f4fc1c117009964c89dd4f0328730f8c37fe322",
+      "result": {
+        "certificate": {
+          "Complete": true,
+          "Pass": true,
+          "Coefficient": "13258306152884369965845543948533098613750918192924284914097715756095872269162480232600913816386859062940576171875/651395442613807513049130577212950831686650702425631425391993405907444167094747224083471974762183880417701376772408347973951712",
+          "StandardError": "94634506267025178854972568809915950630309295611134476241850483291265245983569271014767394475749334031017459938691632962574995634635124938304403822116994809896465260740873872389961104888372879249875723/317174949215565253861734967912974076599812247496462973056659216703447833719595607787586434635689618059599641258804636925974491896570129865786217332665007172440182091748893406517308287850815182803480386637660160",
+          "Objective": "51837135853651438360719120128748881497498276281564657231835533532631938607256806907481213747639623417896202235906196769231877349024782638684967255277423784202758736242294100508226078949931906172687613386007736716434286662631589942443222945502781399779022389173351569360038439744401035108369470023758314842927361490213242729494588726915929124050035427726440975972070525793187250688560168032968620181630624434862469922215227991480478020700051453433944557462980534393243/6936583472671891604406929390779307978839038130183413304358789174538509918404074499997656323356443903377258915689471764970227976251720926033262050157204537265704611641220752832341930635812532664346869607484095154830057184685173531451577456141776895954917070753100876826235635317367781792527747484517655174988919338559868801059397628201634236119745581334408950528663543630559812838561565577573251938673986086894460496518119937126081329386817432224146062646055731081334893610165862400",
+          "Missing": {}
+        },
+        "chain": {
+          "cross_sums": 0,
+          "encoding": "raw public keys plus JSON chain packets and release replies",
+          "scheduled_rounds": 189,
+          "serialized_payload_bytes": 2285885748,
+          "uploads": 47
+        },
+        "classes": 3,
+        "coefficients": [
+          -0.05268025782891279,
+          -0.05268025782891279,
+          0.047655089902162655,
+          0.047655089902162655
+        ],
+        "column_owners": [
+          0,
+          1
+        ],
+        "columns": 2,
+        "degree": 14,
+        "engine_reciprocals": 0,
+        "family": "multinomial",
+        "final_information_passes": 1,
+        "fraction": 72,
+        "guard_integrated": false,
+        "loglik": -65.81656998315944,
+        "n": 60,
+        "owners": 3,
+        "passes": 7,
+        "predictor_band": "1/8",
+        "production_release": false,
+        "scope": "synthetic tensor fit with covariates across owners; admission and influence guard pending",
+        "se": [
+          0.3205897343611891,
+          0.3205897343611891,
+          0.3126136157099891,
+          0.3126136157099891
+        ],
+        "terms": 120,
+        "wall_seconds": 455.367762121,
+        "reference_errors": {
+          "coefficient": 4.4837650259310635e-10,
+          "se": 1.2529477455558435e-11,
+          "loglik": 5.684341886080802e-14
+        }
+      }
+    },
+    {
+      "status": "completed",
+      "exit_code": 0,
+      "workers": 1,
+      "affinity": [
+        0
+      ],
+      "nice": 10,
+      "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+      "contention": {
+        "load_average_before": [
+          4.60205078125,
+          5.6337890625,
+          9.16357421875
+        ],
+        "load_average_after": [
+          4.8173828125,
+          5.646484375,
+          9.12939453125
+        ],
+        "busy_fraction": {
+          "cpu": 0.55506436094136,
+          "cpu0": 0.9958592132505176
+        },
+        "note": "shared host; counters include this job and do not isolate competing work"
+      },
+      "wall_seconds": 9.649431582540274,
+      "core_seconds": 9.220166,
+      "peak_rss_bytes": 124071936,
+      "time_limit_seconds": 885.0,
+      "memory_limit_bytes": 2000000000,
+      "script_sha256": "5960d20b93739a6e35ba53ea5714c16a9963554ebfca2d96224e9622104478bc",
+      "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+      "id": "native-h-pql-2",
+      "price": {
+        "native_serialized_bytes": 4075060,
+        "scheduled_rounds": 2386,
+        "preprocessing": "dealer",
+        "excludes": [
+          "production admission/entry",
+          "DSI/federation encoding",
+          "real engine preprocessing",
+          "integrated protected influence guard"
+        ]
+      },
+      "scope": "native-numerical-fit",
+      "full_protected_fit": false,
+      "production_release": false,
+      "binary_sha256": "09edb0732b6e0036555299df0dd80a4ef0ee607b47007353ad34946835426eb3",
+      "input_sha256": "9c983053ff395b75c76c6d409b56244ee9ec96f5ef569248f7af38d1f507e41a",
+      "owners": 2,
+      "rows": 256,
+      "family": "binomial-pql",
+      "result_sha256": "5a256c1c255a635dec6d61e512d8f9bfa030b1b82638cac15187feaa279c7fa4",
+      "result": {
+        "certificate": {
+          "Complete": true,
+          "Pass": true,
+          "Coefficient": "700254662877370837242834345011445320875269356787823964721134378390164409426245812223504730652543578924561353910480880377335603718398334449/13407807929942597099574024998205846127479365820592393377723561443721764030073546976801874298166903427690031858186486050853753882811946569946433649006084096",
+          "StandardError": "2993084125460316112376899965068569737891080881365058556100730756613437767133796041446183752464715065044614255917021529888350461946350227/131534699121081253316157027712468491751084713399815548114163196275162126231837397759654941795480659236674199854804742131391044199152777439191978244833280",
+          "Objective": "0",
+          "Missing": {}
+        },
+        "chain": {
+          "cross_sums": 0,
+          "scheduled_rounds": 4,
+          "serialized_payload_bytes": 2949376,
+          "uploads": 1
+        },
+        "coefficients": -3.1861838222649046e-58,
+        "engine_peer_bytes": 1125684,
+        "engine_rounds": 2382,
+        "family": "binomial-pql",
+        "groups": 4,
+        "guard_integrated": false,
+        "loglik": {},
+        "n": 256,
+        "objective_defined": false,
+        "owners": 2,
+        "passes": 3,
+        "preprocessing": "dealer",
+        "production_release": false,
+        "released_group_values": false,
+        "scope": "balanced symmetric binomial random-intercept PQL; finite ML working-fit sequence; synthetic entry; general lme, admission and influence guard pending",
+        "se": 0.25506795704544033,
+        "stopping_trace": [
+          {
+            "criterion_lower": "406011993328673040929609265750478684255207125216154313035355165057859045860081827116580265132748698566101016161889861946622777128590341202413598208613567439366844656596417905261845557095702477974433252884271241202140836563091347356442816973876899513845075690342006252848164019234440350398801559618585606210757686700566485946233315540077859139082415268598113474696608649845060797483260056613978383997594304712113645131544173821135389863413363688817331996809072905454079613680322578138670186398115171825337939716708370605343239586554862161470431735757809885727163688193784930038495034474865387364329838218176638593527446960280674606067544531936397542390895610328553044881752483036595059988182749307124330327072204975991335953154511054890847735791237042710802844763517909353688957482999418254786089009359179843367131806951659280950734117867942733281295372655089168266462800852076539856485715097931546396887260044395681863653752487077288325129128547333059687148275760627375500328777635968870500581603838792116742272637463908088192411731248306607967356079231630043755178126112068602433142317219118999490995361630931579533314735582555921974455804809919542795124265324997777261782781024339601364012783114114061398022928351955474649877098861540715272974317890770080340308329362890743899075462666847786156783387686730519784715658375954008993510754988283645060860496360573463032274758586810363752185763211409855060452267559426581211372990888907294177139120884171796605369892445687517437685387964985938303636128578417572773669478561533229022845308799/43713737331399638784882360613796429166679738510872313623657526889046984973851254645091268249252622572353373972680799134696457519446605473717650083629844532086583570683163306820202148657279297664982287121291887568941039469688899004713611509608756554586407953546684796410158198760743675389367342233068399806077114739181384982535814467084755613931508037421874706609622835968342858574530149239985071240853741637710288391106201345145858872818718972767014102593743371217457694113497078820861733277191903720312682095072313317257950209079424938667362124142998494952536805486256025258804109536021163619450173241283563334261903240188312620149874428642620589054078648718359458897317931890830723451834599412407574328222009777056115993129104626348702834169241585031921772123718822297287005026314317209763938687581457089312613028206186618069937750959918160994291286981714748226625298321789777405230460429444866112091829743015141367484701249630861170832536996052044341374624320607363941453431983063728357060157602057668200162636641577932041771748596326539113328671759669895300980921294801759757824565777149397081135637846271518623041454135852631950313696227853773379051451874781907431253819602814006916847618959391656517072735008339716599748331417758078135484252391633308502660038977175823808626622727956127809088252415254021456501971994604338101200056488000944164792859589434422482384323169546934758258385697190813857614743620603053803018983328479038266774201846697860290736451282166076652074676797590120525053469228672025875709398508406378070016000000",
+            "criterion_upper": "406011993328673040929609265750478684255207125216154331269345066254491721235810077626652865999221304082770055869138847414885394530678425055093921964054184915619361377032677081651462372768702891557491545254646706307345717756343927593079199752791693910077999292551334492230235134751408539496795932064004409470034870032213534265076767269675993928407595383259423043337205599904493644026711621333602249417964285456890639490267497595685719294509977966015189134761038067436355504950493334940018450502886800375289002175670828538503845796191982151626969751593562948375006958450119020074637643653135009091001536102330429521008274524831816988133834772502802655197150403644871011331665337007555122377646034393560769839705336781841244405916585776334709698698305958892076969065365432031808306583095362579393693910936769759850470839772112321227083118668168017849116088247045358815119493634625724855197676142564206850497680133739955291227719643180634842053577025513396855491322029597513428587531792704541094366623933412045203697960624923152571801459753845654899761852277813158372490452422930983640218191997479909863267754704716845659515082179382346820564057725551334370941689820522255323238047034887854021885882207473031137624667936329228559326398155219348351219106837106323705220012201894638558740113735639553597921952391800003080134120688458165870751566169762128239572791839776946521766539030549202219841798157357619655461041386604814028129777127479952898496427101693039504224692424647903140145672367535255894148580683470970308402650828437784084900712319/43713737331399638784882360613796429166679738510872313623657526889046984973851254645091268249252622572353373972680799134696457519446605473717650083629844532086583570683163306820202148657279297664982287121291887568941039469688899004713611509608756554586407953546684796410158198760743675389367342233068399806077114739181384982535814467084755613931508037421874706609622835968342858574530149239985071240853741637710288391106201345145858872818718972767014102593743371217457694113497078820861733277191903720312682095072313317257950209079424938667362124142998494952536805486256025258804109536021163619450173241283563334261903240188312620149874428642620589054078648718359458897317931890830723451834599412407574328222009777056115993129104626348702834169241585031921772123718822297287005026314317209763938687581457089312613028206186618069937750959918160994291286981714748226625298321789777405230460429444866112091829743015141367484701249630861170832536996052044341374624320607363941453431983063728357060157602057668200162636641577932041771748596326539113328671759669895300980921294801759757824565777149397081135637846271518623041454135852631950313696227853773379051451874781907431253819602814006916847618959391656517072735008339716599748331417758078135484252391633308502660038977175823808626622727956127809088252415254021456501971994604338101200056488000944164792859589434422482384323169546934758258385697190813857614743620603053803018983328479038266774201846697860290736451282166076652074676797590120525053469228672025875709398508406378070016000000",
+            "pass": 1
+          },
+          {
+            "criterion_lower": "293069267349325314517693587985139547387246966143959790625462352480397876394846227418833891829381944644178311751723743865722208395598910784243122836562684615679533770264818328742527602967323813038731172933042806825219898092771018831912612301891482766317516239584007114997778537214863743737370908535238045567103053429599521044166853702838760045948446814487197204347365054624837606388378938990090075074592957435035577061173000452007107769387340265966063791496736495184588282905525069461145438407297733559741633838710995875927796744726274282426552048792316422225719828926058802186541727133075122725319741863627538151115732354525889260933355657681149951936481454118462978665230228449915865035051084332338400713757154414869652679191605857786518201629911594115096598895215028488185170593666745061380247688537088862393335186718453170875600592433241154482269562398825409505288934825157813645560189455855356941655401701667034469952906599063224994017601635605409256352957299313419133128834976090387991470230139418065974309707283805814380778815410308304992607020459625627413679092694964442438061326278348164807078570898377899247288663351589625370025315901048165351250387819080271651454215540805638544329609244090503799718183058862046763093170331203266623890687982588067944130495707532299709088255822303790920899365102737654304474158659437856266960680273378902430366566384571328611222039213752403395085766339609500891403553884255838851964149588519216377897882304036421426477106078836742860962786654178642442561113631435464996442463465035961/776912459112312619764240450478282935109865201968081754373311173368299366388053377140979614612617085447165202304647712038036466846442158173005780363472980488828194760368162533394753527891773961270453626318289731886265329075609109251272416864433070853384854116239193162507681251711003651780204139728555021015544537606277600734097911495696227848266312100985942476727223316945952301721760405933076316751397131229222521786911243449623974511873890733998236775848366129067364856034429850480331877292341564244063853603319293381303830525502680327614104908749417739395711855430061618378412881412050953177230655489579979829665199106972151785472547790606786610888613143703720246012415971320316180846745891795633512446669428589476830507942054283114464177967309325903420905682258304870697741794024340406715906385630760478326088875033521403445595545118289231687747627598495241929675458444830909274305428384165943463447861975564672782884803206728212576683393095233629886884728354347014177520204176017571939422898329940052932015456750369007691982977368293813221508813629429098610973005546516249850854166928463523334125161296088229681554687532497927275948299252327662108269888531903597029338628867152272212465240954123013949481048909626360292764485259298462199311445483512237451599009463880542450039252902236579586105092682844341286503064607192965857906629680424402837457627610195640046463894249344888349526338914873804677821077348771829830356104194450872068146163694625116866968544680575678803499262804328365639519521484054897774827902337024000000",
+            "criterion_upper": "7326731683733132862942339699628488684681174153913247969892691873347951093217921705401527494920522346945152320488922518776365400929714787689926842913738254002847583795299119876542567678261479074199830260577772952230664784459751734297708156037506705094908389280851593363046500182884418550607940388097237351212363692199736681964380218629925392053534150577935045781138248826453972379094306303057606734854206879397668506681696186654037082054230878808576466616333883513139863839065425628592644881952555113237671228132632520259952581109045708412388818410545477359178215435657325899606868394464898793871192301241977267194986110801744137269233652148046859443583096072797051645918528087928233161705885317071200495370146732787043314275647300770593510967066936428360540819074704562830039647023809014686189929869416609526888303251416766629279234293800500267985268098915635874065806119580370536640759738786869790190940006033576986041585913267018844706751031865442072788094539810011465353137265348453044022152558677548001170693632495747308247188220043325134183765706211217383934486473231770654859226447113483629757281750905044437665199551451202186945016036595129930276229492974237586461547196812735123597444020828548317232601785340354918180146607965056647103365835528352245889614468701657561964511997689748318059920402603695883371938974769692863425027724904714556382256314148376350871428070445530283865400635068487842640663168226625783775912199997622384066159419874835139459366673668615521497837962969226045457782661946558587344935606449285649/19422811477807815494106011261957073377746630049202043859332779334207484159701334428524490365315427136179130057616192800950911671161053954325144509086824512220704869009204063334868838197294349031761340657957243297156633226890227731281810421610826771334621352905979829062692031292775091294505103493213875525388613440156940018352447787392405696206657802524648561918180582923648807543044010148326907918784928280730563044672781086240599362796847268349955919396209153226684121400860746262008296932308539106101596340082982334532595763137567008190352622718735443484892796385751540459460322035301273829430766387239499495741629977674303794636813694765169665272215328592593006150310399283007904521168647294890837811166735714736920762698551357077861604449182733147585522642056457621767443544850608510167897659640769011958152221875838035086139888627957230792193690689962381048241886461120772731857635709604148586586196549389116819572120080168205314417084827380840747172118208858675354438005104400439298485572458248501323300386418759225192299574434207345330537720340735727465274325138662906246271354173211588083353129032402205742038867188312448181898707481308191552706747213297589925733465721678806805311631023853075348737026222740659007319112131482461554982786137087805936289975236597013561250981322555914489652627317071108532162576615179824146447665742010610070936440690254891001161597356233622208738158472871845116945526933719295745758902604861271801703654092365627921674213617014391970087481570108209140987988037101372444370697558425600000000",
+            "pass": 2
+          },
+          {
+            "criterion_lower": "-131635597089291028163318135319766143826464536104742839853911040525851720144414437845487416284500506121818926779831269403009733600067079230491206696788781228503006869914616202119029745266606607054014962156674858842724094398015130085006885726279605914414099457470347200667634647664938591676811028734391616089332264169812800778193564196306080823834213984979095432433422618326605711534599014239403892195904101567766470632373648866440368420305964066554356611579569313184641284981004186224899108615563212564052629601666801804936071778020813753644428089993364666554500111555064422312003329733395587640084522006710729107849245773784350409967143707819648585121949676549657182228966524151022503815540062978052630430054582560942028900805662388979769325213607420629519786230753285043528054329126631239647758119790393787074696494150784168370633450335165342444370702551404935865015810993386322775580356245701133757161647797176621973159/14174997254031194270934957094398394691346659529880604308277252832650931690993079910658823013238254218578839466681672360228821256811577562404113816570326335682741806151701195196227123119084221004277592752753849458722289749316884884624109186681295079364345040408471454823425244094839409312635382258007902228793569237312177239726126161270863939759304727118003844466287458579399173355477431916244171772164298388008390326273490195810542887048499627265183985578889378513513001516970475032940370622324192533869795135636911265111000929083313069442680911669017518568892231507296519548692204675730497837862544718421488214109748827841898190417094518716445776252704470938306264926714589883507330166100790906277831757913090378698894217253197390272688706127069979182880043187872349437333517562814133121238378926800397534503292491649070212068520291610122832871883025775717828884668459406029824881293303232933671424994888231228493413744640000",
+            "criterion_upper": "-121884812119713914966035310481264947987467140418585383267202562603704456358202709149964369165604672725375473861137548104103602034198297378194732914666482532508124116585930113427643283884015910176322030139783840037715143969820000539742275836805235972284843709454555964035665779443462527267948561044654097348239101372075052939614286893107437689777249802307790411647717702502217528776355086621723507166157032598546905472762861466509368767530241380621006515764812551830223329932235667724178587223406857000710028287813866299685870881950347760451112070755751676074369505256274202476237210981768953174349337240537936373259226307900487893254424092677695079572671993073235516246715016977644628519554622198223048225809909929417474318198094840021408468169920442784480999857166706808214842046326465782101813418984827903444431301126551857369589954828607869235733815340900441155983929625541707181206423981819743098079218143690559129053/13124997457436290991606441754072587677172832906472440950474323486559689091046936068772805343670602975420112425815342261609188094693346042915434934730749637368830762904498955145415062161125115101156766914633521623888085965050911916628907539207397468016604560977238029729230803554079873555341478568088327463965899143892567871841769622249450034552041182941410176055655784132896432095472253771979050761002395579697480050329654165219973518574201432157954137072224907517651283651765067280789823099270473309573590349448137002286015501321970608987611332985695548762767879842971769891980129062231115978742185971732003263685237682160410990089755265197739886269624927796388684870260612353668236681342759918862849146880838269933917442441372707019083525903009085550140934040002509225275375003053730829548874933051558042090106454448987014432416082503528651572959786793918639955408370519313790011639372497296027513933870284899614720000000000",
+            "pass": 3
+          }
+        ],
+        "test_dealer_entry": true,
+        "variance_components": [
+          0.19518693685084115,
+          0.9878126428457122
+        ],
+        "wall_seconds": 9.065604195,
+        "whole_fit_certificate": true,
+        "reference_errors": {
+          "coefficient": 6.342190769504385e-16,
+          "variance": 2.8776493687932003e-09,
+          "se": 1.4257338643020034e-09
+        }
+      }
+    },
+    {
+      "status": "completed",
+      "exit_code": 0,
+      "workers": 1,
+      "affinity": [
+        0
+      ],
+      "nice": 10,
+      "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+      "contention": {
+        "load_average_before": [
+          5.0,
+          5.6474609375,
+          9.07275390625
+        ],
+        "load_average_after": [
+          4.974609375,
+          5.6142578125,
+          9.0068359375
+        ],
+        "busy_fraction": {
+          "cpu": 0.5177917566425688,
+          "cpu0": 1.0
+        },
+        "note": "shared host; counters include this job and do not isolate competing work"
+      },
+      "wall_seconds": 13.362088423222303,
+      "core_seconds": 12.867952,
+      "peak_rss_bytes": 175001600,
+      "time_limit_seconds": 885.0,
+      "memory_limit_bytes": 2000000000,
+      "script_sha256": "5960d20b93739a6e35ba53ea5714c16a9963554ebfca2d96224e9622104478bc",
+      "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+      "id": "native-h-pql-3",
+      "price": {
+        "native_serialized_bytes": 22687860,
+        "scheduled_rounds": 2387,
+        "preprocessing": "dealer",
+        "excludes": [
+          "production admission/entry",
+          "DSI/federation encoding",
+          "real engine preprocessing",
+          "integrated protected influence guard"
+        ]
+      },
+      "scope": "native-numerical-fit",
+      "full_protected_fit": false,
+      "production_release": false,
+      "binary_sha256": "09edb0732b6e0036555299df0dd80a4ef0ee607b47007353ad34946835426eb3",
+      "input_sha256": "eaeca05e70f23a706d96f78eb7d900a3d736d695c3f211856009281364949086",
+      "owners": 3,
+      "rows": 256,
+      "family": "binomial-pql",
+      "result_sha256": "055a8284a6f1ba899f39f051936d6b557a95bd3e804fb8665676056553718fed",
+      "result": {
+        "certificate": {
+          "Complete": true,
+          "Pass": true,
+          "Coefficient": "87531832859671354655354293126430665153488502426051732450009198364282433995866180862326711634095768290760443526853364949511549613748937671/1675975991242824637446753124775730765934920727574049172215445180465220503759193372100234287270862928461253982273310756356719235351493321243304206125760512",
+          "StandardError": "77820187261968218921799399091782813451240488105106151486184098639568705427301204039681486995117986797863724934839035981392430638644124299/3419902177148112586220082720524180785528202548395204250968243103154215282027772341751028486682497140153529196224923295416167149177972213418991434365665280",
+          "Objective": "0",
+          "Missing": {}
+        },
+        "chain": {
+          "cross_sums": 0,
+          "scheduled_rounds": 5,
+          "serialized_payload_bytes": 19310808,
+          "uploads": 1
+        },
+        "coefficients": 0,
+        "engine_peer_bytes": 3377052,
+        "engine_rounds": 2382,
+        "family": "binomial-pql",
+        "groups": 4,
+        "guard_integrated": false,
+        "loglik": {},
+        "n": 256,
+        "objective_defined": false,
+        "owners": 3,
+        "passes": 3,
+        "preprocessing": "dealer",
+        "production_release": false,
+        "released_group_values": false,
+        "scope": "balanced symmetric binomial random-intercept PQL; finite ML working-fit sequence; synthetic entry; general lme, admission and influence guard pending",
+        "se": 0.25506795704544033,
+        "stopping_trace": [
+          {
+            "criterion_lower": "1804497748127435737464930070002127485578698334294019169061353355976825038647574990032052319773078038612680555101552358971366517332223395270755866321032663464768056830304987637909873228967540164528508301841643146535254169667874058062246840745311414998463830652615363182762046781084833322545265741515397020968454950690862682477146779870443025780412309787447740838784726542541745037186981918387201657279674922951539746163378454355634890955737590160218172653431060700303064179391426895954338304795429466276121399654757526111369262892688966684435666298084764389654547231884134532583806556457086690605216597412112000415429156412852952761697191202992090751124176954195903266884690981813980004279866664633007645276148615621716780824318021199098121521066982196647254291870451818901103277069101685427308804036351703169760709830413011965683062378529188421521268062419567752037410932873233777168412297010077253627465240780998521769846325947132799137212444882063982519025644346534512696023230582390674675639081022040445180261600450242252091423315534852964756158653518813996121839714024511364585545021434727739442797443977216565912687628817468080633815759913610669978635243570993747335434162999805737758044511829562450546116619971151237735594883680118952934098135326449314382788304949707057590145197797720319581052136169910090623687282056328408560021926119194103237385063548818632236311820340371382717908432657730714456562423032853378559364455887431082402938757755736245207354222910686709845366588506136729351076519593284047668342754340394773994454111/194283277028442839043921602727984129629687726714988060550579443970491794193522080572409240041067904852893707165977486962140757294868084301066141535396676144701626618452487744481504115337169981731070931724584586627659571879310729738031236921497796767281738222091282949374012685832516816016609034373375079293549266871553458168338762537526054097348695834845651618624592563593298460194664545783970468647740041640355006682324730844685642846974116200155100002546521118128810867717655663738939786487018134127732957609010758524182007810947836100794052152883645648516459734191858676259960929929485244883498223572882456368214463572619439724073492116264744215667747409075301991312916231262145127388343384746669036332494967072469883086411414094164693186324484775047102781116686366186044288837174280134820145001344599247189969383834080700637774281218494244210878452423830412305403407343283901594380961598695052828693777155081217793015896047448206618298902894892973989662820347996519735724417530191393234870887513053592439088238681748455790227361877398158976808568477365344643264578510955985693208209857410227183244307091133654599090391889812423532929587430615779232438881458451305999766664680899508068749219527492426400036169631502528541880986082142969381464043706729676198166906571098343994907397808730519683124174718469004954151019851387884827482890006424567222927310682551196223213221629249504079832633532808499248406121298989199366343603974435729826138866755580081709371515929905866333371051264581601358724166087313366361265835125764165468160000",
+            "criterion_upper": "1804497748127435737464930070002127485578698334294019250101308472406303595873033881187930545846289618686765176589445623270289733702361364219923273145925485380683846453984522387468696970920870463149216750198087251497864021476130291743703064553286570337359097840443227120434382330107075700408871310967965986875583639095115109273846173886676941532351188762418311406069146747720986843663291813758000270547111151115158530657426693522781933577738808813245255411594004503836809561586779484308814688800338085000984237826899041979723954733620715005061589362139296152039346765735914440389339914282954347896352524075461126308074028582919762001058796527701673188251571789722470114140981062011646319504897087574651266425227562732127627110139399500607706735988354376370370188920099442322474457483037124353446270007530582636053202844051456686345876683631592294507282112876124407988676266275977673301317023796572111231370928794957026837857666240453608662961853847169897068138791999465079863559773726417368718635745630905625090313086049121164368377248041662040629154188942118409974730313902906653084417259294853742517382411405231120973188252438457684794290257188437935646411303677720380757037823620301068037985522085653126880512055714870336153730300565752729872990876575748198641379695293589963070259288992127005486695695082515576124648220325835636538702064187596207683724164415332341313711325956321249235617114251645725781054436752581303317269294190498208889637881789145195311379026474941010123038030560787882489208671610832024655311404967760182344858719/194283277028442839043921602727984129629687726714988060550579443970491794193522080572409240041067904852893707165977486962140757294868084301066141535396676144701626618452487744481504115337169981731070931724584586627659571879310729738031236921497796767281738222091282949374012685832516816016609034373375079293549266871553458168338762537526054097348695834845651618624592563593298460194664545783970468647740041640355006682324730844685642846974116200155100002546521118128810867717655663738939786487018134127732957609010758524182007810947836100794052152883645648516459734191858676259960929929485244883498223572882456368214463572619439724073492116264744215667747409075301991312916231262145127388343384746669036332494967072469883086411414094164693186324484775047102781116686366186044288837174280134820145001344599247189969383834080700637774281218494244210878452423830412305403407343283901594380961598695052828693777155081217793015896047448206618298902894892973989662820347996519735724417530191393234870887513053592439088238681748455790227361877398158976808568477365344643264578510955985693208209857410227183244307091133654599090391889812423532929587430615779232438881458451305999766664680899508068749219527492426400036169631502528541880986082142969381464043706729676198166906571098343994907397808730519683124174718469004954151019851387884827482890006424567222927310682551196223213221629249504079832633532808499248406121298989199366343603974435729826138866755580081709371515929905866333371051264581601358724166087313366361265835125764165468160000",
+            "pass": 1
+          },
+          {
+            "criterion_lower": "802891310312539268310066619164995858716072544584641295974143414801342206795664212449522729091145878922231547448036842137626403088614186795022453336855871061027705050268328178335735880450124000430478150942553127271452576507454224732871987389973949263736648815396437515272774176502969097637695731545349412570517535829282809324275877294642108287885714017396145388526369157462308807320351403389720933937592788978527251681973749366608379136998951691681105723619884784733383119373813447909903352457974346744358543372870295637443432848485163426129397174673156153806785578478142752948577820653863918051579589387689142650936230688009519971818770444637844514209948087336708378575272752757042195010967749986077010127899647904437272076007464670189167151866673749773742734724046511951014090631916223996631833667209924890863829293652273140924139038585007349937188222137765792195367957585329586190475029820820014459448234381114812654016862533238611309971046794578326020888524684656581328264350236088593430145498530336412410338509443874341216181973829373143873688361045914909197503374082424170718371168993872381639183636028079275108684236070511975553593621474565512866476223315160032237132833433347610493553695990552523247961928315572642223945640311054494282259340533276064668218348636911690254623622610286638066209908255374086096415436994765622121498768418173267664788379387961790328376546859149925403457699494364314812515870286661127736047370102663480556855661183739171866743171549030968145444216310611738244832117834260034406555550003010151924761/2128426047318392718117491079550492131383031421325160953713208021997389440654458605621450317345695246814847889520875492091997312124380158307857061168846749110975155737233779909650399267764927697666593796031597559225014846982346680594066345736830813723705258498700923296642043810687391724106846341915581618198238998033823718523365202978338272735658230709711028543681985506079168459014288957044561259235120385238390737376390469414044128595272797283700641241456442573133059983982313221845162978995027010921367760597407375494805160160703654058957009253505393400005185676195166997569692535185418199642774354372634800123386020763166061139300250831626874972718623310490765747931406170548291599283797926373542722747978602138097332904474400971589672881159090709157327993334228063622604968192384414520756720088721960291691966217875487356866639759494545485443750789444687029352266141958096193753034947504155986698392200546524618748674190268374325651682945665474556958025839239208001242322653181143653695110234055448247507238824240807918970253477960688334016958067294116366502305134244710094626633935702196445005349872082737960082575264871854365502143802181854446783632869300782704163328319101690722807054214608880355313630160328923924259042065058241906939702214684751298543911378284798953488782780846554659022993045529698425878311637984070479610928259770701139922265942569094524784997192702207125987756472058556161030816893197021891157486520684823798284946886411006857000556065211155868639871971659293252429377386301130203601192558903531929600000000",
+            "criterion_upper": "802891310312539268310066619164995858716072544619078430183399865713653433468320029203935002063701840818079010570988934407752730897602391905812223682206524708295756254973965485737472367228390528081772978262920971931419084035065771940687974634837052024123868015543187785669318214662340916047158096473443600726693402298724807580342885793679893542764769328935734769880547247349370580923309612420063227415410320115545052743341329102967061044885282118565432546151591112423460452335635469385581709254287611293139016788518323528675542054831456608340831727715378186904264671230676412682038571472297360407091021196945134611584957001554092037532313606545186835183289614043592616694614816196834052331010704988863207151291197555965674283385812756201673980658658742334995743861271337377628809329037882476840865937226557362634752859247933260893978623117881173159920563416704319270011960050736791979927246008080169383623331155378212827545814246790872586898039382909255987371539237409849763732019430887112350828496842813140056763742911652940581983691234768264381545989109211789973826323968499815360644944327977724492414901199119783047083655231357502285610103904506962012956750801360910232421816340375159988749011179888254727850143330380546158045598284066353763081169842892749888578054483543284424800548041923970204822470291769808111007438693702706911651475996410742752839636299589271727900608996013163665823215761867206507649845530611809818877448464183960101307173843623187431860908125099362161244106880636637124871393937126598504431995967300810064921/2128426047318392718117491079550492131383031421325160953713208021997389440654458605621450317345695246814847889520875492091997312124380158307857061168846749110975155737233779909650399267764927697666593796031597559225014846982346680594066345736830813723705258498700923296642043810687391724106846341915581618198238998033823718523365202978338272735658230709711028543681985506079168459014288957044561259235120385238390737376390469414044128595272797283700641241456442573133059983982313221845162978995027010921367760597407375494805160160703654058957009253505393400005185676195166997569692535185418199642774354372634800123386020763166061139300250831626874972718623310490765747931406170548291599283797926373542722747978602138097332904474400971589672881159090709157327993334228063622604968192384414520756720088721960291691966217875487356866639759494545485443750789444687029352266141958096193753034947504155986698392200546524618748674190268374325651682945665474556958025839239208001242322653181143653695110234055448247507238824240807918970253477960688334016958067294116366502305134244710094626633935702196445005349872082737960082575264871854365502143802181854446783632869300782704163328319101690722807054214608880355313630160328923924259042065058241906939702214684751298543911378284798953488782780846554659022993045529698425878311637984070479610928259770701139922265942569094524784997192702207125987756472058556161030816893197021891157486520684823798284946886411006857000556065211155868639871971659293252429377386301130203601192558903531929600000000",
+            "pass": 2
+          },
+          {
+            "criterion_lower": "-137764047263493194541688492930393866630799654427951845201338911887472902145941583343042847606383613045294193469027964232229789177446466855085485360135695790423507611909241753024240524462195549126350766474989499417573964365361924699916595426526762695558460577319190612772907972507563198019490893184678752724087840458013033442884609549869604342209578898992137231120135633811596352664715300452915452477856629612233966870778915159907249527141197223272762041306311502494514934637443568639271590732348873212100379413816963331843611808332272406366665934759632834342494071707832686573181557116382314615808887232767898582264170457007225569380845603071695096834888958713408155564567441626598305986354188388099897680268785991184077052381599645361366011932908659187751699332897698403726340962052716543831761173761608058030162908788291186178700264539543935482224285530139483617896720533229215014203953053575765055956915338782397/14834930936953273057280863166043415976260526188645639643357346312410688628021627793219004429433338874804074750827496138858893245209762127729617182387039461272233821540900466269828888939216624407533448398712453032459906559020759384587884376803796321431733142593255969913693395048665059357167152995170710989099519724611102833985879407786248032961105957471851766500393470290294392684918151281445621644052157307160352754541058255168815768359908309948621807864193787886282767583444870026400215926268923758609954972115178425226389989193246139498783445344311741637649850483635137378408959017080297328399738966426009181871653592669198263123917871669055362642635025671636393276372317758125709719466440529161218234683909032182153618510144236753116913538691375855232628420167219989709623865713702124072898837499038251070318498185186507215655531475419746158198245191899164560120470969086416820013499650931466397212183770431488000000",
+            "criterion_upper": "-333210541620918772070732716036964471829399801002765717281230869463457845663441248698539019431025129548452204685405150045972500554484297204213443971600276744196682276791637637914675054886604163054824842814020340001809777114044788111334219786392861301808272218154440358890686323189393479776570849221600932574724048914480794879257336729656697593119498732078298673474948891515548745623668979912433366242721865950586838839905310681426437808714115981780533275516078005691579235150236235745572372631837326934226784818210758860531143356759498078698527430793623457049888737519372822829969805823314161707069921304199003248111527430657339685484819539405738638175785876515479800283062566592188905398240537370028586176104639733310098727389347618881078786797911527680108544647870571582532782396449869859708831880075390780711494653628230058050928740221186941032259335334853565860923500973086668466733127747958937333736861578813/35881316429072684094471316445684155814658622892667184212586389461873133550393871355991881217452687275639892135738335139663698129848058863039103804359501309114633949336274619515580753493339465826379592657356090342300039142129728574972908025336119895466083126990592184718939817606153349777580208915274696088193643634521055833732579391447716523146447198849892300336656368906324423953792446004369882711293126305163556639288878817824769394329236415081395882595912123567850717856672141354240384596256655426899167039019029667136007005907945588190667354518022004637701309916474398888140728635733423847594705223692302498852010941308709072107128909289716433664695471927446194620549416303408540484723781247415801191298111759820482025946432743717259717424741426737869686798187802471258552675806416285572617823194323591762221657850839783637934005981901639725438128777974354391250991238511818583957176966392080430202867417088000000",
+            "pass": 3
+          }
+        ],
+        "test_dealer_entry": true,
+        "variance_components": [
+          0.19518693685084115,
+          0.9878126428457122
+        ],
+        "wall_seconds": 12.852172164,
+        "whole_fit_certificate": true,
+        "reference_errors": {
+          "coefficient": 6.342190769504385e-16,
+          "variance": 2.8776493687932003e-09,
+          "se": 1.4257338643020034e-09
+        }
+      }
+    },
+    {
+      "status": "completed",
+      "exit_code": 0,
+      "workers": 1,
+      "affinity": [
+        0
+      ],
+      "nice": 10,
+      "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+      "contention": {
+        "load_average_before": [
+          13.0283203125,
+          10.03759765625,
+          8.8134765625
+        ],
+        "load_average_after": [
+          12.86572265625,
+          10.0537109375,
+          8.82568359375
+        ],
+        "busy_fraction": {
+          "cpu": 0.9971988795518207,
+          "cpu0": 1.0
+        },
+        "note": "shared host; counters include this job and do not isolate competing work"
+      },
+      "wall_seconds": 2.6808335222303867,
+      "core_seconds": 1.744316,
+      "peak_rss_bytes": 50331648,
+      "time_limit_seconds": 885.0,
+      "memory_limit_bytes": 2000000000,
+      "script_sha256": null,
+      "watchdog_sha256": "7807302e5805615887363b424fed58d3296b3562192fedf152e3968f69b6434f",
+      "id": "native-h-triple-iknp-2-256",
+      "price": {
+        "raw_peer_bytes": 15196781,
+        "rounds": 74,
+        "includes": "complete checked generation; process time includes functional validation",
+        "excludes": "DSI/federation encoding; generation bytes exclude validation opens"
+      },
+      "scope": "native-checked-preprocessing",
+      "full_protected_fit": false,
+      "production_release": false,
+      "binary_sha256": "d8eb13fd14761fe3b857871c82091a553d6228bcb793808271121cc8951a172a",
+      "result": {
+        "batch": 256,
+        "checks_unchanged": true,
+        "count": 256,
+        "generation_peer_bytes": 15196781,
+        "generation_rounds": 74,
+        "generation_seconds": 2.559710071,
+        "kind": "triple",
+        "ot": "iknp",
+        "owners": 2,
+        "production_release": false,
+        "validation_peer_bytes": 74082,
+        "validation_rounds": 7,
+        "whole_preprocessing": true
+      },
+      "result_sha256": "32f82b07d67c56166e90177f49fefe4d84adc06d1697800378420fb84bdd7002",
+      "owners": 2
+    },
+    {
+      "status": "completed",
+      "exit_code": 0,
+      "workers": 1,
+      "affinity": [
+        0
+      ],
+      "nice": 10,
+      "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+      "contention": {
+        "load_average_before": [
+          10.1962890625,
+          10.15380859375,
+          9.1474609375
+        ],
+        "load_average_after": [
+          10.1962890625,
+          10.15380859375,
+          9.1474609375
+        ],
+        "busy_fraction": {
+          "cpu": 0.9979338842975206,
+          "cpu0": 1.0
+        },
+        "note": "shared host; counters include this job and do not isolate competing work"
+      },
+      "wall_seconds": 1.2117326483130455,
+      "core_seconds": 1.0302939999999998,
+      "peak_rss_bytes": 55459840,
+      "time_limit_seconds": 885.0,
+      "memory_limit_bytes": 2000000000,
+      "script_sha256": null,
+      "watchdog_sha256": "7807302e5805615887363b424fed58d3296b3562192fedf152e3968f69b6434f",
+      "id": "native-h-triple-softspoken-2-256",
+      "price": {
+        "raw_peer_bytes": 11698743,
+        "rounds": 84,
+        "includes": "complete checked generation; process time includes functional validation",
+        "excludes": "DSI/federation encoding; generation bytes exclude validation opens"
+      },
+      "scope": "native-checked-preprocessing",
+      "full_protected_fit": false,
+      "production_release": false,
+      "binary_sha256": "f2ab4c4c39d38ca1e28adf32d9a7f5ca3c394499a9d1a4275387ee034bb93056",
+      "result": {
+        "batch": 256,
+        "checks_unchanged": true,
+        "count": 256,
+        "generation_peer_bytes": 11698743,
+        "generation_rounds": 84,
+        "generation_seconds": 1.126526391,
+        "kind": "triple",
+        "ot": "softspoken",
+        "owners": 2,
+        "production_release": false,
+        "validation_peer_bytes": 74082,
+        "validation_rounds": 7,
+        "whole_preprocessing": true
+      },
+      "result_sha256": "154ca6bc53c1507e99b33eb6c8bded9680ccd3292e1911ea43bb83f3e4d1bec8",
+      "owners": 2
+    }
+  ]
+}

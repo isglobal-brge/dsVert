@@ -20,6 +20,7 @@ func TestEdaBitPublishedBatch(t *testing.T) {
 	p.MemoryBytes = 256 << 20
 	p.Prime = new(big.Int).Sub(pow2(128), big.NewInt(159)).String()
 	parallelMASCOTPlan(t, p, func(i int, m *mascot) error {
+		m.bitBatch = os.Getenv("DSVERT_P5_BIT_BATCH") == "1"
 		v, err := m.generateEdaBits(3)
 		if err != nil {
 			return err

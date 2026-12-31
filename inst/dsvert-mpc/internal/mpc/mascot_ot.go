@@ -195,6 +195,10 @@ func (m *mascot) setupBases(delta *ot.Label) error {
 // rot uses the existing checked extension in every ordered pair. Labels are
 // hashed with its published branch/index convention before use as PRF seeds.
 func (m *mascot) rot(label string, choices []bool) (map[string][][2]ot.Label, map[string][]ot.Label, error) {
+	return mascotExtension(m, label, choices)
+}
+
+func (m *mascot) rotIKNP(label string, choices []bool) (map[string][][2]ot.Label, map[string][]ot.Label, error) {
 	s := m.s
 	o := s.online
 	out := map[string][]byte{}

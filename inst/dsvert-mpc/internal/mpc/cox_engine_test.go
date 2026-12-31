@@ -63,6 +63,9 @@ func newCoxRunner(t *testing.T, p Plan, backend, bits string) *coxRunner {
 		if bits == "edabits" {
 			preprocessing = NewMASCOTEdaBits(relay, journal)
 		}
+		if m, ok := preprocessing.(*mascot); ok {
+			m.bitBatch = os.Getenv("DSVERT_P5_BIT_BATCH") == "1"
+		}
 		if backend == "dealer" {
 			preprocessing = &integerDealerOwner{r.desk, owner}
 		}
@@ -758,7 +761,7 @@ func runCoxEngine(t *testing.T, D coxData) map[string]any {
 			return D.BitBackend
 		}
 		return DefaultBitBackend(plan)
-	}(), "dealer_entry_only": D.Backend != "dealer"}, "scope": "synthetic Cox numerical fit; no production admission or entry"}
+	}(), "dealer_entry_only": D.Backend != "dealer", "ot_extension": measuredOT(), "batched_random_bits": os.Getenv("DSVERT_P5_BIT_BATCH") == "1"}, "scope": "synthetic Cox numerical fit; no production admission or entry"}
 }
 
 func coxMomentTerms(D coxData, events []coxEvent, factors [][]*big.Int, columns []int, weighted bool) [][][]*big.Int {

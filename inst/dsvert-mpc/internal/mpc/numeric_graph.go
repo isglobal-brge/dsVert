@@ -198,6 +198,19 @@ func (g *numericGraph) fits(p Plan) error {
 	return nil
 }
 func (g *numericGraph) evaluate(s *Session, label string, input value) (value, error) {
+	outputs, err := g.evaluateOutputs(s, label, input, []int{g.output})
+	if err != nil {
+		return value{}, err
+	}
+	return outputs[0], nil
+}
+
+func (g *numericGraph) evaluateOutputs(s *Session, label string, input value, outputs []int) ([]value, error) {
+	for _, i := range outputs {
+		if i < 0 || i >= len(g.nodes) {
+			return nil, ErrSchedule
+		}
+	}
 	values := make([]value, len(g.nodes))
 	decomposed := map[int][]value{}
 	done := make([]bool, len(g.nodes))
@@ -243,7 +256,7 @@ func (g *numericGraph) evaluate(s *Session, label string, input value) (value, e
 				err = ErrSchedule
 			}
 			if err != nil {
-				return value{}, err
+				return nil, err
 			}
 			done[i] = true
 			remaining--
@@ -258,7 +271,7 @@ func (g *numericGraph) evaluate(s *Session, label string, input value) (value, e
 			}
 			product, err := s.products(fmt.Sprintf("%s/level/%d", label, level), left, right)
 			if err != nil {
-				return value{}, err
+				return nil, err
 			}
 			for i, j := range ready {
 				values[j] = product[i]
@@ -268,11 +281,14 @@ func (g *numericGraph) evaluate(s *Session, label string, input value) (value, e
 			progress = true
 		}
 		if !progress {
-			return value{}, ErrSchedule
+			return nil, ErrSchedule
 		}
 	}
 
-	result := value{new(big.Int).Set(values[g.output].x), new(big.Int).Set(values[g.output].mac)}
+	result := make([]value, len(outputs))
+	for i, j := range outputs {
+		result[i] = value{new(big.Int).Set(values[j].x), new(big.Int).Set(values[j].mac)}
+	}
 	// Aliases share pointers; wiping repeated references is safe. Input belongs
 	// to the session, so retain it while clearing generated temporaries.
 	for _, v := range values {

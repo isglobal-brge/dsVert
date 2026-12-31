@@ -158,6 +158,56 @@ func (r *coxRunner) entry(t *testing.T, name string, x *big.Int) {
 func coxName(pass, event int, kind string) string {
 	return fmt.Sprintf("p%d/e%d/%s", pass, event, kind)
 }
+
+func coxNewtonBand(steps uint) *big.Rat {
+	if steps == 5 {
+		return big.NewRat(4, 3)
+	}
+	bits := []uint{0, 26, 13, 7, 4}
+	return new(big.Rat).Add(big.NewRat(1, 1), fixed.ULP(bits[steps]))
+}
+func coxNewtonName(pass, event int, steps uint) string {
+	return coxName(pass, event, fmt.Sprintf("A/steps%d", steps))
+}
+
+// Select only among schedules already fixed in the plan. The exact public
+// coefficient difference bounds the predictor change. exp(d)<=1+d+d²/(2(1-d))
+// for 0<=d<1. Entry uncertainty adds at most 24e to either denominator ratio:
+// true R>=1/9, entered R>=1/10, and the true ratio is below 4/3.
+func coxNewtonChoice(t *testing.T, before, after []float64, momentRows int) uint {
+	t.Helper()
+	d := new(big.Rat)
+	for j := range before {
+		x := new(big.Rat).Sub(new(big.Rat).SetFloat64(after[j]), new(big.Rat).SetFloat64(before[j]))
+		d.Add(d, new(big.Rat).Abs(x))
+	}
+	if d.Cmp(big.NewRat(1, 2)) >= 0 {
+		t.Fatal("Cox public step exceeds compiled bands")
+	}
+	c := new(big.Rat).Add(big.NewRat(1, 1), d)
+	c.Add(c, new(big.Rat).Quo(new(big.Rat).Mul(d, d), new(big.Rat).Mul(big.NewRat(2, 1), new(big.Rat).Sub(big.NewRat(1, 1), d))))
+	e := new(big.Rat).Mul(big.NewRat(int64(7*momentRows+1), 1), fixed.ULP(coxFraction))
+	c.Add(c, new(big.Rat).Mul(big.NewRat(24, 1), e))
+	for steps := uint(1); steps <= 5; steps++ {
+		if c.Cmp(coxNewtonBand(steps)) <= 0 {
+			return steps
+		}
+	}
+	t.Fatal("Cox public change and entry errors exceed compiled bands")
+	return 0
+}
+
+func TestCoxPublicNewtonChoice(t *testing.T) {
+	for _, tc := range []struct {
+		delta float64
+		steps uint
+	}{{.25, 5}, {.04, 4}, {.003, 3}, {1e-5, 2}, {1e-9, 1}} {
+		if got := coxNewtonChoice(t, []float64{0, 0}, []float64{tc.delta, 0}, 24); got != tc.steps {
+			t.Fatalf("public Newton schedule: got %d want %d", got, tc.steps)
+		}
+	}
+}
+
 func coxPlan(t *testing.T, n, e, owners int, precision ...uint) Plan {
 	t.Helper()
 	fraction := coxFraction
@@ -190,6 +240,16 @@ func coxPlan(t *testing.T, n, e, owners int, precision ...uint) Plan {
 					inverse.Steps = 6
 				}
 				inverse.ErrorBound = "1/1000000000000"
+			}
+			if pass > 0 && fraction == coxFraction {
+				for steps := uint(1); steps <= 5; steps++ {
+					variant := inverse
+					variant.Name, variant.Steps, variant.ChangeBound = coxNewtonName(pass, event, steps), steps, coxNewtonBand(steps).RatString()
+					p.Wires = append(p.Wires, variant)
+				}
+				// The fixture compiler copies the chosen authenticated value and
+				// its numerical certificate into this canonical continuation slot.
+				inverse.Op, inverse.Inputs, inverse.Steps, inverse.ChangeBound = "input", nil, 0, ""
 			}
 			p.Wires = append(p.Wires, inverse)
 			p.Exits = append(p.Exits, inverse.Name)
@@ -419,7 +479,15 @@ func runCoxEngine(t *testing.T, D coxData) map[string]any {
 	var inverseFactors []cross.LaneShare
 	var scoreRat []*big.Rat
 	var reciprocalError *big.Rat
+	previousBeta := []float64{0, 0}
+	newtonSchedule := []uint{}
 	pass := func(iter int, beta []float64) []float64 {
+		steps := uint(0)
+		if iter > 0 {
+			steps = coxNewtonChoice(t, previousBeta, beta, momentRows)
+		}
+		newtonSchedule = append(newtonSchedule, steps)
+		copy(previousBeta, beta)
 		chain.ForgetUploads()
 		factors := make([][]*big.Int, owners)
 		for owner := 0; owner < owners; owner++ {
@@ -458,9 +526,12 @@ func runCoxEngine(t *testing.T, D coxData) map[string]any {
 					}
 					s.numeric[name] = numericRange{new(big.Rat).Sub(big.NewRat(1, int64(n*n)), fixed.ULP(coxFraction)), new(big.Rat).Add(big.NewRat(1, 1), fixed.ULP(coxFraction)), fixed.ULP(coxFraction), coxName(iter, e, "R")}
 				} else {
-					if _, err := s.Newton(name, Share{s, coxName(iter, e, "R")}, Share{s, coxName(iter-1, e, "A")}); err != nil {
+					chosen := coxNewtonName(iter, e, steps)
+					if _, err := s.Newton(chosen, Share{s, coxName(iter, e, "R")}, Share{s, coxName(iter-1, e, "A")}); err != nil {
 						return err
 					}
+					s.store(name, s.values[chosen])
+					s.numeric[name] = s.numeric[chosen]
 				}
 			}
 			localErrors[owner] = new(big.Rat)
@@ -650,7 +721,7 @@ func runCoxEngine(t *testing.T, D coxData) map[string]any {
 	inverse := inverse2(information)
 	se := []float64{math.Sqrt(inverse[0][0]), math.Sqrt(inverse[1][1])}
 	certificate, budgets := coxCertificate(t, momentRows, Dtotal, plan, iteration, E, Irat, ratMatrix(inverse), scoreRat, likelihood, reciprocalError, se)
-	return map[string]any{"certificate_upper": map[string]float64{
+	return map[string]any{"newton_steps": newtonSchedule, "certificate_upper": map[string]float64{
 		"coefficient": math.Nextafter(toFloat(certificate.Coefficient), math.Inf(1)),
 		"se":          math.Nextafter(toFloat(certificate.StandardError), math.Inf(1)),
 		"loglik":      math.Nextafter(toFloat(certificate.Objective), math.Inf(1))}, "coefficients": beta, "se": se, "loglik": toFloat(likelihood), "passes": iteration + 1, "owners": owners, "ties": D.Ties, "events": E, "fraction": coxFraction, "field_bits": runner.sessions[0].field.prime.BitLen(), "certificate": certificate, "evaluation_bounds": budgets, "wall_seconds": time.Since(start).Seconds(), "chain": chain.Measurement(), "engine_peer_bytes": runner.count.Bytes, "engine_rounds": runner.count.Rounds, "final_mean_products": 2 * E, "final_information_passes": 1, "cold_reciprocals": 0, "production_release": false, "test_dealer_entry": true, "preprocessing": map[string]any{"backend": func() string {

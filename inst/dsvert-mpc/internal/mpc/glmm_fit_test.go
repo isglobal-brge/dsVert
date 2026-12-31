@@ -51,6 +51,30 @@ func laplaceCompress(g *numericGraph, x int) int {
 	return g.rebound(x, v)
 }
 func laplacePolynomial(g *numericGraph, x int, p []*big.Rat) int {
+	if g.fraction > 192 {
+		// Block Horner: reuse powers and accumulate public-coefficient products
+		// before rescaling. The same polynomial and tail remain in force.
+		a := generalGraph{g: g}
+		width := 1
+		for width*width < len(p) {
+			width++
+		}
+		powers := make([]int, width+1)
+		powers[0], powers[1] = a.number(1), x
+		for j := 2; j <= width; j++ {
+			powers[j] = a.mul(powers[j-1], x)
+		}
+		y := a.number(0)
+		for block := (len(p) - 1) / width; block >= 0; block-- {
+			coefficients := make([]int, min(width, len(p)-block*width))
+			for j := range coefficients {
+				coefficients[j] = g.public(p[block*width+j], g.fraction)
+			}
+			v := a.dot(coefficients, powers[:len(coefficients)])
+			y = a.add(a.mul(y, powers[width]), v)
+		}
+		return y
+	}
 	y := g.public(p[len(p)-1], g.fraction)
 	for i := len(p) - 2; i >= 0; i-- {
 		y = laplaceCompress(g, g.add(laplaceCompress(g, g.product(y, x)), g.public(p[i], g.fraction)))

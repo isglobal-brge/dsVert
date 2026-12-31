@@ -589,6 +589,8 @@ plus 1e-9 at one person) were refused at every tau in all 54 cells.
 
 ## Phase 5 K: nonlinear general designs, partial
 
+This is the step-K snapshot; the current outer-fit state is recorded in step L below.
+
 `p5-k-designs.json` records actual completed, failed and cancelled trials; a kernel is not a fitted model.
 All additions remain unregistered and tests-only. Entry keeps the dealer; piece A remains deferred.
 
@@ -601,3 +603,21 @@ All additions remain unregistered and tests-only. Entry keeps the dealer; piece 
 | Nonlinear GEE | all 12 public-structure conditional GEE cases complete; fitted correlation and whole-fit certificate pending. `tests/p5/test-general-gee.R`; completed coverage is in the ledger |
 | Protected dense inverse and guard fallback | `TestGeneralMatrixInverse` and `TestGeneralGuardInverse` check rational enclosures; `TestGeneralPersonGuardBoundary` checks ordinary values, strict threshold equality and rare-class refusal for both rosters, with no fitted output on refusal |
 | Mislabelled evidence | `test-p5-k-designs.py` rejects kernel-to-fit promotion, missing R comparisons, incomplete bounds and missing per-iterate private multinomial guards |
+
+## Phase 5 L: outer nonlinear fits
+
+All additions remain unregistered and tests-only. Entry keeps the test dealer; piece A remains deferred.
+No production accepted case changes. All 320 workload decisions remain undecided.
+Conditional convergence work has no full-fit price. Only a passing complete certificate and independent R comparison count.
+GLMM uses refined glmer deviance; PQL uses the independently refined glmmPQL/nlme ML sequence. Unrefined discrepancies remain in the ledger.
+
+| Family | State |
+| --- | --- |
+| GLMM | 8/8 small certified R comparisons complete; both rosters complete in the recorded numerical scope |
+| PQL | 8/8 small certified R comparisons complete; both rosters complete in the recorded numerical scope |
+| Nonlinear GEE | 12/12 small certified R comparisons complete; both rosters complete in the recorded numerical scope |
+
+`p5-l-fits.json` records completed and failed trials, exact coverage, reference errors and certificates.
+`tests/p5/test-fitted-gee.R` checks fitted correlation and scale against geeglm, plus robust coefficient SEs.
+`tests/p5/test-outer-fit.R` separates conditional-only checks, Laplace fits and the complete PQL sequence.
+`tests/test-p5-l-fits.py` rejects incomplete, mislabelled or out-of-tolerance evidence.

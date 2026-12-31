@@ -298,6 +298,24 @@ boundary; the parser and all message checks remain in use. Client
 `TestChainWorkerRetainsOutgoingKeyFrame` checks the matching receive cap and
 cleanup.
 
+Two final-build n=200/p=5 repeats also pass the same coefficient, SE and
+deviance checks, with five gradients, one information pass, one objective,
+2.887 GB and 2,727 fit calls. They take 357.363 / 375.718 and
+310.365 / 324.081 seconds (fit / whole process). Thus the five-minute target
+was observed in the earlier 287.201-second fit but is not consistent across
+these loaded-host repeats; the recorded timings do not establish controlled
+attribution. Every attempt remains in the benchmark ledger.
+
+Complete three-owner logistic fits on the ordinary moment path, without an
+offset or IPW, can also accept a trial when its upper bound on the fixed
+scaled score norm is at most half the current lower bound. This certified
+contraction applies at any score magnitude; other paths retain their existing
+near-root threshold. It avoids halving a useful step that slightly crosses the
+optimum. The gradient error intervals enter both bounds, and the final fit
+certificate still decides acceptance. Client `test-score-optimizer.R` checks
+the useful overshoot and refuses unresolved contraction; the method is
+described in the client's `inst/docs/logistic-optimizer.md`.
+
 Native private-cohort validation uses `catalogue-row3-private.R`: n=240,
 p=2, with subsets and missing observations at every owner and 195 admitted
 people. Every comparison is within 1e-8 and its returned bound. Process seconds
@@ -330,6 +348,30 @@ penalized objective, and the penalty's Lipschitz bound covers removing it.
 Infinite-penalty coordinates are fixed at zero. `test-lasso-score.R` includes a
 quadratic counterexample to a residual-only bound; the fresh native fit has
 relative deviance error 2.04e-13 inside the corrected 4.22e-11 bound.
+
+The completed step-D ordinary-start n=10,000/p=20 fit uses four gradients,
+one information pass in 13 batches and one objective pass, without refinement.
+Coefficient/SE errors are 1.198e-10 / 1.905e-13, within bounds
+2.106e-9 / 2.493e-9; relative deviance error is 8.734e-15 within its
+5.115e-10 bound. `catalogue-row3-information-check.R` independently checks
+all 231 native information entries at exactly the public coefficient vector:
+maximum error 4.775e-11, every entry inside its component bound (maximum
+error/bound ratio 6.054e-5).
+
+Its 12 final-build continuation invocations total 4,738.434 process seconds,
+28.474 GB and 24,621 calls, including repeated admission and alignment reuse.
+Adding the original matching gives 5,164.359 seconds (86.1 minutes),
+30.255 GB and 26,866 calls. Completed native pass work alone is 3,617.684
+seconds, 23.077 GB and 18,387 calls. Peak process-tree RSS on the final path
+is 1.713 GB. Counting every step-D large-fit invocation, including the
+discarded baseline and fourteen-gradient trajectory, gives 9,849.217 seconds
+(164.2 minutes), 58.324 GB and 51,355 recorded calls. A benchmark-runner
+edit caused a trailing parse failure after a verified checkpoint; that
+invocation's full cost is included. Numerical caches were archived on the
+build change; only alignment was retained. These are sums of bounded
+continuations, including their repeated setup, not an uninterrupted fit or
+the last invocation's duration. Host contention is recorded; elapsed-time
+differences are not controlled attributions.
 
 The completed step-C large three-owner fit has coefficient/SE errors
 1.393e-10 / 7.131e-13, below returned bounds 2.806e-9 / 2.513e-9;

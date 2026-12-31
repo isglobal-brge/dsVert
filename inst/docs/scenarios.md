@@ -649,13 +649,15 @@ from executable H6 fixtures. No production accepted case changes.
 | Scenario | Behaviour and evidence |
 | --- | --- |
 | Exact top-(k-1) decision | Actual half-gates circuit adds 17-bit shares, selects the largest values, uses a wide sum and rational tau=.9 comparison, ANDs two shared H3 checks, and decodes one bit. Existing padded checked OT is reused. `TestExactGuardCircuit` |
-| Rejected three-owner final fold | Historical measurements do not qualify any three-owner guard. Folding code is removed; all two-party circuit entry paths require exactly two owners. `TestThreeOwnerLayerTwoRefused` |
+| Rejected three-owner final fold | Historical measurements do not qualify any three-owner guard. Folding code is removed; all two-party circuit entry paths require exactly two owners. `TestTwoPartyBackendRoster` |
 | Step N arithmetic gap (historical) | Then pending. The supplied two-share local truncation does not specify the three-owner step; the full rounding and failure budget is also pending. No masked/flooded encrypted leverage pipeline or full-guard price is claimed |
 | Refusals and near duplicates | Same 12,600 numerical designs per roster and eight authorized isolation fixtures; fixed 40-step numerical reference and upward 16-bit leverage rounding. Near-duplicate columns with noise 1e-5 fail H3; 5% noise passes the fixture. Illustrative delta is not a certified protocol allowance. `tests/p5/exact-guard-refusals.R`, `tests/p5/test-exact-guard.R` |
 | Resource and session boundary | H6-only prices have allocation preflight and the one-core/2 GB/885-second watchdog. Two concurrent component sessions remain separate. Full guard maximum n and costs are unknown. `TestExactGuardCircuitPrice`, `TestExactGuardCircuitConcurrent` |
 
 
-## Phase 5 O: draft-3 protected guard, tests-only; suite incomplete
+## Phase 5 O: historical draft-3 protected guard; suite incomplete
+
+Superseded by Step P (`p5-p.md`). The following records Step O's implementation and evidence.
 
 Two-owner H3-H6 arithmetic is implemented in opt-in native fixtures. The full
 12,600-design protected suite is **not complete**: 21 designs and 42 band decisions
@@ -670,8 +672,28 @@ or released. Three-owner layer two stays refused pending its three-party design.
 | Two-owner protected arithmetic | Four CRT lanes above 2^50; exact C as shares; 40 Newton-Schulz steps from I/4; Mohassel-Zhang local truncation; final residual from exact C. H4-H5 reuse the original encrypted columns; every return masks every slot, adds an encryption of zero, and floods using the existing budget. `TestGuardHEProduct`, `TestGuardArithmeticIdentity`, `TestGuardProtectedFile` |
 | Certificate and rounding | X and residual checked entry by entry inside half-gates; signed leverage domain [-1,2], exact top k-1, two upward units, and public J5-J9 bounds. Rational arithmetic and upward dyadic square roots decide precision and threshold. J10 observer assertions never feed circuit inputs. `TestGuardBudget`, `TestGuardCertificate` |
 | Three-owner truncation only | Each owner draws both masks; two directed masked-share messages go only to the first owner; all three output shares remain. The first owner subtracts its own high mask. Positive masked sums above P/2 are decoded correctly. `TestGuardThreeTruncation`; 400 functional cases |
-| Three-owner guard | Refused before arithmetic or a two-party circuit; no final fold exists. `TestThreeOwnerLayerTwoRefused` |
+| Three-owner guard | Refused before arithmetic or a two-party circuit; no final fold exists. `TestTwoPartyBackendRoster` |
 | Named functional refusals | The four two-owner isolation constructions and the 1e-5 near duplicate refuse; ordinary, no-intercept, k=5 and 5% duplicate fixtures pass. Both rho=1 and rho=4; protected execution, not oracle-supplied h |
 | Suite coverage | Bounded batches preserve Step M's draw order. Only completed, unique designs count; the importer rejects incompatible binaries, unexpected passes and inflated coverage. 21/12,600 designs completed; 12,579 remain unexecuted |
 | Cost and memory | Complete cryptographic payload at n=10,000 and the preflight maximum n=11,361, p=20 split 10+10. Four-lane serialization and circuit cost included. n=100,000 is a derived wire/gate count, not an executed price. `TestGuardPreflight`, `TestGuardCostModel` |
 | Concurrent analysts and production isolation | Two independent complete small guard sessions, one passing and one refusing; unchanged production refusal and ordinary build. `TestGuardProtectedConcurrent`, client `p5-m-isolation.R` |
+
+
+## Phase 5 P: protected joint guard for two and three owners
+
+Drafts 3 and 4 now compose in the test executable. The production boundary and
+accepted cases remain unchanged; outside review is still required. Current
+measurements and provenance are in `p5-p-results.json`, with implementation and
+reproduction details in `p5-p.md`. Historical Step O limits above do not apply
+to the streamed implementation.
+
+| Scenario | Behaviour and evidence |
+| --- | --- |
+| Three-owner arithmetic and selection | J3 cuts keep all three shares; K1-K8 use XOR-share GMW over the existing checked OT extension, with no fold. Entrywise X/residual checks and top k-1 feed one root bit. `TestGMWGateAndTournament`, `TestGMWCertificate`, `TestGuardProtectedFile` |
+| Strict threshold and signed domains | J9 equality refuses for both rosters, rho=1/4 and k=3/5; negative modular shares are included. `TestGuardJ9Boundary`, `TestGuardCertificate` |
+| Bounded circuit memory | Half-gate chunks carry selected labels across 1,024-row boundaries; GMW vectors use 32,768-OT tiles. Only the final decision is decoded. `TestStreamCarry` and the complete 100,000-row prices |
+| Condensed masked products | C sums row blocks before sending its scalar reply; all slots remain freshly masked. Matrix products reduce lane residues before CRT; a signed 21-column fixture crosses the packed-tile boundary. `TestGuardCondensed`, `TestGuardThreeMatrixProduct` |
+| Functional isolation fixtures | The nine Step O fixtures run for both rosters at both bands; the four isolating constructions and 1e-5 duplicate refuse, while ordinary, no-intercept, k=5 and 5% duplicate pass. `tests/p5/protected-guard-fixtures.R` |
+| Fixed protected sample | First original replicate, all seven Step M families, every n=300/1,000/10,000 and raw p=5/10/20 stratum, both rosters. Both bands are compared with Step N; layer-one refusals avoid uploads. `tests/p5/protected-guard-sample.R` |
+| Complete evidence | Client continuation checkpoints preserve source, binary and input hashes. Its importer requires all strata, named fixtures and both complete prices, counts superseded sample work, and rejects mismatches. `tests/p5-p-continue.py`, `tests/p5-p-evidence.py` |
+| Concurrent analysts and production isolation | Independent complete small guard sessions and both circuit backends retain session separation. Ordinary builds omit the harness; the production cross-owner table gate still refuses. `TestGuardProtectedConcurrent`, `TestProtectedGuardConcurrent`, client `p5-m-isolation.R` |

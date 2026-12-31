@@ -1,5 +1,8 @@
 # Phase 5 O: protected draft-3 guard, tests-only
 
+Historical Step O snapshot; current implementation and measurements are in
+`p5-p.md` and `p5-p-results.json`.
+
 Two-owner H3-H6 is implemented and measured in the opt-in native test executable.
 The requested 12,600-design protected suite is incomplete: 21 designs and
 42 band decisions completed, with no disagreements against pooled QR in that

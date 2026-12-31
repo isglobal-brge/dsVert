@@ -1,0 +1,92 @@
+# Phase 5 P: joint guard with two and three owners
+
+This is a tests-only implementation of the accepted drafts 3 and 4. No worker
+endpoint, registration, production gate or accepted coalition case changes.
+Outside review remains required. This document describes implementation and
+functional measurements; it is not a security assessment of the composition.
+
+## Arithmetic
+
+The four-lane fixture retains exact C, X, residual and leverage shares for every
+owner. Every ordered pair contributes its cross term to matrix multiplication;
+an owner's encrypted matrix tile is reused by its peers. Three-owner cuts use
+J3 throughout, with two directed masked-share messages to the first owner and
+three output shares. The first owner subtracts its own high mask, as in Step O.
+The common conservative J4 residual-width bound also sizes masks for v and h;
+it covers iteration values before the final certificate is tested.
+
+The original column uploads serve C, H4 and H5. Gram products are summed across
+row blocks before returning. The existing direct cross-sum representation
+retains coefficient zero of c0 and the full c1 polynomial. Lattigo decrypts the
+result, and the existing scalar decoder recovers the masked slot sum. All slots
+are freshly masked, including padding. Fresh encryptions of zero and the
+existing flood budget remain. Slot masks use Lattigo's uniform sampler.
+
+Ciphertexts retain Lattigo metadata and use the package's existing canonical
+Q-bit polynomial codec. There is no modulus dropping or new ciphertext/key
+compression scheme. Public-key and reusable-upload payloads count every
+recipient, including both recipients at three owners. H4 uses Lattigo scalar
+multiplication for constant share factors. Matrix products add decoded masked
+residues per plaintext lane before CRT reconstruction, preserving the existing
+modular sums while avoiding one big-integer reconstruction per term. The
+full and partial matrix tiles are checked against signed plaintext products.
+
+## Circuits
+
+Two owners keep the pinned library's half-gates. The library's streaming API
+carries labels for the running top k-1 and validity state across 1,024-row
+chunks. Only the final decision is decoded. Initial selected state labels are serialized
+and counted with the garbler input labels. Both owners construct
+the public circuit. A local packetizer removes the library's redundant opcode
+and index stream; only the actual serialized half-gate tables cross the wire. Input OTs use
+32,768-row tiles with fresh domains; base OTs are established once per run.
+
+Three owners use K1's 12-bit, 10-fractional-bit input words and K2's balanced
+selection tournament. For k=3 a merge uses a compare/swap and two maxima;
+general k uses a bounded insertion merge. XOR gates are local; each AND uses
+two directed bit OTs for each pair, with the existing checked extension and
+192 discarded padding rows. Bit ciphertexts are packed. The certificate checks
+full-width field shares of every X and residual entry. No shares are folded.
+Only the root bit is reconstructed, one per evaluated band.
+
+The rational J5-J9 budget retains Step O's upward square-root grid, QR allowance
+and eps=p*2^-30. At three owners J8 contributes one upward unit at 10 bits;
+K1's additional (k-1)*2^-10 allowance is also charged. Charging both is the
+conservative reading used here. Threshold equality refuses.
+
+GMW evaluates independent gate vectors in bounded OT tiles. Scheduled rounds
+refer to the public AND dependency depth, with two extension phases per depth,
+three base-OT phases and the output phase. Tile/message counts are reported
+separately. This synthetic harness exercises native payloads, not platform
+calls or network latency; authenticated relay envelopes are not priced here.
+
+## Evidence and reproduction
+
+`p5-p-results.json` records completed runs, their source and binary hashes,
+resource limits and coverage. Prices include key exchange, all encrypted
+arithmetic, share messages, masks, floods, certificate and circuit/OT traffic.
+Both relay legs cost twice the native payload; envelopes are excluded. Sample and price R
+preparation, including the independent numerical observer, is recorded separately.
+
+The fixed sample takes replicate 1 of every original Step M family at each
+n=300/1,000/10,000 and p=5/10/20 for both rosters: 126 designs, evaluated at rho=1
+and 4. All intervening draws among the original 200 replicates are replayed.
+These p labels count predictors before the intercept, as in Steps M and N;
+the n=100,000 price uses 20 final whitened columns. The sample is separate from
+the nine named functional fixtures per roster. Layer-one refusals are retained
+and cause no upload. Protected decisions are checked against Step N's numerical
+reference, not substituted with it. No full-grid refusal rate is inferred.
+
+Prepare requests with `tests/p5/protected-guard-sample.R` and the fixture/price
+scripts beside it. Compile the native test executable with
+`go test -c -tags dsvert_p5_test ./internal/guard`. The client's
+`tests/p5-p-continue.py` runs a bounded number of requests and checkpoints each
+completed execution. Run each continuation under `tests/p5-run.py`; it enforces
+one CPU from the shared host, nice 10, a 2 GB process-tree RSS limit and 885 seconds. A failed
+or interrupted native job never becomes completed evidence. Continuations
+reject incompatible completed source/binary hashes.
+
+References: the accepted K1-K8 specification; the GMW Boolean-circuit protocol
+([published implementation account](https://eprint.iacr.org/2011/257));
+[SecureML Theorem 1](https://eprint.iacr.org/2017/396); the pinned Lattigo v6.2.0
+and markkurossi/mpc versions in `inst/dsvert-mpc/go.mod`.

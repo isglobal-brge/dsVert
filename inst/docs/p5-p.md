@@ -60,6 +60,25 @@ three base-OT phases and the output phase. Tile/message counts are reported
 separately. This synthetic harness exercises native payloads, not platform
 calls or network latency; authenticated relay envelopes are not priced here.
 
+## Measured n=100,000, p=20 prices
+
+One native command includes arithmetic and one rho=1 root decision. Final
+whitened column splits are 10+10 and 7+7+6. GB are decimal; wall/CPU/RSS cover the
+whole command, including input loading. Each run uses one core on a shared host.
+
+| Owners | Native GB | Both relay legs GB | Scheduled rounds | Wall s | CPU s | Peak RSS GB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 | 2.880767 | 5.761534 | 173 | 176.82 | 170.60 | 1.619669 |
+| 3 | 6.699246 | 13.398493 | 1772 | 644.33 | 608.28 | 1.610883 |
+
+Two-owner arithmetic contributes 2,016,216,516 bytes and the streamed circuit
+864,550,643 bytes across 98 chunks. Three-owner arithmetic contributes
+5,573,756,736 bytes and GMW 1,125,489,700 bytes. Its 11,038,882 ANDs use
+66,233,292 bit OTs; 629 AND depths give 1,262 circuit rounds. The two circuit
+backends count 359 and 31,392 payload messages respectively. These measured
+figures replace the unexecuted materialized-circuit plans; the round schedule
+is not an observed network-latency measurement.
+
 ## Evidence and reproduction
 
 `p5-p-results.json` records completed runs, their source and binary hashes,
@@ -73,8 +92,10 @@ n=300/1,000/10,000 and p=5/10/20 for both rosters: 126 designs, evaluated at rho
 and 4. All intervening draws among the original 200 replicates are replayed.
 These p labels count predictors before the intercept, as in Steps M and N;
 the n=100,000 price uses 20 final whitened columns. The sample is separate from
-the nine named functional fixtures per roster. Layer-one refusals are retained
-and cause no upload. Protected decisions are checked against Step N's numerical
+the nine named functional fixtures per roster. The two-owner nine-fixture regression predates the final payload optimisations;
+its original source and binary fingerprints remain in the ledger. The fixed
+sample, three-owner fixtures and both final prices use the final binary.
+Layer-one refusals are retained and cause no upload. Protected decisions are checked against Step N's numerical
 reference, not substituted with it. No full-grid refusal rate is inferred.
 
 Prepare requests with `tests/p5/protected-guard-sample.R` and the fixture/price

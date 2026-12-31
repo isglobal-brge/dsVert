@@ -571,3 +571,18 @@ plus 1e-9 at one person) were refused at every tau in all 54 cells.
 | interactions | 21/2/0 | 94/44/20 | 100/90/63 | 0/0/0 | 45/10/4 | 80/36/14 | 0/0/0 | 4/0/0 | 12/2/0 |
 | factors | 0/0/0 | 0/0/0 | 52/4/0 | 0/0/0 | 0/0/0 | 0/0/0 | 0/0/0 | 0/0/0 | 0/0/0 |
 | cohort | 0/0/0 | 22/2/2 | 46/8/2 | 0/0/0 | 4/0/0 | 4/0/0 | 0/0/0 | 0/0/0 | 0/0/0 |
+
+## Phase 5 K: nonlinear general designs, partial
+
+`p5-k-designs.json` records actual completed, failed and cancelled trials; a kernel is not a fitted model.
+All additions remain unregistered and tests-only. Entry keeps the dealer; piece A remains deferred.
+
+| Family | State and evidence |
+| --- | --- |
+| GLMM | conditional binomial/Poisson general working systems only; outer Laplace fitting and conditional-mode certificates pending. `tests/p5/test-general-working.R`; completed coverage is in the ledger |
+| PQL | general penalized working-system kernels only; estimated covariance, finite PQL sequence and whole-fit certificate pending. `tests/p5/test-general-working.R`; completed coverage is in the ledger |
+| Multinomial | private-cohort covariate/guard compiler added; all four certified R comparisons not yet complete. `tests/p5/test-general-multinom.R`; completed coverage is in the ledger |
+| Cox | small general-covariate fits with the specified per-iterate weighted-row guard complete for both rosters; production admission and further tie/entry cases pending. `tests/p5/test-general-cox.R`; completed coverage is in the ledger |
+| Nonlinear GEE | public-structure conditional exchangeable/AR1/unstructured equations and sandwich kernels; fitted correlation and whole-fit certificate pending. `tests/p5/test-general-gee.R`; completed coverage is in the ledger |
+| Protected dense inverse and guard fallback | `TestGeneralMatrixInverse` and `TestGeneralGuardInverse` check rational enclosures; `TestGeneralPersonGuardBoundary` checks ordinary values, strict threshold equality and rare-class refusal for both rosters, with no fitted output on refusal |
+| Mislabelled evidence | `test-p5-k-designs.py` rejects kernel-to-fit promotion, missing R comparisons, incomplete bounds and missing per-iterate private multinomial guards |

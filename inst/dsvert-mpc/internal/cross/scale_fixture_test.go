@@ -73,6 +73,20 @@ func TestScalePublicFactors(t *testing.T) {
 	}
 }
 
+func TestScaleUploadReuse(t *testing.T) {
+	for _, owners := range []int{2, 3} {
+		f := NewScaleFixture(t, ScalePlan{owners, 48, 30, 1000})
+		x := f.Input(t, []*big.Rat{big.NewRat(-1, 4), big.NewRat(3, 4)}, 0, scaleRat(-1), scaleRat(1))
+		v := []*big.Rat{scaleRat(1), scaleRat(-1)}
+		scaleAssert(t, f.TotalTimesOwner(t, x, v, owners-1, scaleRat(-1), scaleRat(1)), scaleRat(-1))
+		u, r, masks := f.he.Cost.Uploads, f.he.Cost.Returns, f.he.Cost.Masks
+		scaleAssert(t, f.TotalTimesOwner(t, x, v, owners-1, scaleRat(-1), scaleRat(1)), scaleRat(-1))
+		if f.he.Cost.Uploads != u || f.he.Cost.Returns <= r || f.he.Cost.Masks <= masks || f.cacheHits == 0 {
+			t.Fatal("reuse must save uploads and retain fresh returns")
+		}
+	}
+}
+
 func TestScaleNewton(t *testing.T) {
 	for _, owners := range []int{2, 3} {
 		f := NewScaleFixture(t, ScalePlan{owners, 64, 30, 100000})

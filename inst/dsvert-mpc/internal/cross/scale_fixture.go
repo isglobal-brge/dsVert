@@ -41,6 +41,7 @@ type ScaleValue struct {
 	shares  GuardShares
 	bound   fixed.Bound
 	session *ScaleFixture
+	id      uint64
 }
 
 func (ScaleValue) Format(s fmt.State, _ rune) { io.WriteString(s, "<slot shares>") }
@@ -56,10 +57,13 @@ type ScaleTotal struct {
 }
 
 type ScaleFixture struct {
-	he     *GuardFixture
-	Plan   ScalePlan
-	Cuts   uint64
-	Totals uint64
+	he                    *GuardFixture
+	Plan                  ScalePlan
+	Cuts                  uint64
+	Totals                uint64
+	nextID                uint64
+	uploads               map[[3]uint64]GuardUpload
+	cacheBytes, cacheHits uint64
 }
 
 func NewScaleFixture(t *testing.T, plan ScalePlan) *ScaleFixture {
@@ -77,7 +81,7 @@ func NewScaleFixture(t *testing.T, plan ScalePlan) *ScaleFixture {
 }
 func (f *ScaleFixture) Measurement() map[string]any {
 	width, _ := f.Plan.RequiredBits()
-	return map[string]any{"cost": f.he.Cost, "field_bits": f.he.P.BitLen(), "required_bits": width, "fraction": f.Plan.Fraction, "lanes": len(f.he.lanes), "slots": f.he.Profile.Params[0].N(), "truncations": f.Cuts, "truncation_budget": f.Plan.Truncations, "totals_opened": f.Totals, "slot_openings": 0, "production_release": false}
+	return map[string]any{"cost": f.he.Cost, "field_bits": f.he.P.BitLen(), "required_bits": width, "fraction": f.Plan.Fraction, "lanes": len(f.he.lanes), "slots": f.he.Profile.Params[0].N(), "truncations": f.Cuts, "truncation_budget": f.Plan.Truncations, "totals_opened": f.Totals, "slot_openings": 0, "upload_cache_hits": f.cacheHits, "upload_cache_bytes": f.cacheBytes, "upload_cache_limit": 32 << 20, "production_release": false}
 }
 func scaleRat(v int64) *big.Rat { return new(big.Rat).SetInt64(v) }
 func scalePow(f uint) *big.Int  { return new(big.Int).Lsh(big.NewInt(1), f) }
@@ -104,7 +108,38 @@ func (f *ScaleFixture) check(t *testing.T, a ScaleValue) {
 		t.Fatal("share-layer value/session shape")
 	}
 }
-func (f *ScaleFixture) value(s GuardShares, b fixed.Bound) ScaleValue { return ScaleValue{s, b, f} }
+func (f *ScaleFixture) value(s GuardShares, b fixed.Bound) ScaleValue {
+	f.nextID++
+	return ScaleValue{shares: s, bound: b, session: f, id: f.nextID}
+}
+
+// Reuse immutable ciphertexts within this live session. Returns still draw
+// fresh masks, rerandomization and flooding. The cache is never checkpointed.
+// Charge dissemination to every peer on first upload, even if only one uses it.
+func (f *ScaleFixture) upload(t *testing.T, a ScaleValue, owner, start, end int) GuardUpload {
+	f.check(t, a)
+	key := [3]uint64{a.id, uint64(owner), uint64(start)}
+	if u, ok := f.uploads[key]; ok {
+		f.cacheHits++
+		return u
+	}
+	u := f.he.Upload(t, owner, a.shares[owner][start:end], f.Plan.Owners-1)
+	var size uint64
+	for _, ct := range u.ct {
+		size += uint64(ct.BinarySize())
+	}
+	const limit = 32 << 20
+	if size > limit {
+		return u
+	}
+	if f.uploads == nil || f.cacheBytes+size > limit {
+		f.uploads = make(map[[3]uint64]GuardUpload)
+		f.cacheBytes = 0
+	}
+	f.uploads[key] = u
+	f.cacheBytes += size
+	return u
+}
 func (f *ScaleFixture) Input(t *testing.T, v []*big.Rat, owner int, lo, hi *big.Rat) ScaleValue {
 	t.Helper()
 	if owner < 0 || owner >= f.Plan.Owners || len(v) == 0 {
@@ -192,7 +227,7 @@ func (f *ScaleFixture) Mul(t *testing.T, a, b ScaleValue) ScaleValue {
 	for start := 0; start < a.Len(); start += slots {
 		end := min(a.Len(), start+slots)
 		for o := range out {
-			u := f.he.Upload(t, o, a.shares[o][start:end], f.Plan.Owners-1)
+			u := f.upload(t, a, o, start, end)
 			for peer := range out {
 				if peer == o {
 					continue
@@ -361,7 +396,7 @@ func (f *ScaleFixture) TimesOwner(t *testing.T, a ScaleValue, v []*big.Rat, owne
 			if o == owner {
 				continue
 			}
-			u := f.he.Upload(t, o, a.shares[o][start:end])
+			u := f.upload(t, a, o, start, end)
 			v := f.he.Return(t, []GuardUpload{u}, [][]*big.Int{b.shares[owner][start:end]}, owner)
 			for h := range out {
 				for i := start; i < end; i++ {
@@ -477,7 +512,7 @@ func (f *ScaleFixture) TotalProduct(t *testing.T, a, b ScaleValue) ScaleTotal {
 	for start := 0; start < a.Len(); start += slots {
 		end := min(a.Len(), start+slots)
 		for o := range out {
-			u := f.he.Upload(t, o, a.shares[o][start:end], f.Plan.Owners-1)
+			u := f.upload(t, a, o, start, end)
 			for peer := range out {
 				if peer == o {
 					continue
@@ -516,7 +551,7 @@ func (f *ScaleFixture) TotalTimesOwner(t *testing.T, a ScaleValue, v []*big.Rat,
 			if o == owner {
 				continue
 			}
-			u := f.he.Upload(t, o, a.shares[o][start:end])
+			u := f.upload(t, a, o, start, end)
 			v := f.he.reply(t, []GuardUpload{u}, [][]*big.Int{b.shares[owner][start:end]}, owner, true)
 			for h := range out {
 				out[h][0].Add(out[h][0], v[h][0])

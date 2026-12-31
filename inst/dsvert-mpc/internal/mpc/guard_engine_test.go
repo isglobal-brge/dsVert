@@ -65,17 +65,42 @@ func runGuardStart(t *testing.T, owners int, x [][2]int64, ratio *big.Rat, cover
 func runGuardMoments(t *testing.T, owners, n int, rawMoments, rawRows []*big.Int, fraction uint, weightError, squareError, ratio *big.Rat, coverOnly bool, backend ...string) map[string]any {
 	t.Helper()
 	start := time.Now()
-	const f uint = 48
+	// Public row count sizes this synthetic compiler's numerical work. Keep
+	// the original 96-row profile, increasing precision for larger moments.
+	f := uint(48)
+	if n > 96 {
+		f += 4 * uint(new(big.Int).SetInt64(int64(n)).BitLen()-7)
+	}
+	// Divide weights by a public power of two c. I, row moments and fourth
+	// moments are divided by c, c and c^2 respectively; M is multiplied by c.
+	// Both h and S are therefore unchanged, with the same guard thresholds.
+	normalization := big.NewInt(1)
+	if n > 128 {
+		for new(big.Int).Mul(normalization, big.NewInt(96)).Cmp(big.NewInt(int64(n))) < 0 {
+			normalization.Lsh(normalization, 1)
+		}
+	}
+	norm := new(big.Rat).SetInt(normalization)
+	norm2 := new(big.Rat).Mul(norm, norm)
+	weightError = new(big.Rat).Quo(weightError, norm)
+	squareError = new(big.Rat).Quo(squareError, norm2)
+	detUpper := pow2(16)
 	const k = 5
 	if len(rawMoments) != 8 || len(rawRows) != 3*n || ratio.Cmp(big.NewRat(1, 1)) < 0 {
 		t.Fatal("guard shape or ratio")
 	}
 	moments, rows := make([]*big.Int, 8), make([]*big.Int, 3*n)
 	for i, v := range rawMoments {
-		moments[i] = roundRat(new(big.Rat).SetFrac(v, pow2(fraction)), f)
+		z := new(big.Rat).SetFrac(v, pow2(fraction))
+		if i < 3 {
+			z.Quo(z, norm)
+		} else {
+			z.Quo(z, norm2)
+		}
+		moments[i] = roundRat(z, f)
 	}
 	for i, v := range rawRows {
-		rows[i] = roundRat(new(big.Rat).SetFrac(v, pow2(fraction)), f)
+		rows[i] = roundRat(new(big.Rat).Quo(new(big.Rat).SetFrac(v, pow2(fraction)), norm), f)
 	}
 	S := pow2(f)
 	p := testPlan(owners)
@@ -95,6 +120,24 @@ func runGuardMoments(t *testing.T, owners, n int, rawMoments, rawRows []*big.Int
 	// This public declaration covers every internal integer width, including
 	// the aggregate comparison (3f+64) plus its unchanged 64 mask bits.
 	p.Wires = append(p.Wires, Wire{Name: "guard/internal-bound", Op: "input", Owner: p.Owners[owners-1], Fraction: 3 * f, Bound: pow2(3*f + 64).String()})
+	graph := &numericGraph{fraction: f}
+	in := graph.node(numericNode{op: "input", bound: exactBound(fixed.R(16, 1), new(big.Rat).SetInt(detUpper), f)})
+	graph.output = graph.inverse(in, 18)
+	internalBound := pow2(3*f + 64)
+	for _, node := range graph.nodes {
+		v := node.bound.IntegerBound()
+		if v.Cmp(internalBound) > 0 {
+			internalBound.Set(v)
+		}
+		if node.op == "cut" || node.op == "decompose" {
+			v = pow2(node.k + 1)
+			if v.Cmp(internalBound) > 0 {
+				internalBound.Set(v)
+			}
+		}
+	}
+	p.Wires[len(p.Wires)-1].Bound = internalBound.String()
+
 	var err error
 	p, err = p.WithSizedField()
 	if err != nil {
@@ -110,7 +153,7 @@ func runGuardMoments(t *testing.T, owners, n int, rawMoments, rawRows []*big.Int
 	r := newCoxRunner(t, p, backendName, "")
 	defer r.Close()
 	determinant := new(big.Rat).SetFrac(new(big.Int).Sub(new(big.Int).Mul(moments[0], moments[2]), new(big.Int).Mul(moments[1], moments[1])), pow2(2*f))
-	if determinant.Cmp(big.NewRat(17, 1)) < 0 || determinant.Cmp(big.NewRat(65535, 1)) > 0 {
+	if determinant.Cmp(big.NewRat(17, 1)) < 0 || determinant.Cmp(new(big.Rat).Sub(new(big.Rat).SetInt(detUpper), big.NewRat(1, 1))) > 0 {
 		t.Fatal("guard determinant outside declared fixture band")
 	}
 	for i, v := range moments {
@@ -121,12 +164,10 @@ func runGuardMoments(t *testing.T, owners, n int, rawMoments, rawRows []*big.Int
 			r.entry(t, fmt.Sprintf("row%d/%d", i, j), rows[3*i+j])
 		}
 	}
-	graph := &numericGraph{fraction: f}
-	in := graph.node(numericNode{op: "input", bound: exactBound(fixed.R(16, 1), fixed.R(65536, 1), f)})
-	graph.output = graph.inverse(in, 18)
 	if err := graph.fits(p); err != nil {
 		t.Fatal(err)
 	}
+
 	add := func(a, b *big.Rat) *big.Rat { return new(big.Rat).Add(a, b) }
 	mul := func(a, b *big.Rat) *big.Rat { return new(big.Rat).Mul(a, b) }
 	u := fixed.ULP(f)
@@ -269,7 +310,7 @@ func runGuardMoments(t *testing.T, owners, n int, rawMoments, rawRows []*big.Int
 		}
 		bits[j] = total.Int64() == 1
 	}
-	return map[string]any{"pass": bits[0], "released_bits": 1, "owners": owners, "n": n, "tau": "1/2", "k": k, "fraction": f, "inverse_error": inverseError.RatString(), "S_error": ds.RatString(), "h_error": dh.RatString(), "M_released": false, "engine_peer_bytes": r.count.Bytes, "engine_rounds": r.count.Rounds, "wall_seconds": time.Since(start).Seconds(), "weight_ratio": ratio.RatString(), "covers_band": coverOnly, "preprocessing": backendName, "field_bits": r.sessions[0].field.prime.BitLen(), "production_release": false}
+	return map[string]any{"pass": bits[0], "released_bits": 1, "owners": owners, "n": n, "tau": "1/2", "k": k, "fraction": f, "weight_normalization": normalization.String(), "inverse_error": inverseError.RatString(), "S_error": ds.RatString(), "h_error": dh.RatString(), "M_released": false, "engine_peer_bytes": r.count.Bytes, "engine_rounds": r.count.Rounds, "wall_seconds": time.Since(start).Seconds(), "weight_ratio": ratio.RatString(), "covers_band": coverOnly, "preprocessing": backendName, "field_bits": r.sessions[0].field.prime.BitLen(), "production_release": false}
 }
 
 func TestProtectedGuardFile(t *testing.T) {

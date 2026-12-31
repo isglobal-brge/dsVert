@@ -1,6 +1,7 @@
 package mpc
 
 import (
+	"fmt"
 	"math/big"
 	"testing"
 )
@@ -25,5 +26,35 @@ func TestSizedFieldIncludesIntegerMasks(t *testing.T) {
 	p.Wires[1].Op = "newton"
 	if _, err := p.WithSizedField(); err == nil {
 		t.Fatal("unbounded composite sized")
+	}
+}
+
+func TestSizedFieldRepeatedCompositeDescriptors(t *testing.T) {
+	p := testPlan(2)
+	p.MemoryBytes = 64 << 20
+	p.Wires, p.Releases, p.Exits = nil, nil, nil
+	for i := 0; i < 3; i++ {
+		name := fmt.Sprint("x", i)
+		in := Wire{Name: name, Op: "input", Owner: p.Owners[0], Fraction: 64,
+			Minimum: pow2(62).String(), Bound: pow2(66).String()}
+		out := Wire{Name: fmt.Sprint("log", i), Op: "log", Inputs: []string{name},
+			Fraction: 64, Steps: 9, Terms: 32, Bound: pow2(70).String()}
+		p.Wires = append(p.Wires, in, out)
+	}
+	repeated, err := p.WithSizedField()
+	if err != nil {
+		t.Fatal(err)
+	}
+	one := p
+	one.Wires = p.Wires[:2]
+	single, err := one.WithSizedField()
+	if err != nil || repeated.Prime != single.Prime {
+		t.Fatal("repeated graph changed field", err)
+	}
+	// A later descriptor with a missing positive log band must still fail;
+	// names alone cannot determine a cache hit.
+	p.Wires[4].Minimum = ""
+	if _, err = p.WithSizedField(); err == nil {
+		t.Fatal("changed input descriptor reused cached bounds")
 	}
 }

@@ -177,3 +177,23 @@ test_that("the stacked pass gives the outcome score's propensity derivatives and
   f<-ipw_fixture("ATT",NULL,"binomial");for(p in f$parents)p$plan$precise<-TRUE
   expect_error(.model_stack_pass(f$parents$A,list(model="m",coefficients=c(0,0,0,0)),new.env()),"unstabilized ATE")
 })
+
+test_that("propensity weights and norm bounds use the same affine coordinates", {
+  f<-ipw_fixture();centers<-c(x=50,z=200,u=0);scales<-c(x=16,z=64,u=1)
+  alpha<-c(.15-.45*50+.35*200,.45,-.35,.25)
+  internal<-c(alpha[1]+sum(alpha[-1]*centers),alpha[-1]*scales)
+  for(p in f$parents) {
+    for(id in intersect(names(p$expressions),c("e3","e7")))p$expressions[[id]]<-lapply(p$expressions[[id]],function(x)x+50)
+    for(id in intersect(names(p$expressions),c("e4","e8")))p$expressions[[id]]<-lapply(p$expressions[[id]],function(x)x+200)
+    p$plan$ipw$coefficients<-as.list(alpha)
+    p$plan$ipw$coordinates<-list(center=as.list(centers),scale=as.list(scales))
+    p$plan$ipw$coordinate_coefficients<-as.list(internal)
+    .model_ipw_prepare(p)
+    expect_lt(p$ipw_design_radius,8)
+    expect_true(all(vapply(p$plan$ipw$bound_columns[-1],function(c)startsWith(c$factors[[1]]$id,"propensitycoordinate"),logical(1))))
+  }
+  eta<-f$parents$A$ipw_eta+f$parents$B$ipw_eta
+  expect_equal(eta,f$eta,tolerance=1e-12)
+  weights<-Reduce(`+`,Map(`*`,f$parents$A$ipw_factors,f$parents$B$ipw_factors))
+  expect_equal(weights,f$w,tolerance=1e-12)
+})

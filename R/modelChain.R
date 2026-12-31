@@ -200,6 +200,7 @@
   for(t in state$layout){part<-t$parts[[site]];if(!part$id%in%names(raw))raw[[part$id]]<-value(part,seq_len(state$n))}
   .model_guard_products(state,raw)
   .dsvert_guard_matrix_release(if(private)state$eligible else state$n,state$plan$parameters)
+  .model_guard_leverage(state)
   state$chain_groups<-tiled;state$chain_scales<-scales;state$chain_factor<-factor
   state$chain_n<-vector("list",length(tiled));state$chain_jobs<-character();state$chain_count<-integer(length(tiled))
   state$chain_stage<-integer(length(tiled))

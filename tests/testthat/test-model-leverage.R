@@ -1,0 +1,152 @@
+leverage_top <- function(x, k = 3L, weights = rep(1, nrow(x))) {
+  h <- stats::hat(sqrt(weights) * x, intercept = FALSE)
+  sum(utils::head(sort(h, decreasing = TRUE), k - 1L))
+}
+
+test_that("the local rule sums the k - 1 largest leverages of the block with its intercept", {
+  set.seed(7101); n <- 300L
+  x <- cbind(1, matrix(rnorm(n * 5), n), rlnorm(n), rexp(n)^2)
+  w <- runif(n, .2, 3)
+  for (k in c(2L, 3L, 5L)) {
+    expect_equal(.model_leverage_top(x, k), leverage_top(x, k), tolerance = 1e-10)
+    expect_equal(.model_leverage_top(x, k, w), leverage_top(x, k, w), tolerance = 1e-10)
+    # Blocks of rows give the same sums as one block.
+    expect_equal(.model_leverage_top(x, k, w, block = 7L), .model_leverage_top(x, k, w), tolerance = 1e-12)
+  }
+  expect_identical(.model_leverage_top(x, 1L), 0)
+})
+
+test_that("isolating columns reach tau and exact level relations do not", {
+  set.seed(7102); n <- 1000L; x <- rnorm(n); one <- rep(0, n); one[17] <- 1
+  base <- cbind(1, x, rnorm(n))
+  expect_gt(.model_leverage_top(cbind(base, one), 3L), .99)
+  spike <- rnorm(n); spike[17] <- 1e4
+  expect_gt(.model_leverage_top(cbind(base, spike), 3L), .99)
+  expect_gt(.model_leverage_top(cbind(base, x + one), 3L), .99)
+  # Below lm()'s aliasing tolerance the difference still sits on one person.
+  expect_identical(.model_leverage_top(cbind(base, x + 1e-9 * one), 3L), Inf)
+  expect_lt(.model_leverage_top(base, 3L), .1)
+  # All level indicators of a factor, alone and in a slope, with the intercept.
+  f <- factor(sample(letters[1:4], n, TRUE)); levels <- stats::model.matrix(~ f - 1)
+  top <- .model_leverage_top(cbind(base, levels, x * levels), 3L)
+  expect_true(is.finite(top))
+  expect_equal(top, leverage_top(cbind(base, levels[, -1], x * levels[, -1])), tolerance = 1e-10)
+  # A level of m people gives each of them at least 1/m.
+  small <- as.numeric(seq_len(n) <= 4L)
+  expect_gte(.model_leverage_top(cbind(base, small), 3L), .5)
+})
+
+leverage_plan <- function(sites, columns, formula, parameters, weight = NULL) {
+  plan <- list(session = "", alignment = "alignment-test", n = 60L,
+    keys = as.list(setNames(paste0("key-", sites), sites)), columns = columns,
+    parameters = parameters, formula = formula, mode = "gram", family = "gaussian")
+  if (!is.null(weight)) plan$weight <- weight
+  plan
+}
+
+leverage_column <- function(name, site, id, code = 1L, column = 1L)
+  list(name = name, site = site, factors = list(list(id = id, site = site, code = code, column = column)))
+
+test_that("the plan is refused before any protected work for two and three owners", {
+  set.seed(7103); n <- 60L
+  D <- data.frame(y = rnorm(n), x = rnorm(n), z = rnorm(n), w = runif(n, .5, 2))
+  engine <- character(); real <- dsVert:::.callMpcTool
+  testthat::local_mocked_bindings(.callMpcTool = function(command, input, ...) {
+    engine <<- c(engine, command)
+    if (command == "service-key") return(list(key = "key-A"))
+    real(command, input, ...)
+  }, .package = "dsVert")
+  expressions <- list(list(id = "e1", text = "y", role = "response"), list(id = "e2", text = "x", role = "predictor"),
+    list(id = "e3", text = "z", role = "predictor"), list(id = "e4", text = "w", role = "weight"))
+  for (sites in list(c("A", "B"), c("A", "B", "C"))) for (weighted in c(FALSE, TRUE)) {
+    cols <- list(leverage_column("y", "B", "b1"), leverage_column("x", "A", "e2"), leverage_column("z", "A", "e3"))
+    weight <- if (weighted) list(id = "e4", site = "A", code = 1L, column = 1L)
+    for (isolated in c(FALSE, TRUE)) {
+      storage <- new.env(parent = emptyenv()); storage$.models <- new.env(parent = emptyenv())
+      D$z[9] <- if (isolated) 400 else D$z[10]
+      local({
+        attr(D, "dsvert.alignment") <- list(id = "alignment-test")
+        testthat::local_mocked_bindings(.session_storage = function() storage, .package = "dsVert")
+        vertModelDS("D", "leverage-test", "prepare", .model_encode(list(family = "gaussian",
+          expressions = if (weighted) expressions[-1] else expressions[2:3])))
+        plan <- leverage_plan(sites, cols, "y~x+z", 3L, weight)
+        if (isolated) {
+          expect_error(vertModelDS("D", "leverage-test", "plan", .model_encode(plan)),
+            "Joint model refused: nfilter.subset leverage")
+          state <- storage$.models[["leverage-test"]]
+          expect_false(isTRUE(state$planned)); expect_length(state$done, 0L)
+        } else expect_identical(vertModelDS("D", "leverage-test", "plan", .model_encode(plan))$ready, TRUE)
+      })
+    }
+  }
+  # No protected work starts: the engine only names this server.
+  expect_false(any(c("cross", "chain") %in% engine))
+})
+
+test_that("an isolating weight at its owner is refused", {
+  set.seed(7104); n <- 60L
+  D <- data.frame(x = rnorm(n), w = runif(n, .5, 2)); D$w[3] <- 1e5
+  attr(D, "dsvert.alignment") <- list(id = "alignment-test")
+  storage <- new.env(parent = emptyenv()); storage$.models <- new.env(parent = emptyenv())
+  real <- dsVert:::.callMpcTool
+  testthat::local_mocked_bindings(.session_storage = function() storage,
+    .callMpcTool = function(command, input, ...) if (command == "service-key") list(key = "key-A") else real(command, input, ...),
+    .package = "dsVert")
+  vertModelDS("D", "leverage-test", "prepare", .model_encode(list(family = "gaussian",
+    expressions = list(list(id = "e2", text = "x", role = "predictor"), list(id = "e4", text = "w", role = "weight")))))
+  plan <- leverage_plan(c("A", "B"), list(leverage_column("y", "B", "b1"), leverage_column("x", "A", "e2")), "y~x", 2L,
+    list(id = "e4", site = "A", code = 1L, column = 1L))
+  expect_error(vertModelDS("D", "leverage-test", "plan", .model_encode(plan)), "nfilter.subset leverage")
+})
+
+leverage_state <- function(values, metadata = list(), mask = NULL, site = "A", groups = character()) {
+  state <- new.env(parent = emptyenv()); state$site <- site; state$n <- NROW(values[[1]])
+  state$expressions <- lapply(values, function(v) { v <- as.matrix(v); list(one = v, two = v) })
+  state$metadata <- metadata; state$mask <- mask; state$group_ids <- groups
+  state
+}
+
+test_that("random-effect groups leave the block and their slopes enter as plain columns", {
+  set.seed(7105); n <- 90L; g <- rep(1:15, each = 6); x <- rnorm(n); z <- rnorm(n)
+  groups <- outer(g, 1:15, "==") * 1
+  state <- leverage_state(list(g = groups, x = x, z = z), groups = "g")
+  slope <- function(id, j) list(name = paste0("g", j, ":", id), site = "A",
+    factors = list(list(id = "g", site = "A", code = 1L, column = j), list(id = id, site = "A", code = 1L, column = 1L)))
+  columns <- c(lapply(1:15, function(j) leverage_column(paste0("g", j), "A", "g", column = j)), lapply(1:15, slope, id = "x"))
+  block <- .model_leverage_block(state, columns, seq_len(n))
+  expect_equal(unname(block), unname(cbind(1, x)))
+  z[4] <- 1e4; state$expressions$z <- list(one = as.matrix(z), two = as.matrix(z))
+  block <- .model_leverage_block(state, c(columns, lapply(1:15, slope, id = "z")), seq_len(n))
+  expect_gt(.model_leverage_top(block, 3L), .99)
+})
+
+test_that("absent levels, contrasts and cross-owner interactions use this owner's own parts", {
+  set.seed(7106); n <- 120L; f <- factor(sample(c("a", "b", "c"), n, TRUE)); x <- rnorm(n)
+  levels <- stats::model.matrix(~ f - 1); contrasts <- stats::contr.sum(3)[as.integer(f), ]
+  mask <- rep(TRUE, n); mask[1:3] <- FALSE
+  # Two rows whose level is absent from the joint cohort have no level left.
+  absent <- 4:5; levels[absent, ] <- 0; contrasts[absent, ] <- 0
+  state <- leverage_state(list(x = x), list(f = list(factor = TRUE)), mask)
+  state$expressions$f <- list(one = contrasts, two = levels)
+  rows <- .model_leverage_rows(state)
+  expect_identical(rows, setdiff(seq_len(n), c(1:3, absent)))
+  # Contrast columns and a slope by level, plus a cross-owner interaction whose
+  # local part repeats x: the block is the intercept, x and every level.
+  columns <- list(leverage_column("f1", "A", "f", 1L, 1L), leverage_column("f2", "A", "f", 1L, 2L),
+    leverage_column("x", "A", "x"),
+    list(name = "x:b", site = "joint", factors = list(list(id = "x", site = "A", code = 1L, column = 1L),
+      list(id = "b", site = "B", code = 1L, column = 1L))))
+  block <- .model_leverage_block(state, columns, rows)
+  expect_equal(unname(block), unname(cbind(1, levels[rows, ], x[rows])))
+  top <- .model_leverage_top(block, 3L)
+  expect_equal(top, leverage_top(cbind(1, levels[rows, -1], x[rows])), tolerance = 1e-10)
+  # An isolating local part of a cross-owner interaction is refused.
+  spike <- x; spike[60] <- 1e5; state$expressions$x <- list(one = as.matrix(spike), two = as.matrix(spike))
+  expect_gt(.model_leverage_top(.model_leverage_block(state, columns[4], rows), 3L), .99)
+})
+
+test_that("group expressions are recognised by their top-level call", {
+  expressions <- list(list(id = "e1", text = "y"), list(id = "e2", text = "groups(site)"),
+    list(id = "e3", text = "basis(groups(site), 2)"), list(id = "e4", text = "x"))
+  expect_identical(.model_group_ids(expressions), "e2")
+})

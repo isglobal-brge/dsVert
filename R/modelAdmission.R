@@ -140,6 +140,7 @@
   state<-new.env(parent=emptyenv());state$id<-model;state$n<-nrow(d);state$alignment<-a$id;state$family<-request$family
   state$contrast_options<-getOption("contrasts")
   state$definitions<-request$expressions;state$subset<-request$subset;state$na.action<-request$na.action
+  state$group_ids<-.model_group_ids(request$expressions)
   state$raw<-list();state$roles<-list();state$mask<-rep(TRUE,state$n)
   for(text in request$subset) {
     take<-.model_expression(text,d,missing=TRUE,logical=TRUE)

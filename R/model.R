@@ -169,7 +169,7 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
     storage$.model_versions[[data]]<-old;state$revision<-old$id
     counts<-.model_eligibility(state,guard)
     state$category_counts<-vapply(state$eligibility[-1],sum,numeric(1))
-    state$metadata<-meta;storage$.models[[model]]<-state
+    state$metadata<-meta;state$group_ids<-.model_group_ids(request$expressions);storage$.models[[model]]<-state
     return(list(expressions=meta,n=state$n,alignment=state$alignment,revision=state$revision,counts=as.list(counts)))
   }
   if(is.null(state))stop("Model state was lost; restart the fit",call.=FALSE)
@@ -205,7 +205,8 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
   }
   if(action=="plan") {
     if(length(setdiff(state$jobs,state$admission_jobs)))stop("The model plan is already bound to protected work",call.=FALSE)
-    state$planned<-FALSE
+    # A new plan voids the completion of any earlier one.
+    state$planned<-FALSE;state$done<-integer()
     p<-.vert_decode(value)
     if(!is.null(state$admission_plan)) {
       fixed<-c("session","alignment","n","keys","formula","mode","family","weight","expressions","subsets","na.action","revisions")
@@ -274,6 +275,7 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
     }
     .dsvert_guard_matrix_release(state$n,p$parameters)
     if(length(raw)).model_guard_products(state,raw)
+    .model_guard_leverage(state)
     state$local<-local;state$done<-integer();state$planned<-TRUE
     return(list(ready=TRUE))
   }
@@ -465,6 +467,7 @@ vertModelDS <- function(data, model, action, value="", number=0L) {
     }
   }
   .model_guard_products(state,raw)
+  .model_guard_leverage(state)
   state$done<-integer()
 }
 

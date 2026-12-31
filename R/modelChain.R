@@ -68,10 +68,14 @@
   .model_inherit_admission(parent,state)
   .dsvert_guard_matrix_release(if(is.null(state$eligible))state$n else state$eligible,state$plan$parameters)
   storage$.models[[state$id]]<-state
-  local_constants<-NULL
-  if(kind=="constants"&&is.null(parent$plan$weight)&&!private)local_constants<-if(response$site==site)
-    c(sum(ifelse(y==0,0,y*log(y))),sum(lgamma(y+1))) else c(0,0)
-  list(local_constants=as.list(local_constants),has_offsets=any(unlist(parent$roles)=="offset"),groups=lapply(tiled,function(g)list(route=as.list(g$route),outputs=as.list(g$outputs))),scales=as.list(scales))
+  local_constants<-local_constant_errors<-NULL
+  if(kind=="constants"&&is.null(parent$plan$weight)&&!private) {
+    constants<-if(response$site==site).Call("dsvert_poisson_constants",as.numeric(y),
+      as.integer(max(128,request$precision %||% 128)),PACKAGE="dsVert") else list(c(0,0),c(0,0))
+    local_constants<-vapply(constants,`[`,numeric(1),1L)
+    local_constant_errors<-vapply(constants,`[`,numeric(1),2L)
+  }
+  list(local_constants=as.list(local_constants),local_constant_errors=as.list(local_constant_errors),has_offsets=any(unlist(parent$roles)=="offset"),groups=lapply(tiled,function(g)list(route=as.list(g$route),outputs=as.list(g$outputs))),scales=as.list(scales))
 }
 
 .model_chain_action <- function(state,action,value,number,frame_name=NULL) {
@@ -219,17 +223,22 @@
 
 # Totals of products of one local factor per owner, each output named at every
 # owner by the content of its factor there (an empty name is a factor of one).
-# Every output runs through every owner (each multiplying in its eligibility),
-# grouped by the factors of all but the evaluator, as for model products.
-.model_chain_outputs <- function(parent,request,storage,outputs) {
+# Joint outputs run through every owner (each multiplying in its eligibility).
+# Complete-cohort local outputs use exact accumulation of the already evaluated
+# binary64 factors. This bounds summation, independently of function evaluation.
+.model_chain_outputs <- function(parent,request,storage,outputs,local=FALSE) {
   .validate_session_id(request$model)
   if(!is.null(storage$.models[[request$model]]))stop("Use a fresh score pass",call.=FALSE)
   sites<-names(parent$plan$keys);site<-parent$site;private<-.model_private_cohort(parent)
   variety<-vapply(sites,function(s)length(unique(vapply(outputs,function(o)o$ids[[s]],character(1)))),integer(1))
-  groups<-list()
+  groups<-list();locals<-list()
   for(k in seq_along(outputs)) {
     ids<-outputs[[k]]$ids;active<-sites[nzchar(ids[sites])]
     if(!length(active))active<-sites[1]
+    if(isTRUE(local)&&!private&&length(active)==1L) {
+      if(active==site)locals[[as.character(k)]]<-as.list(.Call("dsvert_sum_products",list(as.numeric(outputs[[k]]$value)),PACKAGE="dsVert"))
+      next
+    }
     last<-active[order(-variety[active],-match(active,sites))[1]];pre<-setdiff(sites,last)
     label<-paste(c(last,ids[pre]),collapse="|")
     g<-groups[[label]]
@@ -265,5 +274,5 @@
   .model_inherit_admission(parent,state)
   .dsvert_guard_matrix_release(if(private)state$eligible else state$n,state$plan$parameters)
   storage$.models[[state$id]]<-state
-  list(groups=lapply(tiled,function(g)list(route=as.list(g$route),outputs=as.list(g$outputs))),scales=as.list(scales))
+  list(groups=lapply(tiled,function(g)list(route=as.list(g$route),outputs=as.list(g$outputs))),scales=as.list(scales),local_totals=locals)
 }

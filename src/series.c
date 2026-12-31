@@ -391,7 +391,48 @@ SEXP dsvert_sum_products(SEXP columns) {
   UNPROTECT(1);return out;
 }
 
+/* Directed MPFR intervals for Poisson's local likelihood constants. The
+ * count and count+1 are exact inputs, including large integer doubles. Both
+ * function evaluation and summation refine with the requested precision. */
+SEXP dsvert_poisson_constants(SEXP counts, SEXP precision) {
+  int bits=Rf_asInteger(precision);
+  if(TYPEOF(counts)!=REALSXP || bits<64 || bits>1048576)Rf_error("Invalid count precision");
+  for(R_xlen_t i=0;i<XLENGTH(counts);i++)
+    if(!R_FINITE(REAL(counts)[i]) || REAL(counts)[i]<0 || floor(REAL(counts)[i])!=REAL(counts)[i])
+      Rf_error("Expected finite nonnegative integer counts");
+  mpfr_t y,arg,lo,hi,total_lo[2],total_hi[2],mid,delta;
+  mpfr_init2(y,1100);mpfr_init2(arg,1100);
+  mpfr_inits2(bits,lo,hi,mid,delta,(mpfr_ptr)0);
+  for(int j=0;j<2;j++){mpfr_init2(total_lo[j],bits);mpfr_init2(total_hi[j],bits);mpfr_set_zero(total_lo[j],0);mpfr_set_zero(total_hi[j],0);}
+  for(R_xlen_t i=0;i<XLENGTH(counts);i++) {
+    mpfr_set_d(y,REAL(counts)[i],MPFR_RNDN);
+    if(REAL(counts)[i]>0) {
+      mpfr_log(lo,y,MPFR_RNDD);mpfr_log(hi,y,MPFR_RNDU);
+      mpfr_mul(lo,lo,y,MPFR_RNDD);mpfr_mul(hi,hi,y,MPFR_RNDU);
+      mpfr_add(total_lo[0],total_lo[0],lo,MPFR_RNDD);mpfr_add(total_hi[0],total_hi[0],hi,MPFR_RNDU);
+    }
+    mpfr_add_ui(arg,y,1,MPFR_RNDN);
+    mpfr_lngamma(lo,arg,MPFR_RNDD);mpfr_lngamma(hi,arg,MPFR_RNDU);
+    mpfr_add(total_lo[1],total_lo[1],lo,MPFR_RNDD);mpfr_add(total_hi[1],total_hi[1],hi,MPFR_RNDU);
+  }
+  SEXP result=PROTECT(Rf_allocVector(VECSXP,2));
+  for(int j=0;j<2;j++) {
+    SEXP out=PROTECT(Rf_allocVector(REALSXP,2));
+    mpfr_add(mid,total_lo[j],total_hi[j],MPFR_RNDN);mpfr_div_2ui(mid,mid,1,MPFR_RNDN);
+    REAL(out)[0]=mpfr_get_d(mid,MPFR_RNDN);
+    if(R_FINITE(REAL(out)[0])) {
+      mpfr_set_d(mid,REAL(out)[0],MPFR_RNDN);
+      mpfr_sub(lo,mid,total_lo[j],MPFR_RNDU);mpfr_sub(hi,total_hi[j],mid,MPFR_RNDU);
+      mpfr_max(delta,lo,hi,MPFR_RNDU);REAL(out)[1]=mpfr_get_d(delta,MPFR_RNDU);
+    } else REAL(out)[1]=R_PosInf;
+    SET_VECTOR_ELT(result,j,out);UNPROTECT(1);
+    mpfr_clear(total_lo[j]);mpfr_clear(total_hi[j]);
+  }
+  mpfr_clears(y,arg,lo,hi,mid,delta,(mpfr_ptr)0);UNPROTECT(1);return result;
+}
+
 static const R_CallMethodDef methods[] = {
+  {"dsvert_poisson_constants",(DL_FUNC)&dsvert_poisson_constants,2},
   {"dsvert_sum_products",(DL_FUNC)&dsvert_sum_products,1},
   {"dsvert_chebyshev",(DL_FUNC)&dsvert_chebyshev,4},
   {"dsvert_series_bound",(DL_FUNC)&dsvert_series_bound,3},

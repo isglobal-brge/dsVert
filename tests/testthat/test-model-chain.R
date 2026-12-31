@@ -123,3 +123,20 @@ test_that("private cohorts multiply every owner's eligibility into every chain f
     expect_equal(actual,unname(expected),tolerance=1e-12)
   }
 })
+
+test_that("local family totals accumulate exactly but private cohorts keep their chain", {
+  sites<-c("A","B","C");n<-60L
+  for(private in c(FALSE,TRUE))for(site in sites) {
+    p<-new.env(parent=emptyenv());p$id<-"parent";p$n<-n;p$site<-site;p$alignment<-"aligned"
+    p$plan<-list(keys=as.list(setNames(sites,sites)),parameters=1L)
+    if(private){p$mask<-rep(c(TRUE,TRUE,FALSE),20);p$eligible<-40L;p$admitted<-TRUE}
+    storage<-new.env(parent=emptyenv());storage$.models<-new.env(parent=emptyenv())
+    values<-rep(c(1e16,1,-1e16),20)
+    out<-.model_chain_outputs(p,list(model="local-total"),storage,
+      list(list(ids=c(A="",B="response",C=""),value=if(site=="B")values else rep(1,n))),local=TRUE)
+    if(private){expect_length(out$groups,1L);expect_length(out$local_totals,0L)} else {
+      expect_length(out$groups,0L)
+      if(site=="B")expect_identical(unlist(out$local_totals[["1"]]),c(20,0)) else expect_length(out$local_totals,0L)
+    }
+  }
+})

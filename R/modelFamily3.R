@@ -15,7 +15,7 @@
     }
     list(ids=setNames(vapply(sites,function(s)paste(sort(parts[[s]]),collapse="*"),character(1)),sites),value=value)
   })
-  .model_chain_outputs(parent,request,storage,planned)
+  .model_chain_outputs(parent,request,storage,planned,local=TRUE)
 }
 
 .model_nb_three <- function(parent,request,storage) {

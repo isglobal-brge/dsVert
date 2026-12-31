@@ -806,7 +806,10 @@ func scaleFinalContinue(t *testing.T, f *ScaleFixture, d scaleData, state *scale
 	if a.Row < rows {
 		// Public dimensions select bounded work; no private schedule or tuning knob.
 		batch := rows
-		if rows > 8 || len(d.Y) > 10000 {
+		if rows > 8 {
+			batch = 4
+		}
+		if len(d.Y) > 10000 {
 			batch = 1
 		}
 		d.FinalRowStart = a.Row

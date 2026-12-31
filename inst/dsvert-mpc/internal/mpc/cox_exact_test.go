@@ -395,7 +395,9 @@ func runExactCox(t *testing.T, D coxData) map[string]any {
 		eventTotals[j] = chain.Product(t, v, publicOne(1), a, bound, fmt.Sprint("exact/event", j), fmt.Sprint("exact/event", j))
 	}
 	beta := []float64{0, 0}
-	B := [2][2]float64{{1 / float64(n), 0}, {0, 1 / float64(n)}}
+	// Each compiled tie group contributes at most two deaths. Scale the
+	// initial score metric by that public schedule, then let BFGS update it.
+	B := [2][2]float64{{1 / float64(2*E), 0}, {0, 1 / float64(2*E)}}
 	frames := make([][]*exactFrame, owners)
 	for i := range frames {
 		frames[i] = make([]*exactFrame, E)

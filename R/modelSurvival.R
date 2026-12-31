@@ -319,11 +319,15 @@
   }
   request$radius<-as.list(radius)
   z<-.model_row3_links(parent,request,v,labels,predictors,as.list(bases))
+  summed<-kind=="gradient"&&isTRUE(request$gradient_sum)
   for(fun in kinds)for(j in seq_len(k)) {
     label<-paste0(fun,j)
     rows<-if(!own)rep(1,parent$n) else if(fun%in%c("cmean","csoftplus","cobserved"))
       as.numeric(parent$survival_period==j&y==1) else as.numeric(parent$survival_period>=j)
     z$factors[[label]]$value<-z$factors[[label]]$value*rows
+    # Combine the signed score while rows are still protected. Only the time
+    # owner supplies the minus sign, so every owner role has the same graph.
+    if(summed&&own&&fun=="cmean")z$factors[[label]]$value<- -z$factors[[label]]$value
     for(site in setdiff(v$sites,time))z$aliases[[site]][[label]]<-paste0(fun,1L)
   }
   if(kind!="information")for(j in seq_len(k)) {
@@ -335,7 +339,12 @@
     for(site in setdiff(v$sites,time))z$aliases[[site]][[label]]<-"cexp1"
   }
   outputs<-list();add<-function(fun,indices=integer())outputs[[length(outputs)+1L]]<<-list(fun=fun,indices=indices)
-  if(kind=="gradient")for(fun in c("cexp","cmean"))for(j in seq_len(k))for(i in seq_len(size))add(paste0(fun,j),i)
+  if(kind=="gradient") {
+    if(summed) {
+      for(i in seq_len(size)[-1L])add(c(paste0("cexp",seq_len(k)),paste0("cmean",seq_len(k))),i)
+      for(j in seq_len(k))add(paste0(c("cexp","cmean"),j),1L)
+    } else for(fun in c("cexp","cmean"))for(j in seq_len(k))for(i in seq_len(size))add(paste0(fun,j),i)
+  }
   if(kind=="objective")for(fun in c("cexp","csoftplus"))for(j in seq_len(k))add(paste0(fun,j))
   if(kind%in%c("information","observed")) {
     slopes<-seq_len(size)[-1L]

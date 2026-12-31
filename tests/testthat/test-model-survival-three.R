@@ -139,15 +139,17 @@ test_that("three-owner cloglog gives Fisher and observed information on private 
       h<-crossprod(x,x*Reduce(`+`,lapply(v,`[[`,field)))
       c(unlist(lapply(1:3,function(i)h[i,seq_len(i)])),unlist(lapply(v,function(z)drop(crossprod(design,z[[field]])))))
     }
-    for(kind in c("gradient","objective","observed")) {
-      request<-list(model="cloglog-three",kind=kind,coefficients=beta,periods=alpha,producer="row",radius=rep(list(radius),3),tolerance=1e-10)
+    for(kind in c("gradient","gradient-sum","objective","observed")) {
+      request<-list(model="cloglog-three",kind=if(kind=="gradient-sum")"gradient" else kind,gradient_sum=kind=="gradient-sum",coefficients=beta,periods=alpha,producer="row",radius=rep(list(radius),3),tolerance=1e-10)
       request$series<-.model_survival_series(parents$A,request)$series;prepared<-list()
       states<-lapply(parents,function(p) {
         storage<-new.env(parent=emptyenv());storage$.models<-new.env(parent=emptyenv())
         prepared[[p$site]]<<-.model_score_pass(p,request,storage);storage$.models[[request$model]]
       })
       actual<-survival_three_totals(states,prepared)
-      expected<-switch(kind,gradient=c(unlist(lapply(v,function(z)drop(crossprod(design,z$exp)))),unlist(lapply(v,function(z)drop(crossprod(design,z$mean))))),
+      expected<-switch(kind,
+        `gradient-sum`=c(drop(crossprod(x,Reduce(`+`,lapply(v,function(z)z$exp-z$mean)))),vapply(v,function(z)sum(z$exp-z$mean),numeric(1))),
+        gradient=c(unlist(lapply(v,function(z)drop(crossprod(design,z$exp)))),unlist(lapply(v,function(z)drop(crossprod(design,z$mean))))),
         objective=c(vapply(v,function(z)sum(z$exp),numeric(1)),vapply(v,function(z)sum(z$objective),numeric(1))),
         observed=c(info("fisher"),info("observed")))
       expect_equal(actual,unname(expected),tolerance=1e-8)

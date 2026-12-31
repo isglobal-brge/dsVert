@@ -158,6 +158,28 @@ func scaleEta(d scaleData, cols [][]*big.Rat, beta []*big.Rat, mult *big.Rat) []
 	}
 	return eta
 }
+
+// Owner boxes depend only on public coefficients and the declared |x|<=1
+// design box. An owner's identically zero coefficient block needs no upload.
+func scaleLocalBoxes(d scaleData, beta []*big.Rat, mult *big.Rat) []int {
+	boxes := make([]int, d.Owners)
+	norms := make([]*big.Rat, d.Owners)
+	for o := range norms {
+		norms[o] = scaleRat(0)
+	}
+	for j, b := range beta {
+		norms[d.ColumnOwners[j]].Add(norms[d.ColumnOwners[j]], new(big.Rat).Abs(new(big.Rat).Mul(b, mult)))
+	}
+	for o, v := range norms {
+		q, r := new(big.Int).QuoRem(v.Num(), v.Denom(), new(big.Int))
+		if r.Sign() > 0 {
+			q.Add(q, big.NewInt(1))
+		}
+		boxes[o] = int(q.Int64())
+	}
+	return boxes
+}
+
 func scaleEligible(t *testing.T, f *ScaleFixture, d scaleData) ScaleValue {
 	n := len(d.Y)
 	a := f.Constant(t, scaleRat(1), n)
@@ -197,7 +219,7 @@ func scaleMultinomial(t *testing.T, f *ScaleFixture, d scaleData) map[string]any
 	ex := make([]ScaleValue, k-1)
 	den := f.Constant(t, scaleRat(1), n)
 	for c := range ex {
-		ex[c] = f.exp(t, scaleEta(d, cols, d.betaRats()[c*p:(c+1)*p], scaleRat(1)), d.Box)
+		ex[c] = f.exp(t, scaleEta(d, cols, d.betaRats()[c*p:(c+1)*p], scaleRat(1)), d.Box, scaleLocalBoxes(d, d.betaRats()[c*p:(c+1)*p], scaleRat(1)))
 		band := scaleRat(0)
 		for _, b := range d.betaRats()[c*p : (c+1)*p] {
 			band.Add(band, new(big.Rat).Abs(b))

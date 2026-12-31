@@ -246,8 +246,8 @@ func scaleGEE(t *testing.T, f *ScaleFixture, d scaleData) map[string]any {
 		residual = f.Sub(t, f.Input(t, yr, 0, scaleRat(-4), scaleRat(4)), eta)
 		root = f.Constant(t, scaleRat(1), n)
 	} else {
-		ex := f.exp(t, scaleEta(d, cols, d.betaRats(), big.NewRat(1, 2)), d.Box)
-		inverse := f.exp(t, scaleEta(d, cols, d.betaRats(), big.NewRat(-1, 2)), d.Box)
+		ex := f.exp(t, scaleEta(d, cols, d.betaRats(), big.NewRat(1, 2)), d.Box, scaleLocalBoxes(d, d.betaRats(), big.NewRat(1, 2)))
+		inverse := f.exp(t, scaleEta(d, cols, d.betaRats(), big.NewRat(-1, 2)), d.Box, scaleLocalBoxes(d, d.betaRats(), big.NewRat(-1, 2)))
 		residual = f.TimesOwner(t, inverse, yr, 0, scaleRat(0), scaleRat(4))
 		if d.Family == "binomial" {
 			residual = f.Add(t, residual, f.TimesOwner(t, ex, ym, 0, scaleRat(-1), scaleRat(0)))

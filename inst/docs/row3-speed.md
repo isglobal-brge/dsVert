@@ -77,6 +77,17 @@ not a full-fit speedup.
   most `min(r*sqrt(B^2+D^2), B*r_beta+D*r_theta)`. The denominator's relative
   change uses `r_theta`. This strengthens the enclosure without changing its
   1e-8 acceptance threshold; `test-nb-score.R` checks the component bounds.
+  For `N=theta^2 I_theta`, write its log-theta derivative as `D'-Y'+T`, where
+  `D'` and `Y'` both lie in `[0,(8/27)*sum(w*y)]` and
+  `|T|<=theta*sum(w*p)`, `p=mu/(theta+mu)`. Their opposite signs give a maximum
+  bound instead of their sum. The already verified mean-link total bounds
+  `sum(w*p)` throughout the component ball by multiplying it by
+  `exp(B*r_beta+r_theta)`, capped by the admitted mass. Also
+  `|dN/deta_i| <= (8/27)*w_i*max(y_i,theta)`, so its beta-gradient norm is at
+  most `(8/27)*sqrt((sum(w*y^2)+theta_upper^2*sum(w))*sum(w*||x||^2))`.
+  Admitted raw-square enclosures supply both sums; missing full moments retain
+  the old worst-row fallback. No additional statistic is released. Weighted
+  joint-ball perturbations and perturbed admitted squares check these bounds.
 * The existing constant-link NB null fit also accepts affine moments. Their
   mass, first-moment and cross-product enclosures propagate through every
   reused total. Only the server's existing constant-factor/full-cohort gate

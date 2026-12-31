@@ -133,13 +133,15 @@
 
 # An aliased column d adds nothing when its relation to the kept columns holds
 # at every row: exactly with few-bit coefficients (copies, power-of-two
-# scalings, sums of counts or levels), or, when no few-bit relation holds at
-# any row, within the rounding of its real coefficients (a fitted value as a
-# factor). A few-bit relation that holds at some rows only leaves an exact
-# difference there, which released totals keep exactly, so it is refused. A
-# real relation's own rounding at the other rows hides a difference within it.
+# scalings, sums of counts or levels) or with any binary64 coefficients (exact
+# changes of coordinates), or, when it holds exactly at no row, within the
+# rounding of its real coefficients (a fitted value as a factor). A relation
+# that holds exactly at some rows only leaves an exact difference there, which
+# released totals keep exactly, so it is refused however small; a real
+# relation's own rounding at the other rows hides a difference within it.
 .model_leverage_relation <- function(get,starts,slice,kept,d,b,inner,norms) {
-  b[abs(b)*norms[kept]<=1e-12*norms[d]]<-0
+  tiny<-function(b){b[abs(b)*norms[kept]<=1e-12*norms[d]]<-0;b}
+  b<-tiny(b)
   for(bits in 1:12) {
     unit<-2^(floor(log2(abs(b)))-bits+1);few<-ifelse(b==0,0,round(b/unit)*unit)
     exact<-differ<-FALSE
@@ -151,24 +153,31 @@
     if(!differ)return(TRUE)
     if(exact)return(FALSE)
   }
-  # Real coefficients: refine them once, then evaluate each residual with
-  # compensated products and sums, against four units of its row's rounding.
-  g<-0
-  for(s in starts){rows<-slice(s);xk<-get(rows,kept);g<-g+crossprod(xk,get(rows,d)-xk%*%b)}
-  b<-drop(b+backsolve(inner,backsolve(inner,g,transpose=TRUE)))
+  # Residuals x_d - X b with compensated products and sums, and their scales.
   split<-function(a){c<-134217729*a;h<-c-(c-a);list(h,a-h)}
-  last<-slice(starts[length(starts)]);residual<-magnitude<-numeric(last[length(last)])
-  for(s in starts) {
-    rows<-slice(s);xk<-get(rows,kept);xd<-get(rows,d)[,1];high<-xd;low<-0
-    for(i in which(b!=0)) {
-      a<-xk[,i];v<--b[i];product<-a*v;A<-split(a);B<-split(v)
-      low<-low+(((A[[1]]*B[[1]]-product)+A[[1]]*B[[2]]+A[[2]]*B[[1]])+A[[2]]*B[[2]])
-      total<-high+product;w<-total-high;low<-low+((high-(total-w))+(product-w));high<-total
+  last<-slice(starts[length(starts)]);m<-last[length(last)]
+  residuals<-function(b) {
+    residual<-magnitude<-numeric(m)
+    for(s in starts) {
+      rows<-slice(s);xk<-get(rows,kept);xd<-get(rows,d)[,1];high<-xd;low<-0
+      for(i in which(b!=0)) {
+        a<-xk[,i];v<--b[i];product<-a*v;A<-split(a);B<-split(v)
+        low<-low+(((A[[1]]*B[[1]]-product)+A[[1]]*B[[2]]+A[[2]]*B[[1]])+A[[2]]*B[[2]])
+        total<-high+product;w<-total-high;low<-low+((high-(total-w))+(product-w));high<-total
+      }
+      residual[rows]<-high+low;magnitude[rows]<-abs(xd)+drop(abs(xk)%*%abs(b))
     }
-    residual[rows]<-high+low;magnitude[rows]<-abs(xd)+drop(abs(xk)%*%abs(b))
+    list(residual=residual,magnitude=magnitude)
   }
-  typical<-sqrt(mean(magnitude[magnitude>0]^2))
-  all(abs(residual)<=4*.Machine$double.eps*(magnitude+typical))
+  # One least-squares step on the accurate residual recovers binary64 coefficients.
+  r<-residuals(b)$residual;g<-0
+  for(s in starts){rows<-slice(s);g<-g+crossprod(get(rows,kept),r[rows])}
+  z<-residuals(tiny(drop(b+backsolve(inner,backsolve(inner,g,transpose=TRUE)))))
+  active<-z$magnitude>0;scale<-z$magnitude+sqrt(mean(z$magnitude[active]^2))
+  zero<-abs(z$residual)<=4*length(kept)*.Machine$double.eps^2*scale
+  if(all(zero[active]))return(TRUE)
+  if(any(zero[active]))return(FALSE)
+  all(abs(z$residual)<=4*.Machine$double.eps*scale)
 }
 
 # Expressions that are random-effect groups, by their top-level call.

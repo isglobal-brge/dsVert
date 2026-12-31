@@ -58,6 +58,15 @@ test_that("aliased columns pass only when their relation holds at every row", {
   # A real relation with a difference above its rounding at one person is refused.
   third <- x / 3; third[7] <- third[7] + 1e-12
   expect_identical(.model_leverage_top(cbind(base, third), 3L), Inf)
+  # Exact relations with many-bit coefficients (integer data, exact centring)
+  # pass; two units in the last place at one person do not.
+  c40 <- round(.1234567890123 * 2^40) / 2^40; many <- c40 * k
+  expect_true(is.finite(.model_leverage_top(cbind(1, k, many), 3L)))
+  many[9] <- many[9] + 2 * .Machine$double.eps * abs(many[9])
+  expect_identical(.model_leverage_top(cbind(1, k, many), 3L), Inf)
+  levels <- stats::model.matrix(~ factor(sample(1:4, n, TRUE)) - 1)
+  centred <- apply(levels, 2, function(v) (v - round(mean(v) * 2^30) / 2^30) / 2^ceiling(log2(stats::sd(v))))
+  expect_true(is.finite(.model_leverage_top(cbind(1, centred, x), 3L)))
   expect_equal(plain, .model_leverage_top(base, 3L), tolerance = 1e-10)
 })
 

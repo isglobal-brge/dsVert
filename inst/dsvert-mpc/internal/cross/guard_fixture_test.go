@@ -3,7 +3,10 @@
 package cross
 
 import (
+	"bufio"
+	"bytes"
 	"crypto/rand"
+	"io"
 	"math/big"
 	"testing"
 )
@@ -204,5 +207,27 @@ func TestGuardCondensed(t *testing.T) {
 	}
 	if f.mod(sum).Cmp(f.mod(big.NewInt(-44))) != 0 {
 		t.Fatal("condensed multi-block exact product")
+	}
+}
+
+func TestGuardRandomFullRead(t *testing.T) {
+	// Requests straddle the buffer boundary and exceed the buffer size. The
+	// sampler's Read contract must deliver every original byte in order.
+	data := make([]byte, 200003)
+	for i := range data {
+		data[i] = byte(i*71 + 3)
+	}
+	reader := guardRandom{bufio.NewReaderSize(bytes.NewReader(data), 128)}
+	widths := []int{1, 127, 3, 2000, 11, 64, 129}
+	for offset, step := 0, 0; offset < len(data); step++ {
+		count := min(widths[step%len(widths)], len(data)-offset)
+		got := make([]byte, count)
+		if n, err := reader.Read(got); n != count || err != nil || !bytes.Equal(got, data[offset:offset+count]) {
+			t.Fatal("buffered OS-byte reader changed the stream", offset, n, err)
+		}
+		offset += count
+	}
+	if n, err := reader.Read(make([]byte, 1)); n != 0 || err != io.EOF {
+		t.Fatal("reader EOF", n, err)
 	}
 }

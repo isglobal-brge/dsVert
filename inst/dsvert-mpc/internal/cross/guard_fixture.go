@@ -6,8 +6,10 @@ package cross
 // This file implements the specified HE products and local share operations;
 // it makes no claim about the security of their composition.
 import (
+	"bufio"
 	"crypto/rand"
 	"fmt"
+	"io"
 	"math"
 	"math/big"
 	"math/bits"
@@ -20,6 +22,12 @@ import (
 )
 
 type GuardShares [][]*big.Int
+
+// Preserve full reads from the same OS randomness source while amortising
+// its small reads. Lattigo's sampler expects each requested buffer to be filled.
+type guardRandom struct{ reader *bufio.Reader }
+
+func (r guardRandom) Read(p []byte) (int, error) { return io.ReadFull(r.reader, p) }
 
 type GuardCost struct {
 	Bytes   uint64 `json:"native_payload_bytes"`
@@ -321,7 +329,7 @@ func (f *GuardFixture) reply(t *testing.T, uploads []GuardUpload, factors [][]*b
 		fixtureRequire(t, e)
 		sigma, _ := new(big.Float).SetInt(l.radius).Float64()
 		sigma = math.Nextafter(sigma, math.Inf(1))
-		sampler, e := ring.NewSampler(prng, l.par.RingQ(), ring.DiscreteGaussian{Sigma: sigma, Bound: 6 * sigma}, false)
+		sampler, e := ring.NewSampler(guardRandom{bufio.NewReaderSize(prng, 65536)}, l.par.RingQ(), ring.DiscreteGaussian{Sigma: sigma, Bound: 6 * sigma}, false)
 		fixtureRequire(t, e)
 		noise := l.par.RingQ().NewPoly()
 		sampler.Read(noise)

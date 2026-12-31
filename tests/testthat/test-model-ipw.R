@@ -296,13 +296,13 @@ test_that('row moments share admitted factors for complete and private IPW cohor
       name<-sub('#.*$','',full);expected[name]<-expected[name]-unlist(reply$local_totals[[full]])[1]
     }
     # Exercise complete and nonconsecutive subdivisions of the admitted layout.
-    for(ids in list(seq_along(labels),c(1L,3L,7L,length(labels)))) {
-      request<-list(model='row-moments',kind='moments',outputs=as.list(ids),series=list())
+    for(order in list(sites,rev(sites),sites[c(2,3,1)]))for(ids in list(seq_along(labels),c(1L,3L,7L,length(labels)))) {
+      request<-list(model='row-moments',kind='moments',outputs=as.list(ids),series=list(),site_order=as.list(order))
       states<-lapply(parents,function(p) {
         storage<-new.env(parent=emptyenv());storage$.models<-new.env(parent=emptyenv())
         prepared[[p$site]]<<-.model_score_pass(p,request,storage);storage$.models[[request$model]]
       })
-      A<-states$A;B<-states$B;C<-states$C;rows<-seq_len(A$row_total)
+      A<-states[[order[1]]];B<-states[[order[2]]];C<-states[[order[3]]];rows<-seq_len(A$row_total)
       branches<-lapply(seq_along(B$row_branches),function(b)Reduce(`+`,Map(function(i,w)C$row_factor(i,rows)*w,
         B$row_branches[[b]]$inputs,B$row_combine(b,rows))))
       actual<-numeric()

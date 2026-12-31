@@ -228,7 +228,7 @@
   moment_columns<-c(state$plan$columns,if(!is.null(state$plan$ipw))
     (state$plan$ipw$bound_columns %||% state$plan$ipw$columns)[-1L])
   row_moments<-length(sites)==3L&&identical(state$family,"binomial")&&
-    identical(state$plan$mode,"score-gram")&&is.null(state$plan$weight)&&
+    identical(state$plan$mode,"score-gram")&&!is.null(state$plan$ipw)&&is.null(state$plan$weight)&&
     all(vapply(moment_columns,function(col)col$site%in%sites&&is.null(col$components)&&length(col$factors)<=1L,logical(1)))
   if(row_moments)state$row_moment_columns<-moment_columns
   state$chain_n<-vector("list",length(tiled));state$chain_jobs<-character();state$chain_count<-integer(length(tiled))

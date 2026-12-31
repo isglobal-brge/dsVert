@@ -39,6 +39,9 @@ dsvertHistogramDS <- function(
   if (!is.numeric(edges) || length(edges) < 2) {
     stop("edges must be a numeric vector of length >= 2", call. = FALSE)
   }
+  if (anyNA(edges)) {
+    stop("edges must not be missing; -Inf and Inf are open ends", call. = FALSE)
+  }
   if (is.unsorted(edges, strictly = TRUE)) {
     stop("edges must be strictly increasing", call. = FALSE)
   }

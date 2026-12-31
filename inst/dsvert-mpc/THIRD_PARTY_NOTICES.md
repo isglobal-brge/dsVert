@@ -38,3 +38,8 @@ Ltd.). Their licenses are in third_party/altree-bigfloat.LICENSE,
 third_party/google-go-cmp.LICENSE, third_party/stretchr-testify.LICENSE,
 third_party/davecgh-go-spew.LICENSE, third_party/pmezard-go-difflib.LICENSE,
 third_party/go-yaml-yaml.LICENSE and third_party/go-yaml-yaml.NOTICE.
+
+The MASCOT SHAKE PRFs use the Keccak-f[1600] permutation of
+github.com/cloudflare/circl v1.6.5 (BSD-3-Clause, Copyright 2019 Cloudflare;
+it retains code under the Go Authors' BSD-3-Clause license). Its license is in
+third_party/cloudflare-circl.LICENSE.

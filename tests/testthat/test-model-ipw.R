@@ -135,13 +135,15 @@ test_that("three-owner Gaussian log-weights are an unweighted likelihood total",
     br<-states$B$row_branches[[b]]
     Reduce(`+`,Map(function(i,w)states$C$row_factor(i,rows)*w,br$inputs,states$B$row_combine(b,rows)))
   })
-  total<-0
+  totals<-numeric()
   for(g in states$A$row_groups) {
     co<-states$A$row_combos[[g$combo]]
     value<-Reduce(`+`,Map(`*`,branches[co$branches],states$A$row_combine2(g$combo,rows)))
-    for(k in g$outputs)total<-total+sum(value*states[[g$owner]]$row_evaluate(k,rows))
+    for(k in g$outputs)totals[k]<-sum(value*states[[g$owner]]$row_evaluate(k,rows))
   }
-  expect_equal(total-sum(f$t*f$eta),sum(log(f$w)),tolerance=1e-10)
+  expect_equal(totals[1],sum(log1p(exp(f$eta))),tolerance=1e-10)
+  expect_equal(sum(totals[-1]),sum(f$t*f$eta),tolerance=1e-10)
+  expect_equal(totals[1]-sum(totals[-1]),sum(log(f$w)),tolerance=1e-10)
 })
 
 test_that("the weighted Poisson residual pass releases sum(w*y*mu) and sum(w*mu^2)", {

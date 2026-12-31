@@ -39,6 +39,8 @@ for(kind in c("isolating","two_people","near_isolating","tiny_perturbation")) {
 }
 designs <- p5_guard_designs()
 for(kind in names(designs))add(paste0("family_",kind),p5_split_columns(designs[[kind]](300L,5L),owners))
+# Cross several internal C tiles and exercise the larger polynomial/field plan.
+add("wide_normal",p5_split_columns(designs$normal(1000L,20L),owners))
 
 # Frame snapshots and plan binding: editing the caller cannot change a guard
 # already prepared for that model. A different frame has different revisions.

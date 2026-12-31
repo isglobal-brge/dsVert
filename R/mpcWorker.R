@@ -94,12 +94,6 @@
   value <- .dsvert_binary_decode(response, simplify = simplify_output)
   request[] <- as.raw(0L); response[] <- as.raw(0L)
   if (!is.list(value) || !is.null(value$error)) {
-    # This planner error depends only on the supplied public numeric bounds.
-    # Keep its classification identical across persistent and one-shot calls.
-    if (is.list(value) && identical(command, "exact-gc-plan-mul") &&
-        identical(value$error, "exact-gc multiplication planning failed")) {
-      stop("exact-gc multiplication planning failed", call. = FALSE)
-    }
     if (command %in% c("service-key", "trust", "federation", "alignment", "cross", "chain") && is.character(value$error))
       stop(value$error, call. = FALSE)
     stop("Runtime command failed", call. = FALSE)

@@ -45,29 +45,6 @@ NULL
 #     multi-step protocols like ds.psiAlign in DSLite).
 .mpc_sessions <- new.env(parent = emptyenv())
 
-# Process-wide transport capacity. This is a byte/backpressure guard across
-# sessions, never a request counter and never an identity/query penalty list.
-# Real Opal deployments normally isolate DSI logins in separate R workers; the
-# same mechanism still bounds all sessions that actually share one process
-# (including DSLite and multi-session Rserve configurations).
-.dsvert_resource_registry <- new.env(parent = emptyenv())
-.dsvert_resource_registry$sessions <- list()
-.dsvert_resource_registry$external <- list()
-.dsvert_resource_registry$next_owner <- 0
-
-.dsvert_resource_unregister <- function(ss) {
-  if (!is.environment(ss)) return(invisible(FALSE))
-  owner <- ss$.dsvert_resource_owner
-  if (is.character(owner) && length(owner) == 1L && !is.na(owner) &&
-      nzchar(owner)) {
-    sessions <- .dsvert_resource_registry$sessions
-    sessions[[owner]] <- NULL
-    .dsvert_resource_registry$sessions <- sessions
-  }
-  ss$.dsvert_resource_owner <- NULL
-  invisible(TRUE)
-}
-
 #' Resolve the per-server session-storage env
 #'
 #' Walks the call stack outwards looking for the OUTERMOST frame that
@@ -186,9 +163,6 @@ NULL
     storage <- .session_storage()
     s <- storage[[session_id]]
     if (!is.null(s)) {
-      tryCatch(.exact_gc_abort_all(s), error = function(e) NULL)
-      tryCatch(.session_dir_cleanup(s), error = function(e) NULL)
-      .dsvert_resource_unregister(s)
       rm(list = ls(s, all.names = TRUE), envir = s)
     }
     if (exists(session_id, envir = storage))

@@ -16,7 +16,7 @@ if(family!="multinomial") {
  if(p==2L){n<-max(102L,n);n<-n-n%%T;x<-sample(seq(-.875,.875,by=.125),n,TRUE);X<-cbind(1,x)}else{X<-cbind(1,matrix(sample(c(-1,1),n*(p-1L),TRUE),n,p-1L));x<-X[,2]}
  cluster<-(seq_len(n)-1L)%/%T;wave<-(seq_len(n)-1L)%%T
  eta<-.04+.06*x;u<-rnorm(max(cluster)+1L,0,.25)[cluster+1L]
- y<-switch(family,gaussian=pmin(1.9,pmax(-1.9,eta+u+rnorm(n,0,.65))),binomial=as.numeric(runif(n)<plogis(eta+u)),poisson=pmin(2,rpois(n,exp(eta+u))))
+ y<-switch(family,gaussian=pmin(1.9,pmax(-1.9,eta+u+rnorm(n,0,if(p==2L).65 else .55))),binomial=as.numeric(runif(n)<plogis(eta+u)),poisson=pmin(2,rpois(n,exp(eta+u))))
  request<-list(X=X,Y=y,ColumnOwners=(seq_len(p)-1L)%%owners,Owners=owners,Family=family,Box=2L,Correlation=correlation,Cluster=cluster,Wave=wave,PublicPattern=TRUE)
 }
 input<-file.path(root,"input.json");output<-file.path(root,"output.json")

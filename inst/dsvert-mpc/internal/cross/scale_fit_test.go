@@ -375,6 +375,12 @@ func scaleFit(t *testing.T, d scaleData) map[string]any {
 			J[j][j] = big.NewRat(int64(len(d.Y)), int64(max(2, d.Classes)*3))
 		}
 		if d.Family != "multinomial" {
+			for j := 0; j < p; j++ {
+				J[j][j] = scaleRat(int64(len(d.Y)))
+				if d.Family == "binomial" {
+					J[j][j].Quo(J[j][j], scaleRat(4))
+				}
+			}
 			theta[p] = scaleRat(1)
 			J[p][p] = scaleRat(int64(len(d.Y)))
 			T := 1
@@ -482,6 +488,20 @@ func scaleFit(t *testing.T, d scaleData) map[string]any {
 			factor := scaleRat(1)
 			if size.Cmp(big.NewRat(1, 8)) > 0 {
 				factor = srdiv(big.NewRat(1, 8), size)
+			}
+			// Public coefficient damping keeps the declared predictor box.
+			for cut := 0; ; cut++ {
+				candidate := make([]*big.Rat, q)
+				for j := range candidate {
+					candidate[j] = srsub(theta[j], srmul(factor, delta[j]))
+				}
+				if scaleFitBand(d, candidate).Cmp(big.NewRat(499, 1000)) < 0 {
+					break
+				}
+				if cut >= 64 {
+					t.Fatal("score step cannot remain in the declared predictor band")
+				}
+				factor.Quo(factor, scaleRat(2))
 			}
 			step = make([]*big.Rat, q)
 			previous = F

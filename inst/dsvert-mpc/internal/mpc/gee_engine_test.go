@@ -26,6 +26,7 @@ type geeData struct {
 	Y, Cluster []int64
 	Owners     int
 	Family     string
+	Backend    string
 }
 
 func geeRatPow(x *big.Rat, n int) *big.Rat {
@@ -93,6 +94,12 @@ func geeSeriesErrors(family string) (*big.Rat, *big.Rat) {
 func runGEEEngine(t *testing.T, D geeData) map[string]any {
 	t.Helper()
 	start := time.Now()
+	if D.Backend == "" {
+		D.Backend = "MASCOT"
+	}
+	if D.Backend != "MASCOT" && D.Backend != "dealer" {
+		t.Fatal("GEE guard preprocessing backend")
+	}
 	n := len(D.X)
 	owners := D.Owners
 	if owners < 2 || owners > 3 || len(D.Y) != n || len(D.Cluster) != n || (D.Family != "binomial" && D.Family != "poisson") {
@@ -271,7 +278,7 @@ func runGEEEngine(t *testing.T, D geeData) map[string]any {
 	// leverages are identical. Poisson on |eta|<=1/16 has ratio <256/225;
 	// binomial on |eta|<=1/8 has ratio <15/14 (weights between 7/30 and 1/4).
 	// The stronger S test covers every later iterate before any score is sent.
-	startGuard := runGuardStart(t, owners, D.X, ratio, true)
+	startGuard := runGuardStart(t, owners, D.X, ratio, true, D.Backend)
 	if startGuard["pass"] != true {
 		t.Fatal("GEE start guard refused")
 	}
@@ -389,7 +396,7 @@ func runGEEEngine(t *testing.T, D geeData) map[string]any {
 	for _, key := range []string{"scheduled_rounds", "uploads", "cross_sums"} {
 		combinedChain[key] = combinedChain[key].(int) + startChain[key].(int)
 	}
-	return map[string]any{"family": D.Family, "correlation": "independence", "owners": owners, "n": n, "clusters": clusters, "coefficients": beta, "se": se, "passes": iteration + 1, "certificate": cert, "certificate_upper": map[string]float64{"coefficient": math.Nextafter(toFloat(cert.Coefficient), math.Inf(1)), "se": math.Nextafter(toFloat(cert.StandardError), math.Inf(1))}, "chain": combinedChain, "fraction": geeFraction, "terms": geeTerms, "predictor_band": bandName, "engine_peer_bytes": startGuard["engine_peer_bytes"].(uint64) + finalGuard["engine_peer_bytes"].(uint64), "engine_rounds": startGuard["engine_rounds"].(uint64) + finalGuard["engine_rounds"].(uint64), "guards": map[string]any{"start": startGuard, "final": finalGuard}, "wall_seconds": time.Since(start).Seconds(), "bulk_engine_products": 0, "production_release": false, "guard_integrated": true, "scope": "synthetic two-column independence GEE with start-band and current-weight final guards; test-dealer guard preprocessing; production admission remains pending"}
+	return map[string]any{"family": D.Family, "correlation": "independence", "owners": owners, "n": n, "clusters": clusters, "coefficients": beta, "se": se, "passes": iteration + 1, "certificate": cert, "certificate_upper": map[string]float64{"coefficient": math.Nextafter(toFloat(cert.Coefficient), math.Inf(1)), "se": math.Nextafter(toFloat(cert.StandardError), math.Inf(1))}, "chain": combinedChain, "fraction": geeFraction, "terms": geeTerms, "predictor_band": bandName, "engine_peer_bytes": startGuard["engine_peer_bytes"].(uint64) + finalGuard["engine_peer_bytes"].(uint64), "engine_rounds": startGuard["engine_rounds"].(uint64) + finalGuard["engine_rounds"].(uint64), "guards": map[string]any{"start": startGuard, "final": finalGuard}, "wall_seconds": time.Since(start).Seconds(), "bulk_engine_products": 0, "production_release": false, "guard_integrated": true, "preprocessing": map[string]any{"backend": D.Backend, "dealer_entry_only": D.Backend == "MASCOT"}, "scope": "synthetic two-column independence GEE with start-band and current-weight final guards; production admission remains pending"}
 }
 func TestGEEEngineFile(t *testing.T) {
 	path := os.Getenv("DSVERT_P5_GEE_INPUT")

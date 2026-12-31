@@ -20,7 +20,7 @@ import (
 func runGuardEngine(t *testing.T, owners int, x [][2]int64) map[string]any {
 	return runGuardStart(t, owners, x, big.NewRat(1, 1), false)
 }
-func runGuardStart(t *testing.T, owners int, x [][2]int64, ratio *big.Rat, coverOnly bool) map[string]any {
+func runGuardStart(t *testing.T, owners int, x [][2]int64, ratio *big.Rat, coverOnly bool, backend ...string) map[string]any {
 	t.Helper()
 	start := time.Now()
 	n := len(x)
@@ -54,7 +54,7 @@ func runGuardStart(t *testing.T, owners int, x [][2]int64, ratio *big.Rat, cover
 	moments := chain.DealerTotalsForTest(t, shares, alpha, pow2(120))
 	rowShares, rowAlpha := chain.Convert(t, [][][]*big.Int{row})
 	rows := chain.DealerTotalsForTest(t, rowShares, rowAlpha, pow2(120))
-	result := runGuardMoments(t, owners, n, moments, rows, 0, new(big.Rat), new(big.Rat), ratio, coverOnly)
+	result := runGuardMoments(t, owners, n, moments, rows, 0, new(big.Rat), new(big.Rat), ratio, coverOnly, backend...)
 	result["chain"] = chain.Measurement()
 	result["wall_seconds"] = time.Since(start).Seconds()
 	return result
@@ -62,7 +62,7 @@ func runGuardStart(t *testing.T, owners int, x [][2]int64, ratio *big.Rat, cover
 
 // Inputs are the step-11 dealer's C totals. The entry quantization is charged
 // below; information and M are never reconstructed by an owner or client.
-func runGuardMoments(t *testing.T, owners, n int, rawMoments, rawRows []*big.Int, fraction uint, weightError, squareError, ratio *big.Rat, coverOnly bool) map[string]any {
+func runGuardMoments(t *testing.T, owners, n int, rawMoments, rawRows []*big.Int, fraction uint, weightError, squareError, ratio *big.Rat, coverOnly bool, backend ...string) map[string]any {
 	t.Helper()
 	start := time.Now()
 	const f uint = 48
@@ -79,7 +79,6 @@ func runGuardMoments(t *testing.T, owners, n int, rawMoments, rawRows []*big.Int
 	}
 	S := pow2(f)
 	p := testPlan(owners)
-	p.Prime = new(big.Int).Sub(pow2(521), big.NewInt(1)).String()
 	p.Family = "synthetic-fourth-moment-guard"
 	p.MemoryBytes = 256 << 20
 	p.Wires, p.Exits = nil, nil
@@ -93,7 +92,23 @@ func runGuardMoments(t *testing.T, owners, n int, rawMoments, rawRows []*big.Int
 	}
 	p.Wires = append(p.Wires, Wire{Name: "pass", Op: "input", Owner: p.Owners[owners-1], Bound: "1"})
 	p.Releases = []string{"pass"}
-	r := newCoxRunner(t, p, "dealer", "")
+	// This public declaration covers every internal integer width, including
+	// the aggregate comparison (3f+64) plus its unchanged 64 mask bits.
+	p.Wires = append(p.Wires, Wire{Name: "guard/internal-bound", Op: "input", Owner: p.Owners[owners-1], Fraction: 3 * f, Bound: pow2(3*f + 64).String()})
+	var err error
+	p, err = p.WithSizedField()
+	if err != nil {
+		t.Fatal(err)
+	}
+	backendName := "dealer"
+	if len(backend) > 0 {
+		backendName = backend[0]
+	}
+	if backendName != "dealer" && backendName != "MASCOT" {
+		t.Fatal("guard preprocessing backend")
+	}
+	r := newCoxRunner(t, p, backendName, "")
+	defer r.Close()
 	determinant := new(big.Rat).SetFrac(new(big.Int).Sub(new(big.Int).Mul(moments[0], moments[2]), new(big.Int).Mul(moments[1], moments[1])), pow2(2*f))
 	if determinant.Cmp(big.NewRat(17, 1)) < 0 || determinant.Cmp(big.NewRat(65535, 1)) > 0 {
 		t.Fatal("guard determinant outside declared fixture band")
@@ -193,48 +208,48 @@ func runGuardMoments(t *testing.T, owners, n int, rawMoments, rawRows []*big.Int
 		if err != nil {
 			return err
 		}
-		// Always evaluate the fallback in this fixed fixture. Its branch-independent
-		// schedule releases no intermediate outcome, rank, index, or selected value.
-		largest := make([]value, k-1)
-		for i := range largest {
-			largest[i] = s.public(new(big.Int))
-		}
-		for i := 0; i < n; i++ {
-			hterms, err := s.products(fmt.Sprintf("guard/h/%d", i), []value{M[0], s.times(M[1], big.NewInt(2)), M[2]}, []value{s.values[fmt.Sprintf("row%d/0", i)], s.values[fmt.Sprintf("row%d/1", i)], s.values[fmt.Sprintf("row%d/2", i)]})
+		// A public coverage-only plan needs only the stronger aggregate test.
+		// Otherwise the fixed fallback schedule reveals no rank or selected value.
+		pass := sufficient
+		if !coverOnly {
+			largest := make([]value, k-1)
+			for i := range largest {
+				largest[i] = s.public(new(big.Int))
+			}
+			for i := 0; i < n; i++ {
+				hterms, err := s.products(fmt.Sprintf("guard/h/%d", i), []value{M[0], s.times(M[1], big.NewInt(2)), M[2]}, []value{s.values[fmt.Sprintf("row%d/0", i)], s.values[fmt.Sprintf("row%d/1", i)], s.values[fmt.Sprintf("row%d/2", i)]})
+				if err != nil {
+					return err
+				}
+				current := s.plus(s.plus(hterms[0], hterms[1]), hterms[2])
+				for j := range largest {
+					id := fmt.Sprintf("guard/top/%d/%d", i, j)
+					difference := s.minus(current, largest[j])
+					greater, err := s.ltzValue(id, s.times(difference, big.NewInt(-1)), 2*f+32)
+					if err != nil {
+						return err
+					}
+					chosen, err := s.products(id+"/select", []value{greater}, []value{difference})
+					if err != nil {
+						return err
+					}
+					largest[j] = s.plus(largest[j], chosen[0])
+					current = s.minus(current, chosen[0])
+				}
+			}
+			total := s.public(fallbackMargin)
+			for _, v := range largest {
+				total = s.plus(total, v)
+			}
+			fallback, err := s.ltzValue("guard/fallback", s.minus(total, s.public(pow2(2*f-1))), 2*f+32)
 			if err != nil {
 				return err
 			}
-			current := s.plus(s.plus(hterms[0], hterms[1]), hterms[2])
-			for j := range largest {
-				id := fmt.Sprintf("guard/top/%d/%d", i, j)
-				difference := s.minus(current, largest[j])
-				greater, err := s.ltzValue(id, s.times(difference, big.NewInt(-1)), 2*f+32)
-				if err != nil {
-					return err
-				}
-				chosen, err := s.products(id+"/select", []value{greater}, []value{difference})
-				if err != nil {
-					return err
-				}
-				largest[j] = s.plus(largest[j], chosen[0])
-				current = s.minus(current, chosen[0])
+			both, err := s.products("guard/pass", []value{sufficient}, []value{fallback})
+			if err != nil {
+				return err
 			}
-		}
-		total := s.public(fallbackMargin)
-		for _, v := range largest {
-			total = s.plus(total, v)
-		}
-		fallback, err := s.ltzValue("guard/fallback", s.minus(total, s.public(pow2(2*f-1))), 2*f+32)
-		if err != nil {
-			return err
-		}
-		both, err := s.products("guard/pass", []value{sufficient}, []value{fallback})
-		if err != nil {
-			return err
-		}
-		pass := s.minus(s.plus(sufficient, fallback), both[0])
-		if coverOnly {
-			pass = sufficient
+			pass = s.minus(s.plus(sufficient, fallback), both[0])
 		}
 		s.store("pass", pass)
 		if err = s.Check("guard"); err != nil {
@@ -254,7 +269,7 @@ func runGuardMoments(t *testing.T, owners, n int, rawMoments, rawRows []*big.Int
 		}
 		bits[j] = total.Int64() == 1
 	}
-	return map[string]any{"pass": bits[0], "released_bits": 1, "owners": owners, "n": n, "tau": "1/2", "k": k, "fraction": f, "inverse_error": inverseError.RatString(), "S_error": ds.RatString(), "h_error": dh.RatString(), "M_released": false, "engine_peer_bytes": r.count.Bytes, "engine_rounds": r.count.Rounds, "wall_seconds": time.Since(start).Seconds(), "weight_ratio": ratio.RatString(), "covers_band": coverOnly, "preprocessing": "test dealer", "production_release": false}
+	return map[string]any{"pass": bits[0], "released_bits": 1, "owners": owners, "n": n, "tau": "1/2", "k": k, "fraction": f, "inverse_error": inverseError.RatString(), "S_error": ds.RatString(), "h_error": dh.RatString(), "M_released": false, "engine_peer_bytes": r.count.Bytes, "engine_rounds": r.count.Rounds, "wall_seconds": time.Since(start).Seconds(), "weight_ratio": ratio.RatString(), "covers_band": coverOnly, "preprocessing": backendName, "field_bits": r.sessions[0].field.prime.BitLen(), "production_release": false}
 }
 
 func TestProtectedGuardFile(t *testing.T) {

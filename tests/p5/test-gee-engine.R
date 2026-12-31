@@ -1,10 +1,12 @@
 # One bounded native fixture per command; no registered method uses this path.
-# Usage: Rscript tests/p5/test-gee-engine.R BINARY SCRATCH FAMILY OWNERS
+# Usage: Rscript tests/p5/test-gee-engine.R BINARY SCRATCH FAMILY OWNERS [BACKEND]
 args <- commandArgs(TRUE)
 library(jsonlite);library(geepack)
 binary <- normalizePath(args[1]);root <- normalizePath(args[2],mustWork=FALSE)
 dir.create(root,recursive=TRUE,showWarnings=FALSE,mode="0700")
 family <- args[3];owners <- as.integer(args[4]);stopifnot(family %in% c("binomial","poisson"),owners %in% 2:3)
+backend <- if(length(args)>=5L)args[5] else "MASCOT"
+stopifnot(backend %in% c("MASCOT","dealer"))
 set.seed(5361);n <- 96L
 X <- cbind(x=rep(c(-1,-1,1,1),each=24),z=rep(c(-1,1,-1,1),each=24))
 y <- unlist(lapply(if(family=="binomial")c(12,12,12,13) else c(23,24,24,25),function(total) {
@@ -14,9 +16,9 @@ y <- unlist(lapply(if(family=="binomial")c(12,12,12,13) else c(23,24,24,25),func
 }))
 cluster <- rep(0:23,each=4)
 input <- file.path(root,"input.json");output <- file.path(root,"output.json")
-write_json(list(X=X,Y=y,Cluster=cluster,Owners=owners,Family=family),input,auto_unbox=TRUE)
+write_json(list(X=X,Y=y,Cluster=cluster,Owners=owners,Family=family,Backend=backend),input,auto_unbox=TRUE)
 status <- system2(binary,c("-test.run=^TestGEEEngineFile$","-test.v","-test.timeout=870s"),
- env=c(paste0("DSVERT_P5_GEE_INPUT=",input),paste0("DSVERT_P5_GEE_OUTPUT=",output),paste0("GOMAXPROCS=",Sys.getenv("GOMAXPROCS","1"))),
+ env=c(paste0("DSVERT_P5_GEE_INPUT=",input),paste0("DSVERT_P5_GEE_OUTPUT=",output),paste0("GOMAXPROCS=",Sys.getenv("GOMAXPROCS","1")),"GOMEMLIMIT=1400MiB"),
  stdout=file.path(root,"gee.log"),stderr=file.path(root,"gee.err"),timeout=880)
 if(status!=0 && (status==124 || any(grepl("timed out",readLines(file.path(root,"gee.err"),warn=FALSE)))))
   cat("P5_CENSORED_TIME: native GEE fixture reached its deadline.\n")
@@ -27,6 +29,8 @@ errors <- c(coefficient=max(abs(actual$coefficients-coef(reference))),se=max(abs
 stopifnot(all(errors<1e-8),actual$certificate$Complete,actual$certificate$Pass,!actual$production_release,actual$bulk_engine_products==0,actual$guard_integrated,actual$guards$start$pass,actual$guards$final$pass,
  actual$guards$start$released_bits==1,actual$guards$final$released_bits==1,
  !actual$guards$start$M_released,!actual$guards$final$M_released)
+stopifnot(actual$preprocessing$backend==backend)
+actual$native_heap_soft_limit <- "1400MiB; RSS watchdog remains authoritative"
 actual$reference_errors <- as.list(errors)
 mu <- as.numeric(fitted(reference))
 w <- if(family=="binomial")mu*(1-mu) else mu

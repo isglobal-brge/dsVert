@@ -105,5 +105,7 @@ func runGEEGuard(t *testing.T, D geeData, factors [][][]*big.Int, chain *cross.S
 		norm.Add(norm, new(big.Rat).Abs(c))
 	}
 	squareError := new(big.Rat).Add(new(big.Rat).Mul(we, new(big.Rat).Add(big.NewRat(4, 1), we)), new(big.Rat).Mul(norm, delta))
-	return runGuardMoments(t, owners, n, moments, rows, 3*geeFraction, we, squareError, big.NewRat(1, 1), false)
+	// Start-band coverage already passed; require the stronger S test again
+	// at current weights before final output. No fallback decision is opened.
+	return runGuardMoments(t, owners, n, moments, rows, 3*geeFraction, we, squareError, big.NewRat(1, 1), true, D.Backend)
 }

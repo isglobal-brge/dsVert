@@ -512,3 +512,16 @@ completed, failed, cancelled and censored attempts separately.
 | Batching and rounds | Full-demand daBit batching wins; pooled PRandBit reduces rounds but loses CPU/bytes and stays unselected. No checks are dropped. | Matched 1,024-daBit trials with call sizes 256/1,024, plus the 256-daBit pooling comparison. |
 | Larger Cox and three-owner edaBits | SoftSpoken Cox with arithmetic masks and with edaBits both time out; the three-owner comparison batch also times out. | No completed price or extrapolation from those trials. The 1,024-output published profile remains unchanged. |
 | Contention and priorities | Every trial uses one CPU. Default nice 10 is retained; explicit nice-0 correctness reruns record their priority. Superseded attempts stay unpriced. | Watchdog priority smoke check; ledger `nice` field and gate column. This is not a protocol performance lever. |
+
+## Phase 5 I: additional tests-only numerical scenarios
+
+| Scenario | Behaviour and evidence |
+| --- | --- |
+| Four daBit withdrawals of 256 | One normal pure-Go refill of 1,024; same checks; functional correspondence of all outputs in `TestPreprocessingCostFile` |
+| Unequal PQL groups and a fitted covariate | Protected group modes and global ML working moments; finite-iteration enclosure and refined glmmPQL comparison in `test-pql-general.R`; arbitrary designs and variance boundaries remain pending |
+| Two crossed Gaussian factors | Exact interior REML from admitted linear moments for a complete balanced crossing; `test-crossed-fit.R`; small/unbalanced cells remain pending |
+| Signed binomial random slope | Exact owner-separated response reflection, H's unchanged box/certificate and original-design glmer reference in `test-glmm-fit.R ... slope`; general slopes remain pending |
+| Long Cox preprocessing | Resident pause at an all-owner exchange boundary; no private state saved; bounded active segments and a single final validated price in `p5-segment.py` |
+| Numerical graph with distinct private inputs | Independent inputs and input-share retention checked for two/three owners by `TestNumericGraphMultipleInputs` |
+| Private intercept-only multinomial | Owner-local eligibility intersection, protected class admission, start/final guard and whole-fit certificate in `test-multinom-private.R`, two/three owners; varying-covariate private guard composition remains pending |
+| Private multinomial cohort at N=64 or with a rare class | Only a refusal bit; no coefficient, SE, likelihood or inverse information; `test-multinom-private.R ... refuse` and `... rare` |

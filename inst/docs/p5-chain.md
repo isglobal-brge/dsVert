@@ -114,7 +114,18 @@ including final means and logs: tied/stratified native serialized totals are
 15.174/22.312 GB, process-tree times 603.28/759.50 s, CPU 831.98/1091.50 s, and
 peak RSS 476.71/519.63 MB. Both have nine score passes, one final information
 pass and no cold reciprocal. The full numerical certificates and coxph errors
-are in `p5-fit-engine.json`. One-CPU attempts remain censored, not priced.
+are in `p5-fit-engine.json`. Earlier one-CPU attempts remain censored, not priced.
+
+Later fixtures predeclare one- through five-step Newton schedules. The exact
+change in the public coefficient vector, an upward exponential bound and the
+risk-entry error select a schedule before each pass. The plan retains the
+same continuation bound and all alternatives; no plan mutation is needed.
+The tied/stratified dealer regressions use 26/23 total Newton steps instead of
+40 and retain passing coxph comparisons and numerical certificates. The real
+MASCOT one-CPU tied/stratified fits now complete at 11.737/16.042 GB,
+71,314/101,892 rounds and 596.48/790.76 seconds. Whole-tree CPU totals are
+571.94/761.78 seconds and peak RSS 473.47/524.09 MB. Their coefficient/SE
+certificate bounds are at most 1.53e-11/6.40e-10.
 
 Efron uses positive integer-scaled risk weights and one reciprocal per death.
 Start-stop masks require start < event <= stop. Exact ties implement the
@@ -122,14 +133,28 @@ specified elementary-symmetric and first/second derivative recurrences in the
 engine, with shifted nonnegative columns and second derivatives only at the
 end. Its 24-row fixture has tie groups of size two.
 The optimized recurrence retains scale k*owners*f at order k and rescales only
-completed moments. Its f=80 two-owner fixture selects a 408-bit field; the
-range bound grows with row count. The earlier f=128/521-bit observations are
-retained by binary hash. Exact rational interval arithmetic follows every
+completed moments. Degree one is a local linear recurrence, and public
+coefficient changes select one through six Newton steps. Current f=72
+two-owner fixtures select a 376-bit field; the range bound grows with row
+count. The earlier f=80/408-bit and f=128/521-bit observations are retained by
+binary hash. The original 24-row exact fixture still passes its certificate
+at f=72 (SE bound 7.16e-9); additional 16-row Efron/exact fixtures have four
+strata of four rows, tie size two and nonzero fitted coefficients. Both
+four-stratum MASCOT variants reach the native deadline and remain unpriced.
+Paired-death 16-row fixtures with two strata exercise the same tie methods.
+The exact optimizer now initializes its score metric from the public tie
+schedule; the paired dealer regression uses ten score passes instead of
+thirteen, with its certificate and coxph comparison still passing. Exact rational interval arithmetic follows every
 local factor, product and cut;
 the likelihood certificate uses the distribution over subset covariate sums.
 Efron, exact and start-stop dealer fixtures match coxph with certificates.
 Their dealer prices are distinct from the completed MASCOT Breslow prices.
 Three-owner Breslow through C also passes with dealer preprocessing.
+The start-stop fixture also completes with MASCOT: 20.344 GB, 115,303 native
+rounds, 762.92 s on two CPUs, 1060.21 CPU seconds and 494.31 MB peak RSS.
+Its coefficient/SE errors against coxph are 9.87e-12/2.55e-13, with certified
+bounds 8.84e-11/2.03e-9. The earlier 24-row f=80 real exact-tie trial reaches four score passes
+before its 870-second native timeout and has no completed fit price.
 
 Canonical binomial and Poisson independence GEE use separable link factors,
 score-only iterations, one final information pass and the piece-C sandwich.

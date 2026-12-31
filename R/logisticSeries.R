@@ -20,7 +20,12 @@
   bound<-function().Call("dsvert_series_bound",as.double(radius),as.integer(degree),
     match(kind,.model_series_kinds)-1L,PACKAGE="dsVert")
   certified<-bound()
-  while(certified[1]>tolerance/4) {degree[radius>0]<-degree[radius>0]+4L;certified<-bound()}
+  refinements<-0L
+  while(certified[1]>tolerance/4) {
+    refinements<-refinements+1L
+    if(refinements>128L)stop("The link approximation could not meet its error bound. Check for extreme predictors or offsets and refit.",call.=FALSE)
+    degree[radius>0]<-degree[radius>0]+4L;certified<-bound()
+  }
   remainder<-function()certified[1]
   magnitude<-certified[2]
   count<-prod(degree+1)
@@ -55,8 +60,10 @@
       b=sweep(decomposition$v[,seq_len(rank),drop=FALSE],2,sqrt(decomposition$d[seq_len(rank)]),"*"))
   }
   if(candidate)factors<-proposal(matrix_double)
-  previous<-Inf;expanded<-FALSE
+  previous<-Inf;expanded<-FALSE;refinements<-0L
   repeat {
+    refinements<-refinements+1L
+    if(refinements>32L)stop("The link factors could not meet their error bound. Check for extreme predictors or offsets and refit.",call.=FALSE)
     a<-factors$a;b<-factors$b;rank<-ncol(a)
     if(!is.matrix(a)||!is.matrix(b)||nrow(a)!=degree[1]+1L||nrow(b)!=degree[2]+1L||
        !length(rank)||rank<1L||ncol(b)!=rank||any(!is.finite(a))||any(!is.finite(b)))

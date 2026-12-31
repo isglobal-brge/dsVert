@@ -29,7 +29,7 @@
   cols<-spec$columns[-1L]
   if(any(vapply(cols,function(x)x$site=="joint",logical(1))))stop("The propensity score needs locally held design columns",call.=FALSE)
   if(spec$intercept==1L)cols<-c(list(list(name="(Intercept)",site=sites[1L],factors=list())),cols)
-  beta<-as.numeric(unlist(spec$coefficients))
+  beta<-as.numeric(unlist(if(is.null(spec$coordinate_coefficients))spec$coefficients else spec$coordinate_coefficients))
   if(length(beta)!=length(cols)||any(!is.finite(beta)))stop("Invalid propensity coefficients",call.=FALSE)
   basis<-function(col) {
     value<-rep(1,state$n)
@@ -40,7 +40,25 @@
     }
     value
   }
-  x<-lapply(cols,basis);eta<-magnitude<-norm2<-rep(0,state$n);count<-0L
+  x<-lapply(cols,basis)
+  if(!is.null(spec$coordinates)) {
+    bounds<-spec$columns
+    for(i in seq_along(cols)) {
+      col<-cols[[i]]
+      if(!length(col$factors))next
+      index<-match(col$name,vapply(bounds,`[[`,character(1),"name"));id<-paste0("propensitycoordinate",index)
+      if(col$site==site) {
+        center<-spec$coordinates$center[[col$name]];scale<-spec$coordinates$scale[[col$name]]
+        if(length(center)!=1L||length(scale)!=1L||!is.finite(center)||!is.finite(scale)||scale<=0||log2(scale)!=round(log2(scale)))
+          stop("Invalid propensity coordinates; refit the propensity model",call.=FALSE)
+        x[[i]]<-(x[[i]]-center)/scale
+        state$expressions[[id]]<-list(one=matrix(x[[i]],ncol=1L),two=matrix(x[[i]],ncol=1L))
+      }
+      bounds[[index]]$factors<-list(list(id=id,site=col$site,code=1L,column=1L))
+    }
+    state$plan$ipw$bound_columns<-bounds
+  }
+  eta<-magnitude<-norm2<-rep(0,state$n);count<-0L
   for(i in seq_along(cols))if(cols[[i]]$site==site) {
     term<-beta[i]*x[[i]];eta<-eta+term;magnitude<-magnitude+abs(term);norm2<-norm2+x[[i]]^2;count<-count+1L
   }

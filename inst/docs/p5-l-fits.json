@@ -5030,6 +5030,72 @@
     },
     {
       "status": "failed",
+      "wall_seconds": 478.58880727365613,
+      "core_seconds": 464.20571500000005,
+      "peak_rss_bytes": 342159360,
+      "workers": 1,
+      "nice": 10,
+      "affinity": [
+        3
+      ],
+      "contention": {
+        "load_average_before": [
+          3.5556640625,
+          4.146484375,
+          4.6484375
+        ],
+        "load_average_after": [
+          4.86669921875,
+          4.318359375,
+          4.5068359375
+        ],
+        "busy_fraction": {
+          "cpu": 0.49486577058018366,
+          "cpu3": 0.9999373158653545
+        },
+        "note": "shared host; counters include this job and do not isolate competing work"
+      },
+      "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+      "script_sha256": "ac7f298693d5780fa6024a3dc69ca2c3dc090acde975d6b14b1e45c47b8784f0",
+      "id": "l-pql-poisson-crossed-2-v53",
+      "scope": "diagnostic-only",
+      "fit_price": null
+    },
+    {
+      "status": "failed",
+      "wall_seconds": 667.5724426023662,
+      "core_seconds": 648.332755,
+      "peak_rss_bytes": 405106688,
+      "workers": 1,
+      "nice": 10,
+      "affinity": [
+        0
+      ],
+      "contention": {
+        "load_average_before": [
+          3.5556640625,
+          4.146484375,
+          4.6484375
+        ],
+        "load_average_after": [
+          3.25537109375,
+          3.68603515625,
+          4.21142578125
+        ],
+        "busy_fraction": {
+          "cpu": 0.4446059370792939,
+          "cpu0": 0.9999700405949938
+        },
+        "note": "shared host; counters include this job and do not isolate competing work"
+      },
+      "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+      "script_sha256": "ac7f298693d5780fa6024a3dc69ca2c3dc090acde975d6b14b1e45c47b8784f0",
+      "id": "l-pql-poisson-crossed-3-v53",
+      "scope": "diagnostic-only",
+      "fit_price": null
+    },
+    {
+      "status": "failed",
       "wall_seconds": 880.3467377722263,
       "core_seconds": 841.1408169999999,
       "peak_rss_bytes": 425390080,

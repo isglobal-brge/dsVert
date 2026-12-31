@@ -47,6 +47,7 @@ if(family=="multinomial") {
  reference <- list(score=score,bread=bread,meat=meat,pearson_square=sum(e^2),count=sum(keep))
  test <- "TestScaleGEEFile"
 }
+if(nzchar(Sys.getenv("DSVERT_SCALE_TOTAL_PUBLIC_FRAME")))request$Eligibility <- NULL
 input <- file.path(root,"input.json");output <- file.path(root,"output.json")
 write_json(request,input,auto_unbox=TRUE,digits=16)
 rc <- system2(binary,c(paste0("-test.run=^",test,"$"),"-test.v","-test.timeout=870s"),env=c(paste0("DSVERT_SCALE_INPUT=",input),paste0("DSVERT_SCALE_OUTPUT=",output),"GOMEMLIMIT=1250MiB"),stdout=file.path(root,"native.log"),stderr=file.path(root,"native.err"),timeout=875)

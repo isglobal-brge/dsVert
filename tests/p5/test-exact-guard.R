@@ -3,7 +3,7 @@
 # protected end-to-end guard. Only the eight authorized refusal constructions.
 args <- commandArgs(TRUE); library(jsonlite)
 binary <- normalizePath(args[1]); root <- normalizePath(args[2],mustWork=FALSE)
-owners <- as.integer(args[3]); stopifnot(owners %in% 2:3)
+owners <- as.integer(args[3]); stopifnot(owners == 2L)
 dir.create(root,recursive=TRUE,showWarnings=FALSE,mode="0700")
 source("tests/p5/exact-guard-reference.R")
 set.seed(20261231+owners); n <- 512L; fixtures <- refs <- list()

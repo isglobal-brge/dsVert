@@ -1,7 +1,7 @@
 //go:build dsvert_p5_test
 
 // Package guard contains opt-in component fixtures, never a worker endpoint.
-// H6 inputs here are supplied by the test observer, NOT by protected H3-H5.
+// Draft-2 observer fixtures are historical; draft3_test.go connects H3-H6.
 package guard
 
 import (
@@ -163,10 +163,12 @@ func random64(t *testing.T) uint64 {
 	return binary.LittleEndian.Uint64(b[:])
 }
 
-// Observer-only input sharing, plus H7's final fresh split of owner three's
-// share between the two H6 participants. It is not H3-H5 preprocessing.
+// Observer-only two-owner input sharing. Three-owner folding is refused.
 func inputs(t *testing.T, d fixture) ([2][]bool, uint64) {
 	t.Helper()
+	if err := roster(d.Owners); err != nil {
+		t.Fatal(err)
+	}
 	n := len(d.H)
 	width := 17*n + 128
 	all := make([][]uint64, d.Owners)
@@ -193,22 +195,6 @@ func inputs(t *testing.T, d fixture) ([2][]bool, uint64) {
 		all[0][j] = value & mask
 	}
 	foldBytes := uint64(0)
-	if d.Owners == 3 {
-		for j, v := range all[2] {
-			mask := ^uint64(0)
-			if j < n {
-				mask = (1 << 17) - 1
-			}
-			r := random64(t) & mask
-			all[0][j] = (all[0][j] + r) & mask
-			all[1][j] = (all[1][j] + v - r) & mask
-			foldBytes += 16
-			if j < n {
-				foldBytes -= 10
-			} // 3 bytes per h, 8 per check, each recipient
-		}
-		clear(all[2])
-	}
 	var out [2][]bool
 	for o := range out {
 		out[o] = make([]bool, width)
@@ -285,7 +271,7 @@ func execute(t *testing.T, d fixture) map[string]any {
 	t.Helper()
 	start := time.Now()
 	n := len(d.H)
-	if d.Owners < 2 || d.Owners > 3 {
+	if d.Owners != 2 {
 		t.Fatal("unsupported fixture roster")
 	}
 	limit, err := threshold(d.Rho, d.Delta)
@@ -317,8 +303,22 @@ func execute(t *testing.T, d fixture) map[string]any {
 	// labels. This cost remains inside the measured component execution.
 	debug.FreeOSMemory()
 	input, foldBytes := inputs(t, d)
+
+	pass, result := runCircuit(t, c, input)
+	if pass != d.Want {
+		t.Fatalf("%s: circuit %v != oracle %v", d.Name, pass, d.Want)
+	}
+	result["name"], result["owners"], result["n"], result["k"] = d.Name, d.Owners, n, d.K
+	result["scope"] = "H6 component only; observer-supplied shares"
+	result["fold_bytes"], result["elapsed_seconds"], result["memory_preflight_bytes"] = foldBytes, time.Since(start).Seconds(), memory
+	result["protected_arithmetic"], result["production_release"] = false, false
+	return result
+}
+
+func runCircuit(t *testing.T, c *circuit.Circuit, input [2][]bool) (bool, map[string]any) {
+	t.Helper()
 	var key [32]byte
-	if _, err = rand.Read(key[:]); err != nil {
+	if _, err := rand.Read(key[:]); err != nil {
 		t.Fatal(err)
 	}
 	g, err := c.Garble(rand.Reader, key[:])
@@ -381,18 +381,9 @@ func execute(t *testing.T, d fixture) map[string]any {
 		t.Fatal(err)
 	}
 	pass := w[c.NumWires-1].S() != decode
-	if pass != d.Want {
-		t.Fatalf("%s: circuit %v != oracle %v", d.Name, pass, d.Want)
-	}
-	// Both servers receive the same single decision; for H7 it is also sent
-	// to the third server. There is only one output wire or decoded bit.
-	bytes := tables + uint64(count*16) + b.bytes + uint64(len(u)+len(check)+count*32) + 32 + 1 + uint64(d.Owners-1) + foldBytes
-	return map[string]any{"name": d.Name, "scope": "H6 component only; observer-supplied shares",
-		"owners": d.Owners, "n": n, "k": d.K, "pass": pass, "output_bits": c.Outputs.Size(),
-		"and_gates": c.Stats[circuit.AND], "gates": c.NumGates, "ots": count,
-		"half_gate_bytes": tables, "base_ot_bytes": b.bytes, "fold_bytes": foldBytes,
-		"native_payload_bytes": bytes, "elapsed_seconds": time.Since(start).Seconds(),
-		"memory_preflight_bytes": memory, "protected_arithmetic": false, "production_release": false}
+
+	bytes := tables + uint64(count*16) + b.bytes + uint64(len(u)+len(check)+count*32) + 32 + 2
+	return pass, map[string]any{"pass": pass, "output_bits": c.Outputs.Size(), "and_gates": c.Stats[circuit.AND], "gates": c.NumGates, "ots": count, "half_gate_bytes": tables, "base_ot_bytes": b.bytes, "native_payload_bytes": bytes}
 }
 
 func example(n, owners int) fixture {
@@ -418,7 +409,7 @@ func clearDecision(t *testing.T, d fixture) bool {
 	return sum < lim && number(t, d.Residual) < number(t, d.ResidualLimit) && number(t, d.Norm) < number(t, d.NormLimit)
 }
 func TestExactGuardCircuit(t *testing.T) {
-	for _, owners := range []int{2, 3} {
+	for _, owners := range []int{2} {
 		for _, k := range []int{2, 3, 5} {
 			for caseID := 0; caseID < 8; caseID++ {
 				d := example(32, owners)
@@ -455,7 +446,7 @@ func TestExactGuardCircuit(t *testing.T) {
 }
 
 func TestExactGuardCircuitConcurrent(t *testing.T) {
-	for _, owners := range []int{2, 3} {
+	for _, owners := range []int{2} {
 		for _, refused := range []bool{false, true} {
 			t.Run(fmt.Sprintf("owners%d/refused%v", owners, refused), func(t *testing.T) {
 				t.Parallel()
@@ -510,4 +501,16 @@ func TestExactGuardCircuitPrice(t *testing.T) {
 		t.Fatal(err)
 	}
 	fmt.Printf("P5_GUARD_COMPONENT %s\n", raw)
+}
+
+func roster(owners int) error {
+	if owners != 2 {
+		return fmt.Errorf("three-owner layer two refused: three-party circuit specification pending")
+	}
+	return nil
+}
+func TestThreeOwnerLayerTwoRefused(t *testing.T) {
+	if roster(3) == nil || roster(2) != nil {
+		t.Fatal("guard roster boundary")
+	}
 }

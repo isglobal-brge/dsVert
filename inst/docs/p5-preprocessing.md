@@ -117,3 +117,9 @@ MIT, copyright Peter Rindal (2016) and Visa (2022). Preserve that notice when
 redistributing it. This records the pinned source's licence, not a licence
 assessment of its transitive dependencies. SoftSpoken still requires both
 explicit test tags and selection; the normal build has no C++ dependency.
+
+Step I subsequently completes the two-owner n=1,000/E=100 Cox fit with MASCOT,
+edaBits and optional SoftSpoken through eight bounded resident segments.
+Its 103.799 GB/1,188,419-round native price and final validation are recorded
+in [the numerical notes](p5-i-numerics.md#cox-continuation-accounting).
+The earlier censored observations remain unpriced.

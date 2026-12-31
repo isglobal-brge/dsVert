@@ -157,6 +157,30 @@ batch needs 349.18 MB with two owners or 407.37 MB with three. The external
 requirements before a native trial; published batch sizes and checks are
 unchanged.
 
+The completed two-owner n=1,000/E=100 trial uses MASCOT, edaBits and the optional
+tagged SoftSpoken backend, with 72 fractional bits in a 240-bit field. Six score
+passes and one final information pass complete. The certificate passes with
+coefficient/SE/objective bounds 2.439e-11/1.001e-10/4.940e-9; coxph discrepancies
+are 4.817e-13/2.832e-15/1.433e-11.
+
+| Completed native price | Value |
+| --- | ---: |
+| Serialized native traffic | 103,798,529,855 bytes |
+| Scheduled rounds | 1,188,419 |
+| Active continuation segments | 8 |
+| Sum of active wall time | 3,957.128 s |
+| Sum of process-tree CPU time | 3,679.922 s |
+| Maximum process-tree RSS | 1,520.796 MB |
+| Longest active segment | 540.992 s |
+| Total residence, including idle pauses | 4,053.502 s |
+
+Traffic comprises 2,749,362,220 chain bytes and 101,049,167,635 engine bytes,
+charged once. Every segment uses one CPU at nice 10. The full record and
+artifact hashes are in `p5-i-engine.json`, trial
+`native-i-cox-E100-72-memory-eda-2`. This is a completed native numerical price;
+the production entry/admission, integrated guard and DSI exclusions above
+remain. The n=100,000 gate remains undecided, without extrapolation.
+
 ## Private-cohort intercept-only multinomial
 
 `TestPrivateMultinomialFile` intersects two or three owner-local eligibility

@@ -43,7 +43,14 @@ func glmmUnary(t *testing.T, g *numericGraph, x int, op string) int {
 	lo, _ := b.Range()
 	in := Wire{Name: "x", Op: "input", Fraction: b.Fraction(), Bound: b.IntegerBound().String(), ErrorBound: glmmRoundError(b.Error()).RatString()}
 	if op == "log" {
-		in.Minimum = roundRat(lo, b.Fraction()).String()
+		// The log graph acts on the represented input. Its lower endpoint
+		// must include upstream error, just as IntegerBound includes it above.
+		lower := new(big.Rat).Sub(lo, glmmRoundError(b.Error()))
+		if lower.Sign() <= 0 {
+			t.Fatal("log input uncertainty reaches zero")
+		}
+		lower.Mul(lower, new(big.Rat).SetInt(pow2(b.Fraction())))
+		in.Minimum = new(big.Int).Quo(lower.Num(), lower.Denom()).String()
 	}
 	out := Wire{Name: "v", Op: op, Inputs: []string{"x"}, Fraction: g.fraction, Steps: 9, Terms: 64}
 	sub, err := transcendentalGraph(in, out, 256<<20)
@@ -118,9 +125,10 @@ func glmmGraph(t *testing.T, family string, beta float64) (*numericGraph, *big.R
 	if g.err != nil {
 		t.Fatal(g.err)
 	}
-	// |b*|<=1, H>=16 and |H'|<=12 on |eta|<=5/4. The exact
-	// Newton error satisfies e_next<=3e^2/8, e0<=1; all iterates
-	// stay in [-1,1]. Eight fixed steps give (3/8)^(255)*8/3.
+	// |score(0)|<=9 and H>=16 imply |b*|<=9/16. On |eta|<=5/4,
+	// |H'|<=12, so e_next<=3e^2/8. The first iterate has magnitude
+	// <=9/16+3(9/16)^2/8<1; later errors decrease, keeping every
+	// exact iterate in [-1,1]. The weaker e0<=1 gives this tail.
 	modeTail := new(big.Rat).Mul(big.NewRat(8, 3), geeRatPow(big.NewRat(3, 8), (1<<glmmSteps)-1))
 	// |d Laplace / db| <= 40 on this box, including log H.
 	err := new(big.Rat).Add(g.bound(ll).Error(), new(big.Rat).Mul(big.NewRat(40, 1), modeTail))

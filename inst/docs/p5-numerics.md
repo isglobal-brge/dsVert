@@ -73,16 +73,19 @@ Poisson checks use `glmer(nAGQ=1)`'s conditional deviance function at the same
 parameters. This is **not an outer fit or a coefficient/SE certificate**.
 
 On the declared mode interval [-1,1], the conditional Hessian is at least 16
-and its derivative has magnitude at most 12. The initial exact mode error is
-at most one. Newton's error therefore obeys e_next <= 3 e^2 / 8, giving
-(8/3)(3/8)^255 after eight steps. The true mode bounds and this recurrence keep
-all exact iterates inside the declared interval. The graph separately propagates
+and its derivative has magnitude at most 12. Since |score(0)|<=9, the mode has
+magnitude at most 9/16. Newton's error obeys e_next <= 3 e^2 / 8. Its first
+iterate has magnitude at most 9/16 + 3(9/16)^2/8 < 1 and later errors decrease,
+so all exact iterates stay in the declared interval. Using the weaker initial
+error bound one gives (8/3)(3/8)^255 after eight steps. The graph separately propagates
 every arithmetic and transcendental error; errors are rounded upwards to dyadic
 bounds to keep compiler memory bounded. The likelihood's derivative in the mode
 has magnitude at most 40 on this box. The final bound includes that residual,
 the Poisson log-factorial total, and release conversion. No group mode, score or
 likelihood is released. PQL, crossed effects and complete fitted GLMM certificates
 remain pending.
+Log graph input ranges include upstream arithmetic uncertainty at both endpoints;
+positive lower endpoints are rounded down before conversion to an integer band.
 
 # Multinomial numerical fixtures (step G)
 

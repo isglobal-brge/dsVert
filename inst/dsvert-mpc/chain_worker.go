@@ -256,7 +256,7 @@ func handleChain() {
 		}
 
 	case "put":
-		if in.Number != len(j.input)+1 || len(in.Value) > 786432 || j.inputBytes+len(in.Value) > 128<<20 {
+		if in.Number != len(j.input)+1 || len(in.Value) > 983040 || j.inputBytes+len(in.Value) > 128<<20 {
 			err = errors.New("Invalid or oversized chain transfer")
 		} else {
 			j.input = append(j.input, in.Value)

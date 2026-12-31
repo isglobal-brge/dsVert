@@ -137,6 +137,11 @@ shares its chains and guarded local totals. This is decided solely by estimand
 and stabilization, never by inspecting rows. Every private-cohort product still
 traverses every owner and includes that owner's eligibility. ATE, stabilized
 ATE, ATT and ATC, including private masks, are checked against weighted moments.
+On the n=300, p=5 uncentred IPW fixture, the verified weighted-moment stage's
+native envelope relay legs fell from 2,095,135,392 to 1,591,532,572 bytes
+(24.0%). The largest normalized scatter difference was 2.84e-14; mass,
+centres and scatter differences were within the sum of their enclosures.
+These are moment-stage measurements, not a completed IPW fit price.
 
 In dsVertClient, `tests/nonlinear-speed.R FAMILY N OUT P OWNERS` measures a fit;
 the optional last argument is `uncentred` or `private`.

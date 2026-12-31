@@ -166,7 +166,13 @@
     t<-state$layout[[e]];active<-sites[!vapply(sites,function(s)trivial(t$parts[[s]]),logical(1))]
     if(length(active)<=1L) {
       owner<-if(length(active))active else sites[1]
-      if(owner==site){v<-value(t$parts[[site]],seq_len(state$n));locals[[t$name]]<-list(sum(v),sum(abs(v)))}
+      if(owner==site) {
+        part<-t$parts[[site]]
+        factors<-c(list(rep(as.numeric(part$coef),state$n)),lapply(part$factors,function(f)
+          as.numeric(state$expressions[[f$id]][[if(f$code==1)"one" else "two"]][,f$column])))
+        if(isTRUE(part$logweight))factors<-list(value(part,seq_len(state$n)))
+        locals[[t$name]]<-as.list(.Call("dsvert_sum_products",factors,PACKAGE="dsVert"))
+      }
       next
     }
     last<-active[order(-variety[active],-match(active,sites))[1]];pre<-setdiff(sites,last)

@@ -361,7 +361,38 @@ SEXP dsvert_cloglog_slope(SEXP kind_,SEXP cells_,SEXP target_,SEXP limit_) {
   mpfr_clears(s.a,s.b,s.x,s.y,s.z,s.w,s.v,s.lo,s.hi,s.one,bound,top,cut,mid,low,high,(mpfr_ptr)0);
   UNPROTECT(1);return result;
 }
+/* Binary64 inputs are dyadic rationals. GMP accumulates their products and
+ * sum exactly, with no n*epsilon allowance. Only the released double rounds;
+ * compute that rounding error from the exact rational, upwards. */
+SEXP dsvert_sum_products(SEXP columns) {
+  if(TYPEOF(columns)!=VECSXP || XLENGTH(columns)<1)Rf_error("Expected product columns");
+  R_xlen_t n=XLENGTH(VECTOR_ELT(columns,0)),p=XLENGTH(columns);
+  for(R_xlen_t j=0;j<p;j++) {
+    SEXP x=VECTOR_ELT(columns,j);
+    if(TYPEOF(x)!=REALSXP || XLENGTH(x)!=n)Rf_error("Invalid product column");
+    for(R_xlen_t i=0;i<n;i++)if(!R_FINITE(REAL(x)[i]))Rf_error("Nonfinite product column");
+  }
+  SEXP out=PROTECT(Rf_allocVector(REALSXP,2));
+  mpq_t total,product,value;mpq_inits(total,product,value,NULL);
+  for(R_xlen_t i=0;i<n;i++) {
+    mpq_set_ui(product,1,1);
+    for(R_xlen_t j=0;j<p;j++) {
+      mpq_set_d(value,REAL(VECTOR_ELT(columns,j))[i]);mpq_mul(product,product,value);
+    }
+    mpq_add(total,total,product);
+  }
+  mpfr_t rounded;mpfr_init2(rounded,53);
+  mpfr_set_q(rounded,total,MPFR_RNDN);REAL(out)[0]=mpfr_get_d(rounded,MPFR_RNDN);
+  if(R_FINITE(REAL(out)[0])) {
+    mpq_set_d(value,REAL(out)[0]);mpq_sub(value,total,value);mpq_abs(value,value);
+    mpfr_set_q(rounded,value,MPFR_RNDU);REAL(out)[1]=mpfr_get_d(rounded,MPFR_RNDU);
+  } else REAL(out)[1]=R_PosInf;
+  mpfr_clear(rounded);mpq_clears(total,product,value,NULL);
+  UNPROTECT(1);return out;
+}
+
 static const R_CallMethodDef methods[] = {
+  {"dsvert_sum_products",(DL_FUNC)&dsvert_sum_products,1},
   {"dsvert_chebyshev",(DL_FUNC)&dsvert_chebyshev,4},
   {"dsvert_series_bound",(DL_FUNC)&dsvert_series_bound,3},
   {"dsvert_series_residual",(DL_FUNC)&dsvert_series_residual,4},

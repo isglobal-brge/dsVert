@@ -1,16 +1,27 @@
-# Usage: Rscript tests/p5/test-glmm-fit.R BINARY SCRATCH FAMILY OWNERS
+# Usage: Rscript tests/p5/test-glmm-fit.R BINARY SCRATCH FAMILY OWNERS [slope]
 # Numerical full fit only; no package registration or real-data entry.
 args <- commandArgs(TRUE)
+stopifnot(length(args) %in% 4:5, length(args)<5L || args[5]=="slope")
 library(jsonlite);library(lme4)
 binary <- normalizePath(args[1]);root <- normalizePath(args[2],mustWork=FALSE)
 dir.create(root,recursive=TRUE,showWarnings=FALSE,mode="0700")
 family <- args[3];owners <- as.integer(args[4])
 stopifnot(family %in% c("binomial","poisson"),owners %in% 2:3)
+slope <- length(args)>=5L && args[5]=="slope"
+stopifnot(!slope || family=="binomial")
 sums <- if(family=="binomial")c(26,30,34,38) else c(52,52,76,76)
 y <- unlist(lapply(sums,function(z)if(family=="binomial")c(rep(1,z),rep(0,64-z)) else c(rep(z%/%64,64-z%%64),rep(z%/%64+1,z%%64))))
 group <- rep(0:3,each=64)
+x <- rep(c(-1,1),length.out=length(y))
+if(slope) {
+ sums <- c(26,30,35,39)
+ y <- unlist(lapply(sums,function(z)c(rep(1,z),rep(0,64-z))))
+ y[x<0] <- 1-y[x<0]
+}
 input <- file.path(root,"input.json");output <- file.path(root,"output.json")
-write_json(list(Y=y,Group=group,Owners=owners,Family=family),input,auto_unbox=TRUE)
+fixture <- list(Y=y,Group=group,Owners=owners,Family=family)
+if(slope)fixture$Slope<-x
+write_json(fixture,input,auto_unbox=TRUE)
 status <- system2(binary,c("-test.run=^TestGLMMFitFile$","-test.v","-test.timeout=870s"),
  env=c(paste0("DSVERT_P5_GLMM_FIT_INPUT=",input),paste0("DSVERT_P5_GLMM_FIT_OUTPUT=",output),
        paste0("GOMAXPROCS=",Sys.getenv("GOMAXPROCS","1")),"GOMEMLIMIT=1400MiB"),
@@ -18,9 +29,9 @@ status <- system2(binary,c("-test.run=^TestGLMMFitFile$","-test.v","-test.timeou
 if(status!=0 && (status==124 || any(grepl("timed out",readLines(file.path(root,"glmm.err"),warn=FALSE)))))
  cat("P5_CENSORED_TIME: full Laplace fixture reached its deadline.\n")
 stopifnot(status==0);actual <- fromJSON(output)
-d <- data.frame(y=y,g=factor(group))
+d <- data.frame(y=y,x=x,g=factor(group))
 control <- glmerControl(tolPwrss=1e-12,optimizer="bobyqa",optCtrl=list(rhoend=1e-12))
-reference <- glmer(y~1+(1|g),d,family=family,nAGQ=1,control=control)
+reference <- glmer(if(slope)y~0+x+(0+x|g) else y~1+(1|g),d,family=family,nAGQ=1,control=control)
 raw_errors <- c(coefficient=max(abs(actual$coefficients-fixef(reference))),
  variance=max(abs(actual$variance_components-as.data.frame(VarCorr(reference))$vcov)),
  se=max(abs(actual$se-sqrt(diag(vcov(reference))))),

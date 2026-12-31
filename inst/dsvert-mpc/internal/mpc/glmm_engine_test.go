@@ -20,6 +20,7 @@ const glmmFraction uint = 96
 const glmmSteps = 8
 
 type glmmData struct {
+	Slope  []int64
 	Y      []int64
 	Group  []int
 	Owners int

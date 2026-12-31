@@ -227,6 +227,17 @@ func TestGLMMFitFile(t *testing.T) {
 	if D.Owners < 2 || D.Owners > 3 || len(D.Y) != len(D.Group) || len(D.Y) == 0 || (D.Family != "binomial" && D.Family != "poisson") {
 		t.Fatal("Laplace fit fixture shape")
 	}
+	slope := len(D.Slope) > 0
+	if slope && (D.Family != "binomial" || len(D.Slope) != len(D.Y)) {
+		t.Fatal("signed binomial random-slope fixture shape")
+	}
+	if slope {
+		for _, x := range D.Slope {
+			if x != -1 && x != 1 {
+				t.Fatal("signed random-slope domain")
+			}
+		}
+	}
 	groups := 0
 	for i, y := range D.Y {
 		if D.Group[i] < 0 || y < 0 || y > 3 || (D.Family == "binomial" && y > 1) {
@@ -238,7 +249,11 @@ func TestGLMMFitFile(t *testing.T) {
 	factorial, factorialError := new(big.Rat), new(big.Rat)
 	for i, y := range D.Y {
 		counts[D.Group[i]]++
-		sums[D.Group[i]] += y
+		transformed := y
+		if slope && D.Slope[i] < 0 {
+			transformed = 1 - y
+		}
+		sums[D.Group[i]] += transformed
 		if D.Family == "poisson" {
 			v, er := transcendentalReference(new(big.Rat).SetInt(new(big.Int).MulRange(1, y)), "log")
 			factorial.Add(factorial, v)
@@ -292,13 +307,27 @@ func TestGLMMFitFile(t *testing.T) {
 	position := make([]int, groups)
 	for i, y := range D.Y {
 		j := D.Group[i]
-		terms[position[j]][D.Owners-1][j] = big.NewInt(y)
+		if slope {
+			// x and y belong to different owners. The chain forms the signed
+			// response product; only its protected group total enters the dealer.
+			terms[position[j]][0][j] = big.NewInt(D.Slope[i])
+			terms[position[j]][D.Owners-1][j] = big.NewInt(2*y - 1)
+		} else {
+			terms[position[j]][D.Owners-1][j] = big.NewInt(y)
+		}
 		position[j]++
 	}
 	shares, a := chain.Convert(t, terms)
 	ys := chain.DealerTotalsForTest(t, shares, a, pow2(64))
 	t.Logf("Laplace entry complete after %.3fs", time.Since(start).Seconds())
 	for j, y := range ys {
+		if slope {
+			y = new(big.Int).Add(y, big.NewInt(int64(counts[j])))
+			if y.Bit(0) != 0 {
+				t.Fatal("signed slope count parity")
+			}
+			y.Quo(y, big.NewInt(2))
+		}
 		r.entry(t, fmt.Sprintf("y%d", j), y)
 	}
 	theta := []*big.Rat{new(big.Rat), big.NewRat(1, 64)}
@@ -382,8 +411,15 @@ func TestGLMMFitFile(t *testing.T) {
 		if size < 1e-28 {
 			break
 		}
-		// Public dyadic damping keeps the next point inside the compiled box.
-		for math.Abs(toFloat(step[0])) > 1.0/128 || math.Abs(toFloat(step[1])) > 1.0/128 {
+		// The signed-slope fixture accepts a Newton step when its public
+		// destination stays in the already compiled box. No reference estimate
+		// is used as a start; the same whole-fit certificate decides the result.
+		outside := func() bool {
+			b := new(big.Rat).Add(theta[0], step[0])
+			v := new(big.Rat).Add(theta[1], step[1])
+			return new(big.Rat).Abs(b).Cmp(big.NewRat(1, 16)) >= 0 || v.Cmp(big.NewRat(1, 128)) <= 0 || v.Cmp(big.NewRat(1, 16)) >= 0
+		}
+		for outside() || (!slope && (math.Abs(toFloat(step[0])) > 1.0/128 || math.Abs(toFloat(step[1])) > 1.0/128)) {
 			for j := range step {
 				step[j].Quo(step[j], big.NewRat(2, 1))
 			}
@@ -450,6 +486,11 @@ func TestGLMMFitFile(t *testing.T) {
 		t.Fatal("full Laplace certificate", e, cert)
 	}
 	result := map[string]any{"family": D.Family, "owners": D.Owners, "n": len(D.Y), "groups": groups, "coefficients": coeff[:1], "variance_components": coeff[1:], "se": se[:1], "variance_component_se": se[1:], "loglik": toFloat(values[0]), "certificate": cert, "chain": chain.Measurement(), "engine_peer_bytes": r.count.Bytes, "engine_rounds": r.count.Rounds, "passes": pass + 1, "wall_seconds": time.Since(start).Seconds(), "test_dealer_entry": true, "preprocessing": "dealer", "released_group_values": false, "whole_fit_certificate": true, "production_release": false, "guard_integrated": false, "scope": "interior random-intercept Laplace fit; synthetic entry; admission and influence guard pending"}
+	if slope {
+		result["random_slope"] = true
+		result["scope"] = "signed binomial random-slope Laplace fit; y~0+x+(0+x|g); exact response reflection; synthetic entry; general slopes, admission and influence guard pending"
+	}
+
 	encoded, _ := json.Marshal(result)
 	if e = os.WriteFile(os.Getenv("DSVERT_P5_GLMM_FIT_OUTPUT"), encoded, 0600); e != nil {
 		t.Fatal(e)

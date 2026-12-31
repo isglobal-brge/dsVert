@@ -2,7 +2,9 @@
 # owner QR preparation, the share fit and the final H8 check. No production API.
 # H8 coverage is explicitly the declared band/rho fixed-design coverage; this
 # harness does not implement or claim per-person weighted leverage.
-p5_scale_gate <- function(binary,request,root,stage,rho=4) {
+p5_scale_gate <- function(binary,request,root,stage,rho=NULL) {
+ if(!is.null(request$Eligibility))stop("whole guard preparation requires the declared public complete frame")
+ if(is.null(rho))rho<-if(identical(request$Family,"multinomial") && request$Classes>5L)8 else 4
  source("tests/p5/protected-guard.R")
  parts<-lapply(seq_len(request$Owners),function(o)request$X[,request$ColumnOwners==o-1L,drop=FALSE])
  # The design already contains exactly the requested intercept, if any.

@@ -67,7 +67,8 @@ if(nzchar(guardBinary)) {
 
 d<-data.frame(y=factor(y),X);names(d)[-1]<-paste0("x",seq_len(p))
 if(family=="multinomial") {
-ref<-multinom(reformulate(names(d)[-1],"y",intercept=FALSE),d,trace=FALSE,Hess=TRUE,maxit=10000,reltol=1e-15,abstol=0)
+ref<-multinom(reformulate(names(d)[-1],"y",intercept=FALSE),d,trace=FALSE,Hess=TRUE,maxit=10000,reltol=0,abstol=0)
+stopifnot(ref$convergence==0)
 coefref<-as.vector(t(coef(ref)));seref<-as.vector(t(summary(ref)$standard.errors))
 errors<-c(coefficient=max(abs(actual$coefficients-coefref)),se=max(abs(actual$se-seref)),loglik=abs(actual$loglik-as.numeric(logLik(ref))))
 } else {

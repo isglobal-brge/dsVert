@@ -1,0 +1,259 @@
+//go:build dsvert_p5_test
+
+package cross
+
+import (
+	"encoding/json"
+	"math"
+	"math/big"
+	"os"
+	"testing"
+
+	"github.com/isglobal-brge/dsVert/dsvert-mpc/internal/fixed"
+)
+
+// A numerical local exponential, with a public Taylor schedule. Every rounded
+// term is charged; exp(B) <= 3^B bounds the integral remainder on [-B,B].
+func scaleExpLocal(t *testing.T, x *big.Rat, box int, fraction uint) *big.Rat {
+	if box < 1 || new(big.Rat).Abs(x).Cmp(scaleRat(int64(box))) > 0 {
+		t.Fatal("local predictor box")
+	}
+	upper := new(big.Int).Exp(big.NewInt(3), big.NewInt(int64(box)), nil)
+	termBound := scaleRat(1)
+	terms := 0
+	for {
+		terms++
+		termBound.Mul(termBound, big.NewRat(int64(box), int64(terms)))
+		if new(big.Rat).Mul(new(big.Rat).SetInt(upper), termBound).Cmp(fixed.ULP(fraction+4)) < 0 {
+			break
+		}
+	}
+	work := fraction + 32 + uint(2*box)
+	// The sum of propagated rounding errors is at most terms*exp(B)*ulp(work).
+	if new(big.Rat).Mul(new(big.Rat).SetInt(upper), new(big.Rat).Mul(scaleRat(int64(terms)), fixed.ULP(work))).Cmp(fixed.ULP(fraction+4)) > 0 {
+		t.Fatal("local exponential working precision")
+	}
+	term, sum := scaleRat(1), scaleRat(1)
+	for i := 1; i < terms; i++ {
+		term.Mul(term, x)
+		term.Quo(term, scaleRat(int64(i)))
+		term.SetFrac(scaleRound(term, work), scalePow(work))
+		sum.Add(sum, term)
+	}
+	return new(big.Rat).SetFrac(scaleRound(sum, fraction), scalePow(fraction))
+}
+func (f *ScaleFixture) exp(t *testing.T, eta [][]*big.Rat, box int, localBoxes ...[]int) ScaleValue {
+	a := f.Constant(t, scaleRat(1), len(eta[0]))
+	first := true
+	for o := range eta {
+		b := box
+		if len(localBoxes) > 0 {
+			b = localBoxes[0][o]
+		}
+		if b == 0 {
+			continue
+		} // this owner's public coefficient block is zero
+		upper := new(big.Rat).SetInt(new(big.Int).Exp(big.NewInt(3), big.NewInt(int64(b)), nil))
+		lower := new(big.Rat).Inv(upper)
+		values := make([]*big.Rat, len(eta[o]))
+		cache := map[string]*big.Rat{}
+		for i, v := range eta[o] {
+			key := v.RatString()
+			z, ok := cache[key]
+			if !ok {
+				z = scaleExpLocal(t, v, b, f.Plan.Fraction)
+				cache[key] = z
+			}
+			values[i] = z
+		}
+		if first {
+			a = f.local(t, values, o, new(big.Rat).Sub(lower, fixed.ULP(f.Plan.Fraction)), new(big.Rat).Add(upper, fixed.ULP(f.Plan.Fraction)))
+			a.bound = scaleBound(t, lower, upper, new(big.Rat).Mul(scaleRat(2), fixed.ULP(f.Plan.Fraction)), f.Plan.Fraction)
+			first = false
+		} else {
+			old := a.bound
+			a = f.TimesOwner(t, a, values, o, new(big.Rat).Sub(lower, fixed.ULP(f.Plan.Fraction)), new(big.Rat).Add(upper, fixed.ULP(f.Plan.Fraction)))
+			lo, hi := old.Range()
+			lo.Mul(lo, lower)
+			hi.Mul(hi, upper)
+			e := new(big.Rat).Add(a.bound.Error(), new(big.Rat).Mul(old.RepresentedMagnitude(), fixed.ULP(f.Plan.Fraction)))
+			a.bound = scaleBound(t, lo, hi, e, f.Plan.Fraction)
+		}
+	}
+	return a
+}
+
+type scaleData struct {
+	X                    [][]float64
+	Y                    []float64
+	ColumnOwners         []int
+	Owners, Classes, Box int
+	Beta                 []float64
+	Family, Correlation  string
+	Cluster, Wave        []int
+	Eligibility          [][]int
+	PublicPattern        bool
+	Alpha                []float64
+	Final                bool
+	Fraction             uint
+}
+
+func scaleColumns(t *testing.T, d scaleData) [][]*big.Rat {
+	n, p := len(d.Y), len(d.ColumnOwners)
+	if n < 1 || p < 1 || len(d.X) != n || d.Owners < 2 || d.Owners > 3 {
+		t.Fatal("scale fixture shape")
+	}
+	cols := make([][]*big.Rat, p)
+	for j := range cols {
+		if d.ColumnOwners[j] < 0 || d.ColumnOwners[j] >= d.Owners {
+			t.Fatal("column owner")
+		}
+		cols[j] = make([]*big.Rat, n)
+	}
+	for i, row := range d.X {
+		if len(row) != p {
+			t.Fatal("design shape")
+		}
+		for j, x := range row {
+			if math.IsNaN(x) || math.IsInf(x, 0) || math.Abs(x) > 1 {
+				t.Fatal("declared design box")
+			}
+			cols[j][i] = new(big.Rat).SetFloat64(x)
+		}
+	}
+	return cols
+}
+func scaleEta(d scaleData, cols [][]*big.Rat, beta []float64, mult *big.Rat) [][]*big.Rat {
+	eta := make([][]*big.Rat, d.Owners)
+	for o := range eta {
+		eta[o] = make([]*big.Rat, len(d.Y))
+		for i := range eta[o] {
+			eta[o][i] = new(big.Rat)
+		}
+	}
+	for j, c := range cols {
+		b := new(big.Rat).Mul(new(big.Rat).SetFloat64(beta[j]), mult)
+		for i, v := range c {
+			eta[d.ColumnOwners[j]][i].Add(eta[d.ColumnOwners[j]][i], new(big.Rat).Mul(v, b))
+		}
+	}
+	return eta
+}
+func scaleEligible(t *testing.T, f *ScaleFixture, d scaleData) ScaleValue {
+	n := len(d.Y)
+	a := f.Constant(t, scaleRat(1), n)
+	if len(d.Eligibility) == 0 {
+		return a
+	}
+	if len(d.Eligibility) != d.Owners {
+		t.Fatal("eligibility roster")
+	}
+	for o, v := range d.Eligibility {
+		if len(v) != n {
+			t.Fatal("eligibility shape")
+		}
+		r := make([]*big.Rat, n)
+		for i, x := range v {
+			if x != 0 && x != 1 {
+				t.Fatal("eligibility domain")
+			}
+			r[i] = scaleRat(int64(x))
+		}
+		a = f.TimesOwner(t, a, r, o, scaleRat(0), scaleRat(1))
+	}
+	// The product is a bit. Rounding uncertainty is retained.
+	a.bound = scaleBound(t, scaleRat(0), scaleRat(1), a.bound.Error(), f.Plan.Fraction)
+	return a
+}
+
+// Any K: M1-M4, class-major coefficient order. Rows remain shares, including
+// probabilities, eligibility and all class-pair information weights.
+func scaleMultinomial(t *testing.T, f *ScaleFixture, d scaleData) map[string]any {
+	cols := scaleColumns(t, d)
+	n, p, k := len(d.Y), len(cols), d.Classes
+	if k < 2 || len(d.Beta) != (k-1)*p || d.Box < 1 {
+		t.Fatal("multinomial public shape")
+	}
+	eligible := scaleEligible(t, f, d)
+	ex := make([]ScaleValue, k-1)
+	den := f.Constant(t, scaleRat(1), n)
+	for c := range ex {
+		ex[c] = f.exp(t, scaleEta(d, cols, d.Beta[c*p:(c+1)*p], scaleRat(1)), d.Box)
+		den = f.Add(t, den, ex[c])
+	}
+	lo, hi := den.bound.Range()
+	prob := make([]ScaleValue, k-1)
+	w, steps := f.Reciprocal(t, den, lo, hi, new(big.Rat).Mul(scaleRat(4096), fixed.ULP(f.Plan.Fraction)))
+	score := make([]ScaleTotal, (k-1)*p)
+	for c := range prob {
+		prob[c] = f.Mul(t, ex[c], w)
+		// Softmax is in [0,1] on the full declared box.
+		prob[c].bound = scaleBound(t, scaleRat(0), scaleRat(1), prob[c].bound.Error(), f.Plan.Fraction)
+		y := make([]*big.Rat, n)
+		for i, v := range d.Y {
+			if math.IsNaN(v) || math.IsInf(v, 0) || v < 0 || v >= float64(k) || v != math.Trunc(v) {
+				t.Fatal("class domain")
+			}
+			y[i] = scaleRat(0)
+			if int(v) == c+1 {
+				y[i] = scaleRat(1)
+			}
+		}
+		residual := f.Mul(t, eligible, f.Sub(t, f.Input(t, y, 0, scaleRat(0), scaleRat(1)), prob[c]))
+		for j := range cols {
+			score[c*p+j] = f.TotalTimesOwner(t, residual, cols[j], d.ColumnOwners[j], scaleRat(-1), scaleRat(1))
+		}
+	}
+	result := map[string]any{"score": score, "newton_steps": steps, "classes": k, "n": n, "p": p, "owners": d.Owners, "whole_fit_certificate": false, "guard_integrated": false, "production_release": false}
+	if d.Final {
+		q := (k - 1) * p
+		info := make([][]ScaleTotal, q)
+		for j := range info {
+			info[j] = make([]ScaleTotal, q)
+		}
+		for c := 0; c < k-1; c++ {
+			for e := c; e < k-1; e++ {
+				weight := f.Neg(t, f.Mul(t, prob[c], prob[e]))
+				if c == e {
+					weight = f.Add(t, prob[c], weight)
+				}
+				weight = f.Mul(t, weight, eligible)
+				for j := range cols {
+					first := f.TimesOwner(t, weight, cols[j], d.ColumnOwners[j], scaleRat(-1), scaleRat(1))
+					for l := range cols {
+						if c == e && l < j {
+							continue
+						}
+						total := f.TotalTimesOwner(t, first, cols[l], d.ColumnOwners[l], scaleRat(-1), scaleRat(1))
+						info[c*p+j][e*p+l] = total
+						info[e*p+l][c*p+j] = total
+					}
+				}
+			}
+		}
+		result["information"] = info
+	}
+	result["share_layer"] = f.Measurement()
+	return result
+}
+func TestScaleMultinomialFile(t *testing.T) {
+	path := os.Getenv("DSVERT_SCALE_INPUT")
+	if path == "" {
+		t.Skip("synthetic fixture only")
+	}
+	raw, e := os.ReadFile(path)
+	fixtureRequire(t, e)
+	var d scaleData
+	fixtureRequire(t, json.Unmarshal(raw, &d))
+	if d.Fraction == 0 {
+		d.Fraction = 64
+	}
+	n, p, k := len(d.Y), len(d.ColumnOwners), d.Classes
+	// A public upper schedule for this evaluator; unused budget is never spent.
+	plan := ScalePlan{d.Owners, d.Fraction, 64, uint64(n) * uint64(200+100*k+10*k*k*p*p)}
+	f := NewScaleFixture(t, plan)
+	result := scaleMultinomial(t, f, d)
+	out, e := json.Marshal(result)
+	fixtureRequire(t, e)
+	fixtureRequire(t, os.WriteFile(os.Getenv("DSVERT_SCALE_OUTPUT"), out, 0600))
+}

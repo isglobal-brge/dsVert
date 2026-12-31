@@ -31,8 +31,8 @@ func (p ScalePlan) RequiredBits() (uint, error) {
 	if p.Owners == 2 {
 		margin = 41 + uint(bits.Len64(p.Truncations-1))
 	}
-	if p.Fraction > 1<<20 || p.Magnitude > 1<<20 {
-		return 0, errors.New("share-layer precision exceeds profile capacity")
+	if p.Magnitude > ^uint(0)-margin || p.Fraction > (^uint(0)-p.Magnitude-margin)/2 {
+		return 0, errors.New("share-layer precision arithmetic overflow")
 	}
 	return 2*p.Fraction + p.Magnitude + margin, nil
 }
@@ -163,6 +163,8 @@ func (f *ScaleFixture) cut(t *testing.T, s GuardShares, b fixed.Bound) ScaleValu
 		lo, hi := b.Range()
 		b = scaleBound(t, lo, hi, new(big.Rat).Add(b.Error(), new(big.Rat).Mul(scaleRat(2), fixed.ULP(f.Plan.Fraction))), f.Plan.Fraction)
 	}
+	lo, hi := b.Range()
+	b = scaleBound(t, lo, hi, scaleUp(b.Error(), f.Plan.Fraction+32), f.Plan.Fraction)
 	s = f.he.cut(t, s, f.Plan.Fraction, 2*f.Plan.Fraction+f.Plan.Magnitude)
 	return f.value(s, b)
 }
@@ -213,18 +215,31 @@ func (f *ScaleFixture) Mul(t *testing.T, a, b ScaleValue) ScaleValue {
 	return f.cut(t, out, bound)
 }
 
-// Multiplication by a public scalar is local until S3's cut.
+// Integer public factors preserve scale exactly. Fractional factors use the
+// existing masked S1 return before S3: arbitrary locally scaled shares need
+// not have the uniform representative required by the two-owner local cut.
 func (f *ScaleFixture) Scale(t *testing.T, a ScaleValue, c *big.Rat) ScaleValue {
 	f.check(t, a)
-	q := scaleRound(c, f.Plan.Fraction)
-	cb := f.Constant(t, c, 1).bound
-	s := f.he.empty(a.Len())
-	for o := range s {
-		for i := range s[o] {
-			s[o][i].Mul(a.shares[o][i], q).Mod(s[o][i], f.he.P)
+	if c.IsInt() {
+		s := f.he.empty(a.Len())
+		for o := range s {
+			for i := range s[o] {
+				s[o][i].Mul(a.shares[o][i], c.Num()).Mod(s[o][i], f.he.P)
+			}
 		}
+		lo, hi := a.bound.Range()
+		lo.Mul(lo, c)
+		hi.Mul(hi, c)
+		if lo.Cmp(hi) > 0 {
+			lo, hi = hi, lo
+		}
+		return f.value(s, scaleBound(t, lo, hi, new(big.Rat).Mul(a.bound.Error(), new(big.Rat).Abs(c)), f.Plan.Fraction))
 	}
-	return f.cut(t, s, fixed.Multiply(a.bound, cb))
+	v := make([]*big.Rat, a.Len())
+	for i := range v {
+		v[i] = c
+	}
+	return f.TimesOwner(t, a, v, 0, c, c)
 }
 
 // Public layout operations: membership must not depend on private values.
@@ -425,31 +440,96 @@ func scaleUp(x *big.Rat, f uint) *big.Rat {
 	return new(big.Rat).SetFrac(q, scalePow(f))
 }
 
-// A public visit-pattern coefficient can vary by slot. This does not create
-// an owner input or an encrypted exchange; only S3 communicates at three owners.
+// Public visit-pattern coefficients use the same masked return before the
+// fractional cut. No private branch or opening depends on those coefficients.
 func (f *ScaleFixture) PublicProduct(t *testing.T, a ScaleValue, v []*big.Rat) ScaleValue {
 	f.check(t, a)
 	if len(v) != a.Len() {
 		t.Fatal("public factor shape")
 	}
 	lo, hi := new(big.Rat).Set(v[0]), new(big.Rat).Set(v[0])
-	e := new(big.Rat)
-	s := f.he.empty(a.Len())
-	for i, c := range v {
+	for _, c := range v {
 		if c.Cmp(lo) < 0 {
 			lo.Set(c)
 		}
 		if c.Cmp(hi) > 0 {
 			hi.Set(c)
 		}
-		q := scaleRound(c, f.Plan.Fraction)
-		delta := new(big.Rat).Abs(new(big.Rat).Sub(c, new(big.Rat).SetFrac(q, scalePow(f.Plan.Fraction))))
-		if delta.Cmp(e) > 0 {
-			e.Set(delta)
-		}
-		for o := range s {
-			s[o][i].Mul(a.shares[o][i], q).Mod(s[o][i], f.he.P)
+	}
+	return f.TimesOwner(t, a, v, 0, lo, hi)
+}
+
+// Condensed S4 exit: sum encrypted products before the masked return. Only
+// the aggregate is cut, so its public bound includes the complete slot count.
+func (f *ScaleFixture) TotalProduct(t *testing.T, a, b ScaleValue) ScaleTotal {
+	f.check(t, a)
+	f.check(t, b)
+	if a.Len() != b.Len() {
+		t.Fatal("total product shape")
+	}
+	out := f.he.empty(1)
+	slots := f.he.Profile.Params[0].N()
+	for o := range out {
+		for i := 0; i < a.Len(); i++ {
+			out[o][0].Add(out[o][0], new(big.Int).Mul(a.shares[o][i], b.shares[o][i]))
 		}
 	}
-	return f.cut(t, s, fixed.Multiply(a.bound, scaleBound(t, lo, hi, e, f.Plan.Fraction)))
+	for start := 0; start < a.Len(); start += slots {
+		end := min(a.Len(), start+slots)
+		for o := range out {
+			u := f.he.Upload(t, o, a.shares[o][start:end], f.Plan.Owners-1)
+			for peer := range out {
+				if peer == o {
+					continue
+				}
+				v := f.he.reply(t, []GuardUpload{u}, [][]*big.Int{b.shares[peer][start:end]}, peer, true)
+				for h := range out {
+					out[h][0].Add(out[h][0], v[h][0])
+				}
+			}
+		}
+	}
+	for o := range out {
+		out[o][0].Mod(out[o][0], f.he.P)
+	}
+	bound := fixed.Multiply(a.bound, b.bound)
+	lo, hi := bound.Range()
+	mult := scaleRat(int64(a.Len()))
+	bound = scaleBound(t, new(big.Rat).Mul(lo, mult), new(big.Rat).Mul(hi, mult), new(big.Rat).Mul(bound.Error(), mult), bound.Fraction())
+	f.he.Cost.Rounds += 2
+	return f.Total(t, f.cut(t, out, bound))
+}
+func (f *ScaleFixture) TotalTimesOwner(t *testing.T, a ScaleValue, v []*big.Rat, owner int, lo, hi *big.Rat) ScaleTotal {
+	f.check(t, a)
+	b := f.local(t, v, owner, lo, hi)
+	if a.Len() != b.Len() {
+		t.Fatal("total local product shape")
+	}
+	out := f.he.empty(1)
+	slots := f.he.Profile.Params[0].N()
+	for i := 0; i < a.Len(); i++ {
+		out[owner][0].Add(out[owner][0], new(big.Int).Mul(a.shares[owner][i], b.shares[owner][i]))
+	}
+	for start := 0; start < a.Len(); start += slots {
+		end := min(a.Len(), start+slots)
+		for o := range out {
+			if o == owner {
+				continue
+			}
+			u := f.he.Upload(t, o, a.shares[o][start:end])
+			v := f.he.reply(t, []GuardUpload{u}, [][]*big.Int{b.shares[owner][start:end]}, owner, true)
+			for h := range out {
+				out[h][0].Add(out[h][0], v[h][0])
+			}
+		}
+	}
+	for o := range out {
+		out[o][0].Mod(out[o][0], f.he.P)
+	}
+	bound := fixed.Multiply(a.bound, b.bound)
+	l, h := bound.Range()
+	mult := scaleRat(int64(a.Len()))
+	bound = scaleBound(t, new(big.Rat).Mul(l, mult), new(big.Rat).Mul(h, mult), new(big.Rat).Mul(bound.Error(), mult), bound.Fraction())
+	f.he.Cost.Rounds += 2
+	return f.Total(t, f.cut(t, out, bound))
 }

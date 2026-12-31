@@ -1,0 +1,479 @@
+//go:build dsvert_p5_test
+
+package cross
+
+import (
+	"encoding/json"
+	"math"
+	"math/big"
+	"os"
+	"sort"
+	"testing"
+
+	"github.com/isglobal-brge/dsVert/dsvert-mpc/internal/fixed"
+)
+
+// Public route selection never moves private cluster labels or a private AR1/
+// unstructured visit pattern into the share fixture. The engine is retained.
+func scaleGEERoute(d scaleData) string {
+	if len(d.Cluster) != len(d.Y) || len(d.Wave) != len(d.Y) {
+		return "engine"
+	}
+	if d.Correlation == "ar1" || d.Correlation == "unstructured" {
+		if !d.PublicPattern {
+			return "engine"
+		}
+	}
+	return "share"
+}
+func scaleInverse(t *testing.T, a [][]*big.Rat) [][]*big.Rat {
+	n := len(a)
+	v := make([][]*big.Rat, n)
+	for i := range v {
+		v[i] = make([]*big.Rat, 2*n)
+		for j := range v[i] {
+			v[i][j] = new(big.Rat)
+			if j < n {
+				v[i][j].Set(a[i][j])
+			}
+		}
+		v[i][n+i].SetInt64(1)
+	}
+	for j := 0; j < n; j++ {
+		// Public correlation matrices must be positive definite. LDL positivity
+		// follows from the Schur pivots of this symmetric elimination.
+		if v[j][j].Sign() <= 0 {
+			t.Fatal("public correlation matrix is not positive definite")
+		}
+		pivot := new(big.Rat).Set(v[j][j])
+		for k := j; k < 2*n; k++ {
+			v[j][k].Quo(v[j][k], pivot)
+		}
+		for i := 0; i < n; i++ {
+			if i == j {
+				continue
+			}
+			c := new(big.Rat).Set(v[i][j])
+			for k := j; k < 2*n; k++ {
+				v[i][k].Sub(v[i][k], new(big.Rat).Mul(c, v[j][k]))
+			}
+		}
+	}
+	out := make([][]*big.Rat, n)
+	for i := range out {
+		out[i] = v[i][n:]
+	}
+	return out
+}
+
+// A4's unique degree-T polynomial on the public integers 0,...,T. Exact
+// rational interpolation; coefficients depend only on public alpha and T.
+func scaleExchangePolynomial(t *testing.T, alpha *big.Rat, T int) []*big.Rat {
+	coeff := make([]*big.Rat, T+1)
+	for i := range coeff {
+		coeff[i] = new(big.Rat)
+	}
+	oneMinus := new(big.Rat).Sub(scaleRat(1), alpha)
+	if oneMinus.Sign() <= 0 {
+		t.Fatal("exchangeable domain")
+	}
+	for n := 0; n <= T; n++ {
+		den := new(big.Rat).Mul(oneMinus, new(big.Rat).Add(scaleRat(1), new(big.Rat).Mul(scaleRat(int64(n-1)), alpha)))
+		if den.Sign() <= 0 {
+			t.Fatal("exchangeable size domain")
+		}
+		poly := []*big.Rat{new(big.Rat).Quo(alpha, den)}
+		for m := 0; m <= T; m++ {
+			if m == n {
+				continue
+			}
+			next := make([]*big.Rat, len(poly)+1)
+			for i := range next {
+				next[i] = new(big.Rat)
+			}
+			for i, v := range poly {
+				next[i].Add(next[i], new(big.Rat).Mul(v, big.NewRat(int64(-m), int64(n-m))))
+				next[i+1].Add(next[i+1], new(big.Rat).Quo(v, scaleRat(int64(n-m))))
+			}
+			poly = next
+		}
+		for i, v := range poly {
+			coeff[i].Add(coeff[i], v)
+		}
+	}
+	return coeff
+}
+func scalePolynomial(t *testing.T, f *ScaleFixture, x ScaleValue, c []*big.Rat) ScaleValue {
+	y := f.Constant(t, c[len(c)-1], x.Len())
+	for j := len(c) - 2; j >= 0; j-- {
+		if j == len(c)-2 {
+			y = f.Scale(t, x, c[len(c)-1])
+		} else {
+			y = f.Mul(t, y, x)
+		}
+		y = f.Add(t, y, f.Constant(t, c[j], x.Len()))
+	}
+	return y
+}
+
+// A2: exp(eta/2)/(1+exp(eta)), using the existing finite geometric
+// separable-series pattern. Exact rational coefficients and an analytic tail
+// cover the entire public predictor interval, never a grid of sampled rows.
+func scaleBinomialDerivative(t *testing.T, f *ScaleFixture, d scaleData, cols [][]*big.Rat) ScaleValue {
+	band := new(big.Rat)
+	for _, b := range d.Beta {
+		band.Add(band, new(big.Rat).Abs(new(big.Rat).SetFloat64(b)))
+	}
+	// This first compiler uses the same narrow separable-series domain as the
+	// previous numerical GEE compiler; wider cases retain their engine route.
+	if band.Cmp(big.NewRat(1, 2)) > 0 {
+		t.Fatal("binomial derivative needs engine range compiler")
+	}
+	// exp(1/2)<5/3 and exp(-1/2)>3/5. With c=2, |(1-exp(eta))/2|<1/3.
+	degree := 0
+	tail := big.NewRat(3, 4)
+	target := fixed.ULP(f.Plan.Fraction / 2)
+	for tail.Cmp(target) > 0 {
+		degree++
+		tail.Quo(tail, scaleRat(3))
+	}
+	coefficients := make([]*big.Rat, degree+1)
+	for k := range coefficients {
+		coefficients[k] = new(big.Rat)
+		for j := k; j <= degree; j++ {
+			v := new(big.Rat).SetFrac(new(big.Int).Binomial(int64(j), int64(k)), scalePow(uint(j+1)))
+			coefficients[k].Add(coefficients[k], v)
+		}
+		if k%2 != 0 {
+			coefficients[k].Neg(coefficients[k])
+		}
+	}
+	out := f.Constant(t, scaleRat(0), len(d.Y))
+	for k, c := range coefficients {
+		multiplier := big.NewRat(int64(2*k+1), 2)
+		boxes := make([]int, d.Owners)
+		for o := range boxes {
+			norm := new(big.Rat)
+			for j, b := range d.Beta {
+				if d.ColumnOwners[j] == o {
+					norm.Add(norm, new(big.Rat).Abs(new(big.Rat).SetFloat64(b)))
+				}
+			}
+			norm.Mul(norm, multiplier)
+			q, r := new(big.Int).QuoRem(norm.Num(), norm.Denom(), new(big.Int))
+			if r.Sign() > 0 {
+				q.Add(q, big.NewInt(1))
+			}
+			boxes[o] = int(q.Int64())
+		}
+		term := f.exp(t, scaleEta(d, cols, d.Beta, multiplier), 1, boxes)
+		out = f.Add(t, out, f.Scale(t, term, c))
+	}
+	// exp(eta/2)<=4/3 times the geometric tail <=(3/4)*(1/3)^(L+1).
+	error := new(big.Rat).Add(out.bound.Error(), tail)
+	out.bound = scaleBound(t, scaleRat(0), big.NewRat(1, 2), error, f.Plan.Fraction)
+	return out
+}
+func scaleGEE(t *testing.T, f *ScaleFixture, d scaleData) map[string]any {
+	if scaleGEERoute(d) != "share" {
+		return map[string]any{"route": "engine", "production_release": false}
+	}
+	cols := scaleColumns(t, d)
+	n, p := len(d.Y), len(cols)
+	if len(d.Beta) != p {
+		t.Fatal("GEE coefficients")
+	}
+	if d.Family != "gaussian" && d.Family != "binomial" && d.Family != "poisson" {
+		t.Fatal("GEE family")
+	}
+	if d.Correlation != "independence" && d.Correlation != "exchangeable" && d.Correlation != "ar1" && d.Correlation != "unstructured" {
+		t.Fatal("GEE correlation")
+	}
+	keys := map[int]bool{}
+	T := 0
+	seen := map[[2]int]bool{}
+	for i, c := range d.Cluster {
+		key := [2]int{c, d.Wave[i]}
+		if c < 0 || d.Wave[i] < 0 || seen[key] {
+			t.Fatal("cluster/visit key must be unique")
+		}
+		seen[key] = true
+		keys[c] = true
+		T = max(T, d.Wave[i]+1)
+	}
+	ids := make([]int, 0, len(keys))
+	for c := range keys {
+		ids = append(ids, c)
+	}
+	sort.Ints(ids)
+	positions := map[int]int{}
+	for j, c := range ids {
+		positions[c] = j
+	}
+	group := make([]int, n)
+	rows := make([][]int, len(ids))
+	for i, c := range d.Cluster {
+		group[i] = positions[c]
+		rows[group[i]] = append(rows[group[i]], i)
+	}
+	eligible := scaleEligible(t, f, d)
+	yr := make([]*big.Rat, n)
+	ym := make([]*big.Rat, n)
+	for i, y := range d.Y {
+		if math.IsNaN(y) || math.IsInf(y, 0) || math.Abs(y) > 4 || d.Family == "binomial" && (y != 0 && y != 1) || d.Family == "poisson" && (y < 0 || y != math.Trunc(y)) {
+			t.Fatal("declared response box")
+		}
+		yr[i] = new(big.Rat).SetFloat64(y)
+		ym[i] = new(big.Rat).Sub(yr[i], scaleRat(1))
+	}
+	var residual, root ScaleValue
+	if d.Family == "gaussian" {
+		partial := scaleEta(d, cols, d.Beta, scaleRat(1))
+		eta := f.Constant(t, scaleRat(0), n)
+		for o, v := range partial {
+			eta = f.Add(t, eta, f.Input(t, v, o, scaleRat(-int64(d.Box)), scaleRat(int64(d.Box))))
+		}
+		residual = f.Sub(t, f.Input(t, yr, 0, scaleRat(-4), scaleRat(4)), eta)
+		root = f.Constant(t, scaleRat(1), n)
+	} else {
+		ex := f.exp(t, scaleEta(d, cols, d.Beta, big.NewRat(1, 2)), d.Box)
+		inverse := f.exp(t, scaleEta(d, cols, d.Beta, big.NewRat(-1, 2)), d.Box)
+		residual = f.TimesOwner(t, inverse, yr, 0, scaleRat(0), scaleRat(4))
+		if d.Family == "binomial" {
+			residual = f.Add(t, residual, f.TimesOwner(t, ex, ym, 0, scaleRat(-1), scaleRat(0)))
+			root = scaleBinomialDerivative(t, f, d, cols)
+		} else {
+			residual = f.Sub(t, residual, ex)
+			root = ex
+		}
+	}
+	residual = f.Mul(t, residual, eligible)
+	root = f.Mul(t, root, eligible)
+	derivative := make([]ScaleValue, p)
+	for j := range cols {
+		derivative[j] = f.TimesOwner(t, root, cols[j], d.ColumnOwners[j], scaleRat(-1), scaleRat(1))
+	}
+	square := f.TotalProduct(t, residual, residual)
+	count := f.Total(t, eligible)
+	score := make([]ScaleTotal, p)
+	clusterScores := make([]ScaleValue, p)
+	bread, meat := make([][]ScaleTotal, p), make([][]ScaleTotal, p)
+	for j := range bread {
+		bread[j] = make([]ScaleTotal, p)
+		meat[j] = make([]ScaleTotal, p)
+	}
+	result := map[string]any{"route": "share", "family": d.Family, "correlation": d.Correlation, "pearson_square": square, "count": count, "whole_fit_certificate": false, "guard_integrated": false, "production_release": false}
+	if d.Correlation == "independence" || d.Correlation == "exchangeable" {
+		Q := f.Group(t, residual, group, len(ids))
+		nc := f.Group(t, eligible, group, len(ids))
+		P := make([]ScaleValue, p)
+		a := scaleRat(1)
+		b := f.Constant(t, scaleRat(0), len(ids))
+		if d.Correlation == "exchangeable" {
+			if len(d.Alpha) != 1 {
+				t.Fatal("exchangeable parameter")
+			}
+			alpha := new(big.Rat).SetFloat64(d.Alpha[0])
+			a.Inv(new(big.Rat).Sub(scaleRat(1), alpha))
+			b = scalePolynomial(t, f, nc, scaleExchangePolynomial(t, alpha, T))
+		}
+		result["cluster_square"] = f.TotalProduct(t, Q, Q)
+		result["pair_count_twice"] = f.Total(t, f.Mul(t, nc, f.Sub(t, nc, f.Constant(t, scaleRat(1), len(ids)))))
+		bQ := f.Mul(t, b, Q)
+		for j := range P {
+			P[j] = f.Group(t, derivative[j], group, len(ids))
+			local := f.Group(t, f.Mul(t, derivative[j], residual), group, len(ids))
+			clusterScores[j] = f.Sub(t, f.Scale(t, local, a), f.Mul(t, P[j], bQ))
+			score[j] = f.Total(t, clusterScores[j])
+		}
+		if d.Final {
+			for j := range P {
+				for k := j; k < p; k++ {
+					diagonal := f.Group(t, f.Mul(t, derivative[j], derivative[k]), group, len(ids))
+					correction := f.Mul(t, b, f.Mul(t, P[j], P[k]))
+					bread[j][k] = f.Total(t, f.Sub(t, f.Scale(t, diagonal, a), correction))
+					bread[k][j] = bread[j][k]
+				}
+			}
+		}
+	} else {
+		// Public patterns: assemble the corresponding inverse submatrix locally.
+		// Private eligibility beyond that pattern must retain the engine route.
+		for _, v := range d.Eligibility {
+			for _, e := range v {
+				if e != 1 {
+					return map[string]any{"route": "engine", "production_release": false}
+				}
+			}
+		}
+		R := make([][]*big.Rat, T)
+		for j := range R {
+			R[j] = make([]*big.Rat, T)
+			for k := range R[j] {
+				R[j][k] = scaleRat(0)
+			}
+			R[j][j] = scaleRat(1)
+		}
+		pair := 0
+		for j := 0; j < T; j++ {
+			for k := j + 1; k < T; k++ {
+				var v *big.Rat
+				if d.Correlation == "ar1" {
+					if len(d.Alpha) != 1 {
+						t.Fatal("AR1 parameter")
+					}
+					v = scaleRat(1)
+					for l := j; l < k; l++ {
+						v.Mul(v, new(big.Rat).SetFloat64(d.Alpha[0]))
+					}
+				} else {
+					if len(d.Alpha) != T*(T-1)/2 {
+						t.Fatal("unstructured parameters")
+					}
+					v = new(big.Rat).SetFloat64(d.Alpha[pair])
+				}
+				R[j][k] = v
+				R[k][j] = v
+				pair++
+			}
+		}
+		// Build only actual public pairs, including diagonals, in cluster order.
+		left, right, index := []int{}, []int{}, []int{}
+		weights := []*big.Rat{}
+		for c, rr := range rows {
+			matrix := make([][]*big.Rat, len(rr))
+			for j, i := range rr {
+				matrix[j] = make([]*big.Rat, len(rr))
+				for k, l := range rr {
+					matrix[j][k] = R[d.Wave[i]][d.Wave[l]]
+				}
+			}
+			inverse := scaleInverse(t, matrix)
+			for j, i := range rr {
+				for k, l := range rr {
+					left = append(left, i)
+					right = append(right, l)
+					index = append(index, c)
+					weights = append(weights, inverse[j][k])
+				}
+			}
+		}
+		wr := f.PublicProduct(t, f.Gather(t, residual, right), weights)
+		for j := range derivative {
+			clusterScores[j] = f.Group(t, f.Mul(t, f.Gather(t, derivative[j], left), wr), index, len(ids))
+			score[j] = f.Total(t, clusterScores[j])
+		}
+		if d.Final {
+			for j := range derivative {
+				for k := j; k < p; k++ {
+					bread[j][k] = f.Total(t, f.PublicProduct(t, f.Mul(t, f.Gather(t, derivative[j], left), f.Gather(t, derivative[k], right)), weights))
+					bread[k][j] = bread[j][k]
+				}
+			}
+		}
+		pairs := []map[string]any{}
+		for j := 0; j < T; j++ {
+			for k := j + 1; k < T; k++ {
+				if d.Correlation == "ar1" && k-j != 1 {
+					continue
+				}
+				l, r := []int{}, []int{}
+				for _, rr := range rows {
+					a, b := -1, -1
+					for _, i := range rr {
+						if d.Wave[i] == j {
+							a = i
+						}
+						if d.Wave[i] == k {
+							b = i
+						}
+					}
+					if a >= 0 && b >= 0 {
+						l = append(l, a)
+						r = append(r, b)
+					}
+				}
+				if len(l) > 0 {
+					pairs = append(pairs, map[string]any{"visits": []int{j, k}, "count": len(l), "total": f.Total(t, f.Mul(t, f.Gather(t, residual, l), f.Gather(t, residual, r)))})
+				}
+			}
+		}
+		result["correlation_pairs"] = pairs
+		if d.Correlation == "ar1" {
+			result["fitted_correlation_route"] = "engine: geeglm uses all lags; A3 supplies lag one"
+		}
+	}
+	if d.Final {
+		for j := range derivative {
+			for k := j; k < p; k++ {
+				meat[j][k] = f.TotalProduct(t, clusterScores[j], clusterScores[k])
+				meat[k][j] = meat[j][k]
+			}
+		}
+		result["bread"] = bread
+		result["meat"] = meat
+	}
+	result["score"] = score
+	result["share_layer"] = f.Measurement()
+	return result
+}
+func TestScaleGEEFile(t *testing.T) {
+	path := os.Getenv("DSVERT_SCALE_INPUT")
+	if path == "" {
+		t.Skip("synthetic fixture only")
+	}
+	raw, e := os.ReadFile(path)
+	fixtureRequire(t, e)
+	var d scaleData
+	fixtureRequire(t, json.Unmarshal(raw, &d))
+	if d.Fraction == 0 {
+		d.Fraction = 80
+	}
+	n, p := len(d.Y), len(d.ColumnOwners)
+	magnitude := uint(64)
+	f := NewScaleFixture(t, ScalePlan{d.Owners, d.Fraction, magnitude, uint64(n) * uint64(2000+100*p*p)})
+	result := scaleGEE(t, f, d)
+	out, e := json.Marshal(result)
+	fixtureRequire(t, e)
+	fixtureRequire(t, os.WriteFile(os.Getenv("DSVERT_SCALE_OUTPUT"), out, 0600))
+}
+func TestScaleExchangePolynomial(t *testing.T) {
+	for _, T := range []int{1, 2, 5, 10} {
+		for _, alpha := range []*big.Rat{big.NewRat(-1, 20), scaleRat(0), big.NewRat(2, 5)} {
+			c := scaleExchangePolynomial(t, alpha, T)
+			for n := 0; n <= T; n++ {
+				v := new(big.Rat).Set(c[T])
+				for j := T - 1; j >= 0; j-- {
+					v.Mul(v, scaleRat(int64(n)))
+					v.Add(v, c[j])
+				}
+				want := new(big.Rat).Quo(alpha, new(big.Rat).Mul(new(big.Rat).Sub(scaleRat(1), alpha), new(big.Rat).Add(scaleRat(1), new(big.Rat).Mul(scaleRat(int64(n-1)), alpha))))
+				if v.Cmp(want) != 0 {
+					t.Fatal("unequal cluster polynomial")
+				}
+			}
+		}
+	}
+}
+func TestScaleGEERoutes(t *testing.T) {
+	d := scaleData{Y: []float64{0, 1}, Correlation: "exchangeable"}
+	if scaleGEERoute(d) != "engine" {
+		t.Fatal("private cluster routed to shares")
+	}
+	d.Cluster = []int{0, 0}
+	d.Wave = []int{0, 1}
+	if scaleGEERoute(d) != "share" {
+		t.Fatal("aligned cluster not routed")
+	}
+	for _, c := range []string{"ar1", "unstructured"} {
+		d.Correlation = c
+		if scaleGEERoute(d) != "engine" {
+			t.Fatal("private pattern routed")
+		}
+		d.PublicPattern = true
+		if scaleGEERoute(d) != "share" {
+			t.Fatal("public pattern refused")
+		}
+		d.PublicPattern = false
+	}
+}

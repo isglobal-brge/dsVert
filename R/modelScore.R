@@ -172,6 +172,10 @@
 .model_score_series <- function(parent,request) {
   if(isTRUE(request$ipw)) {
     radius<-as.numeric(unlist(request$radius))
+    if(length(radius)==3L) {
+      if(is.null(parent$series_cache))parent$series_cache<-new.env(parent=emptyenv())
+      return(list(series=list(softplus=.model_series3_propose(radius,"softplus",as.numeric(request$tolerance),parent$series_cache))))
+    }
     z<-.model_logistic_series(radius,"softplus",as.numeric(request$tolerance))
     return(list(series=list(softplus=list(a=lapply(seq_len(z$rank),function(k)as.list(z$a[,k])),
       b=lapply(seq_len(z$rank),function(k)as.list(z$b[,k])),error=z$error))))
@@ -184,7 +188,7 @@
     if(length(radius)!=3L||any(!is.finite(radius))||radius[match(v$site,v$sites)]<v$radius)
       stop("The approximation rectangle does not contain the local predictor",call.=FALSE)
     if(is.null(parent$series_cache))parent$series_cache<-new.env(parent=emptyenv())
-    kinds<-.model_score_functions(request$kind)
+    kinds<-if(parent$family=="negative.binomial"&&request$kind=="information")c("mean","information") else .model_score_functions(request$kind)
     out<-lapply(kinds,function(kind).model_series3_propose(radius,kind,as.numeric(request$tolerance),parent$series_cache))
     names(out)<-kinds
     return(list(series=out))
@@ -212,6 +216,7 @@
 }
 
 .model_score_pass <- function(parent,request,storage) {
+  if(length(parent$plan$keys)==3L&&request$kind%in%c("ipw-log","ipw-log-linear"))return(.model_ipw_log_three(parent,request,storage))
   # Expanded weight factors share one link basis; the row graph keys inputs by basis.
   if(identical(request$producer,"row")&&!is.null(parent$plan$ipw))
     stop("Propensity-weighted scores use the coefficient-total producer",call.=FALSE)

@@ -215,6 +215,7 @@
 
 .model_survival_pass <- function(parent,request,storage) {
   k<-parent$periods;kind<-request$kind
+  if(length(parent$plan$keys)==3L&&identical(.model_survival_link(parent),"cloglog"))return(.model_cloglog_three(parent,request,storage))
   if(!kind%in%c("constants","gradient","objective","information","observed"))stop("Unknown survival pass",call.=FALSE)
   if(length(parent$plan$keys)==3L)return(.model_survival_three(parent,request,storage))
   if(length(parent$plan$keys)>3L)stop("Discrete-time survival across four or more owners needs a wider separable-link producer",call.=FALSE)

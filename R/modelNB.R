@@ -117,6 +117,7 @@
 }
 
 .model_nb_pass <- function(parent,request,storage) {
+  if(length(parent$plan$keys)==3L)return(.model_nb_three(parent,request,storage))
   v<-.model_link_predictor(parent,request);theta<-request$theta;y<-.model_response(parent)
   own<-parent$plan$columns[[1]]$site==v$site;kind<-request$kind
   if(!kind%in%c("score","information"))stop("Unknown negative-binomial pass",call.=FALSE)

@@ -70,11 +70,20 @@ func NewGuardFixture(t *testing.T, terms int, roster ...int) *GuardFixture {
 	if owners < 2 || owners > 3 {
 		t.Fatal("guard roster")
 	}
-	f := &GuardFixture{P: big.NewInt(1), Profile: p, Owners: owners}
 	for _, par := range p.Params {
 		if par.PlaintextModulus() <= 1<<50 {
 			t.Fatal("draft 3 requires lanes above 2^50")
 		}
+	}
+	return newGuardFixture(t, p, owners)
+}
+
+// Shared by the guard and the scale-addendum fixture. The guard keeps its
+// original profile; other callers must supply their own public field budget.
+func newGuardFixture(t *testing.T, p Profile, owners int) *GuardFixture {
+	t.Helper()
+	f := &GuardFixture{P: big.NewInt(1), Profile: p, Owners: owners}
+	for _, par := range p.Params {
 		f.P.Mul(f.P, new(big.Int).SetUint64(par.PlaintextModulus()))
 		radius, e := chainBudget(par, *p.Chain)
 		fixtureRequire(t, e)

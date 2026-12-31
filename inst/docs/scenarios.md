@@ -469,6 +469,12 @@ registered method or accepted coalition case has been added or widened.
 | Protected influence guard | The weighted compiler contracts fourth moments with M inside the engine, with k=5 and tau=1/2. Unit-weight sufficient, largest-k-1 fallback and refusal cases pass for both rosters. GEE checks a stronger aggregate predicate before its first score, covers its public coefficient band, and checks current weights before final output. Each guard releases only one bit. `guard_engine_test.go`, `gee_guard_test.go`, `p5-guard-engine.json`. |
 | Measurement deadlines | The runner snapshots R harnesses, accounts for the complete process tree and reaps descendants even when R creates another process group. Only watchdog completion plus the R reference and certificate result earns a fit price. Native numerical prices exclude DSI encoding and production admission/entry. No phase-5 registration or production accepted case changes. |
 
+| Uncentred columns | Behavior and evidence |
+| --- | --- |
+| Local affine coordinates | Exact dyadic shifts/scales follow local summary and model disclosure checks; the client maps coefficients, full covariance and inference bounds back to original units. Group indicators keep their meaning. `uncentred.md`, server and client `test-coordinates.R`, and client `tests/uncentred.R`. |
+| Local cancellation and refinement | Exact product accumulation replaces the fixed local sum allowance; directed MPFR Poisson constants refine with precision. Three-owner link reconstruction uses an independently checked MPFR residual. All fit refinements have finite caps and actionable errors. `test-exact-totals.R`, `test-logistic-series.R`, `test-model-row3.R`, client refinement tests. |
+| IPW with three owners | Logistic weight components are combined within the row graph; Poisson components are repeated internal chain rows, with the expanded quantization count and the original disclosure cohort. Only combined planned totals leave the computation. `test-model-chain.R`, `test-model-row3.R`, `test-model-ipw.R`. |
+
 ## Phase 5 step G: family kernels and scale calibration
 
 Everything below remains opt-in, unregistered and synthetic. Entry retains the

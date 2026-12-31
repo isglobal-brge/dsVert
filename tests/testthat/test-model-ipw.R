@@ -112,6 +112,40 @@ test_that("propensity weights refuse unsupported inputs and the row producer", {
   expect_error(.model_ipw_prepare(p),"binary treatment")
 })
 
+test_that("three-owner Gaussian log-weights are an unweighted likelihood total", {
+  f<-ipw_fixture();sites<-c("A","B","C");parents<-f$parents
+  p<-new.env(parent=emptyenv());p$id<-"parent";p$n<-f$n;p$site<-"C";p$alignment<-"aligned";p$family<-"gaussian"
+  p$expressions<-list(e9=parents$B$expressions$e9);p$roles<-list(e9="auxiliary")
+  parents$B$expressions$e9<-NULL;parents$B$roles$e9<-NULL;parents$C<-p
+  plan<-parents$A$plan;plan$keys<-as.list(setNames(sites,sites))
+  plan$ipw$columns[[4]]$site<-"C";plan$ipw$columns[[4]]$factors[[1]]$site<-"C"
+  for(p in parents) {
+    p$plan<-plan;p$done<-which(vapply(.model_pairs(plan$keys),function(pair)p$site%in%pair,logical(1)))
+    .model_ipw_prepare(p)
+  }
+  request<-list(model="log-three",kind="ipw-log",coefficients=list(),tolerance=1e-12,ipw=TRUE)
+  request$radius<-lapply(parents,function(p).model_score_bands(p,list(ipw=TRUE))$radius)
+  request$series<-.model_score_series(parents$A,request)$series
+  states<-lapply(parents,function(p) {
+    storage<-new.env(parent=emptyenv());storage$.models<-new.env(parent=emptyenv())
+    .model_score_pass(p,request,storage);storage$.models[[request$model]]
+  })
+  rows<-seq_len(states$A$row_total)
+  branches<-lapply(seq_along(states$B$row_branches),function(b) {
+    br<-states$B$row_branches[[b]]
+    Reduce(`+`,Map(function(i,w)states$C$row_factor(i,rows)*w,br$inputs,states$B$row_combine(b,rows)))
+  })
+  totals<-numeric()
+  for(g in states$A$row_groups) {
+    co<-states$A$row_combos[[g$combo]]
+    value<-Reduce(`+`,Map(`*`,branches[co$branches],states$A$row_combine2(g$combo,rows)))
+    for(k in g$outputs)totals[k]<-sum(value*states[[g$owner]]$row_evaluate(k,rows))
+  }
+  expect_equal(totals[1],sum(log1p(exp(f$eta))),tolerance=1e-10)
+  expect_equal(sum(totals[-1]),sum(f$t*f$eta),tolerance=1e-10)
+  expect_equal(totals[1]-sum(totals[-1]),sum(log(f$w)),tolerance=1e-10)
+})
+
 test_that("the weighted Poisson residual pass releases sum(w*y*mu) and sum(w*mu^2)", {
   f<-ipw_fixture("ATT",NULL,"poisson");n<-f$n;beta<-c(-.1,.3,.2,-.15);design<-cbind(1,f$t,f$x,f$z)
   mu<-exp(drop(design%*%beta));request<-.vert_decode(.model_encode(list(model="residual-pass",kind="residual",coefficients=beta)))
@@ -176,4 +210,24 @@ test_that("the stacked pass gives the outcome score's propensity derivatives and
   }
   f<-ipw_fixture("ATT",NULL,"binomial");for(p in f$parents)p$plan$precise<-TRUE
   expect_error(.model_stack_pass(f$parents$A,list(model="m",coefficients=c(0,0,0,0)),new.env()),"unstabilized ATE")
+})
+
+test_that("propensity weights and norm bounds use the same affine coordinates", {
+  f<-ipw_fixture();centers<-c(x=50,z=200,u=0);scales<-c(x=16,z=64,u=1)
+  alpha<-c(.15-.45*50+.35*200,.45,-.35,.25)
+  internal<-c(alpha[1]+sum(alpha[-1]*centers),alpha[-1]*scales)
+  for(p in f$parents) {
+    for(id in intersect(names(p$expressions),c("e3","e7")))p$expressions[[id]]<-lapply(p$expressions[[id]],function(x)x+50)
+    for(id in intersect(names(p$expressions),c("e4","e8")))p$expressions[[id]]<-lapply(p$expressions[[id]],function(x)x+200)
+    p$plan$ipw$coefficients<-as.list(alpha)
+    p$plan$ipw$coordinates<-list(center=as.list(centers),scale=as.list(scales))
+    p$plan$ipw$coordinate_coefficients<-as.list(internal)
+    .model_ipw_prepare(p)
+    expect_lt(p$ipw_design_radius,8)
+    expect_true(all(vapply(p$plan$ipw$bound_columns[-1],function(c)startsWith(c$factors[[1]]$id,"propensitycoordinate"),logical(1))))
+  }
+  eta<-f$parents$A$ipw_eta+f$parents$B$ipw_eta
+  expect_equal(eta,f$eta,tolerance=1e-12)
+  weights<-Reduce(`+`,Map(`*`,f$parents$A$ipw_factors,f$parents$B$ipw_factors))
+  expect_equal(weights,f$w,tolerance=1e-12)
 })

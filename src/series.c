@@ -259,20 +259,30 @@ static int series_extended(const double *co,R_xlen_t degree,double input,double 
 /* Local catalogue factors: the ordinary entry evaluates at 128 bits. The
    fast entry first tries an enclosed extended-precision evaluation, and
    falls back to the same MPFR calculation when it cannot certify it. */
-static SEXP series_values(SEXP input,SEXP coefficients,int fast) {
+static SEXP series_values(SEXP input,SEXP coefficients,double shift,double span,int shifted,int fast) {
   if(TYPEOF(input)!=REALSXP||TYPEOF(coefficients)!=REALSXP||XLENGTH(coefficients)<1)
     error("Invalid local series arguments");
   R_xlen_t n=XLENGTH(input),degree=XLENGTH(coefficients)-1;
   for(R_xlen_t k=0;k<=degree;k++)if(!R_FINITE(REAL(coefficients)[k]))error("Invalid local series coefficients");
-  for(R_xlen_t i=0;i<n;i++)if(!R_FINITE(REAL(input)[i])||fabs(REAL(input)[i])>1)error("Local series input is outside its interval");
+  if(shifted&&(!R_FINITE(shift)||!R_FINITE(span)||span<0))error("Invalid local series interval");
+  for(R_xlen_t i=0;i<n;i++)if(!R_FINITE(REAL(input)[i])||(!shifted&&fabs(REAL(input)[i])>1))error("Local series input is outside its interval");
   SEXP result=PROTECT(allocVector(REALSXP,n));
   mpfr_t x,a,b,c,value;
   mpfr_inits2(128,x,a,b,c,value,(mpfr_ptr)0);
   mpfr_t *coefficient=values(degree+1,128);
   for(R_xlen_t k=0;k<=degree;k++)mpfr_set_d(coefficient[k],REAL(coefficients)[k],MPFR_RNDN);
   for(R_xlen_t i=0;i<n;i++) {
-    if(fast&&series_extended(REAL(coefficients),degree,REAL(input)[i],&REAL(result)[i]))continue;
-    mpfr_set_d(x,REAL(input)[i],MPFR_RNDN);mpfr_mul_2ui(x,x,1,MPFR_RNDN);
+    if(fast&&!shifted&&series_extended(REAL(coefficients),degree,REAL(input)[i],&REAL(result)[i]))continue;
+    mpfr_set_d(x,REAL(input)[i],MPFR_RNDN);
+    if(shifted) {
+      mpfr_add_d(x,x,shift,MPFR_RNDN);
+      if(span>0)mpfr_div_d(x,x,span,MPFR_RNDN);else mpfr_set_zero(x,0);
+    }
+    if(mpfr_cmp_d(x,-1)<0||mpfr_cmp_ui(x,1)>0) {
+      release(coefficient,degree+1);mpfr_clears(x,a,b,c,value,(mpfr_ptr)0);
+      UNPROTECT(1);error("Local series input is outside its interval");
+    }
+    mpfr_mul_2ui(x,x,1,MPFR_RNDN);
     mpfr_set_zero(a,0);mpfr_set_zero(b,0);
     for(R_xlen_t k=degree;k>0;k--) {
       mpfr_mul(c,x,a,MPFR_RNDN);
@@ -287,8 +297,15 @@ static SEXP series_values(SEXP input,SEXP coefficients,int fast) {
   release(coefficient,degree+1);
   mpfr_clears(x,a,b,c,value,(mpfr_ptr)0);UNPROTECT(1);return result;
 }
-SEXP dsvert_series_values(SEXP input,SEXP coefficients) {return series_values(input,coefficients,0);}
-SEXP dsvert_series_values_fast(SEXP input,SEXP coefficients) {return series_values(input,coefficients,1);}
+SEXP dsvert_series_values(SEXP input,SEXP coefficients) {
+  return series_values(input,coefficients,0,1,0,0);
+}
+/* Form (input + shift)/span in MPFR too. Its absolute argument error on
+   [-1,1] is at most 8*2^-127, including a possibly inexact addition. */
+SEXP dsvert_series_shifted_values(SEXP input,SEXP shift,SEXP span,SEXP coefficients) {
+  return series_values(input,coefficients,asReal(shift),asReal(span),1,0);
+}
+SEXP dsvert_series_values_fast(SEXP input,SEXP coefficients) {return series_values(input,coefficients,0,1,0,1);}
 /* Sum already evaluated local terms with a directed enclosure. The returned
    error includes conversion to binary64; term-formation errors stay with R. */
 SEXP dsvert_sum_values(SEXP input) {
@@ -417,13 +434,86 @@ SEXP dsvert_cloglog_slope(SEXP kind_,SEXP cells_,SEXP target_,SEXP limit_) {
   mpfr_clears(s.a,s.b,s.x,s.y,s.z,s.w,s.v,s.lo,s.hi,s.one,bound,top,cut,mid,low,high,(mpfr_ptr)0);
   UNPROTECT(1);return result;
 }
+/* Binary64 inputs are dyadic rationals. GMP accumulates their products and
+ * sum exactly, with no n*epsilon allowance. Only the released double rounds;
+ * compute that rounding error from the exact rational, upwards. */
+SEXP dsvert_sum_products(SEXP columns) {
+  if(TYPEOF(columns)!=VECSXP || XLENGTH(columns)<1)Rf_error("Expected product columns");
+  R_xlen_t n=XLENGTH(VECTOR_ELT(columns,0)),p=XLENGTH(columns);
+  for(R_xlen_t j=0;j<p;j++) {
+    SEXP x=VECTOR_ELT(columns,j);
+    if(TYPEOF(x)!=REALSXP || XLENGTH(x)!=n)Rf_error("Invalid product column");
+    for(R_xlen_t i=0;i<n;i++)if(!R_FINITE(REAL(x)[i]))Rf_error("Nonfinite product column");
+  }
+  SEXP out=PROTECT(Rf_allocVector(REALSXP,2));
+  mpq_t total,product,value;mpq_inits(total,product,value,NULL);
+  for(R_xlen_t i=0;i<n;i++) {
+    mpq_set_ui(product,1,1);
+    for(R_xlen_t j=0;j<p;j++) {
+      mpq_set_d(value,REAL(VECTOR_ELT(columns,j))[i]);mpq_mul(product,product,value);
+    }
+    mpq_add(total,total,product);
+  }
+  mpfr_t rounded;mpfr_init2(rounded,53);
+  mpfr_set_q(rounded,total,MPFR_RNDN);REAL(out)[0]=mpfr_get_d(rounded,MPFR_RNDN);
+  if(R_FINITE(REAL(out)[0])) {
+    mpq_set_d(value,REAL(out)[0]);mpq_sub(value,total,value);mpq_abs(value,value);
+    mpfr_set_q(rounded,value,MPFR_RNDU);REAL(out)[1]=mpfr_get_d(rounded,MPFR_RNDU);
+  } else REAL(out)[1]=R_PosInf;
+  mpfr_clear(rounded);mpq_clears(total,product,value,NULL);
+  UNPROTECT(1);return out;
+}
+
+/* Directed MPFR intervals for Poisson's local likelihood constants. The
+ * count and count+1 are exact inputs, including large integer doubles. Both
+ * function evaluation and summation refine with the requested precision. */
+SEXP dsvert_poisson_constants(SEXP counts, SEXP precision) {
+  int bits=Rf_asInteger(precision);
+  if(TYPEOF(counts)!=REALSXP || bits<64 || bits>1048576)Rf_error("Invalid count precision");
+  for(R_xlen_t i=0;i<XLENGTH(counts);i++)
+    if(!R_FINITE(REAL(counts)[i]) || REAL(counts)[i]<0 || floor(REAL(counts)[i])!=REAL(counts)[i])
+      Rf_error("Expected finite nonnegative integer counts");
+  mpfr_t y,arg,lo,hi,total_lo[2],total_hi[2],mid,delta;
+  mpfr_init2(y,1100);mpfr_init2(arg,1100);
+  mpfr_inits2(bits,lo,hi,mid,delta,(mpfr_ptr)0);
+  for(int j=0;j<2;j++){mpfr_init2(total_lo[j],bits);mpfr_init2(total_hi[j],bits);mpfr_set_zero(total_lo[j],0);mpfr_set_zero(total_hi[j],0);}
+  for(R_xlen_t i=0;i<XLENGTH(counts);i++) {
+    mpfr_set_d(y,REAL(counts)[i],MPFR_RNDN);
+    if(REAL(counts)[i]>0) {
+      mpfr_log(lo,y,MPFR_RNDD);mpfr_log(hi,y,MPFR_RNDU);
+      mpfr_mul(lo,lo,y,MPFR_RNDD);mpfr_mul(hi,hi,y,MPFR_RNDU);
+      mpfr_add(total_lo[0],total_lo[0],lo,MPFR_RNDD);mpfr_add(total_hi[0],total_hi[0],hi,MPFR_RNDU);
+    }
+    mpfr_add_ui(arg,y,1,MPFR_RNDN);
+    mpfr_lngamma(lo,arg,MPFR_RNDD);mpfr_lngamma(hi,arg,MPFR_RNDU);
+    mpfr_add(total_lo[1],total_lo[1],lo,MPFR_RNDD);mpfr_add(total_hi[1],total_hi[1],hi,MPFR_RNDU);
+  }
+  SEXP result=PROTECT(Rf_allocVector(VECSXP,2));
+  for(int j=0;j<2;j++) {
+    SEXP out=PROTECT(Rf_allocVector(REALSXP,2));
+    mpfr_add(mid,total_lo[j],total_hi[j],MPFR_RNDN);mpfr_div_2ui(mid,mid,1,MPFR_RNDN);
+    REAL(out)[0]=mpfr_get_d(mid,MPFR_RNDN);
+    if(R_FINITE(REAL(out)[0])) {
+      mpfr_set_d(mid,REAL(out)[0],MPFR_RNDN);
+      mpfr_sub(lo,mid,total_lo[j],MPFR_RNDU);mpfr_sub(hi,total_hi[j],mid,MPFR_RNDU);
+      mpfr_max(delta,lo,hi,MPFR_RNDU);REAL(out)[1]=mpfr_get_d(delta,MPFR_RNDU);
+    } else REAL(out)[1]=R_PosInf;
+    SET_VECTOR_ELT(result,j,out);UNPROTECT(1);
+    mpfr_clear(total_lo[j]);mpfr_clear(total_hi[j]);
+  }
+  mpfr_clears(y,arg,lo,hi,mid,delta,(mpfr_ptr)0);UNPROTECT(1);return result;
+}
+
 static const R_CallMethodDef methods[] = {
+  {"dsvert_poisson_constants",(DL_FUNC)&dsvert_poisson_constants,2},
+  {"dsvert_sum_products",(DL_FUNC)&dsvert_sum_products,1},
   {"dsvert_raw_slice",(DL_FUNC)&dsvert_raw_slice,3},
   {"dsvert_chebyshev",(DL_FUNC)&dsvert_chebyshev,4},
   {"dsvert_series_bound",(DL_FUNC)&dsvert_series_bound,3},
   {"dsvert_series_residual",(DL_FUNC)&dsvert_series_residual,4},
   {"dsvert_series_remainder",(DL_FUNC)&dsvert_series_remainder,4},
   {"dsvert_series_values",(DL_FUNC)&dsvert_series_values,2},
+  {"dsvert_series_shifted_values",(DL_FUNC)&dsvert_series_shifted_values,4},
   {"dsvert_series_values_fast",(DL_FUNC)&dsvert_series_values_fast,2},
   {"dsvert_sum_values",(DL_FUNC)&dsvert_sum_values,1},
   {"dsvert_cloglog_slope",(DL_FUNC)&dsvert_cloglog_slope,4},

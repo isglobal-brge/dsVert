@@ -387,6 +387,10 @@
     return(.model_row3_pass(parent,request,storage,v,names(z$series),outputs,prepared=z))
   }
   if(length(sites)>2L) {
+    if(!is.null(p$ipw)) {
+      request$coefficients<-as.list(rep(0,size))
+      return(.model_chain_pass(parent,request,storage))
+    }
     # Binomial offsets across three or more owners: sum w*y*eta_s for every
     # owner s, as content-named chain products (Poisson runs its own chains).
     if(parent$family!="binomial"||!is.null(p$ipw))stop("These likelihood constants need two owners",call.=FALSE)
@@ -457,6 +461,7 @@
 # sum(w*y^2) they give the weighted Poisson residual sum of squares, which
 # bounds how far exact propensity weights move a weighted Poisson score.
 .model_poisson_residual_pass <- function(parent,request,storage) {
+  if(length(parent$plan$keys)>2L)return(.model_chain_pass(parent,request,storage))
   v<-.model_predictor(parent,request$coefficients);y<-.model_response(parent)
   own<-parent$plan$columns[[1]]$site==v$site;mu<-exp(v$eta)
   functions<-list(cross=list(mu*v$weight*if(own)y else 1),square=list(mu^2*v$weight))

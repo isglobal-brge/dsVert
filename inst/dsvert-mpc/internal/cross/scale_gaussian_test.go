@@ -124,6 +124,13 @@ func TestScaleGaussianJacobian(t *testing.T) {
 			theta := []*big.Rat{big.NewRat(3, 100), big.NewRat(-1, 20), big.NewRat(7, 10), alpha}
 			f := NewScaleFixture(t, ScalePlan{owners, 192, 96, 10000000})
 			r, F, e := scaleFitAt(t, f, d, theta, true)
+			for _, row := range r["meat"].([][]ScaleTotal) {
+				for _, value := range row {
+					if value.Value == nil || value.Error == nil {
+						t.Fatal("complete final sandwich matrix")
+					}
+				}
+			}
 			J, je, _ := scaleGaussianJacobian(t, f, d, theta, r["score"].([]ScaleTotal), r["bread"].([][]ScaleTotal))
 			h := fixed.ULP(80)
 			L := scaleRat(25_000_000_000_000) // exceeds 2^25 * 12 * 3^6 * 4^2

@@ -575,7 +575,7 @@ func scaleGEE(t *testing.T, f *ScaleFixture, d scaleData) map[string]any {
 
 	}
 	if d.Final {
-		for j := range derivative {
+		for j := range clusterScores {
 			if d.FinalRowEnd > 0 && (j < d.FinalRowStart || j >= d.FinalRowEnd) {
 				continue
 			}

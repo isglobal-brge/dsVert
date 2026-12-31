@@ -147,6 +147,16 @@ R comparison and whole-fit certification are mandatory before any price.
 Partial/censored segments remain unpriced. These native prices still exclude
 production admission, entry and DSI encoding; guard exclusions remain explicit.
 
+The first 72-bit real-preprocessing run converged but stopped at the final log:
+its 256 MiB compiler budget could not hold a required edaBit batch. It remains
+unpriced. The compiler now reserves all public truncation-width pools at full
+capacity plus the largest generation workspace, rounding its budget upward.
+For this fixture the per-owner compiler budget is 512 MiB; the largest single
+batch needs 349.18 MB with two owners or 407.37 MB with three. The external
+2 GB process-tree limit still applies. `TestCoxEdaMemory` checks these public
+requirements before a native trial; published batch sizes and checks are
+unchanged.
+
 ## Private-cohort intercept-only multinomial
 
 `TestPrivateMultinomialFile` intersects two or three owner-local eligibility

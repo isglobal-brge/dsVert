@@ -322,6 +322,7 @@ func coxPlan(t *testing.T, n, e, owners int, precision ...uint) Plan {
 				}
 				logBound = graph.bound(graph.output).IntegerBound().String()
 				logError = graph.bound(graph.output).Error().RatString()
+				p.MemoryBytes = coxEdaMemory(in, p.Wires[len(p.Wires)-1].IntegerBits, graph, len(p.Owners), p.MaskBits)
 			}
 			log.Bound, log.ErrorBound = logBound, logError
 			p.Wires = append(p.Wires, log)

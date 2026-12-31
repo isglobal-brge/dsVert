@@ -24,7 +24,19 @@ stopifnot(status==0);actual <- fromJSON(output)
 d <- data.frame(x=X[,1],z=X[,2],y=y,cluster=cluster)
 reference <- geeglm(y~x+z-1,id=cluster,data=d,family=family,corstr="independence",control=geese.control(epsilon=1e-14,maxit=100))
 errors <- c(coefficient=max(abs(actual$coefficients-coef(reference))),se=max(abs(actual$se-sqrt(diag(vcov(reference))))))
-stopifnot(all(errors<1e-8),actual$certificate$Complete,actual$certificate$Pass,!actual$production_release,actual$engine_products==0)
+stopifnot(all(errors<1e-8),actual$certificate$Complete,actual$certificate$Pass,!actual$production_release,actual$bulk_engine_products==0,actual$guard_integrated,actual$guards$start$pass,actual$guards$final$pass,
+ actual$guards$start$released_bits==1,actual$guards$final$released_bits==1,
+ !actual$guards$start$M_released,!actual$guards$final$M_released)
 actual$reference_errors <- as.list(errors)
+mu <- as.numeric(fitted(reference))
+w <- if(family=="binomial")mu*(1-mu) else mu
+M <- solve(crossprod(X,w*X))
+h <- w*rowSums((X%*%M)*X)
+h0 <- rowSums((X%*%solve(crossprod(X)))*X)
+stopifnot(sum(sort(h,decreasing=TRUE)[1:4])<.5,
+  4*sum(h0*h0)*(if(family=="poisson")256/225 else 15/14)^2<.25,
+  sum(abs(actual$coefficients))<(if(family=="poisson")1/16 else 1/8))
+actual$guard_reference <- list(top_four=sum(sort(h,decreasing=TRUE)[1:4]),
+  start_band_upper=4*sum(h0*h0)*(if(family=="poisson")256/225 else 15/14)^2)
 write_json(actual,file.path(root,"gee-results.json"),pretty=TRUE,auto_unbox=TRUE,digits=16)
 cat("Canonical independence GEE and sandwich match geeglm with a numerical certificate.\n")

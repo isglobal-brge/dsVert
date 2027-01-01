@@ -16,7 +16,12 @@ X <- base[rep(seq_len(n/2),each=2L),,drop=FALSE]*rep(c(1,-1),n/2)
 X[2,1] <- X[2,1]+.015
 time <- rep(seq_len(n/2),each=2L)
 status <- as.integer(time<=n/20L)
-ties <- if(variant%in%c("efron","exact"))variant else "breslow"
+if(variant=="rare")status <- as.integer(time<=3L)
+if(variant=="exact4") {
+ time <- ceiling(time/2)
+ status <- as.integer(time<=n/40L)
+}
+ties <- if(variant=="efron")"efron" else if(variant%in%c("exact","exact4"))"exact" else "breslow"
 request <- list(X=X,Time=time,Status=status,ColumnOwners=(seq_len(p)-1L)%%owners,
  Owners=owners,TimeOwner=0L,EntryOwner=0L,StatusOwner=if(variant=="status")1L else 0L,
  StrataOwner=0L,Events=sum(status),Cap=4L,Ties=ties)

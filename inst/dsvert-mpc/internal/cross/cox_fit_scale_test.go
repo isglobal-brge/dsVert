@@ -72,7 +72,9 @@ func coxFinish(d coxData, beta []*big.Rat, v coxEvaluation) (map[string]any, err
 	if err != nil {
 		return nil, err
 	}
-	if !assembled.Pass {
+	// The general package contract permits relative objective error. This
+	// Cox request also requires an absolute 1e-8 likelihood enclosure.
+	if !assembled.Pass || oe.Cmp(big.NewRat(1, 100000000)) >= 0 {
 		return nil, fmt.Errorf("Cox whole certificate needs refinement: %g %g %g", srfloat(ce), srfloat(see), srfloat(oe))
 	}
 	band := scaleRat(0)
@@ -125,7 +127,10 @@ func coxFit(t *testing.T, d coxData) map[string]any {
 	}
 	limit, _ := strconv.Atoi(os.Getenv("DSVERT_COX_PASSES"))
 	p, n := len(d.ColumnOwners), len(d.X)
-	fraction := uint(112+2*bits.Len(uint(n))) + 32*state.Refinement
+	// The 48-bit seed plus two scan allowances required one refinement in
+	// the measured whole fit. Start one step higher to avoid repeated final
+	// information. The complete certificate still decides acceptance.
+	fraction := uint(80+2*bits.Len(uint(n))) + 32*state.Refinement
 	mag := uint(64 + 2*bits.Len(uint(n)))
 	if d.Ties == "exact" {
 		fraction += uint(64 + 2*d.Cap*bits.Len(uint(n)))
@@ -239,6 +244,8 @@ func coxFit(t *testing.T, d coxData) map[string]any {
 			result["events"] = d.Events
 			result["ties"] = d.Ties
 			result["final_chunks"] = state.FinalChunks
+			result["information_evaluations"] = int(state.Refinement) + 1
+			result["precision_refinements"] = state.Refinement
 			return result
 		}
 		v := coxEvaluate(t, r, d, state.Beta, false)

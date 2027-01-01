@@ -116,6 +116,9 @@ Score batches use the slowest per-pass elapsed observation from the last three
 completed commands for that case, targeting seven minutes under the unchanged
 watchdog. New cases retain small initial batches. This schedules measured
 work only; it does not estimate missing prices.
+New commands also record their requested pass/row budgets and public
+checkpoint positions in `cox-budget.json` beside the watchdog resources.
+No protocol state is added to those records.
 `--list` lists pending points. The step-A
 `p5-cox-grid.py SERVER CROSS_BINARY GUARD_BINARY RESULTS` chooses one runnable
 grid continuation per invocation; `--list` lists its pending points. It skips
@@ -184,6 +187,16 @@ against `survival::coxph` were 1.13e-14 / 1.12e-15 / 1.43e-14.
 | Efron | 2 | 1,000 / 100 / 20 | 11.517 | 4,771 | 778.37 | 842.81 |
 | Start-stop | 2 | 1,000 / 100 / 20 | 10.626 | 4,181 | 785.04 | 803.57 |
 | Strata | 2 | 1,000 / 100 / 20 | 9.718 | 3,624 | 446.98 | 827.70 |
+| Separate status | 2 | 1,000 / 100 / 20 | 8.342 | 2,923 | — | — |
+| Breslow | 3 | 1,000 / 100 / 20 | 26.296 | 8,244 | — | — |
+| Efron | 3 | 1,000 / 100 / 20 | 21.729 | 8,203 | 993.19 | 400.01 |
+| Breslow | 2 | 10,000 / 1,000 / 20 | 27.475 | 11,600 | — | — |
+
+Dashes identify lost historical watchdog records. Their complete native
+payload counters are retained; observed partial CPU/elapsed/RSS values remain
+in the JSON and are not represented as full measurements here. Batch and
+continuation counts differ between these actual runs and are included in each
+price, so the table is not a controlled comparison of variant overhead alone.
 
 All listed points used one final-information evaluation and no precision
 refinement. The artifact records their score passes, continuation counts,

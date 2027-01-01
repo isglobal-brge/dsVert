@@ -30,9 +30,11 @@ of every static expression across passes or separate fits.
 Large Cox fits reserve 64 MiB instead, leaving room for continuous local
 columns and risk-set scans; the R harness collects temporary allocations
 before running the native worker. The actual cache budget is measured.
-The client also gives large Cox workers a 900 MiB Go heap budget, because
-R retains its continuous design while waiting. The process-tree watchdog
-remains at 2 GB; a Go heap budget is a runtime target, not a hard RSS cap.
+The client also gives large Cox workers a 900 MiB Go heap budget. R prepares
+and guards the input, then exits before native work begins. Subsequent native
+commands restore the hashed input archive and resume the same resident worker;
+R returns for the final guard and comparison after native exit. The process-tree
+watchdog remains at 2 GB; a Go heap budget is a runtime target, not a hard RSS cap.
 Large Cox condensed products retain at most four rounded factor columns
 at a time. Every column still accumulates all tiles before one aggregate
 cut and opening. Uploads are reused between these public column batches;

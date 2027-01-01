@@ -42,6 +42,10 @@ if(is.null(gates$initial)) {
 }
 stopifnot(gates$initial$pass)
 if(!file.exists(output)||!isTRUE(fromJSON(output)$completed)) {
+ if(Sys.getenv("DSVERT_UNIT_PREPARE_ONLY")=="1") {
+  writeLines("initial guard and input prepared",file.path(root,".native-ready"))
+  cat("CONTINUE Cox prepared native phase\n");quit(status=0)
+ }
  # Release temporary JSON/guard allocations before the resident worker runs.
  if(n>=32768L)invisible(gc())
  rc <- system2(binary,c("-test.run=^TestCoxScaleFile$","-test.v","-test.timeout=870s"),

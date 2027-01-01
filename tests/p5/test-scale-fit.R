@@ -1,5 +1,5 @@
 # Usage: Rscript test-scale-fit.R BINARY SCRATCH FAMILY OWNERS [N P K CORRELATION]
-args<-commandArgs(TRUE);library(jsonlite);library(nnet);library(geepack)
+args<-commandArgs(TRUE);library(jsonlite);library(geepack)
 binary<-normalizePath(args[1]);root<-normalizePath(args[2],mustWork=FALSE)
 family<-args[3];owners<-as.integer(args[4]);n<-if(length(args)>4)as.integer(args[5])else 120L
 p<-if(length(args)>5)as.integer(args[6])else 2L;K<-if(length(args)>6)as.integer(args[7])else 3L
@@ -67,17 +67,22 @@ if(nzchar(guardBinary)) {
 
 d<-data.frame(y=factor(y),X);names(d)[-1]<-paste0("x",seq_len(p))
 if(family=="multinomial") {
-ref<-multinom(reformulate(names(d)[-1],"y",intercept=FALSE),d,trace=FALSE,Hess=TRUE,maxit=10000,reltol=0,abstol=0)
-stopifnot(ref$convergence==0)
-coefref<-as.vector(t(coef(ref)));seref<-as.vector(t(summary(ref)$standard.errors))
+ref<-VGAM::vglm(reformulate(names(d)[-1],"y",intercept=FALSE),data=d,
+ family=VGAM::multinomial(refLevel=1),control=VGAM::vglm.control(maxit=200,epsilon=1e-14))
+stopifnot(ref@iter<200)
+coefref<-as.vector(coef(ref,matrix=TRUE))
+# VGAM's covariance is predictor-major; the native result is class-major.
+seref<-as.vector(t(matrix(sqrt(diag(vcov(ref))),nrow=K-1L)))
+referenceMethod<-"VGAM::vglm multinomial, baseline first class"
 errors<-c(coefficient=max(abs(actual$coefficients-coefref)),se=max(abs(actual$se-seref)),loglik=abs(actual$loglik-as.numeric(logLik(ref))))
 } else {
  d<-data.frame(y=y,X);names(d)[-1]<-paste0("x",seq_len(p));form<-reformulate(names(d)[-1],"y",intercept=FALSE);d$id<-cluster;d$wave<-wave+1L
  ref<-geeglm(form,id=id,waves=wave,data=d,family=family,corstr=correlation,control=geese.control(epsilon=1e-13,maxit=200))
+ referenceMethod<-"geepack::geeglm"
  stopifnot(ref$geese$error==0)
  coefref<-unname(coef(ref));seref<-sqrt(diag(vcov(ref)))
  errors<-c(coefficient=max(abs(actual$coefficients-coefref)),se=max(abs(actual$se-seref)),alpha=if(length(actual$alpha))max(abs(actual$alpha-ref$geese$alpha))else 0,scale=abs(actual$scale-ref$geese$gamma))
 }
-write_json(list(errors=as.list(errors),reference=list(coefficients=coefref,se=seref,loglik=if(family=="multinomial")as.numeric(logLik(ref))else NULL),actual=actual),file.path(root,"comparison.json"),pretty=TRUE,auto_unbox=TRUE,digits=NA)
+write_json(list(errors=as.list(errors),reference=list(method=referenceMethod,coefficients=coefref,se=seref,loglik=if(family=="multinomial")as.numeric(logLik(ref))else NULL),actual=actual),file.path(root,"comparison.json"),pretty=TRUE,auto_unbox=TRUE,digits=NA)
 stopifnot(all(errors[1:2]<1e-8),if(family=="multinomial")errors[3]<1e-8*max(1,abs(as.numeric(logLik(ref))))else all(errors<1e-8),actual$whole_fit_certificate,actual$certificate$Complete,actual$certificate$Pass,actual$information_evaluations==1,!actual$production_release,actual$share_layer$slot_openings==0)
 cat("PASS whole",family,"fit",owners,"owners; maximum error",max(errors),"\n")

@@ -14,7 +14,7 @@
 | Missing values, subsets, zero weights | Two-owner joint admission supports na.omit/na.exclude and conjunctions of local predicates; excluded rows contribute zero | `step2c-joint.R` and `step2c-joint-poisson.R`, `step2c-joint-logistic.R` |
 | Numeric or derived columns becoming binary after a private filter | Reuse authorized counts where possible; prove nonbinary from local frequencies where possible; logistic products of two local binary indicators (a binary response or factor levels, such as y times a rare level) are counted jointly at admission and every cell is checked against nfilter.tab; other ambiguous cases remain closed pending the specified operation | Server `test-model-admission.R` (cross cells admitted and refused below nfilter.tab); installed IPW propensity with a rare factor on a private cohort; design-note specification question |
 | Empty and rare factor levels | Drop absent levels; refuse present levels below either owner's tab threshold before statistical shares | `step2c-joint-factors.R`; native joint admission functional test |
-| Joint level counts seen by the owners during admission | Every owner learns N and every level count of the joint cohort (factor levels, binary columns, logistic cells), small ones included, before refusing below nfilter.tab: two owners through the masked joint counts (core specification, draft 4, step 16), three or more through the multi-owner admission chains (steps 6-7). Accepted for now as a stage: the counts are aggregates and never reach the client before admission. When the protected-value engine exists, these counts move into its protected comparison with nfilter.tab, one comparison per count, and only the pass bit reaches the owners, as for tables across owners | Native `TestJointAdmissionCountsAndDecision`, `TestMultiOwnerAdmission`; pending: the engine's protected comparison (`dsvert-mpc-spec.md`, step 11) |
+| Joint level counts seen by the owners during admission | Every owner learns N and every level count of the joint cohort (factor levels, binary columns, logistic cells), small ones included, before refusing below nfilter.tab: two owners through the masked joint counts (core specification, draft 4, step 16), three or more through the multi-owner admission chains (steps 6-7). Accepted for now as a stage: the counts are aggregates and never reach the client before admission. Step M now tests the protected comparison for two and three owners, one comparison per count and only one aggregate pass bit to owners. Production adoption still waits for reviewed entry and coordinator approval | Native `TestJointAdmissionCountsAndDecision`, `TestMultiOwnerAdmission`; tests-only: `TestHiddenCountsFile`, client `p5-hidden-counts.R`, `p5-m-results.json`; production entry remains pending (`dsvert-mpc-spec.md`, step 11) |
 | Contrasts | Pin local default settings; preserve supplied factor contrasts and unnamed matrix columns unless absent levels are dropped | Server `test-model-admission.R`; protected joint and staged `step2c-contrasts.R`; full public contrasts argument remains unfinished |
 | Aliased or ill-scaled columns | Scale adaptively; singular Gaussian designs are currently refused, unlike R's aliased result. Formula-based ridge inherits this limitation | `test-core-gram.R`; alias parity remains required |
 | Poisson | Resident score-only BFGS; final information; weights, offsets and private cohorts | `step2c-poisson.R`; joint fixture; six-size benchmark |
@@ -490,6 +490,22 @@ registered method or accepted coalition case has been added or widened.
 | Compact chain envelopes | Existing moment-chain operations use the same opaque single-literal header as row operations. Payloads, routing and native checks are unchanged. Server/client `test-model-envelope.R` check equivalent arguments and real DSLite parsing. |
 | Timing and R comparisons | Client `tests/nonlinear-speed.R` and `tests/nonlinear-profile.R` record native, relay, series and R costs, full covariance comparisons and the reported coefficient, SE and statistic bounds. Two/three owners and uncentred/private variants are explicit. Continuations replay only exactly matching verified public totals; all invocations, repeated admission and failed attempts count. Existing local floating-point limitations of the fit certificates remain. |
 
+## Three-owner repeated score moments
+
+| Scenario | Behaviour and evidence |
+| --- | --- |
+| Repeated binomial/IPW moments | Reuse public moments only after fresh admission and an exact revision, alignment, plan, coordinate, cohort and precision match; `dsVertClient/tests/row3-moment-reuse.R` and `test-score-moment-cache.R` |
+| Complete or private cohort, ATE/stabilized/ATT/ATC weights | Share admitted factors on the existing row graph; retain each owner's mask, original local releases and output ordering; `test-model-ipw.R` |
+| Reordered three-owner IPW score | Swapping the first two owners preserves weighted values and private masks; `test-row3-order.R` |
+| External weights or composite columns | Keep the original chain path; no supported formula is retired by the moment optimization |
+| Uncentred binomial inference with two or three owners | Check coefficient, SE, full covariance and deviance errors against R and their enclosures; `dsVertClient/tests/nonlinear-speed.R` |
+| Only the covariance enclosure exceeds 1e-8 | Refine information before returning, even when coefficients and SEs pass; `dsVertClient/tests/testthat/test-logistic-certification-stop.R` |
+| Unequal local-column blocks in IPW information | Put the smallest block in the middle and the largest at the input owner; all owners verify the order, graph and series; `dsVertClient/tests/testthat/test-ipw-information-order.R` and the step F native component comparison |
+| A precise three-owner logistic score is already close to its root | Propose one Newton correction from the verified score and information; enclose the Taylor remainder and information drift, then rerun the original coefficient, SE and covariance certificate. A rejected correction restores the original point and strict stopping goal; `dsVertClient/tests/testthat/test-binomial-polish.R` covers private weights, uncentred coordinates, the accepted correction and fallback |
+| Information continuation after a smaller completed request | Persist the subdivision, preserve the completed prefix and bind every new child to the same parent request. New requests contain at most 24 outputs in one middle-owner product family; `dsVertClient/tests/testthat/test-row3-piece-merge.R` |
+| Large aligned cohorts, including smaller private subsets | At 8,192 aligned rows or more, production logistic information uses at most 24 outputs, one middle-owner product family and six combination/recipient pairs per request. Totals with the same first-owner pre-product and recipient share a forwarded protected row. Preserve every triangular total and its actual enclosure; `dsVertClient/tests/testthat/test-row3-error.R` and `test-information-row-sharing.R` |
+| Synthetic benchmark recovery changes service identities | Fresh admission plus exact fixture/build/request, coordinate, column, cohort and precision checks can rebind already verified public moments to the current cache signature. Production cache identity binding remains unchanged; `dsVertClient/tests/testthat/test-row3-piece-merge.R` |
+
 ## Phase 5 step G: family kernels and scale calibration
 
 Everything below remains opt-in, unregistered and synthetic. Entry retains the
@@ -589,6 +605,8 @@ plus 1e-9 at one person) were refused at every tau in all 54 cells.
 
 ## Phase 5 K: nonlinear general designs, partial
 
+This is the step-K snapshot; the current outer-fit state is recorded in step L below.
+
 `p5-k-designs.json` records actual completed, failed and cancelled trials; a kernel is not a fitted model.
 All additions remain unregistered and tests-only. Entry keeps the dealer; piece A remains deferred.
 
@@ -602,18 +620,97 @@ All additions remain unregistered and tests-only. Entry keeps the dealer; piece 
 | Protected dense inverse and guard fallback | `TestGeneralMatrixInverse` and `TestGeneralGuardInverse` check rational enclosures; `TestGeneralPersonGuardBoundary` checks ordinary values, strict threshold equality and rare-class refusal for both rosters, with no fitted output on refusal |
 | Mislabelled evidence | `test-p5-k-designs.py` rejects kernel-to-fit promotion, missing R comparisons, incomplete bounds and missing per-iterate private multinomial guards |
 
-## Three-owner repeated score moments
+## Phase 5 L: outer nonlinear fits
+
+All additions remain unregistered and tests-only. Entry keeps the test dealer; piece A remains deferred.
+No production accepted case changes. All 320 workload decisions remain undecided.
+Conditional convergence work has no full-fit price. Only a passing complete certificate and independent R comparison count.
+GLMM uses refined glmer deviance; PQL uses the independently refined glmmPQL/nlme ML sequence. Unrefined discrepancies remain in the ledger.
+
+| Family | State |
+| --- | --- |
+| GLMM | 8/8 small certified R comparisons complete; both rosters complete in the recorded numerical scope |
+| PQL | 8/8 small certified R comparisons complete; both rosters complete in the recorded numerical scope |
+| Nonlinear GEE | 12/12 small certified R comparisons complete; both rosters complete in the recorded numerical scope |
+
+`p5-l-fits.json` records completed and failed trials, exact coverage, reference errors and certificates.
+`tests/p5/test-fitted-gee.R` checks fitted correlation and scale against geeglm, plus robust coefficient SEs.
+`tests/p5/test-outer-fit.R` separates conditional-only checks, Laplace fits and the complete PQL sequence.
+`tests/test-p5-l-fits.py` rejects incomplete, mislabelled or out-of-tolerance evidence.
+
+## Phase 5 M: hidden small cells and superseded joint-guard evidence
+
+All additions remain unregistered and tests-only, for two and three owners.
+The production table gate and staged admission are unchanged. Entry retains
+its test dealer; piece A remains deferred. No production accepted case changes.
+`p5-m.md` describes the composition, numerical allowance and measured limits;
+`p5-m-results.json` records actual results and resource/provenance evidence.
 
 | Scenario | Behaviour and evidence |
 | --- | --- |
-| Repeated binomial/IPW moments | Reuse public moments only after fresh admission and an exact revision, alignment, plan, coordinate, cohort and precision match; `dsVertClient/tests/row3-moment-reuse.R` and `test-score-moment-cache.R` |
-| Complete or private cohort, ATE/stabilized/ATT/ATC weights | Share admitted factors on the existing row graph; retain each owner's mask, original local releases and output ordering; `test-model-ipw.R` |
-| Reordered three-owner IPW score | Swapping the first two owners preserves weighted values and private masks; `test-row3-order.R` |
-| External weights or composite columns | Keep the original chain path; no supported formula is retired by the moment optimization |
-| Uncentred binomial inference with two or three owners | Check coefficient, SE, full covariance and deviance errors against R and their enclosures; `dsVertClient/tests/nonlinear-speed.R` |
-| Only the covariance enclosure exceeds 1e-8 | Refine information before returning, even when coefficients and SEs pass; `dsVertClient/tests/testthat/test-logistic-certification-stop.R` |
-| Unequal local-column blocks in IPW information | Put the smallest block in the middle and the largest at the input owner; all owners verify the order, graph and series; `dsVertClient/tests/testthat/test-ipw-information-order.R` and the step F native component comparison |
-| A precise three-owner logistic score is already close to its root | Propose one Newton correction from the verified score and information; enclose the Taylor remainder and information drift, then rerun the original coefficient, SE and covariance certificate. A rejected correction restores the original point and strict stopping goal; `dsVertClient/tests/testthat/test-binomial-polish.R` covers private weights, uncentred coordinates, the accepted correction and fallback |
-| Information continuation after a smaller completed request | Persist the subdivision, preserve the completed prefix and bind every new child to the same parent request. New requests contain at most 24 outputs in one middle-owner product family; `dsVertClient/tests/testthat/test-row3-piece-merge.R` |
-| Large aligned cohorts, including smaller private subsets | At 8,192 aligned rows or more, production logistic information uses at most 24 outputs, one middle-owner product family and six combination/recipient pairs per request. Totals with the same first-owner pre-product and recipient share a forwarded protected row. Preserve every triangular total and its actual enclosure; `dsVertClient/tests/testthat/test-row3-error.R` and `test-information-row-sharing.R` |
-| Synthetic benchmark recovery changes service identities | Fresh admission plus exact fixture/build/request, coordinate, column, cohort and precision checks can rebind already verified public moments to the current cache signature. Production cache identity binding remains unchanged; `dsVertClient/tests/testthat/test-row3-piece-merge.R` |
+| Table cells and joint admission levels | 36 native fixtures; one protected comparison per count, zero allowed, one checked aggregate bit to owners; admitted table cells go only to the client. Private eligibility, empty/rare levels, strict settings, saturation: `TestHiddenCountsFile`, client `p5-hidden-counts.R` |
+| R inference on admitted tables | 170 exact comparisons including table shape, chisq.test, fisher.test, mantelhaen.test, option variants and matching undefined-table errors. dsBase tableDS and its glmDS1 saturation predicate supply disclosure references |
+| Historical engine guard (superseded) | All eight two-/three-owner isolating, two-person, near-isolating and tiny-perturbation constructions pass layer one and fail the old bound at tau=.9. The 40 historical native fixtures and costs remain in `p5-m-results.json`; they do not qualify draft 2. Current layer-two status is in the step-N register below |
+| Historical guard private cohorts and final bands (superseded) | The engine fixture included private diagonal blocks, a frozen model total and final-band refusal. Draft 2's production enforcement and protected arithmetic remain unimplemented; this earlier evidence does not establish them |
+| Strict boundaries and concurrent analysts | 48 count-boundary and 12 guard-boundary cases; four concurrent analyst cases isolate an admitted session from a refused session. `TestHiddenCountPredicate`, `TestJointGuardStrictBoundaries`, `TestHiddenCountsConcurrent` |
+| Historical bound's false refusals (superseded) | Plain-R grid: the same seven layer-one families, 200 replicates, n=300/1000/10000, total p=5/10/20 split across owners, rho=1/4, k=3. The old high conservatism remains recorded with denominators in `p5-m-results.json`; current numerical comparisons are in `p5-n-results.json` |
+| Production isolation | Client `p5-m-isolation.R` exercises the unchanged cross-owner table refusal before a count producer. New Go compositions require the test build tag and test executable; production Entry still returns ErrEntry |
+
+## Phase 5 N: historical draft-2 exact joint guard evidence
+
+Step N is superseded by step O below. Its numerical study and measurements
+remain historical evidence only. The rejected three-owner fold has been removed
+from executable H6 fixtures. No production accepted case changes.
+
+| Scenario | Behaviour and evidence |
+| --- | --- |
+| Exact top-(k-1) decision | Actual half-gates circuit adds 17-bit shares, selects the largest values, uses a wide sum and rational tau=.9 comparison, ANDs two shared H3 checks, and decodes one bit. Existing padded checked OT is reused. `TestExactGuardCircuit` |
+| Rejected three-owner final fold | Historical measurements do not qualify any three-owner guard. Folding code is removed; all two-party circuit entry paths require exactly two owners. `TestTwoPartyBackendRoster` |
+| Step N arithmetic gap (historical) | Then pending. The supplied two-share local truncation does not specify the three-owner step; the full rounding and failure budget is also pending. No masked/flooded encrypted leverage pipeline or full-guard price is claimed |
+| Refusals and near duplicates | Same 12,600 numerical designs per roster and eight authorized isolation fixtures; fixed 40-step numerical reference and upward 16-bit leverage rounding. Near-duplicate columns with noise 1e-5 fail H3; 5% noise passes the fixture. Illustrative delta is not a certified protocol allowance. `tests/p5/exact-guard-refusals.R`, `tests/p5/test-exact-guard.R` |
+| Resource and session boundary | H6-only prices have allocation preflight and the one-core/2 GB/885-second watchdog. Two concurrent component sessions remain separate. Full guard maximum n and costs are unknown. `TestExactGuardCircuitPrice`, `TestExactGuardCircuitConcurrent` |
+
+
+## Phase 5 O: historical draft-3 protected guard; suite incomplete
+
+Superseded by Step P (`p5-p.md`). The following records Step O's implementation and evidence.
+
+Two-owner H3-H6 arithmetic is implemented in opt-in native fixtures. The full
+12,600-design protected suite is **not complete**: 21 designs and 42 band decisions
+completed, with no disagreements against pooled QR in that sample. Current coverage and measured
+prices are recorded without extrapolated test counts in `p5-o-results.json`;
+`p5-o.md` explains scope and conservative interpretations. Nothing is registered
+or released. Three-owner layer two stays refused pending its three-party design.
+
+| Scenario | Behaviour and evidence |
+| --- | --- |
+| Layer one precedes uploads | A failed local predicate produces no keys, uploads or H6 evaluation. `TestGuardLayerOneFirst` |
+| Two-owner protected arithmetic | Four CRT lanes above 2^50; exact C as shares; 40 Newton-Schulz steps from I/4; Mohassel-Zhang local truncation; final residual from exact C. H4-H5 reuse the original encrypted columns; every return masks every slot, adds an encryption of zero, and floods using the existing budget. `TestGuardHEProduct`, `TestGuardArithmeticIdentity`, `TestGuardProtectedFile` |
+| Certificate and rounding | X and residual checked entry by entry inside half-gates; signed leverage domain [-1,2], exact top k-1, two upward units, and public J5-J9 bounds. Rational arithmetic and upward dyadic square roots decide precision and threshold. J10 observer assertions never feed circuit inputs. `TestGuardBudget`, `TestGuardCertificate` |
+| Three-owner truncation only | Each owner draws both masks; two directed masked-share messages go only to the first owner; all three output shares remain. The first owner subtracts its own high mask. Positive masked sums above P/2 are decoded correctly. `TestGuardThreeTruncation`; 400 functional cases |
+| Three-owner guard | Refused before arithmetic or a two-party circuit; no final fold exists. `TestTwoPartyBackendRoster` |
+| Named functional refusals | The four two-owner isolation constructions and the 1e-5 near duplicate refuse; ordinary, no-intercept, k=5 and 5% duplicate fixtures pass. Both rho=1 and rho=4; protected execution, not oracle-supplied h |
+| Suite coverage | Bounded batches preserve Step M's draw order. Only completed, unique designs count; the importer rejects incompatible binaries, unexpected passes and inflated coverage. 21/12,600 designs completed; 12,579 remain unexecuted |
+| Cost and memory | Complete cryptographic payload at n=10,000 and the preflight maximum n=11,361, p=20 split 10+10. Four-lane serialization and circuit cost included. n=100,000 is a derived wire/gate count, not an executed price. `TestGuardPreflight`, `TestGuardCostModel` |
+| Concurrent analysts and production isolation | Two independent complete small guard sessions, one passing and one refusing; unchanged production refusal and ordinary build. `TestGuardProtectedConcurrent`, client `p5-m-isolation.R` |
+
+
+## Phase 5 P: protected joint guard for two and three owners
+
+Drafts 3 and 4 now compose in the test executable. The production boundary and
+accepted cases remain unchanged; outside review is still required. Current
+measurements and provenance are in `p5-p-results.json`, with implementation and
+reproduction details in `p5-p.md`. Historical Step O limits above do not apply
+to the streamed implementation.
+
+| Scenario | Behaviour and evidence |
+| --- | --- |
+| Three-owner arithmetic and selection | J3 cuts keep all three shares; K1-K8 use XOR-share GMW over the existing checked OT extension, with no fold. Entrywise X/residual checks and top k-1 feed one root bit. `TestGMWGateAndTournament`, `TestGMWCertificate`, `TestGuardProtectedFile` |
+| Strict threshold and signed domains | J9 equality refuses for both rosters, rho=1/4 and k=3/5; negative modular shares are included. `TestGuardJ9Boundary`, `TestGuardCertificate` |
+| Bounded circuit memory | Half-gate chunks carry selected labels across 1,024-row boundaries; GMW vectors use 32,768-OT tiles. Only the final decision is decoded. `TestStreamCarry` and the complete 100,000-row prices |
+| Buffered OS reads | The existing Lattigo flood sampler receives full reads from the same OS source; boundary-spanning reads preserve every byte. `TestGuardRandomFullRead`, `TestGuardArithmeticCorrelated`, `TestGuardProtectedConcurrent` |
+| Condensed masked products | C sums row blocks before sending its scalar reply; all slots remain freshly masked. Matrix products reduce lane residues before CRT; a signed 21-column fixture crosses the packed-tile boundary. `TestGuardCondensed`, `TestGuardThreeMatrixProduct` |
+| Functional isolation fixtures | The nine Step O fixtures run for both rosters at both bands; the four isolating constructions and 1e-5 duplicate refuse, while ordinary, no-intercept, k=5 and 5% duplicate pass. `tests/p5/protected-guard-fixtures.R` |
+| Fixed protected sample | First original replicate, all seven Step M families, every n=300/1,000/10,000 and raw p=5/10/20 stratum, both rosters. Both bands are compared with Step N; locally refused bands do not evaluate a circuit. `tests/p5/protected-guard-sample.R` |
+| Complete evidence | Client continuation checkpoints preserve source, binary and input hashes. Its importer requires all strata, named fixtures and both complete prices, counts superseded sample work, and rejects mismatches. `tests/p5-p-continue.py`, `tests/p5-p-evidence.py` |
+| Concurrent analysts and production isolation | Client `p5-p-concurrent.py` runs two overlapping complete native guards, one passing and one refusing, on one core for each roster. Circuit-session checks also cover both backends. Ordinary builds omit the harness; the production cross-owner table gate still refuses. `TestGuardProtectedConcurrent`, `TestProtectedGuardConcurrent`, client `p5-m-isolation.R` |

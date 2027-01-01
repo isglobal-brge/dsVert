@@ -6,6 +6,7 @@ package mpc
 // design domain, never an observed private pivot. No worker dispatch uses it.
 import (
 	"fmt"
+	"github.com/isglobal-brge/dsVert/dsvert-mpc/internal/fixed"
 	"math/big"
 	"testing"
 )
@@ -16,28 +17,115 @@ type generalGraph struct {
 }
 
 func (a generalGraph) number(x int64) int { return a.g.public(big.NewRat(x, 1), a.g.fraction) }
+
+// Keep exact low-precision factors at their declared scale. Upscaling is an
+// exact public multiplication; only products exceeding the working scale need
+// the existing truncation operation.
+func (a generalGraph) align(x int, fraction uint) int {
+	f := a.g.bound(x).Fraction()
+	if f == fraction {
+		return x
+	}
+	if f > fraction {
+		return laplaceCompress(a.g, a.g.cut(x, fraction))
+	}
+	return laplaceCompress(a.g, a.g.mul(a.g.public(big.NewRat(1, 1), fraction-f), x))
+}
 func (a generalGraph) mul(x, y int) int {
 	for _, pair := range [][2]int{{x, y}, {y, x}} {
 		node := a.g.nodes[pair[0]]
 		if node.op == "constant" && node.bound.Error().Sign() == 0 {
 			v := new(big.Rat).SetFrac(node.constant, pow2(node.bound.Fraction()))
-			if v.IsInt() {
-				if v.Sign() == 0 {
-					return a.number(0)
-				}
-				if v.Cmp(big.NewRat(1, 1)) == 0 {
-					return pair[1]
-				}
-				return laplaceCompress(a.g, a.g.mul(a.g.public(v, 0), pair[1]))
+			if v.Sign() == 0 {
+				return a.number(0)
 			}
+			if v.Cmp(big.NewRat(1, 1)) == 0 {
+				return pair[1]
+			}
+			// Exact dyadic constants need only their reduced denominator's bits.
+			f := uint(v.Denom().BitLen() - 1)
+			z := a.g.mul(a.g.public(v, f), pair[1])
+			if a.g.bound(z).Fraction() > a.g.fraction {
+				z = a.g.cut(z, a.g.fraction)
+			}
+			return laplaceCompress(a.g, z)
 		}
 	}
-	return laplaceCompress(a.g, a.g.product(x, y))
+	z := a.g.mul(x, y)
+	if a.g.bound(z).Fraction() > a.g.fraction {
+		z = a.g.cut(z, a.g.fraction)
+	}
+	return laplaceCompress(a.g, z)
 }
-func (a generalGraph) add(x, y int) int                   { return laplaceCompress(a.g, a.g.add(x, y)) }
-func (a generalGraph) sub(x, y int) int                   { return laplaceCompress(a.g, a.g.sub(x, y)) }
-func (a generalGraph) scale(x int, c *big.Rat) int        { return a.mul(x, a.g.public(c, a.g.fraction)) }
-func (a generalGraph) rangeOf(x int, lo, hi *big.Rat) int { return pqlRebound(a.g, x, lo, hi) }
+func (a generalGraph) add(x, y int) int {
+	f := max(a.g.bound(x).Fraction(), a.g.bound(y).Fraction())
+	return laplaceCompress(a.g, a.g.add(a.align(x, f), a.align(y, f)))
+}
+func (a generalGraph) sub(x, y int) int            { return a.add(x, a.g.neg(y)) }
+func (a generalGraph) scale(x int, c *big.Rat) int { return a.mul(x, a.g.public(c, a.g.fraction)) }
+func (a generalGraph) rangeOf(x int, lo, hi *big.Rat) int {
+	b, _ := fixed.New(lo, hi, laplaceGraphError(a.g, a.g.bound(x).Error()), a.g.bound(x).Fraction())
+	return a.g.rebound(x, b)
+}
+
+// Accumulate exact fixed-point products and rescale their sum once.
+func (a generalGraph) dot(x, y []int) int {
+	if len(x) != len(y) {
+		a.t.Fatal("numerical dot-product shape")
+	}
+	if len(x) == 0 {
+		return a.number(0)
+	}
+	terms := make([]int, 0, len(x))
+	f := uint(0)
+	for j := range x {
+		product := a.g.mul(x[j], y[j])
+		b := a.g.bound(product)
+		if b.Magnitude().Sign() == 0 && b.Error().Sign() == 0 {
+			continue
+		}
+		terms = append(terms, product)
+		f = max(f, b.Fraction())
+	}
+	if len(terms) == 0 {
+		return a.number(0)
+	}
+	sum := a.g.public(new(big.Rat), f)
+	for _, v := range terms {
+		sum = a.add(sum, a.align(v, f))
+	}
+	return a.align(sum, a.g.fraction)
+}
+func generalTranspose(x [][]int) [][]int {
+	if len(x) == 0 {
+		return nil
+	}
+	z := make([][]int, len(x[0]))
+	for j := range z {
+		z[j] = make([]int, len(x))
+		for k := range x {
+			z[j][k] = x[k][j]
+		}
+	}
+	return z
+}
+func (a generalGraph) matVec(x [][]int, y []int) []int {
+	z := make([]int, len(x))
+	for j := range z {
+		z[j] = a.dot(x[j], y)
+	}
+	return z
+}
+func (a generalGraph) matMul(x, y [][]int) [][]int {
+	yt := generalTranspose(y)
+	z := a.zeros(len(x), len(yt))
+	for j := range z {
+		for k := range z[j] {
+			z[j][k] = a.dot(x[j], yt[k])
+		}
+	}
+	return z
+}
 func (a generalGraph) zeros(n, m int) [][]int {
 	z := make([][]int, n)
 	for i := range z {

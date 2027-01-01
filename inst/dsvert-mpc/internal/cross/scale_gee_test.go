@@ -424,11 +424,18 @@ func scaleGEE(t *testing.T, f *ScaleFixture, d scaleData) map[string]any {
 			}
 		} else {
 			if localGaussian {
-				products := f.OwnerProducts(t, residual, cols, d.ColumnOwners, scaleRat(-1), scaleRat(1), false)
-				correction := f.OwnerProducts(t, bQ, groupCols, d.ColumnOwners, scaleRat(-int64(T)), scaleRat(int64(T)), false)
-				for j := range P {
-					clusterScores[j] = f.Sub(t, f.Scale(t, f.Group(t, products[j], group, len(ids)), a), correction[j])
-					score[j] = f.Total(t, clusterScores[j])
+				// Group each bounded column batch immediately. Keeping every
+				// row product until all p columns finish can exceed the fit's
+				// memory budget even when final information has only one row.
+				// OwnerProducts still reuses the immutable residual uploads.
+				for first := 0; first < p; first += 4 {
+					end := min(p, first+4)
+					products := f.OwnerProducts(t, residual, cols[first:end], d.ColumnOwners[first:end], scaleRat(-1), scaleRat(1), false)
+					correction := f.OwnerProducts(t, bQ, groupCols[first:end], d.ColumnOwners[first:end], scaleRat(-int64(T)), scaleRat(int64(T)), false)
+					for j := first; j < end; j++ {
+						clusterScores[j] = f.Sub(t, f.Scale(t, f.Group(t, products[j-first], group, len(ids)), a), correction[j-first])
+						score[j] = f.Total(t, clusterScores[j])
+					}
 				}
 			} else {
 				for j := range P {

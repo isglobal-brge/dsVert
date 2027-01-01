@@ -151,3 +151,83 @@ func TestScaleGaussianJacobian(t *testing.T) {
 		}
 	}
 }
+
+func TestScaleGaussianFinalBatch(t *testing.T) {
+	const p = 5 // Cross the four-column row-product batch boundary.
+	for _, owners := range []int{2, 3} {
+		d := scaleData{Owners: owners, Family: "gaussian", Correlation: "exchangeable", Box: 1, PublicPattern: true}
+		for j := 0; j < p; j++ {
+			d.ColumnOwners = append(d.ColumnOwners, j%owners)
+		}
+		for i := 0; i < 15; i++ {
+			x := make([]float64, p)
+			x[0] = 1
+			for j := 1; j < p; j++ {
+				x[j] = float64((i*(j+1)+i/3+j*j)%9-4) / 8
+			}
+			d.X = append(d.X, x)
+			d.Y = append(d.Y, float64(i%7-3)/4)
+			d.Cluster = append(d.Cluster, i/3)
+			d.Wave = append(d.Wave, i%3)
+		}
+		theta := []*big.Rat{big.NewRat(3, 100), big.NewRat(-1, 20), big.NewRat(1, 50), big.NewRat(1, 100), big.NewRat(-1, 40), big.NewRat(7, 10), big.NewRat(1, 10)}
+		wantScore := make([]*big.Rat, p)
+		wantBread, wantMeat := make(fixed.Matrix, p), make(fixed.Matrix, p)
+		for j := 0; j < p; j++ {
+			wantScore[j] = scaleRat(0)
+			wantBread[j], wantMeat[j] = make([]*big.Rat, p), make([]*big.Rat, p)
+			for k := 0; k < p; k++ {
+				wantBread[j][k], wantMeat[j][k] = scaleRat(0), scaleRat(0)
+			}
+		}
+		// Independent plaintext A5/A7 calculation: R^-1 = (10/9)I-(5/54)J.
+		for c := 0; c < 5; c++ {
+			x := make(fixed.Matrix, 3)
+			e := make([]*big.Rat, 3)
+			for i := 0; i < 3; i++ {
+				x[i] = make([]*big.Rat, p)
+				e[i] = new(big.Rat).SetFloat64(d.Y[3*c+i])
+				for j := 0; j < p; j++ {
+					x[i][j] = new(big.Rat).SetFloat64(d.X[3*c+i][j])
+					e[i].Sub(e[i], srmul(x[i][j], theta[j]))
+				}
+			}
+			u := make([]*big.Rat, p)
+			for j := 0; j < p; j++ {
+				u[j] = scaleRat(0)
+				for i := 0; i < 3; i++ {
+					for l := 0; l < 3; l++ {
+						w := big.NewRat(-5, 54)
+						if i == l {
+							w.Add(w, big.NewRat(10, 9))
+						}
+						u[j].Add(u[j], srmul(srmul(x[i][j], w), e[l]))
+						for k := 0; k < p; k++ {
+							wantBread[j][k].Add(wantBread[j][k], srmul(srmul(x[i][j], w), x[l][k]))
+						}
+					}
+				}
+				wantScore[j].Add(wantScore[j], u[j])
+			}
+			for j := 0; j < p; j++ {
+				for k := 0; k < p; k++ {
+					wantMeat[j][k].Add(wantMeat[j][k], srmul(u[j], u[k]))
+				}
+			}
+		}
+		for _, first := range []int{0, 4} {
+			d.FinalRowStart, d.FinalRowEnd = first, p
+			f := NewScaleFixture(t, ScalePlan{owners, 112, 64, 1000000})
+			r, _, _ := scaleFitAt(t, f, d, theta, true)
+			for j, score := range r["score"].([]ScaleTotal) {
+				scaleAssert(t, score, wantScore[j])
+			}
+			for j := first; j < p; j++ {
+				for k := j; k < p; k++ {
+					scaleAssert(t, r["bread"].([][]ScaleTotal)[j][k], wantBread[j][k])
+					scaleAssert(t, r["meat"].([][]ScaleTotal)[j][k], wantMeat[j][k])
+				}
+			}
+		}
+	}
+}

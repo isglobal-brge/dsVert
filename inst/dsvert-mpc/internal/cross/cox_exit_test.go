@@ -31,10 +31,12 @@ func coxInformationRow(t *testing.T, f *ScaleFixture, mx, a ScaleValue, columns 
 // The event and denominator contributions are never separate openings.
 // Group's all-zero public index is just a local sum of each holder's shares.
 func coxLikelihoodExit(t *testing.T, f *ScaleFixture, denominator, status ScaleValue, columns [][]*big.Rat, owners []int, beta []*big.Rat) ScaleTotal {
-	value := f.Neg(t, f.Group(t, denominator, make([]int, denominator.Len()), 1))
+	values := []ScaleValue{f.Group(t, denominator, make([]int, denominator.Len()), 1)}
+	coefficients := []*big.Rat{scaleRat(-1)}
 	numerator := f.OwnerProducts(t, status, columns, owners, scaleRat(-1), scaleRat(1), true)
 	for j := range beta {
-		value = f.Add(t, value, f.Scale(t, numerator[j], beta[j]))
+		values = append(values, numerator[j])
+		coefficients = append(coefficients, beta[j])
 	}
-	return f.Total(t, value)
+	return f.linearTotal(t, values, coefficients)
 }

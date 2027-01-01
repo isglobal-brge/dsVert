@@ -412,6 +412,60 @@ func (f *ScaleFixture) Total(t *testing.T, a ScaleValue) ScaleTotal {
 	return ScaleTotal{new(big.Rat).SetFrac(sum, scalePow(f.Plan.Fraction)), new(big.Rat).Mul(a.bound.Error(), scaleRat(int64(a.Len())))}
 }
 
+// Linear combinations of already condensed totals have one S4 opening.
+// Carry public denominators in that opening's scale instead of evaluating a
+// new protected product by a fractional constant. If the exact numerator
+// cannot fit this field, retain the existing rounded share-arithmetic path.
+func (f *ScaleFixture) linearTotal(t *testing.T, values []ScaleValue, coefficients []*big.Rat) ScaleTotal {
+	t.Helper()
+	if len(values) == 0 || len(values) != len(coefficients) {
+		t.Fatal("linear total shape")
+	}
+	denominator := big.NewInt(1)
+	for j, v := range values {
+		f.check(t, v)
+		if v.Len() != 1 || coefficients[j] == nil {
+			t.Fatal("linear total requires condensed inputs")
+		}
+		d := coefficients[j].Denom()
+		gcd := new(big.Int).GCD(nil, nil, denominator, d)
+		denominator.Mul(new(big.Int).Quo(denominator, gcd), d)
+	}
+	factors := make([]*big.Int, len(values))
+	magnitude := new(big.Int)
+	errorBound := scaleRat(0)
+	for j, v := range values {
+		factors[j] = new(big.Int).Mul(new(big.Int).Quo(denominator, coefficients[j].Denom()), coefficients[j].Num())
+		magnitude.Add(magnitude, new(big.Int).Mul(v.bound.IntegerBound(), new(big.Int).Abs(factors[j])))
+		errorBound.Add(errorBound, new(big.Rat).Mul(v.bound.Error(), new(big.Rat).Abs(coefficients[j])))
+	}
+	if new(big.Int).Lsh(magnitude, 1).Cmp(f.he.P) >= 0 {
+		v := f.Scale(t, values[0], coefficients[0])
+		for j := 1; j < len(values); j++ {
+			v = f.Add(t, v, f.Scale(t, values[j], coefficients[j]))
+		}
+		return f.Total(t, v)
+	}
+	sum := new(big.Int)
+	for owner := 0; owner < f.Plan.Owners; owner++ {
+		local := new(big.Int)
+		for j, v := range values {
+			local.Add(local, new(big.Int).Mul(v.shares[owner][0], factors[j]))
+		}
+		local.Mod(local, f.he.P)
+		wire := local.FillBytes(make([]byte, (f.he.P.BitLen()+7)/8))
+		f.he.Cost.Bytes += uint64(len(wire))
+		sum.Add(sum, new(big.Int).SetBytes(wire))
+	}
+	sum.Mod(sum, f.he.P)
+	if sum.Cmp(new(big.Int).Rsh(new(big.Int).Set(f.he.P), 1)) > 0 {
+		sum.Sub(sum, f.he.P)
+	}
+	f.he.Cost.Rounds++
+	f.Totals++
+	return ScaleTotal{new(big.Rat).SetFrac(sum, new(big.Int).Mul(scalePow(f.Plan.Fraction), denominator)), errorBound}
+}
+
 // Owner-local factors enter directly, with no row opening. S1 returns a fresh
 // masked/flooded encrypted product, then S3 cuts it before the next factor.
 func (f *ScaleFixture) Factors(t *testing.T, values [][]*big.Rat, bounds [][2]*big.Rat) ScaleValue {

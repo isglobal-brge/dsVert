@@ -764,3 +764,8 @@ rosters. Packing keys use the chain's existing seeded base-2^32 format; only
 one lane's evaluator is expanded at a time. The outside reviewer also checks
 that these total openings and the packing composition preserve the accepted
 view. No new release or registered endpoint is introduced.
+
+Public fractions in terminal linear combinations are carried in the complete
+S4 opening's rational scale. No component is opened separately. An exact
+numerator that cannot fit the selected field uses the previous bounded
+rounded path. `TestUnitFractionalTotals` checks both paths for both rosters.

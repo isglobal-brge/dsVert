@@ -424,7 +424,7 @@ func scaleGEE(t *testing.T, f *ScaleFixture, d scaleData) map[string]any {
 				correction = f.ProductSums(t, bQ, P)
 			}
 			for j := range P {
-				score[j] = f.Total(t, f.Sub(t, f.Scale(t, base[j], a), correction[j]))
+				score[j] = f.linearTotal(t, []ScaleValue{base[j], correction[j]}, []*big.Rat{a, scaleRat(-1)})
 			}
 		} else {
 			if localGaussian {
@@ -466,7 +466,7 @@ func scaleGEE(t *testing.T, f *ScaleFixture, d scaleData) map[string]any {
 					correction = f.ProductSums(t, bP, P[j:])
 				}
 				for k := j; k < p; k++ {
-					bread[j][k] = f.Total(t, f.Sub(t, f.Scale(t, diagonal[k-j], a), correction[k-j]))
+					bread[j][k] = f.linearTotal(t, []ScaleValue{diagonal[k-j], correction[k-j]}, []*big.Rat{a, scaleRat(-1)})
 					bread[k][j] = bread[j][k]
 				}
 				unitCheckpoint(t, f, fmt.Sprintf("bread-%d", j))

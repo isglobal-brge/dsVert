@@ -102,3 +102,22 @@ func TestUnitPackedTotals(t *testing.T) {
 		}
 	}
 }
+
+func TestUnitFractionalTotals(t *testing.T) {
+	for _, owners := range []int{2, 3} {
+		f := NewScaleFixture(t, ScalePlan{owners, 48, 30, 10000})
+		a := f.Input(t, []*big.Rat{scaleRat(3)}, 0, scaleRat(3), scaleRat(3))
+		b := f.Input(t, []*big.Rat{scaleRat(7)}, owners-1, scaleRat(7), scaleRat(7))
+		before := f.he.Cost.Returns
+		scaleAssert(t, f.linearTotal(t, []ScaleValue{a, b}, []*big.Rat{big.NewRat(2, 3), big.NewRat(-5, 7)}), scaleRat(-3))
+		if f.he.Cost.Returns != before {
+			t.Fatal("fractional total issued a protected scalar product")
+		}
+		d := new(big.Int).Lsh(big.NewInt(1), 300)
+		c := new(big.Rat).SetFrac(new(big.Int).Add(d, big.NewInt(1)), d)
+		scaleAssert(t, f.linearTotal(t, []ScaleValue{a}, []*big.Rat{c}), srmul(scaleRat(3), c))
+		if f.he.Cost.Returns == before {
+			t.Fatal("wide numerator did not use bounded fallback")
+		}
+	}
+}

@@ -2561,8 +2561,8 @@
       ],
       "checkpointed_share_GB": 71.428560419,
       "checkpoint_note": "completed share work only; excludes guards and unsaved work; not a full-fit price",
-      "fable_two_owner_forecast_GB": 20,
-      "fable_forecast_GB": [
+      "design_two_owner_forecast_GB": 20,
+      "design_forecast_GB": [
         20,
         20
       ],
@@ -2575,8 +2575,8 @@
       "owners": 2,
       "events": 10000,
       "status": "not measured as a complete guarded fit",
-      "fable_two_owner_forecast_GB": 25,
-      "fable_forecast_GB": [
+      "design_two_owner_forecast_GB": 25,
+      "design_forecast_GB": [
         25,
         25
       ]
@@ -2588,8 +2588,8 @@
       "owners": 2,
       "events": 10000,
       "status": "not measured as a complete guarded fit",
-      "fable_two_owner_forecast_GB": 22,
-      "fable_forecast_GB": [
+      "design_two_owner_forecast_GB": 22,
+      "design_forecast_GB": [
         22,
         22
       ]
@@ -2601,8 +2601,8 @@
       "owners": 2,
       "events": 10000,
       "status": "not measured as a complete guarded fit",
-      "fable_two_owner_forecast_GB": 35,
-      "fable_forecast_GB": [
+      "design_two_owner_forecast_GB": 35,
+      "design_forecast_GB": [
         35,
         35
       ]
@@ -2614,8 +2614,8 @@
       "owners": 2,
       "events": 10000,
       "status": "not measured as a complete guarded fit",
-      "fable_two_owner_forecast_GB": 35,
-      "fable_forecast_GB": [
+      "design_two_owner_forecast_GB": 35,
+      "design_forecast_GB": [
         35,
         35
       ]
@@ -2627,8 +2627,8 @@
       "owners": 2,
       "events": 10000,
       "status": "not measured as a complete guarded fit",
-      "fable_two_owner_forecast_GB": 60,
-      "fable_forecast_GB": [
+      "design_two_owner_forecast_GB": 60,
+      "design_forecast_GB": [
         60,
         60
       ]
@@ -2640,11 +2640,11 @@
       "owners": 2,
       "events": 10000,
       "status": "not measured as a complete guarded fit",
-      "fable_two_owner_forecast_GB": [
+      "design_two_owner_forecast_GB": [
         60,
         80
       ],
-      "fable_forecast_GB": [
+      "design_forecast_GB": [
         60,
         80
       ]
@@ -2656,12 +2656,12 @@
       "owners": 3,
       "events": 10000,
       "status": "not measured as a complete guarded fit",
-      "fable_two_owner_forecast_GB": 20,
-      "fable_forecast_GB": [
+      "design_two_owner_forecast_GB": 20,
+      "design_forecast_GB": [
         60,
         80
       ],
-      "fable_three_owner_multiplier": [
+      "design_three_owner_multiplier": [
         3,
         4
       ]
@@ -2673,12 +2673,12 @@
       "owners": 3,
       "events": 10000,
       "status": "not measured as a complete guarded fit",
-      "fable_two_owner_forecast_GB": 25,
-      "fable_forecast_GB": [
+      "design_two_owner_forecast_GB": 25,
+      "design_forecast_GB": [
         75,
         100
       ],
-      "fable_three_owner_multiplier": [
+      "design_three_owner_multiplier": [
         3,
         4
       ]
@@ -2690,12 +2690,12 @@
       "owners": 3,
       "events": 10000,
       "status": "not measured as a complete guarded fit",
-      "fable_two_owner_forecast_GB": 22,
-      "fable_forecast_GB": [
+      "design_two_owner_forecast_GB": 22,
+      "design_forecast_GB": [
         66,
         88
       ],
-      "fable_three_owner_multiplier": [
+      "design_three_owner_multiplier": [
         3,
         4
       ]
@@ -2707,12 +2707,12 @@
       "owners": 3,
       "events": 10000,
       "status": "not measured as a complete guarded fit",
-      "fable_two_owner_forecast_GB": 35,
-      "fable_forecast_GB": [
+      "design_two_owner_forecast_GB": 35,
+      "design_forecast_GB": [
         105,
         140
       ],
-      "fable_three_owner_multiplier": [
+      "design_three_owner_multiplier": [
         3,
         4
       ]
@@ -2724,12 +2724,12 @@
       "owners": 3,
       "events": 10000,
       "status": "not measured as a complete guarded fit",
-      "fable_two_owner_forecast_GB": 35,
-      "fable_forecast_GB": [
+      "design_two_owner_forecast_GB": 35,
+      "design_forecast_GB": [
         105,
         140
       ],
-      "fable_three_owner_multiplier": [
+      "design_three_owner_multiplier": [
         3,
         4
       ]
@@ -2741,12 +2741,12 @@
       "owners": 3,
       "events": 10000,
       "status": "not measured as a complete guarded fit",
-      "fable_two_owner_forecast_GB": 60,
-      "fable_forecast_GB": [
+      "design_two_owner_forecast_GB": 60,
+      "design_forecast_GB": [
         180,
         240
       ],
-      "fable_three_owner_multiplier": [
+      "design_three_owner_multiplier": [
         3,
         4
       ]
@@ -2758,15 +2758,15 @@
       "owners": 3,
       "events": 10000,
       "status": "not measured as a complete guarded fit",
-      "fable_two_owner_forecast_GB": [
+      "design_two_owner_forecast_GB": [
         60,
         80
       ],
-      "fable_forecast_GB": [
+      "design_forecast_GB": [
         180,
         320
       ],
-      "fable_three_owner_multiplier": [
+      "design_three_owner_multiplier": [
         3,
         4
       ]

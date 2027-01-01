@@ -25,6 +25,13 @@ in-memory ciphertexts occupy more than their wire size. Cache hits reuse
 immutable uploads; replies still draw fresh randomness. It is not a cache
 of every static expression across passes or separate fits.
 
+For vectors of at least 32,768 rows, bounded owner-local pools reuse exact,
+immutable rational and quantized representations. Each pool retains at most
+256 values; continuous columns beyond that capacity continue normally. This
+changes allocation only. `TestUnitLargeLocalColumns` checks repeated and
+continuous values and their condensed products. Smaller observations use the
+same path as the build preceding this allocation fix.
+
 The client test controller keeps one native process per fit. Checkpoints
 suspend that process; resuming does not recreate keys or repeat a completed
 score or information row. Public progress, input/binary/controller hashes
@@ -63,7 +70,8 @@ price. Native payload counts include model, admission and exact joint guards;
 two relay legs double those bytes before envelopes. Federation and alignment
 are excluded. Wall time sums bounded commands; CPU adds the resident worker
 once to R/guard/controller CPU; sampled RSS covers the process tree and
-resident worker. Partial checkpoints never become full-fit estimates.
+resident worker. Offline evidence archiving and idle time between commands
+are excluded. Partial checkpoints never become full-fit estimates.
 
 ## Unit observation
 

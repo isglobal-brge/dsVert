@@ -64,6 +64,9 @@ type ScaleFixture struct {
 	nextID                uint64
 	uploads               map[[3]uint64]GuardUpload
 	cacheBytes, cacheHits uint64
+	cacheOrder            []uint64
+	cacheSizes            map[uint64]uint64
+	delivered             map[[3]uint64]uint64
 }
 
 func NewScaleFixture(t *testing.T, plan ScalePlan, sumTerms ...int) *ScaleFixture {
@@ -71,13 +74,14 @@ func NewScaleFixture(t *testing.T, plan ScalePlan, sumTerms ...int) *ScaleFixtur
 	width, e := plan.RequiredBits()
 	fixtureRequire(t, e)
 	// Reuse the guard's wide-lane table, codecs, masks, rerandomization and flood.
-	terms := 1
+	terms := 2
 	if len(sumTerms) > 0 {
-		terms = sumTerms[0]
+		terms = max(terms, sumTerms[0])
 	}
 	p, e := SharingProfile(new(big.Int).Lsh(big.NewInt(1), width), ChainWork{Terms: terms, Blocks: 1, MinLanes: 4})
 	fixtureRequire(t, e)
 	f := &ScaleFixture{he: newGuardFixture(t, p, plan.Owners), Plan: plan}
+	f.he.unit = true
 	if uint(f.he.P.BitLen()-1) < width {
 		t.Fatal("share-layer field budget")
 	}
@@ -85,7 +89,7 @@ func NewScaleFixture(t *testing.T, plan ScalePlan, sumTerms ...int) *ScaleFixtur
 }
 func (f *ScaleFixture) Measurement() map[string]any {
 	width, _ := f.Plan.RequiredBits()
-	return map[string]any{"cost": f.he.Cost, "field_bits": f.he.P.BitLen(), "required_bits": width, "fraction": f.Plan.Fraction, "lanes": len(f.he.lanes), "slots": f.he.Profile.Params[0].N(), "truncations": f.Cuts, "truncation_budget": f.Plan.Truncations, "totals_opened": f.Totals, "slot_openings": 0, "upload_cache_hits": f.cacheHits, "upload_cache_bytes": f.cacheBytes, "upload_cache_limit": 32 << 20, "production_release": false}
+	return map[string]any{"cost": f.he.Cost, "field_bits": f.he.P.BitLen(), "required_bits": width, "fraction": f.Plan.Fraction, "lanes": len(f.he.lanes), "slots": f.he.Profile.Params[0].N(), "truncations": f.Cuts, "truncation_budget": f.Plan.Truncations, "totals_opened": f.Totals, "slot_openings": 0, "upload_cache_hits": f.cacheHits, "upload_cache_bytes": f.cacheBytes, "upload_cache_limit": scaleCacheLimit, "production_release": false}
 }
 func scaleRat(v int64) *big.Rat { return new(big.Rat).SetInt64(v) }
 func scalePow(f uint) *big.Int  { return new(big.Int).Lsh(big.NewInt(1), f) }
@@ -123,28 +127,72 @@ func (f *ScaleFixture) value(s GuardShares, b fixed.Bound) ScaleValue {
 // Reuse immutable ciphertexts within this live session. Returns still draw
 // fresh masks, rerandomization and flooding. The cache is never checkpointed.
 // Charge dissemination to every peer on first upload, even if only one uses it.
-func (f *ScaleFixture) upload(t *testing.T, a ScaleValue, owner, start, end int) GuardUpload {
+const scaleCacheLimit = 128 << 20
+
+func (f *ScaleFixture) upload(t *testing.T, a ScaleValue, owner, start, end int, destinations ...int) GuardUpload {
 	f.check(t, a)
 	key := [3]uint64{a.id, uint64(owner), uint64(start)}
+	wanted := uint64(0)
+	if len(destinations) == 0 {
+		for peer := 0; peer < f.Plan.Owners; peer++ {
+			if peer != owner {
+				wanted |= 1 << uint(peer)
+			}
+		}
+	} else {
+		for _, peer := range destinations {
+			if peer == owner || peer < 0 || peer >= f.Plan.Owners {
+				t.Fatal("upload destination")
+			}
+			wanted |= 1 << uint(peer)
+		}
+	}
 	if u, ok := f.uploads[key]; ok {
 		f.cacheHits++
+		fresh := wanted &^ f.delivered[key]
+		f.he.Cost.Bytes += uint64(bits.OnesCount64(fresh)) * u.wireBytes
+		f.he.Cost.Uploads += bits.OnesCount64(fresh) * len(u.ct)
+		f.delivered[key] |= wanted
+		for i, id := range f.cacheOrder {
+			if id == a.id {
+				f.cacheOrder = append(append(f.cacheOrder[:i], f.cacheOrder[i+1:]...), id)
+				break
+			}
+		}
 		return u
 	}
-	u := f.he.Upload(t, owner, a.shares[owner][start:end], f.Plan.Owners-1)
-	var size uint64
-	for _, ct := range u.ct {
-		size += uint64(ct.BinarySize())
-	}
-	const limit = 32 << 20
-	if size > limit {
-		return u
-	}
-	if f.uploads == nil || f.cacheBytes+size > limit {
+	u := f.he.Upload(t, owner, a.shares[owner][start:end], bits.OnesCount64(wanted))
+	if f.uploads == nil {
 		f.uploads = make(map[[3]uint64]GuardUpload)
-		f.cacheBytes = 0
+		f.cacheSizes = make(map[uint64]uint64)
+		f.delivered = make(map[[3]uint64]uint64)
+	}
+	// Admit or evict complete vectors, never flush a vector while walking its
+	// tiles. Wire accounting avoids treating Lattigo's expanded limbs as wire.
+	tiles := (a.Len() + f.he.Profile.Params[0].N() - 1) / f.he.Profile.Params[0].N()
+	reserved := uint64(tiles*f.Plan.Owners) * u.wireBytes
+	if reserved > scaleCacheLimit {
+		return u
+	}
+	if _, ok := f.cacheSizes[a.id]; !ok {
+		for f.cacheBytes+reserved > scaleCacheLimit {
+			old := f.cacheOrder[0]
+			f.cacheOrder = f.cacheOrder[1:]
+			f.cacheBytes -= f.cacheSizes[old]
+			delete(f.cacheSizes, old)
+			for k := range f.uploads {
+				if k[0] == old {
+					delete(f.uploads, k)
+					delete(f.delivered, k)
+				}
+			}
+		}
+		f.cacheSizes[a.id] = reserved
+		f.cacheBytes += reserved
+		f.cacheOrder = append(f.cacheOrder, a.id)
 	}
 	f.uploads[key] = u
-	f.cacheBytes += size
+	f.delivered[key] = wanted
 	return u
 }
 func (f *ScaleFixture) Input(t *testing.T, v []*big.Rat, owner int, lo, hi *big.Rat) ScaleValue {
@@ -233,13 +281,15 @@ func (f *ScaleFixture) Mul(t *testing.T, a, b ScaleValue) ScaleValue {
 	}
 	for start := 0; start < a.Len(); start += slots {
 		end := min(a.Len(), start+slots)
-		for o := range out {
-			u := f.upload(t, a, o, start, end)
-			for peer := range out {
-				if peer == o {
-					continue
-				}
-				v := f.he.Return(t, []GuardUpload{u}, [][]*big.Int{b.shares[peer][start:end]}, peer)
+		for o := 0; o < len(out)-1; o++ {
+			destinations := make([]int, len(out)-o-1)
+			for j := range destinations {
+				destinations[j] = o + 1 + j
+			}
+			x := f.upload(t, a, o, start, end, destinations...)
+			y := f.upload(t, b, o, start, end, destinations...)
+			for peer := o + 1; peer < len(out); peer++ {
+				v := f.he.Return(t, []GuardUpload{x, y}, [][]*big.Int{b.shares[peer][start:end], a.shares[peer][start:end]}, peer)
 				for h := range out {
 					for i := start; i < end; i++ {
 						out[h][i].Add(out[h][i], v[h][i-start])

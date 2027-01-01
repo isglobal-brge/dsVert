@@ -740,3 +740,18 @@ not complete-fit prices. `p5-q2.md` describes the numerical domains and bounds.
 | Bounded measurement | Each command has the existing 885-second/2-GB watchdog; incomplete work is retained without extrapolation by `p5-q2-evidence.py`. |
 
 Cox share-route scenarios, remaining engine cases, and evidence: [p5-cox.md](p5-cox.md) (tests only; outside review pending).
+
+## Unit plan A: tests-only share product
+
+The coordinator accepts the seeded upload, folded pair return and post-flood
+high-bit serialization as implementations of S1/S2. The outside cryptographer
+still checks the rounding and two-term fold, the seeded secret-key upload's
+noise-budget premise, and their composition. This entry records that review
+request, not a security assessment or approval. No accepted case is widened.
+
+`internal/cross/unit_fixture.go` uses Lattigo for seeded encryption and exact
+CRT conversion. The original fresh masks, public-key zero and Gaussian flood
+remain. `TestUnitFoldedSlots` checks every synthetic slot, including a partial
+tile, for two and three owners. The share API and numerical precision planner
+remain unchanged. The cache reserves complete vectors by wire size, at most
+128 MiB; expanded ciphertext storage is larger. It is live-session memory only.

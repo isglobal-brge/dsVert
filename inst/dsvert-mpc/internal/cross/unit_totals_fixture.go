@@ -5,8 +5,10 @@ package cross
 import (
 	"bufio"
 	"crypto/rand"
+	"fmt"
 	"math"
 	"math/big"
+	"sync"
 	"testing"
 
 	"github.com/tuneinsight/lattigo/v6/core/rlwe"
@@ -145,6 +147,71 @@ type unitPackingKey struct {
 	wire  [][][]byte
 }
 
+func (key unitPackingKey) expand(par bgv.Parameters, g multiparty.GaloisKeyGenProtocol, option rlwe.EvaluationKeyParameters, element uint64) (*rlwe.GaloisKey, error) {
+	prng, err := sampling.NewKeyedPRNG(key.seed)
+	if err != nil {
+		return nil, err
+	}
+	a := g.SampleCRP(prng, option)
+	share := key.share
+	if key.wire != nil {
+		share = g.AllocateShare(option)
+		share.GaloisElement = element
+		for i, row := range key.wire {
+			for j, wire := range row {
+				if share.Value[i][j][0].Q, err = unpack(par, wire); err != nil {
+					return nil, err
+				}
+			}
+		}
+	}
+	result := rlwe.NewGaloisKey(par, option)
+	if err = g.GenGaloisKey(share, a, result); err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
+// Repack requests its existing keys through Lattigo's EvaluationKeySet API.
+// Keep one expanded key while retaining every original public wire value.
+// Returned keys are immutable; eviction never modifies a caller's key.
+type unitPackingKeySet struct {
+	mu       sync.Mutex
+	params   bgv.Parameters
+	protocol multiparty.GaloisKeyGenProtocol
+	option   rlwe.EvaluationKeyParameters
+	elements []uint64
+	keys     []unitPackingKey
+	current  *rlwe.GaloisKey
+}
+
+func (set *unitPackingKeySet) GetGaloisKeysList() []uint64 {
+	return append([]uint64(nil), set.elements...)
+}
+
+func (set *unitPackingKeySet) GetRelinearizationKey() (*rlwe.RelinearizationKey, error) {
+	return nil, fmt.Errorf("packing key set has no relinearization key")
+}
+
+func (set *unitPackingKeySet) GetGaloisKey(element uint64) (*rlwe.GaloisKey, error) {
+	set.mu.Lock()
+	defer set.mu.Unlock()
+	if set.current != nil && set.current.GaloisElement == element {
+		return set.current, nil
+	}
+	for i, candidate := range set.elements {
+		if candidate == element {
+			key, err := set.keys[i].expand(set.params, set.protocol, set.option, element)
+			if err != nil {
+				return nil, err
+			}
+			set.current = key
+			return key, nil
+		}
+	}
+	return nil, fmt.Errorf("unknown packing key %d", element)
+}
+
 func (f *GuardFixture) packingEvaluator(t *testing.T, l *guardLane, owner int) *rlwe.RingPackingEvaluator {
 	t.Helper()
 	base := 32
@@ -188,28 +255,20 @@ func (f *GuardFixture) packingEvaluator(t *testing.T, l *guardLane, owner int) *
 		}
 		f.Cost.Rounds++
 	}
-	keys := make([]*rlwe.GaloisKey, len(elements))
-	for k := range elements {
-		key := l.packing[owner][k]
-		prng, err := sampling.NewKeyedPRNG(key.seed)
-		fixtureRequire(t, err)
-		a := g.SampleCRP(prng, option)
-		share := key.share
-		if key.wire != nil {
-			share = g.AllocateShare(option)
-			share.GaloisElement = elements[k]
-			for i, row := range key.wire {
-				for j, wire := range row {
-					share.Value[i][j][0].Q, err = unpack(l.par, wire)
-					fixtureRequire(t, err)
-				}
-			}
+	var keyset rlwe.EvaluationKeySet
+	if f.compactPacking {
+		keyset = &unitPackingKeySet{params: l.par, protocol: g, option: option, elements: elements, keys: l.packing[owner]}
+	} else {
+		keys := make([]*rlwe.GaloisKey, len(elements))
+		for k := range elements {
+			var err error
+			keys[k], err = l.packing[owner][k].expand(l.par, g, option, elements[k])
+			fixtureRequire(t, err)
 		}
-		keys[k] = rlwe.NewGaloisKey(l.par, option)
-		fixtureRequire(t, g.GenGaloisKey(share, a, keys[k]))
+		keyset = rlwe.NewMemEvaluationKeySet(nil, keys...)
 	}
 	return rlwe.NewRingPackingEvaluator(&rlwe.RingPackingEvaluationKey{
 		Parameters: map[int]rlwe.ParameterProvider{l.par.LogN(): l.par},
-		RepackKeys: map[int]rlwe.EvaluationKeySet{l.par.LogN(): rlwe.NewMemEvaluationKeySet(nil, keys...)},
+		RepackKeys: map[int]rlwe.EvaluationKeySet{l.par.LogN(): keyset},
 	})
 }

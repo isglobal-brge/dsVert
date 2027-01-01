@@ -3,6 +3,7 @@
 package cross
 
 import (
+	"bytes"
 	"encoding/json"
 	"math/big"
 	"os"
@@ -125,7 +126,26 @@ func unitPackedTotals(t *testing.T, compact bool) {
 				t.Fatal("no compact packing keys exercised")
 			}
 			before := f.he.Cost.Bytes
-			f.he.packingEvaluator(t, &f.he.lanes[0], 0)
+			lane := &f.he.lanes[0]
+			eval := f.he.packingEvaluator(t, lane, 0)
+			keys := eval.RepackKeys[lane.par.LogN()].(*unitPackingKeySet)
+			elements := keys.GetGaloisKeysList()
+			first, err := keys.GetGaloisKey(elements[0])
+			fixtureRequire(t, err)
+			encoded, err := first.MarshalBinary()
+			fixtureRequire(t, err)
+			_, err = keys.GetGaloisKey(elements[1])
+			fixtureRequire(t, err)
+			reloaded, err := keys.GetGaloisKey(elements[0])
+			fixtureRequire(t, err)
+			if reloaded == first {
+				t.Fatal("packing key was not evicted")
+			}
+			decoded, err := reloaded.MarshalBinary()
+			fixtureRequire(t, err)
+			if !bytes.Equal(encoded, decoded) {
+				t.Fatal("packing key changed after eviction")
+			}
 			if f.he.Cost.Bytes != before {
 				t.Fatal("cached packing key was regenerated")
 			}

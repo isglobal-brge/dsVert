@@ -28,10 +28,12 @@ in-memory ciphertexts occupy more than their wire size. Cache hits reuse
 immutable uploads; replies still draw fresh randomness. It is not a cache
 of every static expression across passes or separate fits.
 Profiles wider than 600 bits use a 64 MiB upload budget and retain public
-packing-key c0 values as their existing exact wire bytes. A lane decodes
-those same bytes when needed; no key is regenerated or charged twice.
+packing-key c0 values as their existing exact wire bytes. Lattigo's key-set
+interface loads one expanded key at a time from those same bytes and its
+original public seed; no key is regenerated or charged twice.
 `TestUnitCompactPacking` checks both rosters, signed products, partial tiles
-and reuse without another key upload. Numerical precision is unchanged.
+and byte-identical key reloads after eviction without another key upload.
+Numerical precision is unchanged.
 Large Cox fits reserve 64 MiB instead, leaving room for continuous local
 columns and risk-set scans; the R harness collects temporary allocations
 before running the native worker. The actual cache budget is measured.

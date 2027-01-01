@@ -138,10 +138,10 @@ func (f *GuardFixture) totalReplies(t *testing.T, uploads []GuardUpload, factors
 }
 
 // Same seeded, no-P base-2^32 Galois-key wire pattern as Owner.Key and
-// NewChainEvaluator. Retain compact public packets, expanding one lane only.
+// NewChainEvaluator. Retain each decoded public c0 share, expanding c1 for one lane only.
 type unitPackingKey struct {
 	seed  []byte
-	polys [][]byte
+	share multiparty.GaloisKeyGenShare
 }
 
 func (f *GuardFixture) packingEvaluator(t *testing.T, l *guardLane, owner int) *rlwe.RingPackingEvaluator {
@@ -158,16 +158,16 @@ func (f *GuardFixture) packingEvaluator(t *testing.T, l *guardLane, owner int) *
 			prng, err := sampling.NewKeyedPRNG(key.seed)
 			fixtureRequire(t, err)
 			a := g.SampleCRP(prng, option)
-			share := g.AllocateShare(option)
-			fixtureRequire(t, g.GenShare(l.secret[owner], element, a, &share))
-			for _, row := range share.Value {
-				for _, cell := range row {
-					key.polys = append(key.polys, pack(l.par, cell[0].Q))
-				}
-			}
+			key.share = g.AllocateShare(option)
+			fixtureRequire(t, g.GenShare(l.secret[owner], element, a, &key.share))
 			bytes := len(key.seed)
-			for _, wire := range key.polys {
-				bytes += len(wire)
+			for i, row := range key.share.Value {
+				for j, cell := range row {
+					wire := pack(l.par, cell[0].Q)
+					bytes += len(wire)
+					key.share.Value[i][j][0].Q, err = unpack(l.par, wire)
+					fixtureRequire(t, err)
+				}
 			}
 			f.Cost.Bytes += uint64((f.Owners - 1) * bytes)
 			l.packing[owner] = append(l.packing[owner], key)
@@ -175,23 +175,13 @@ func (f *GuardFixture) packingEvaluator(t *testing.T, l *guardLane, owner int) *
 		f.Cost.Rounds++
 	}
 	keys := make([]*rlwe.GaloisKey, len(elements))
-	for k, element := range elements {
+	for k := range elements {
 		key := l.packing[owner][k]
 		prng, err := sampling.NewKeyedPRNG(key.seed)
 		fixtureRequire(t, err)
 		a := g.SampleCRP(prng, option)
-		share := g.AllocateShare(option)
-		share.GaloisElement = element
-		index := 0
-		for i, row := range share.Value {
-			for j := range row {
-				share.Value[i][j][0].Q, err = unpack(l.par, key.polys[index])
-				fixtureRequire(t, err)
-				index++
-			}
-		}
 		keys[k] = rlwe.NewGaloisKey(l.par, option)
-		fixtureRequire(t, g.GenGaloisKey(share, a, keys[k]))
+		fixtureRequire(t, g.GenGaloisKey(key.share, a, keys[k]))
 	}
 	return rlwe.NewRingPackingEvaluator(&rlwe.RingPackingEvaluationKey{
 		Parameters: map[int]rlwe.ParameterProvider{l.par.LogN(): l.par},

@@ -112,6 +112,10 @@ Set the R library environment to installed dependencies.
 advances the step-B grid for one roster, with pinned inherited identities. Its
 new exact price fixture uses four-way ties at cap four; new split prices use
 the implemented sort. Both use `cox-price.R` in a separate result directory.
+Score batches use the slowest per-pass elapsed observation from the last three
+completed commands for that case, targeting seven minutes under the unchanged
+watchdog. New cases retain small initial batches. This schedules measured
+work only; it does not estimate missing prices.
 `--list` lists pending points. The step-A
 `p5-cox-grid.py SERVER CROSS_BINARY GUARD_BINARY RESULTS` chooses one runnable
 grid continuation per invocation; `--list` lists its pending points. It skips
@@ -151,6 +155,11 @@ Breslow/Efron/strata/start-stop/separate status/split entry-stop, and 60–80 GB
 for exact cap four. Three-owner forecasts are 3–4 times those amounts. The
 price collector compares completed matching-scale points only; it performs
 no extrapolation from small fits.
+The 42-cell grid preserves those seven fixture variants: strata and tie status
+are at the time owner unless the variant explicitly separates them. Separate
+strata and private-status Efron/exact are additional small validation cases.
+E is the public event-slot budget, with tied pairs in the established price
+fixtures and tied fours in the new exact fixture.
 
 ## Whole-fit measurements
 
@@ -250,10 +259,12 @@ folders. Complete native payload prices with lost historical watchdog records
 are labelled explicitly; their CPU, elapsed and RSS fields are observed
 partial records, never reconstructed full measurements.
 
-The four two-owner gap whole fits and the three-owner split, separate-strata
-and private-status Efron fits have completed
-at n=120, p=3. Each passed both guards, the whole-fit certificate, and absolute
-1e-8 comparisons with coxph. The first two-owner split used the field-key sort;
+All eight gap whole fits have completed at n=120, p=3: split entry/stop,
+separate strata, private-status Efron and private-status exact cap four,
+each with two and three owners. Each passed both guards, the whole-fit
+certificate, and absolute 1e-8 comparisons with coxph. Maximum coefficient,
+SE and likelihood discrepancies are 2.33e-15, 1.12e-15 and 7.11e-15.
+The first two-owner split used the field-key sort;
 the three-owner split used word keys. Binary fingerprints distinguish these
 measurements from later normalization checks. The word-key three-owner equation check also passes;
 its observed CPU time is 302.98 seconds versus 687.92 for the field-key
@@ -268,6 +279,7 @@ separate from the earlier split measurements. Checkpointed payloads are
 labelled completed work only, exclude guards and unsaved work, and are never
 full-fit prices. The inherited n=100,000 two-owner Breslow checkpoint already
 exceeds the 20 GB forecast. Its thirteen score passes have converged and final
-information is in progress; the whole fit remains pending. The three-owner
-private-status exact small fit has also converged after ten score passes and
-is completing final information. Neither checkpoint is a completed fit.
+information has six saved rows; the whole fit remains pending. The price
+queues resume the remaining smaller cases first and retain this checkpoint
+for the n=100,000 stage. Its saved share traffic alone is 71.429 GB, excluding
+guards and any work after the checkpoint.

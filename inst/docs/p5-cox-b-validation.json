@@ -152,5 +152,30 @@
       "completed",
       "completed"
     ]
+  },
+  "small_whole_fits": {
+    "n": 120,
+    "p": 3,
+    "owners": [
+      2,
+      3
+    ],
+    "cases": [
+      "efron-status-2-120-3",
+      "efron-status-3-120-3",
+      "exact-status-2-120-3",
+      "exact-status-3-120-3",
+      "split-2-120-3",
+      "split-3-120-3",
+      "strata-owner-2-120-3",
+      "strata-owner-3-120-3"
+    ],
+    "all_whole_fit_certificates_and_both_guards_passed": true,
+    "maximum_errors": {
+      "coefficient": 2.32859521595574e-15,
+      "se": 1.11022302462516e-15,
+      "loglik": 7.105427357601e-15
+    },
+    "evidence": "p5-cox-results.json; per-case binary and input fingerprints retained"
   }
 }

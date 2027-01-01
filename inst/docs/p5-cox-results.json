@@ -230,6 +230,70 @@
       "absolute_likelihood_check": true
     },
     {
+      "case": "exact-status-3-120-3",
+      "collection": "b-small",
+      "status": "completed whole fit and final exact joint guard",
+      "artifact_sha256": "3fa0bf4df646eb5b5cee757895a14a8223e9de4dec043e0e252ff9d7cd2e984f",
+      "resources": {
+        "commands": 9,
+        "complete_records": 9,
+        "all_completed": true,
+        "no_recorded_failed_work": true,
+        "resource_gap": false,
+        "resource_note": "complete watchdog records",
+        "statuses": [
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed"
+        ],
+        "wall_seconds": 3392.638526696712,
+        "core_seconds": 3118.29125,
+        "peak_rss_bytes": 443400192,
+        "workers": [
+          1
+        ]
+      },
+      "final_stage_sha256": "df5aaa333458a9c7ec3a750c09ba51b4a77f45c367a913feee676dd1b1428115",
+      "native_sha256": "ea8d031b6016c0a56647ee9b796c726219e79bcc9e64f1e11044f0c6ee3a7ca0",
+      "canonical_input_sha256": "31a9a6138d684799adbd3f52cd961cb08adffd19e403ca1c8da6b86b0a3340f4",
+      "n": 120,
+      "p": 3,
+      "owners": 3,
+      "events": 12,
+      "ties": "exact",
+      "price": {
+        "native_payload_bytes": 74826476126,
+        "scheduled_rounds": 921977,
+        "native_seconds": 3370.659880644,
+        "includes": "fresh-session continuation overhead and both exact joint guards; excludes federation/alignment and relay envelopes"
+      },
+      "errors": {
+        "coefficient": 6.83047368665868e-18,
+        "se": 1.11022302462516e-16,
+        "loglik": 0
+      },
+      "whole_fit_certificate": true,
+      "certificate_pass": true,
+      "information_evaluations": 1,
+      "precision_refinements": 0,
+      "final_chunks": 3,
+      "score_passes": 10,
+      "fractional_bits": 246,
+      "field_bits": 810,
+      "routing_ots": 598442,
+      "routes": 213,
+      "sort_comparison_bits": 0,
+      "aggregate_decision_bits": 7,
+      "complete_numerical_check": true,
+      "absolute_likelihood_check": true
+    },
+    {
       "case": "split-2-120-3",
       "collection": "b-small",
       "status": "completed whole fit and final exact joint guard",
@@ -1991,7 +2055,8 @@
       "p": 20,
       "owners": 3,
       "events": 100,
-      "status": "not measured as a complete guarded fit"
+      "status": "not measured as a complete guarded fit",
+      "attempt_statuses": []
     },
     {
       "case": "strata-3-1000-20",
@@ -2170,9 +2235,11 @@
         "completed",
         "completed",
         "completed",
+        "completed",
+        "completed",
         "completed"
       ],
-      "checkpointed_share_GB": 54.004158039,
+      "checkpointed_share_GB": 71.428560419,
       "checkpoint_note": "completed share work only; excludes guards and unsaved work; not a full-fit price",
       "fable_two_owner_forecast_GB": 20,
       "fable_forecast_GB": [
@@ -2387,46 +2454,12 @@
   ],
   "unfinished_cases": [
     {
-      "case": "exact-status-3-120-3",
-      "collection": "b-small",
-      "status": "unfinished; not a fit price",
-      "resources": {
-        "commands": 6,
-        "complete_records": 5,
-        "all_completed": false,
-        "no_recorded_failed_work": true,
-        "resource_gap": true,
-        "resource_note": "Observed resource totals only; missing watchdog records are never reconstructed",
-        "statuses": [
-          "completed",
-          "completed",
-          "completed",
-          "completed",
-          "completed"
-        ],
-        "wall_seconds": 1996.3211029358208,
-        "core_seconds": 1809.8174600000002,
-        "peak_rss_bytes": 443076608,
-        "workers": [
-          1
-        ]
-      },
-      "final_stage_sha256": "df5aaa333458a9c7ec3a750c09ba51b4a77f45c367a913feee676dd1b1428115",
-      "native_sha256": "ea8d031b6016c0a56647ee9b796c726219e79bcc9e64f1e11044f0c6ee3a7ca0",
-      "canonical_input_sha256": "31a9a6138d684799adbd3f52cd961cb08adffd19e403ca1c8da6b86b0a3340f4",
-      "completed_score_passes": 10,
-      "final_rows": 0,
-      "completed_share_payload_bytes": 42527800812,
-      "completed_share_rounds": 525274,
-      "completed_native_seconds": 1854.291330407
-    },
-    {
       "case": "breslow-2-100000-20",
       "collection": "optimized",
       "status": "unfinished; not a fit price",
       "resources": {
-        "commands": 17,
-        "complete_records": 15,
+        "commands": 18,
+        "complete_records": 17,
         "all_completed": false,
         "no_recorded_failed_work": true,
         "resource_gap": true,
@@ -2446,10 +2479,12 @@
           "completed",
           "completed",
           "completed",
+          "completed",
+          "completed",
           "completed"
         ],
-        "wall_seconds": 6137.696145147085,
-        "core_seconds": 5566.932269999999,
+        "wall_seconds": 7803.176230721176,
+        "core_seconds": 7128.527152,
         "peak_rss_bytes": 1847951360,
         "workers": [
           1
@@ -2459,17 +2494,35 @@
       "native_sha256": "f852f1bab657f2031793139194ae1ae75e6c1c27e0782c0db5cc9d392d45986c",
       "canonical_input_sha256": "ecbaebda4223c52f0a2d69ceddc876d024059cf3dc7833f13e03b12d89bfb2ec",
       "completed_score_passes": 13,
-      "final_rows": 3,
-      "completed_share_payload_bytes": 54004158039,
-      "completed_share_rounds": 20719,
-      "completed_native_seconds": 6008.68367999
+      "final_rows": 6,
+      "completed_share_payload_bytes": 71428560419,
+      "completed_share_rounds": 28634,
+      "completed_native_seconds": 7654.1235708760005
+    },
+    {
+      "case": "efron-3-1000-20",
+      "collection": "optimized",
+      "status": "unfinished; not a fit price",
+      "resources": {
+        "commands": 1,
+        "complete_records": 0,
+        "all_completed": false,
+        "no_recorded_failed_work": false,
+        "resource_gap": true,
+        "resource_note": "Observed resource totals only; missing watchdog records are never reconstructed",
+        "statuses": [],
+        "wall_seconds": 0,
+        "core_seconds": 0,
+        "peak_rss_bytes": 0,
+        "workers": []
+      }
     },
     {
       "case": "status-2-1000-20",
       "collection": "optimized",
       "status": "unfinished; not a fit price",
       "resources": {
-        "commands": 11,
+        "commands": 12,
         "complete_records": 10,
         "all_completed": false,
         "no_recorded_failed_work": true,

@@ -227,7 +227,12 @@ func coxScan(t *testing.T, f *ScaleFixture, a ScaleValue, suffix bool) ScaleValu
 func (l coxLayout) risk(t *testing.T, r *coxRouter, a ScaleValue) ScaleValue {
 	f := r.f
 	v := coxScan(t, f, r.permutation(t, a, l.stop, l.d.TimeOwner), true)
-	out := r.route(t, v, l.start, l.d.TimeOwner)
+	var out ScaleValue
+	if l.d.Ties == "efron" {
+		out = r.route(t, v, l.start, l.d.TimeOwner)
+	} else {
+		out = r.selection(t, v, l.start, len(l.d.X), l.d.TimeOwner)
+	}
 	if len(l.d.Strata) > 0 {
 		out = f.Sub(t, out, r.route(t, v, l.end, l.d.TimeOwner))
 	}
@@ -256,7 +261,11 @@ func (l coxLayout) back(t *testing.T, r *coxRouter, a ScaleValue) ScaleValue {
 			left[i] = l.endpoint(s, l.d.Entry[i], true)
 		}
 	}
-	return f.Sub(t, r.route(t, prefix, right, l.d.TimeOwner), r.route(t, prefix, left, l.d.TimeOwner))
+	out := r.route(t, prefix, right, l.d.TimeOwner)
+	if len(l.d.Entry) == 0 && len(l.d.Strata) == 0 {
+		return out
+	}
+	return f.Sub(t, out, r.route(t, prefix, left, l.d.TimeOwner))
 }
 func (l coxLayout) endpoint(stratum int, time float64, inclusive bool) int {
 	return sort.Search(len(l.slots), func(j int) bool {

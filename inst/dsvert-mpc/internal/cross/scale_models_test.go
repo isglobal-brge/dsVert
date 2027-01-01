@@ -86,24 +86,27 @@ func (f *ScaleFixture) exp(t *testing.T, eta [][]*big.Rat, box int, localBoxes .
 }
 
 type scaleData struct {
-	X                          [][]float64
-	Y                          []float64
-	ColumnOwners               []int
-	Owners, Classes, Box       int
-	Beta                       []float64
-	ExactBeta                  []*big.Rat `json:"-"`
-	ExactAlpha                 []*big.Rat `json:"-"`
-	Family, Correlation        string
-	Cluster, Wave              []int
-	Eligibility                [][]int
-	PublicPattern              bool
-	Alpha                      []float64
-	Final                      bool
-	FinalRowStart, FinalRowEnd int
-	SkipFinalScore             bool `json:"-"`
-	SkipFinalBread             bool `json:"-"`
-	SkipFinalMeat              bool `json:"-"`
-	Fraction                   uint
+	X                              [][]float64
+	Y                              []float64
+	ColumnOwners                   []int
+	Owners, Classes, Box           int
+	Beta                           []float64
+	ExactBeta                      []*big.Rat `json:"-"`
+	ExactAlpha                     []*big.Rat `json:"-"`
+	Family, Correlation            string
+	Cluster, Wave                  []int
+	Eligibility                    [][]int
+	PublicPattern                  bool
+	Alpha                          []float64
+	Final                          bool
+	FinalRowStart, FinalRowEnd     int
+	SkipFinalScore                 bool `json:"-"`
+	SkipFinalBread                 bool `json:"-"`
+	SkipFinalMeat                  bool `json:"-"`
+	ScoreStart, ScoreEnd           int  `json:"-"`
+	FinalClassStart, FinalClassEnd int  `json:"-"`
+	SkipLoglik, LoglikOnly         bool `json:"-"`
+	Fraction                       uint
 }
 
 func (d scaleData) betaRats() []*big.Rat {
@@ -240,13 +243,20 @@ func scaleMultinomial(t *testing.T, f *ScaleFixture, d scaleData) map[string]any
 	}
 	lo, hi := den.bound.Range()
 	prob := make([]ScaleValue, k-1)
-	w, steps := f.Reciprocal(t, den, lo, hi, new(big.Rat).Mul(scaleRat(4096), fixed.ULP(f.Plan.Fraction)))
+	var w ScaleValue
+	steps := 0
+	if !d.LoglikOnly {
+		w, steps = f.Reciprocal(t, den, lo, hi, new(big.Rat).Mul(scaleRat(4096), fixed.ULP(f.Plan.Fraction)))
+	}
 	score := make([]ScaleTotal, (k-1)*p)
-	if d.Final && (d.FinalRowStart > 0 || d.SkipFinalScore) {
+	if d.LoglikOnly || d.Final && (d.FinalRowStart > 0 || d.SkipFinalScore) {
 		// A prior evaluation already supplied the complete-cohort score.
 		score = nil
 	}
 	for c := range prob {
+		if d.LoglikOnly || !d.Final && d.ScoreEnd > 0 && (c*p >= d.ScoreEnd || (c+1)*p <= d.ScoreStart) {
+			continue
+		}
 		prob[c] = f.Mul(t, ex[c], w)
 		// Softmax is in [0,1] on the full declared box.
 		prob[c].bound = scaleBound(t, scaleRat(0), scaleRat(1), prob[c].bound.Error(), f.Plan.Fraction)
@@ -264,13 +274,17 @@ func scaleMultinomial(t *testing.T, f *ScaleFixture, d scaleData) map[string]any
 		if d.Eligibility != nil {
 			residual = f.Mul(t, eligible, residual)
 		}
-		totals := f.OwnerProducts(t, residual, cols, d.ColumnOwners, scaleRat(-1), scaleRat(1), true)
-		for j := range cols {
-			score[c*p+j] = f.Total(t, totals[j])
+		begin, end := 0, p
+		if !d.Final && d.ScoreEnd > 0 {
+			begin, end = max(0, d.ScoreStart-c*p), min(p, d.ScoreEnd-c*p)
+		}
+		totals := f.OwnerProducts(t, residual, cols[begin:end], d.ColumnOwners[begin:end], scaleRat(-1), scaleRat(1), true)
+		for j := begin; j < end; j++ {
+			score[c*p+j] = f.Total(t, totals[j-begin])
 		}
 	}
 	result := map[string]any{"score": score, "newton_steps": steps, "classes": k, "n": n, "p": p, "owners": d.Owners, "whole_fit_certificate": false, "guard_integrated": false, "production_release": false}
-	if d.Final {
+	if d.Final && !d.LoglikOnly {
 		q := (k - 1) * p
 		info := make([][]ScaleTotal, q)
 		for j := range info {
@@ -281,6 +295,9 @@ func scaleMultinomial(t *testing.T, f *ScaleFixture, d scaleData) map[string]any
 				continue
 			}
 			for e := c; e < k-1; e++ {
+				if d.FinalClassEnd > 0 && (e < d.FinalClassStart || e >= d.FinalClassEnd) {
+					continue
+				}
 				weight := f.Neg(t, f.Mul(t, prob[c], prob[e]))
 				if c == e {
 					weight = f.Add(t, prob[c], weight)
@@ -307,24 +324,24 @@ func scaleMultinomial(t *testing.T, f *ScaleFixture, d scaleData) map[string]any
 			}
 		}
 		result["information"] = info
-		if d.ExactBeta != nil && (d.FinalRowEnd == 0 || d.FinalRowEnd >= q) {
-			objective := f.Neg(t, scaleLog(t, f, den))
-			for c := 0; c < k-1; c++ {
-				y := make([]*big.Rat, n)
-				for i, v := range d.Y {
-					y[i] = scaleRat(0)
-					if int(v) == c+1 {
-						y[i] = scaleRat(1)
-					}
-				}
-				eta := scaleEta(d, cols, d.betaRats()[c*p:(c+1)*p], scaleRat(1))
-				for o, v := range eta {
-					a := f.Input(t, v, o, scaleRat(-int64(d.Box)), scaleRat(int64(d.Box)))
-					objective = f.Add(t, objective, f.TimesOwner(t, a, y, 0, scaleRat(0), scaleRat(1)))
+	}
+	if d.Final && !d.SkipLoglik && d.ExactBeta != nil && (d.LoglikOnly || d.FinalRowEnd == 0 || d.FinalRowEnd >= (k-1)*p) {
+		objective := f.Neg(t, scaleLog(t, f, den))
+		for c := 0; c < k-1; c++ {
+			y := make([]*big.Rat, n)
+			for i, v := range d.Y {
+				y[i] = scaleRat(0)
+				if int(v) == c+1 {
+					y[i] = scaleRat(1)
 				}
 			}
-			result["loglik"] = f.Total(t, f.Mul(t, objective, eligible))
+			eta := scaleEta(d, cols, d.betaRats()[c*p:(c+1)*p], scaleRat(1))
+			for o, v := range eta {
+				a := f.Input(t, v, o, scaleRat(-int64(d.Box)), scaleRat(int64(d.Box)))
+				objective = f.Add(t, objective, f.TimesOwner(t, a, y, 0, scaleRat(0), scaleRat(1)))
+			}
 		}
+		result["loglik"] = f.Total(t, f.Mul(t, objective, eligible))
 	}
 	result["share_layer"] = f.Measurement()
 	return result

@@ -92,11 +92,11 @@ func TestScaleWholeFinalChunks(t *testing.T) {
 				d.X[i] = []float64{1, float64(2*(pattern%2)-1) / 2, float64(2*((pattern/2)%2)-1) / 2}
 			}
 			var r map[string]any
-			for stage := 0; stage < 4; stage++ {
+			for stage := 0; stage < 10; stage++ {
 				r = scaleFit(t, d)
 			}
-			if r["whole_fit_certificate"] != true || r["information_evaluations"] != 1 || r["information_chunks"] != 3 {
-				t.Fatal("three final matrix chunks did not certify")
+			if r["whole_fit_certificate"] != true || r["information_evaluations"] != 1 || r["information_chunks"] != 6 {
+				t.Fatal("score blocks and six information blocks did not certify")
 			}
 			for j, b := range r["coefficients"].([]float64) {
 				want := 1.0

@@ -275,14 +275,14 @@ func scaleMultiFinish(t *testing.T, d scaleData, r map[string]any) (map[string]a
 // Continuations retain only public solver state and accumulated measurements.
 // A new process always creates fresh keys, masks and shares from the inputs.
 type scaleFinalState struct {
-	Row, BreadRow, Probe, Chunks int
-	Score                        []ScaleTotal
-	Information, Bread, Meat     [][]ScaleTotal
-	Loglik                       ScaleTotal
-	F                            []*big.Rat
-	Error                        *big.Rat
-	J                            fixed.Matrix
-	JE                           *big.Rat
+	Row, BreadRow, Class, Probe, Chunks int
+	Score                               []ScaleTotal
+	Information, Bread, Meat            [][]ScaleTotal
+	Loglik                              ScaleTotal
+	F                                   []*big.Rat
+	Error                               *big.Rat
+	J                                   fixed.Matrix
+	JE                                  *big.Rat
 }
 type scaleFitState struct {
 	Final                  *scaleFinalState
@@ -290,6 +290,8 @@ type scaleFitState struct {
 	Input, Binary          string
 	Refinement             uint
 	Pass                   int
+	ScoreNext              int
+	Score                  []ScaleTotal
 	Theta                  []*big.Rat
 	J                      fixed.Matrix
 	Previous, Step         []*big.Rat
@@ -428,7 +430,43 @@ func scaleFit(t *testing.T, d scaleData) map[string]any {
 			return scaleFinalContinue(t, f, d, &state, theta, statePath, start)
 		}
 		for pass := first; pass < cap; pass++ {
-			r, F, evalerr := scaleFitAt(t, f, d, theta, false)
+			var r map[string]any
+			var F []*big.Rat
+			var evalerr *big.Rat
+			if d.Family == "multinomial" && q > 8 && statePath != "" && limit > 0 {
+				// Only coefficient indices partition the score. Every entry is
+				// still a complete-cohort total at the same public theta.
+				if scaleFitBand(d, theta).Cmp(big.NewRat(1, 2)) >= 0 {
+					t.Fatal("declared whole-fit predictor band exceeded")
+				}
+				x := d
+				x.Beta, x.ExactBeta = make([]float64, q), theta
+				x.ScoreStart, x.ScoreEnd = state.ScoreNext, min(q, state.ScoreNext+min(p, 20))
+				r = scaleMultinomial(t, f, x)
+				if state.Score == nil {
+					state.Score = make([]ScaleTotal, q)
+				}
+				for j, total := range r["score"].([]ScaleTotal) {
+					if total.Value != nil {
+						state.Score[j] = total
+					}
+				}
+				state.ScoreNext = x.ScoreEnd
+				if state.ScoreNext < q {
+					state.Theta, state.J = theta, J
+					state.Previous, state.Step, state.Trace = previous, step, trace
+					state.Pass, state.Refinement = pass, refinement
+					return scaleSaveFit(t, f, &state, statePath, start)
+				}
+				r["score"] = state.Score
+				F, evalerr = srtotals(state.Score)
+				for j := range F {
+					F[j] = new(big.Rat).Neg(F[j])
+				}
+				state.Score, state.ScoreNext = nil, 0
+			} else {
+				r, F, evalerr = scaleFitAt(t, f, d, theta, false)
+			}
 			if previous != nil {
 				den := scaleRat(0)
 				for _, v := range step {
@@ -841,6 +879,14 @@ func scaleFinalContinue(t *testing.T, f *ScaleFixture, d scaleData, state *scale
 	if a.Row < rows {
 		d.FinalRowStart = a.Row
 		d.FinalRowEnd = min(rows, a.Row+batch)
+		splitMulti := d.Family == "multinomial" && q > 8
+		if splitMulti {
+			c := a.Row / p
+			d.FinalRowEnd = min(d.FinalRowEnd, (c+1)*p)
+			d.FinalClassStart = max(c, a.Class)
+			d.FinalClassEnd = d.FinalClassStart + 1
+			d.SkipLoglik = true
+		}
 		d.SkipFinalBread = splitGaussian
 		d.SkipFinalScore = d.Family == "multinomial" && a.Score != nil
 		r, F, e := scaleFitAt(t, f, d, theta, true)
@@ -858,11 +904,22 @@ func scaleFinalContinue(t *testing.T, f *ScaleFixture, d scaleData, state *scale
 			a.Bread = scaleMergeTotals(a.Bread, r["bread"].([][]ScaleTotal))
 			a.Meat = scaleMergeTotals(a.Meat, r["meat"].([][]ScaleTotal))
 		}
-		a.Row = d.FinalRowEnd
+		if splitMulti && d.FinalClassEnd < d.Classes-1 {
+			a.Class = d.FinalClassEnd
+		} else {
+			a.Row = d.FinalRowEnd
+			a.Class = 0
+		}
 		a.Chunks++
-		if a.Row < rows || d.Family != "multinomial" {
+		if splitMulti || a.Row < rows || d.Family != "multinomial" {
 			return scaleSaveFit(t, f, state, path, start)
 		}
+	}
+	if d.Family == "multinomial" && a.Loglik.Value == nil {
+		d.Beta, d.ExactBeta = make([]float64, q), theta
+		d.Final, d.LoglikOnly = true, true
+		r := scaleMultinomial(t, f, d)
+		a.Loglik = r["loglik"].(ScaleTotal)
 	}
 	if scaleGaussianComplete(d) > 0 && a.J == nil {
 		a.J, a.JE, a.Probe = scaleGaussianJacobian(t, f, d, theta, a.Score, a.Bread)

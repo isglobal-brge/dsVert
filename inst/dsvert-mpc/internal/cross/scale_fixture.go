@@ -133,6 +133,12 @@ func (f *ScaleFixture) value(s GuardShares, b fixed.Bound) ScaleValue {
 // Charge dissemination to every peer on first upload, even if only one uses it.
 const scaleCacheLimit = 128 << 20
 
+// Pool only immutable owner-local representations above the small-vector
+// working set. The bounded pool changes allocation, never arithmetic or wire
+// scheduling; continuous columns can pass through without being retained.
+const scaleLocalPoolThreshold = 32768
+const scaleLocalPoolEntries = 256
+
 func (f *ScaleFixture) upload(t *testing.T, a ScaleValue, owner, start, end int, destinations ...int) GuardUpload {
 	f.check(t, a)
 	key := [3]uint64{a.id, uint64(owner), uint64(start)}
@@ -712,13 +718,30 @@ func (f *ScaleFixture) OwnerProducts(t *testing.T, a ScaleValue, columns [][]*bi
 	}
 	if condensed {
 		values := make([][]*big.Int, len(columns))
+		var rounded []map[*big.Rat]*big.Int
+		if n >= scaleLocalPoolThreshold {
+			rounded = make([]map[*big.Rat]*big.Int, f.Plan.Owners)
+			for owner := range rounded {
+				rounded[owner] = make(map[*big.Rat]*big.Int)
+			}
+		}
 		for j, col := range columns {
 			values[j] = make([]*big.Int, n)
 			for i, x := range col {
 				if x == nil || x.Cmp(lo) < 0 || x.Cmp(hi) > 0 {
 					t.Fatal("owner input outside declared box")
 				}
-				values[j][i] = scaleRound(x, f.Plan.Fraction)
+				var value *big.Int
+				if rounded != nil {
+					value = rounded[owners[j]][x]
+				}
+				if value == nil {
+					value = scaleRound(x, f.Plan.Fraction)
+					if rounded != nil && len(rounded[owners[j]]) < scaleLocalPoolEntries {
+						rounded[owners[j]][x] = value
+					}
+				}
+				values[j][i] = value
 				out[j][owners[j]][0].Add(out[j][owners[j]][0], new(big.Int).Mul(a.shares[owners[j]][i], values[j][i]))
 			}
 		}

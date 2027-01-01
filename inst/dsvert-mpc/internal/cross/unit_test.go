@@ -121,3 +121,35 @@ func TestUnitFractionalTotals(t *testing.T) {
 		}
 	}
 }
+
+func TestUnitLargeLocalColumns(t *testing.T) {
+	n := scaleLocalPoolThreshold + 1
+	d := scaleData{Owners: 2, ColumnOwners: []int{0, 1}, Y: make([]float64, n), X: make([][]float64, n)}
+	for i := range d.X {
+		d.X[i] = []float64{float64(2*(i%2) - 1), float64(i) / float64(2*n)}
+	}
+	columns := scaleColumns(t, d)
+	for j, column := range columns {
+		for i, value := range column {
+			if value.Cmp(new(big.Rat).SetFloat64(d.X[i][j])) != 0 {
+				t.Fatal("local representation changed a design value")
+			}
+		}
+	}
+	if columns[0][0] != columns[0][2] {
+		t.Fatal("repeated immutable design values were not pooled")
+	}
+	// The bounded pool must not impose a cardinality limit on a column.
+	if columns[1][n-1].Cmp(columns[1][n-2]) <= 0 {
+		t.Fatal("continuous values beyond the pool limit changed")
+	}
+	f := NewScaleFixture(t, ScalePlan{2, 48, 40, 1000000}, (n+8191)/8192, 1)
+	a := f.Input(t, columns[0], 0, scaleRat(-1), scaleRat(1))
+	for j, total := range f.OwnerProducts(t, a, columns, d.ColumnOwners, scaleRat(-1), scaleRat(1), true) {
+		want := scaleRat(0)
+		for i, value := range columns[j] {
+			want.Add(want, srmul(columns[0][i], value))
+		}
+		scaleAssert(t, f.Total(t, total), want)
+	}
+}

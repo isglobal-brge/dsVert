@@ -133,6 +133,13 @@ func scaleColumns(t *testing.T, d scaleData) [][]*big.Rat {
 		t.Fatal("scale fixture shape")
 	}
 	cols := make([][]*big.Rat, p)
+	var local []map[uint64]*big.Rat
+	if n >= scaleLocalPoolThreshold {
+		local = make([]map[uint64]*big.Rat, d.Owners)
+		for owner := range local {
+			local[owner] = make(map[uint64]*big.Rat)
+		}
+	}
 	for j := range cols {
 		if d.ColumnOwners[j] < 0 || d.ColumnOwners[j] >= d.Owners {
 			t.Fatal("column owner")
@@ -147,7 +154,18 @@ func scaleColumns(t *testing.T, d scaleData) [][]*big.Rat {
 			if math.IsNaN(x) || math.IsInf(x, 0) || math.Abs(x) > 1 {
 				t.Fatal("declared design box")
 			}
-			cols[j][i] = new(big.Rat).SetFloat64(x)
+			var value *big.Rat
+			key := math.Float64bits(x)
+			if local != nil {
+				value = local[d.ColumnOwners[j]][key]
+			}
+			if value == nil {
+				value = new(big.Rat).SetFloat64(x)
+				if local != nil && len(local[d.ColumnOwners[j]]) < scaleLocalPoolEntries {
+					local[d.ColumnOwners[j]][key] = value
+				}
+			}
+			cols[j][i] = value
 		}
 	}
 	return cols

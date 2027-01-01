@@ -761,6 +761,8 @@ remain. `TestUnitFoldedSlots` checks every synthetic slot, including a partial
 tile, for two and three owners. The share API and numerical precision planner
 remain unchanged. The cache reserves complete vectors by wire size, at most
 128 MiB; expanded ciphertext storage is larger. It is live-session memory only.
+For large Cox fits the budget is 64 MiB, to leave room for continuous columns
+and risk-set scans within the same process-tree memory limit.
 
 Condensed totals accumulate tiles within the existing public workload budget,
 then repack complete sums with Lattigo. Larger public layouts use bounded

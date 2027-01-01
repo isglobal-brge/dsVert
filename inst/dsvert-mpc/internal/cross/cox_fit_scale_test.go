@@ -148,6 +148,10 @@ func coxFit(t *testing.T, d coxData) map[string]any {
 		mag += uint(8 * bits.Len(uint(n)))
 	}
 	f := NewScaleFixture(t, ScalePlan{d.Owners, fraction, mag, uint64(n) * uint64(10000000+10000*p*p)}, max(2, (n+8191)/8192), 1)
+	if n >= scaleLocalPoolThreshold {
+		// Leave room for continuous local columns and risk-set scan shares.
+		f.cacheBudget = scaleCacheLimit / 2
+	}
 	r := &coxRouter{f: f}
 	if coxGap(d) {
 		r.gap = coxNewGapPlan(t, r, d)

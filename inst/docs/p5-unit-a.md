@@ -27,6 +27,9 @@ The upload LRU reserves complete owner vectors by serialized size, with a
 in-memory ciphertexts occupy more than their wire size. Cache hits reuse
 immutable uploads; replies still draw fresh randomness. It is not a cache
 of every static expression across passes or separate fits.
+Large Cox fits reserve 64 MiB instead, leaving room for continuous local
+columns and risk-set scans; the R harness collects temporary allocations
+before running the native worker. The actual cache budget is measured.
 
 For vectors of at least 32,768 rows, bounded owner-local pools reuse exact,
 immutable rational and quantized representations. Each pool retains at most

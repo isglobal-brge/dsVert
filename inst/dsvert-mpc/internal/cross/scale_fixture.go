@@ -64,6 +64,7 @@ type ScaleFixture struct {
 	nextID                uint64
 	uploads               map[[3]uint64]GuardUpload
 	cacheBytes, cacheHits uint64
+	cacheBudget           uint64
 	cacheOrder            [][2]uint64
 	cacheSizes            map[[2]uint64]uint64
 	delivered             map[[3]uint64]uint64
@@ -93,7 +94,7 @@ func NewScaleFixture(t *testing.T, plan ScalePlan, sumTerms ...int) *ScaleFixtur
 }
 func (f *ScaleFixture) Measurement() map[string]any {
 	width, _ := f.Plan.RequiredBits()
-	return map[string]any{"cost": f.he.Cost, "field_bits": f.he.P.BitLen(), "required_bits": width, "fraction": f.Plan.Fraction, "lanes": len(f.he.lanes), "slots": f.he.Profile.Params[0].N(), "truncations": f.Cuts, "truncation_budget": f.Plan.Truncations, "totals_opened": f.Totals, "slot_openings": 0, "upload_cache_hits": f.cacheHits, "upload_cache_bytes": f.cacheBytes, "upload_cache_limit": scaleCacheLimit, "packed_totals": f.he.Profile.Chain.Packing > 0, "sum_terms": f.he.Profile.Chain.Terms, "production_release": false}
+	return map[string]any{"cost": f.he.Cost, "field_bits": f.he.P.BitLen(), "required_bits": width, "fraction": f.Plan.Fraction, "lanes": len(f.he.lanes), "slots": f.he.Profile.Params[0].N(), "truncations": f.Cuts, "truncation_budget": f.Plan.Truncations, "totals_opened": f.Totals, "slot_openings": 0, "upload_cache_hits": f.cacheHits, "upload_cache_bytes": f.cacheBytes, "upload_cache_limit": f.cacheLimit(), "packed_totals": f.he.Profile.Chain.Packing > 0, "sum_terms": f.he.Profile.Chain.Terms, "production_release": false}
 }
 func scaleRat(v int64) *big.Rat { return new(big.Rat).SetInt64(v) }
 func scalePow(f uint) *big.Int  { return new(big.Int).Lsh(big.NewInt(1), f) }
@@ -132,6 +133,13 @@ func (f *ScaleFixture) value(s GuardShares, b fixed.Bound) ScaleValue {
 // fresh masks, rerandomization and flooding. The cache is never checkpointed.
 // Charge dissemination to every peer on first upload, even if only one uses it.
 const scaleCacheLimit = 128 << 20
+
+func (f *ScaleFixture) cacheLimit() uint64 {
+	if f.cacheBudget != 0 {
+		return f.cacheBudget
+	}
+	return scaleCacheLimit
+}
 
 // Pool only immutable owner-local representations above the small-vector
 // working set. The bounded pool changes allocation, never arithmetic or wire
@@ -182,11 +190,11 @@ func (f *ScaleFixture) upload(t *testing.T, a ScaleValue, owner, start, end int,
 	// tiles. Wire accounting avoids treating Lattigo's expanded limbs as wire.
 	tiles := (a.Len() + f.he.Profile.Params[0].N() - 1) / f.he.Profile.Params[0].N()
 	reserved := uint64(tiles) * u.wireBytes
-	if reserved > scaleCacheLimit {
+	if reserved > f.cacheLimit() {
 		return u
 	}
 	if _, ok := f.cacheSizes[vector]; !ok {
-		for f.cacheBytes+reserved > scaleCacheLimit {
+		for f.cacheBytes+reserved > f.cacheLimit() {
 			old := f.cacheOrder[0]
 			f.cacheOrder = f.cacheOrder[1:]
 			f.cacheBytes -= f.cacheSizes[old]

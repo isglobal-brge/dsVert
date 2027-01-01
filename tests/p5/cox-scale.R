@@ -42,6 +42,8 @@ if(is.null(gates$initial)) {
 }
 stopifnot(gates$initial$pass)
 if(!file.exists(output)||!isTRUE(fromJSON(output)$completed)) {
+ # Release temporary JSON/guard allocations before the resident worker runs.
+ if(n>=32768L)invisible(gc())
  rc <- system2(binary,c("-test.run=^TestCoxScaleFile$","-test.v","-test.timeout=870s"),
   env=c(paste0("DSVERT_COX_INPUT=",input),paste0("DSVERT_COX_OUTPUT=",output),
         paste0("DSVERT_COX_STATE=",file.path(root,"state.json")),

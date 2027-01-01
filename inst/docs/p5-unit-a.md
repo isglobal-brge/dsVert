@@ -33,6 +33,12 @@ before running the native worker. The actual cache budget is measured.
 The client also gives large Cox workers a 900 MiB Go heap budget, because
 R retains its continuous design while waiting. The process-tree watchdog
 remains at 2 GB; a Go heap budget is a runtime target, not a hard RSS cap.
+Large Cox condensed products retain at most four rounded factor columns
+at a time. Every column still accumulates all tiles before one aggregate
+cut and opening. Uploads are reused between these public column batches;
+exact owner-local conversion can repeat, but protected products do not.
+`TestUnitOwnerFactorBatches` checks signed and continuous columns, partial
+tiles, both rosters, and one cut per output.
 
 For vectors of at least 32,768 rows, bounded owner-local pools reuse exact,
 immutable rational and quantized representations. Each pool retains at most

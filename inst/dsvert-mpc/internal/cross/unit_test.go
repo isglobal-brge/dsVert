@@ -185,3 +185,39 @@ func TestUnitLargeLocalColumns(t *testing.T) {
 		scaleAssert(t, f.Total(t, total), want)
 	}
 }
+
+func TestUnitOwnerFactorBatches(t *testing.T) {
+	for _, owners := range []int{2, 3} {
+		f := NewScaleFixture(t, ScalePlan{owners, 48, 30, 1000000}, 2, 1)
+		f.factorColumns = 2
+		n := f.he.Profile.Params[0].N() + 3
+		x := make([]*big.Rat, n)
+		for i := range x {
+			x[i] = big.NewRat(int64(i%13-6), 8)
+		}
+		columns := make([][]*big.Rat, 5)
+		columnOwners := make([]int, len(columns))
+		want := make([]*big.Rat, len(columns))
+		for j := range columns {
+			columnOwners[j] = owners - 1
+			columns[j] = make([]*big.Rat, n)
+			want[j] = scaleRat(0)
+			for i := range x {
+				columns[j][i] = big.NewRat(int64((i+j)%19-9), 16)
+				if j == len(columns)-1 {
+					columns[j][i] = big.NewRat(int64(i), int64(2*n))
+				}
+				want[j].Add(want[j], srmul(x[i], columns[j][i]))
+			}
+		}
+		a := f.Input(t, x, 0, scaleRat(-1), scaleRat(1))
+		before := f.Cuts
+		values := f.OwnerProducts(t, a, columns, columnOwners, scaleRat(-1), scaleRat(1), true)
+		if f.Cuts-before != uint64(len(columns)) {
+			t.Fatal("factor batches must retain one aggregate cut per output")
+		}
+		for j, value := range values {
+			scaleAssert(t, f.Total(t, value), want[j])
+		}
+	}
+}

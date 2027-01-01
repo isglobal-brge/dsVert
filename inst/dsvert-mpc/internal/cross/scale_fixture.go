@@ -65,6 +65,7 @@ type ScaleFixture struct {
 	uploads               map[[3]uint64]GuardUpload
 	cacheBytes, cacheHits uint64
 	cacheBudget           uint64
+	factorColumns         int
 	cacheOrder            [][2]uint64
 	cacheSizes            map[[2]uint64]uint64
 	delivered             map[[3]uint64]uint64
@@ -94,7 +95,7 @@ func NewScaleFixture(t *testing.T, plan ScalePlan, sumTerms ...int) *ScaleFixtur
 }
 func (f *ScaleFixture) Measurement() map[string]any {
 	width, _ := f.Plan.RequiredBits()
-	return map[string]any{"cost": f.he.Cost, "field_bits": f.he.P.BitLen(), "required_bits": width, "fraction": f.Plan.Fraction, "lanes": len(f.he.lanes), "slots": f.he.Profile.Params[0].N(), "truncations": f.Cuts, "truncation_budget": f.Plan.Truncations, "totals_opened": f.Totals, "slot_openings": 0, "upload_cache_hits": f.cacheHits, "upload_cache_bytes": f.cacheBytes, "upload_cache_limit": f.cacheLimit(), "packed_totals": f.he.Profile.Chain.Packing > 0, "sum_terms": f.he.Profile.Chain.Terms, "production_release": false}
+	return map[string]any{"cost": f.he.Cost, "field_bits": f.he.P.BitLen(), "required_bits": width, "fraction": f.Plan.Fraction, "lanes": len(f.he.lanes), "slots": f.he.Profile.Params[0].N(), "truncations": f.Cuts, "truncation_budget": f.Plan.Truncations, "totals_opened": f.Totals, "slot_openings": 0, "upload_cache_hits": f.cacheHits, "upload_cache_bytes": f.cacheBytes, "upload_cache_limit": f.cacheLimit(), "factor_batch_columns": f.factorColumns, "packed_totals": f.he.Profile.Chain.Packing > 0, "sum_terms": f.he.Profile.Chain.Terms, "production_release": false}
 }
 func scaleRat(v int64) *big.Rat { return new(big.Rat).SetInt64(v) }
 func scalePow(f uint) *big.Int  { return new(big.Int).Lsh(big.NewInt(1), f) }
@@ -733,9 +734,9 @@ func (f *ScaleFixture) OwnerProducts(t *testing.T, a ScaleValue, columns [][]*bi
 				rounded[owner] = make(map[*big.Rat]*big.Int)
 			}
 		}
-		for j, col := range columns {
-			values[j] = make([]*big.Int, n)
-			for i, x := range col {
+		roundColumn := func(j int, local bool) []*big.Int {
+			v := make([]*big.Int, n)
+			for i, x := range columns[j] {
 				if x == nil || x.Cmp(lo) < 0 || x.Cmp(hi) > 0 {
 					t.Fatal("owner input outside declared box")
 				}
@@ -749,8 +750,20 @@ func (f *ScaleFixture) OwnerProducts(t *testing.T, a ScaleValue, columns [][]*bi
 						rounded[owners[j]][x] = value
 					}
 				}
-				values[j][i] = value
-				out[j][owners[j]][0].Add(out[j][owners[j]][0], new(big.Int).Mul(a.shares[owners[j]][i], values[j][i]))
+				v[i] = value
+				if local {
+					out[j][owners[j]][0].Add(out[j][owners[j]][0], new(big.Int).Mul(a.shares[owners[j]][i], value))
+				}
+			}
+			return v
+		}
+		// Validate every factor and accumulate owner-local terms before upload.
+		// Bounded batches retain only the current peer's columns; exact local
+		// conversion may be repeated, but no protected product is repeated.
+		for j := range columns {
+			v := roundColumn(j, true)
+			if f.factorColumns == 0 {
+				values[j] = v
 			}
 		}
 		slots := f.he.Profile.Params[0].N()
@@ -772,23 +785,35 @@ func (f *ScaleFixture) OwnerProducts(t *testing.T, a ScaleValue, columns [][]*bi
 			}
 			for _, peer := range destinations {
 				indices := []int{}
-				factors := [][][]*big.Int{}
 				for j, owner := range owners {
-					if owner != peer {
-						continue
+					if owner == peer {
+						indices = append(indices, j)
 					}
-					indices = append(indices, j)
-					tiles := make([][]*big.Int, len(uploads))
-					for tile := range uploads {
-						start := tile * slots
-						tiles[tile] = values[j][start:min(n, start+slots)]
-					}
-					factors = append(factors, tiles)
 				}
-				for index, v := range f.he.totalReplies(t, uploads, factors, peer) {
-					j := indices[index]
-					for h := range out[j] {
-						out[j][h][0].Add(out[j][h][0], v[h][0])
+				batch := len(indices)
+				if f.factorColumns > 0 {
+					batch = min(batch, f.factorColumns)
+				}
+				for first := 0; first < len(indices); first += batch {
+					selected := indices[first:min(len(indices), first+batch)]
+					factors := make([][][]*big.Int, len(selected))
+					for index, j := range selected {
+						v := values[j]
+						if v == nil {
+							v = roundColumn(j, false)
+						}
+						tiles := make([][]*big.Int, len(uploads))
+						for tile := range uploads {
+							start := tile * slots
+							tiles[tile] = v[start:min(n, start+slots)]
+						}
+						factors[index] = tiles
+					}
+					for index, v := range f.he.totalReplies(t, uploads, factors, peer) {
+						j := selected[index]
+						for h := range out[j] {
+							out[j][h][0].Add(out[j][h][0], v[h][0])
+						}
 					}
 				}
 			}

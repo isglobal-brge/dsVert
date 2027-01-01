@@ -763,6 +763,10 @@ remain unchanged. The cache reserves complete vectors by wire size, at most
 128 MiB; expanded ciphertext storage is larger. It is live-session memory only.
 For large Cox fits the budget is 64 MiB, to leave room for continuous columns
 and risk-set scans within the same process-tree memory limit.
+Its rounded factor workspace uses public batches of at most four columns;
+each output still sums all tiles and receives one aggregate cut and opening.
+`TestUnitOwnerFactorBatches` covers both rosters and a partial tile. The
+general outside packing-composition check includes these public batch sizes.
 
 Condensed totals accumulate tiles within the existing public workload budget,
 then repack complete sums with Lattigo. Larger public layouts use bounded

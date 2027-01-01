@@ -151,6 +151,7 @@ func coxFit(t *testing.T, d coxData) map[string]any {
 	if n >= scaleLocalPoolThreshold {
 		// Leave room for continuous local columns and risk-set scan shares.
 		f.cacheBudget = scaleCacheLimit / 2
+		f.factorColumns = 4
 	}
 	r := &coxRouter{f: f}
 	if coxGap(d) {

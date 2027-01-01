@@ -119,6 +119,10 @@ work only; it does not estimate missing prices.
 New commands also record their requested pass/row budgets and public
 checkpoint positions in `cox-budget.json` beside the watchdog resources.
 No protocol state is added to those records.
+Exact final information starts with one probe column. Within the same
+precision stage, measured single-column and score timings can then select up
+to four columns, again targeting seven minutes. Analytic information rows
+retain their separate budgets because their cost grows with the row index.
 `--list` lists pending points. The step-A
 `p5-cox-grid.py SERVER CROSS_BINARY GUARD_BINARY RESULTS` chooses one runnable
 grid continuation per invocation; `--list` lists its pending points. It skips
@@ -190,6 +194,7 @@ against `survival::coxph` were 1.13e-14 / 1.12e-15 / 1.43e-14.
 | Separate status | 2 | 1,000 / 100 / 20 | 8.342 | 2,923 | — | — |
 | Breslow | 3 | 1,000 / 100 / 20 | 26.296 | 8,244 | — | — |
 | Efron | 3 | 1,000 / 100 / 20 | 21.729 | 8,203 | 993.19 | 400.01 |
+| Strata | 3 | 1,000 / 100 / 20 | 19.181 | 7,066 | 1,053.54 | 407.14 |
 | Breslow | 2 | 10,000 / 1,000 / 20 | 27.475 | 11,600 | — | — |
 
 Dashes identify lost historical watchdog records. Their complete native

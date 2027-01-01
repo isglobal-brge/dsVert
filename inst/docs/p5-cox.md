@@ -71,7 +71,7 @@ likelihood enclosure below 1e-8 as well as the package's whole-fit certificate.
 | Split entry/stop owners, Breslow | Independent private endpoint shuffles; opened distinct-key comparisons; shared tie boundaries and segmented scans | `TestCoxGapTotals`, `cox-gaps.R` |
 | Separately owned strata, Breslow | One indicator-masked pass per stratum; all time blocks remain padded | `TestCoxGapTotals`, `cox-gaps.R` |
 | Status elsewhere, Efron/exact through cap | Shared count indicators; all time blocks; exact Newton identities | `TestCoxGapBits`, `TestCoxGapTotals`, `cox-gaps.R` |
-| Status elsewhere, ties above cap | One aggregate cap decision; retain engine selector | `TestCoxGapCapRoutes` |
+| Status elsewhere, Efron/exact ties above cap | One aggregate cap decision; retain engine selector | `TestCoxGapCapRoutes` |
 | Combined split/non-Breslow or separate-strata/non-Breslow | Retain existing engine selector; these combinations are not new share features | `TestCoxScaleRefusals` |
 | Rare public event count (<5) | Refuse before fit arithmetic | `TestCoxNamedRefusals` |
 | Six events among 600 people | Additional whole-fit fixture | `cox-scale.R`, variant `rare` |
@@ -192,6 +192,7 @@ against `survival::coxph` were 1.13e-14 / 1.12e-15 / 1.43e-14.
 | Start-stop | 2 | 1,000 / 100 / 20 | 10.626 | 4,181 | 785.04 | 803.57 |
 | Strata | 2 | 1,000 / 100 / 20 | 9.718 | 3,624 | 446.98 | 827.70 |
 | Separate status | 2 | 1,000 / 100 / 20 | 8.342 | 2,923 | — | — |
+| Exact cap four | 2 | 1,000 / 100 / 20 | 69.259 | 10,009 | 2,663.98 | 804.65 |
 | Breslow | 3 | 1,000 / 100 / 20 | 26.296 | 8,244 | — | — |
 | Efron | 3 | 1,000 / 100 / 20 | 21.729 | 8,203 | 993.19 | 400.01 |
 | Strata | 3 | 1,000 / 100 / 20 | 19.181 | 7,066 | 1,053.54 | 407.14 |

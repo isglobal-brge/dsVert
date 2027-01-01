@@ -1,6 +1,6 @@
 {
   "production_release": false,
-  "scope": "supplied-parameter aggregate oracles and named refusals; not full-fit prices",
+  "scope": "Numerical and runner validation; full-fit prices are in p5-cox-results.json",
   "checks": [
     {
       "case": "b-analytic-efron2",
@@ -177,5 +177,19 @@
       "loglik": 7.105427357601e-15
     },
     "evidence": "p5-cox-results.json; per-case binary and input fingerprints retained"
+  },
+  "exact_final_batch_validation": {
+    "case": "exact-2-1000-20",
+    "collection": "b-grid",
+    "completed_columns_per_command": [
+      1,
+      4,
+      4,
+      4,
+      4,
+      3
+    ],
+    "whole_fit_certificate_both_guards_and_R_comparison_passed": true,
+    "precision_refinements": 0
   }
 }

@@ -105,8 +105,8 @@ python3 tests/p5-cox-run.py SERVER CROSS_BINARY GUARD_BINARY RESULTS OWNERS N P 
 ```
 
 Repeat until `comparison.json` exists. Supported fixture variants are
-`breslow`, `efron`, `strata`, `start-stop`, `status`, `exact`, and the retained
-`split` selector. `rare` and `exact4` are additional numerical fixtures.
+`breslow`, `efron`, `strata`, `start-stop`, `status`, `exact`, and `split`
+(the step-A binary retains the engine selector for split). `rare` and `exact4` are additional numerical fixtures.
 Set the R library environment to installed dependencies.
 `p5-cox-grid.py SERVER CROSS_BINARY GUARD_BINARY RESULTS` chooses one runnable
 grid continuation per invocation; `--list` lists its pending points. It skips
@@ -143,7 +143,7 @@ no extrapolation from small fits.
 
 `p5-cox-results.json` is the current collected snapshot. Each completed row
 requires the numerical certificate, both guards, the independent R comparison,
-an absolute likelihood enclosure below 1e-8, and completed resource records.
+an absolute likelihood enclosure below 1e-8, and resource accounting that explicitly flags any lost historical records.
 Missing grid points remain explicitly unmeasured.
 `p5-cox-validation.json` records the current kernel's three-owner independent
 aggregate-oracle checks, including the permitted total-exit counts.
@@ -206,7 +206,13 @@ the risk sum from the start of a tie block and the cumulative hazard from its
 end, implementing entry < event <= stop without opening the blocks. Risk
 counts use shared power-of-two normalization; private stratum membership uses
 the same normalization after indicator masking. Public schedules and rational
-error propagation cover these operations.
+error propagation cover these operations. The normalization circuit reconstructs
+the field sum once and keeps its highest-set-bit indicators shared. Raw
+additive bit shares and Q's existing public integer scaling produce the
+rounded coefficients without fractional truncation. Coefficient rounding and
+local log error enter the enclosure. Processing uses at most 1,024 inputs per
+normalization batch. `TestCoxRiskBuckets` and `TestCoxRiskScale` check the
+boundaries and resulting enclosures with both owner counts.
 
 Sorts, count indicators and normalization shares are reused inside the live
 fixture. The conservative continuation rule remains: no permutations, routing

@@ -5,6 +5,7 @@ package cross
 import (
 	"crypto/rand"
 	"fmt"
+	"github.com/isglobal-brge/dsVert/dsvert-mpc/internal/fixed"
 	checked "github.com/isglobal-brge/dsVert/dsvert-mpc/internal/ot"
 	"math/big"
 	"testing"
@@ -121,6 +122,9 @@ func coxPredicates(t *testing.T, r *coxRouter, a, b ScaleValue, skip int, op str
 // Gilboa bit-to-arithmetic conversion. A holder's XOR bit selects a or -a
 // with a fresh field mask, then adds its bit. No predicate is reconstructed.
 func coxArithmeticBit(t *testing.T, r *coxRouter, bits [][]byte) ScaleValue {
+	return coxArithmeticBits(t, r, bits, true)
+}
+func coxArithmeticBits(t *testing.T, r *coxRouter, bits [][]byte, scaled bool) ScaleValue {
 	f := r.f
 	n := len(bits[0])
 	s := f.he.empty(n)
@@ -177,12 +181,16 @@ func coxArithmeticBit(t *testing.T, r *coxRouter, bits [][]byte) ScaleValue {
 			f.he.Cost.Rounds += 5
 		}
 	}
-	for o := range s {
-		for _, v := range s[o] {
-			v.Mul(v, scalePow(f.Plan.Fraction)).Mod(v, f.he.P)
+	hi := fixed.ULP(f.Plan.Fraction)
+	if scaled {
+		hi = scaleRat(1)
+		for o := range s {
+			for _, v := range s[o] {
+				v.Mul(v, scalePow(f.Plan.Fraction)).Mod(v, f.he.P)
+			}
 		}
 	}
-	return f.value(s, scaleBound(t, scaleRat(0), scaleRat(1), scaleRat(0), f.Plan.Fraction))
+	return f.value(s, scaleBound(t, scaleRat(0), hi, scaleRat(0), f.Plan.Fraction))
 }
 
 func coxCountMasks(t *testing.T, r *coxRouter, count ScaleValue, cap int) []ScaleValue {

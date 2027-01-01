@@ -40,32 +40,42 @@ func coxRiskScale(t *testing.T, r *coxRouter, size, zero ScaleValue, n int) (Sca
 		t.Fatal("integer risk size enclosure")
 	}
 	rounded := f.Add(t, size, f.Constant(t, big.NewRat(1, 2), size.Len()))
-	inv, logsize := f.Constant(t, scaleRat(0), size.Len()), f.Constant(t, scaleRat(0), size.Len())
-	previous := f.Constant(t, scaleRat(0), size.Len())
-	ln2, err := coxLocalLog(scaleRat(2), f.Plan.Fraction+16)
-	length := size.Len()
 	width := bits.Len(uint(n))
-	index, thresholds := make([]int, length*width), make([]int, length*width)
-	for k := 0; k < width; k++ {
-		for i := 0; i < length; i++ {
-			index[k*length+i] = i
-			thresholds[k*length+i] = 1 << (k + 1)
+	ln2, logError := coxLocalLog(scaleRat(2), f.Plan.Fraction+16)
+	inverseShares, logShares := f.he.empty(size.Len()), f.he.empty(size.Len())
+	inverseError, logRoundError := scaleRat(0), scaleRat(0)
+	for start := 0; start < size.Len(); start += 1024 {
+		end := min(start+1024, size.Len())
+		index := make([]int, end-start)
+		for i := range index {
+			index[i] = start + i
+		}
+		// Unscaled bit shares represent b*2^-f. Public integer factors then
+		// produce the rounded fixed-point coefficients exactly, through Q's
+		// existing integer Scale path, with no fractional truncation.
+		buckets := coxRiskBucketValues(t, r, f.Gather(t, rounded, index), width, false)
+		inverse, logs := f.Constant(t, scaleRat(0), len(index)), f.Constant(t, scaleRat(0), len(index))
+		ie, le := scaleRat(0), scaleRat(0)
+		for k, bucket := range buckets {
+			a := new(big.Rat).SetFrac(big.NewInt(1), new(big.Int).Lsh(big.NewInt(1), uint(k)))
+			b := srmul(scaleRat(int64(k)), ln2)
+			ai, bi := scaleRound(a, f.Plan.Fraction), scaleRound(b, f.Plan.Fraction)
+			inverse = f.Add(t, inverse, f.Scale(t, bucket, new(big.Rat).SetInt(ai)))
+			logs = f.Add(t, logs, f.Scale(t, bucket, new(big.Rat).SetInt(bi)))
+			ie.Add(ie, srabs(srsub(new(big.Rat).SetFrac(ai, scalePow(f.Plan.Fraction)), a)))
+			le.Add(le, srabs(srsub(new(big.Rat).SetFrac(bi, scalePow(f.Plan.Fraction)), b)))
+		}
+		inverseError = srmax(inverseError, ie)
+		logRoundError = srmax(logRoundError, le)
+		for o := range inverseShares {
+			for i := range index {
+				inverseShares[o][start+i].Set(inverse.shares[o][i])
+				logShares[o][start+i].Set(logs.shares[o][i])
+			}
 		}
 	}
-	expanded := f.Gather(t, rounded, index)
-	decisions := coxArithmeticBit(t, r, coxPredicates(t, r, expanded, expanded, int(f.Plan.Fraction), "lessconst", thresholds))
-	for k := 0; k < width; k++ {
-		for i := 0; i < length; i++ {
-			index[i] = k*length + i
-		}
-		under := f.Gather(t, decisions, index[:length])
-		bucket := f.Sub(t, under, previous)
-		previous = under
-		inv = f.Add(t, inv, f.Scale(t, bucket, new(big.Rat).SetFrac(big.NewInt(1), new(big.Int).Lsh(big.NewInt(1), uint(k)))))
-		logsize = f.Add(t, logsize, f.Scale(t, bucket, srmul(scaleRat(int64(k)), ln2)))
-	}
-	inv.bound = scaleBound(t, big.NewRat(1, int64(n)), scaleRat(1), inv.bound.Error(), f.Plan.Fraction)
-	logsize.bound = scaleBound(t, scaleRat(0), scaleRat(int64(n)), sradd(logsize.bound.Error(), srmul(scaleRat(int64(bits.Len(uint(n)))), err)), f.Plan.Fraction)
+	inv := f.value(inverseShares, scaleBound(t, big.NewRat(1, int64(n)), scaleRat(1), inverseError, f.Plan.Fraction))
+	logsize := f.value(logShares, scaleBound(t, scaleRat(0), scaleRat(int64(n)), sradd(logRoundError, srmul(scaleRat(int64(width)), logError)), f.Plan.Fraction))
 	return inv, logsize
 }
 func coxNewGapPlan(t *testing.T, r *coxRouter, d coxData) *coxGapPlan {

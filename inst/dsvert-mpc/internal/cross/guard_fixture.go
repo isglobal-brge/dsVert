@@ -45,6 +45,7 @@ type guardLane struct {
 	secret  [3]*rlwe.SecretKey
 	decrypt [3]*rlwe.Decryptor
 	radius  *big.Int
+	packing [3][]unitPackingKey
 	masks   *ring.UniformSampler
 }
 

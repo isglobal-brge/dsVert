@@ -755,3 +755,12 @@ remain. `TestUnitFoldedSlots` checks every synthetic slot, including a partial
 tile, for two and three owners. The share API and numerical precision planner
 remain unchanged. The cache reserves complete vectors by wire size, at most
 128 MiB; expanded ciphertext storage is larger. It is live-session memory only.
+
+Condensed totals accumulate tiles within the existing public workload budget,
+then repack complete sums with Lattigo. Larger public layouts use bounded
+accumulations whose shares are added locally before the single aggregate cut.
+`TestUnitPackedTotals` covers signed totals across a partial tile for both
+rosters. Packing keys use the chain's existing seeded base-2^32 format; only
+one lane's evaluator is expanded at a time. The outside reviewer also checks
+that these total openings and the packing composition preserve the accepted
+view. No new release or registered endpoint is introduced.

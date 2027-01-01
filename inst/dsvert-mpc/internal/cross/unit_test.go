@@ -3,8 +3,11 @@
 package cross
 
 import (
+	"encoding/json"
 	"math/big"
+	"os"
 	"testing"
+	"time"
 )
 
 // Functional arithmetic only, using synthetic shares already known to this
@@ -37,5 +40,65 @@ func TestUnitFoldedSlots(t *testing.T) {
 			scaleAssert(t, ScaleTotal{new(big.Rat).SetFrac(sum, scalePow(f.Plan.Fraction)), v.bound.Error()}, srmul(x[i], y[i]))
 		}
 		t.Logf("owners=%d lanes=%d product_bytes=%d slots=%d", owners, len(f.he.lanes), f.he.Cost.Bytes-before.Bytes, len(x))
+	}
+}
+
+func TestUnitPriceFile(t *testing.T) {
+	path := os.Getenv("DSVERT_UNIT_PRICE_OUTPUT")
+	if path == "" {
+		t.Skip("explicit synthetic unit price")
+	}
+	rows := []map[string]any{}
+	for _, owners := range []int{2, 3} {
+		const n = 100000
+		f := NewScaleFixture(t, ScalePlan{owners, 138, 81, 1 << 36})
+		x, y := make([]*big.Rat, n), make([]*big.Rat, n)
+		want := scaleRat(0)
+		for i := range x {
+			x[i] = big.NewRat(int64(i%13-6), 8)
+			y[i] = big.NewRat(int64(i%17-8), 16)
+			want.Add(want, srmul(x[i], y[i]))
+		}
+		a, b := f.Input(t, x, 0, scaleRat(-1), scaleRat(1)), f.Input(t, y, owners-1, scaleRat(-1), scaleRat(1))
+		before := f.he.Cost
+		start := time.Now()
+		v := f.Mul(t, a, b)
+		seconds := time.Since(start).Seconds()
+		bytes := f.he.Cost.Bytes - before.Bytes
+		scaleAssert(t, f.Total(t, v), want)
+		rows = append(rows, map[string]any{"owners": owners, "n": n, "lanes": len(f.he.lanes), "required_bits": f.Measurement()["required_bits"], "product_bytes": bytes, "bytes_per_person": float64(bytes) / n, "product_seconds": seconds, "scope": "S2 product and S3 cut, cold uploads, tile padding included; keys, input sharing and total opening excluded"})
+	}
+	raw, err := json.MarshalIndent(rows, "", "  ")
+	fixtureRequire(t, err)
+	fixtureRequire(t, os.WriteFile(path, raw, 0600))
+}
+
+func TestUnitPackedTotals(t *testing.T) {
+	for _, owners := range []int{2, 3} {
+		f := NewScaleFixture(t, ScalePlan{owners, 48, 30, 1000000}, 2, 1)
+		n := f.he.Profile.Params[0].N() + 3
+		x := make([]*big.Rat, n)
+		cols := make([][]*big.Rat, 3)
+		bs := make([]ScaleValue, 3)
+		want := make([]*big.Rat, 3)
+		for i := range x {
+			x[i] = big.NewRat(int64(i%13-6), 8)
+		}
+		a := f.Input(t, x, 0, scaleRat(-1), scaleRat(1))
+		for j := range cols {
+			cols[j] = make([]*big.Rat, n)
+			want[j] = scaleRat(0)
+			for i := range x {
+				cols[j][i] = big.NewRat(int64((i+j)%7-3), 4)
+				want[j].Add(want[j], srmul(x[i], cols[j][i]))
+			}
+			bs[j] = f.Input(t, cols[j], owners-1, scaleRat(-1), scaleRat(1))
+		}
+		for j, v := range f.ProductSums(t, a, bs) {
+			scaleAssert(t, f.Total(t, v), want[j])
+		}
+		for j, v := range f.OwnerProducts(t, a, cols, []int{owners - 1, owners - 1, owners - 1}, scaleRat(-1), scaleRat(1), true) {
+			scaleAssert(t, f.Total(t, v), want[j])
+		}
 	}
 }

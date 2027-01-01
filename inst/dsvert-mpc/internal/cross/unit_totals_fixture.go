@@ -1,0 +1,200 @@
+//go:build dsvert_p5_test
+
+package cross
+
+import (
+	"bufio"
+	"crypto/rand"
+	"math"
+	"math/big"
+	"testing"
+
+	"github.com/tuneinsight/lattigo/v6/core/rlwe"
+	"github.com/tuneinsight/lattigo/v6/multiparty"
+	"github.com/tuneinsight/lattigo/v6/ring"
+	"github.com/tuneinsight/lattigo/v6/schemes/bgv"
+	"github.com/tuneinsight/lattigo/v6/utils/sampling"
+)
+
+// Every output is a complete-cohort sum. Tile addition precedes Lattigo's
+// existing coefficient repacking. Fresh coefficient masks cover the entire
+// packed plaintext before zero encryption, flooding and high-bit conversion.
+func (f *GuardFixture) packedTotals(t *testing.T, uploads []GuardUpload, factors [][][]*big.Int, peer int) []GuardShares {
+	t.Helper()
+	if f.Profile.Chain.Packing == 0 || len(uploads) == 0 || len(uploads) > f.Profile.Chain.Terms || len(factors) < 2 || len(factors) > f.Profile.Params[0].N() {
+		t.Fatal("packed total public shape")
+	}
+	owner := uploads[0].owner
+	decoded, masks := make([][][]uint64, len(factors)), make([][][]uint64, len(factors))
+	for lane := range f.lanes {
+		l := &f.lanes[lane]
+		packing := f.packingEvaluator(t, l, owner)
+		inputs := make(map[int]*rlwe.Ciphertext, len(factors))
+		for j, tiles := range factors {
+			if len(tiles) != len(uploads) {
+				t.Fatal("packed total tile shape")
+			}
+			for tile, u := range uploads {
+				if u.owner != owner || len(tiles[tile]) != u.size {
+					t.Fatal("packed total owner shape")
+				}
+				pt := bgv.NewPlaintext(l.par, l.par.MaxLevel())
+				fixtureRequire(t, l.enc.Encode(guardResidues(tiles[tile], l.par.PlaintextModulus(), l.par.N()), pt))
+				ct, err := l.eval.MulNew(u.ct[lane], pt)
+				fixtureRequire(t, err)
+				if inputs[j] == nil {
+					inputs[j] = ct
+				} else {
+					fixtureRequire(t, l.eval.Add(inputs[j], ct, inputs[j]))
+				}
+			}
+			inputs[j].IsBatched = false
+		}
+		sum, err := packing.Repack(inputs)
+		fixtureRequire(t, err)
+		maskPoly := l.par.RingT().NewPoly()
+		l.masks.Read(maskPoly)
+		v := maskPoly.Coeffs[0]
+		f.Cost.Masks += len(v)
+		pt := bgv.NewPlaintext(l.par, l.par.MaxLevel())
+		pt.IsBatched, pt.Scale = false, sum.Scale
+		fixtureRequire(t, l.enc.Encode(v, pt))
+		fixtureRequire(t, l.eval.Add(sum, pt, sum))
+		zero := bgv.NewCiphertext(l.par, 1, l.par.MaxLevel())
+		*zero.MetaData = *sum.MetaData
+		fixtureRequire(t, l.encrypt[owner].EncryptZero(zero))
+		fixtureRequire(t, l.eval.Add(sum, zero, sum))
+		prng, err := sampling.NewPRNG()
+		fixtureRequire(t, err)
+		sigma, _ := new(big.Float).SetInt(l.radius).Float64()
+		sigma = math.Nextafter(sigma, math.Inf(1))
+		sampler, err := ring.NewSampler(guardRandom{bufio.NewReaderSize(prng, 65536)}, l.par.RingQ(), ring.DiscreteGaussian{Sigma: sigma, Bound: 6 * sigma}, false)
+		fixtureRequire(t, err)
+		noise := l.par.RingQ().NewPoly()
+		sampler.Read(noise)
+		l.par.RingQ().NTT(noise, noise)
+		l.par.RingQ().Add(sum.Value[0], noise, sum.Value[0])
+		reply := f.roundedWire(t, *l, sum, false)
+		f.Cost.Returns++
+		plain := l.decrypt[owner].DecryptNew(reply)
+		plain.IsBatched = false
+		values := make([]uint64, l.par.N())
+		fixtureRequire(t, l.enc.Decode(plain, values))
+		for j := range factors {
+			decoded[j] = append(decoded[j], []uint64{mulMod(values[j], uint64(l.par.N()), l.par.PlaintextModulus())})
+			masks[j] = append(masks[j], []uint64{mulMod(v[j], uint64(l.par.N()), l.par.PlaintextModulus())})
+		}
+	}
+	out := make([]GuardShares, len(factors))
+	for j := range out {
+		out[j] = f.empty(1)
+		out[j][owner] = f.crtValues(decoded[j])
+		out[j][peer] = f.crtValues(masks[j])
+		out[j][peer][0].Neg(out[j][peer][0]).Mod(out[j][peer][0], f.P)
+	}
+	return out
+}
+
+func (f *GuardFixture) totalReplies(t *testing.T, uploads []GuardUpload, factors [][][]*big.Int, peer int) []GuardShares {
+	// Public layouts may expand a vector beyond the fit's initial row count.
+	// Bound each accumulation by the already selected profile; sum its shares
+	// locally before the caller's single aggregate cut and opening.
+	if len(uploads) > f.Profile.Chain.Terms {
+		out := make([]GuardShares, len(factors))
+		for j := range out {
+			out[j] = f.empty(1)
+		}
+		for start := 0; start < len(uploads); start += f.Profile.Chain.Terms {
+			end := min(len(uploads), start+f.Profile.Chain.Terms)
+			part := make([][][]*big.Int, len(factors))
+			for j := range part {
+				part[j] = factors[j][start:end]
+			}
+			for j, v := range f.totalReplies(t, uploads[start:end], part, peer) {
+				for o := range out[j] {
+					out[j][o][0].Add(out[j][o][0], v[o][0]).Mod(out[j][o][0], f.P)
+				}
+			}
+		}
+		return out
+	}
+	if f.Profile.Chain.Packing == 0 || len(factors) < 2 {
+		out := make([]GuardShares, len(factors))
+		for j := range out {
+			out[j] = f.reply(t, uploads, factors[j], peer, true)
+		}
+		return out
+	}
+	out := []GuardShares{}
+	for start := 0; start < len(factors); start += f.Profile.Params[0].N() {
+		end := min(len(factors), start+f.Profile.Params[0].N())
+		if end-start == 1 {
+			out = append(out, f.reply(t, uploads, factors[start], peer, true))
+		} else {
+			out = append(out, f.packedTotals(t, uploads, factors[start:end], peer)...)
+		}
+	}
+	return out
+}
+
+// Same seeded, no-P base-2^32 Galois-key wire pattern as Owner.Key and
+// NewChainEvaluator. Retain compact public packets, expanding one lane only.
+type unitPackingKey struct {
+	seed  []byte
+	polys [][]byte
+}
+
+func (f *GuardFixture) packingEvaluator(t *testing.T, l *guardLane, owner int) *rlwe.RingPackingEvaluator {
+	t.Helper()
+	base := 32
+	option := rlwe.EvaluationKeyParameters{BaseTwoDecomposition: &base}
+	g := multiparty.NewGaloisKeyGenProtocol(l.par)
+	elements := rlwe.GaloisElementsForPack(l.par, l.par.LogN())
+	if l.packing[owner] == nil {
+		for _, element := range elements {
+			key := unitPackingKey{seed: make([]byte, 32)}
+			_, err := rand.Read(key.seed)
+			fixtureRequire(t, err)
+			prng, err := sampling.NewKeyedPRNG(key.seed)
+			fixtureRequire(t, err)
+			a := g.SampleCRP(prng, option)
+			share := g.AllocateShare(option)
+			fixtureRequire(t, g.GenShare(l.secret[owner], element, a, &share))
+			for _, row := range share.Value {
+				for _, cell := range row {
+					key.polys = append(key.polys, pack(l.par, cell[0].Q))
+				}
+			}
+			bytes := len(key.seed)
+			for _, wire := range key.polys {
+				bytes += len(wire)
+			}
+			f.Cost.Bytes += uint64((f.Owners - 1) * bytes)
+			l.packing[owner] = append(l.packing[owner], key)
+		}
+		f.Cost.Rounds++
+	}
+	keys := make([]*rlwe.GaloisKey, len(elements))
+	for k, element := range elements {
+		key := l.packing[owner][k]
+		prng, err := sampling.NewKeyedPRNG(key.seed)
+		fixtureRequire(t, err)
+		a := g.SampleCRP(prng, option)
+		share := g.AllocateShare(option)
+		share.GaloisElement = element
+		index := 0
+		for i, row := range share.Value {
+			for j := range row {
+				share.Value[i][j][0].Q, err = unpack(l.par, key.polys[index])
+				fixtureRequire(t, err)
+				index++
+			}
+		}
+		keys[k] = rlwe.NewGaloisKey(l.par, option)
+		fixtureRequire(t, g.GenGaloisKey(share, a, keys[k]))
+	}
+	return rlwe.NewRingPackingEvaluator(&rlwe.RingPackingEvaluationKey{
+		Parameters: map[int]rlwe.ParameterProvider{l.par.LogN(): l.par},
+		RepackKeys: map[int]rlwe.EvaluationKeySet{l.par.LogN(): rlwe.NewMemEvaluationKeySet(nil, keys...)},
+	})
+}

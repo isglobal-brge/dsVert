@@ -64,8 +64,8 @@ type ScaleFixture struct {
 	nextID                uint64
 	uploads               map[[3]uint64]GuardUpload
 	cacheBytes, cacheHits uint64
-	cacheOrder            []uint64
-	cacheSizes            map[uint64]uint64
+	cacheOrder            [][2]uint64
+	cacheSizes            map[[2]uint64]uint64
 	delivered             map[[3]uint64]uint64
 }
 
@@ -78,7 +78,11 @@ func NewScaleFixture(t *testing.T, plan ScalePlan, sumTerms ...int) *ScaleFixtur
 	if len(sumTerms) > 0 {
 		terms = max(terms, sumTerms[0])
 	}
-	p, e := SharingProfile(new(big.Int).Lsh(big.NewInt(1), width), ChainWork{Terms: terms, Blocks: 1, MinLanes: 4})
+	packing := 0
+	if len(sumTerms) > 1 && sumTerms[1] > 0 {
+		packing = 1
+	}
+	p, e := SharingProfile(new(big.Int).Lsh(big.NewInt(1), width), ChainWork{Terms: terms, Blocks: 1, MinLanes: 4, Packing: packing})
 	fixtureRequire(t, e)
 	f := &ScaleFixture{he: newGuardFixture(t, p, plan.Owners), Plan: plan}
 	f.he.unit = true
@@ -89,7 +93,7 @@ func NewScaleFixture(t *testing.T, plan ScalePlan, sumTerms ...int) *ScaleFixtur
 }
 func (f *ScaleFixture) Measurement() map[string]any {
 	width, _ := f.Plan.RequiredBits()
-	return map[string]any{"cost": f.he.Cost, "field_bits": f.he.P.BitLen(), "required_bits": width, "fraction": f.Plan.Fraction, "lanes": len(f.he.lanes), "slots": f.he.Profile.Params[0].N(), "truncations": f.Cuts, "truncation_budget": f.Plan.Truncations, "totals_opened": f.Totals, "slot_openings": 0, "upload_cache_hits": f.cacheHits, "upload_cache_bytes": f.cacheBytes, "upload_cache_limit": scaleCacheLimit, "production_release": false}
+	return map[string]any{"cost": f.he.Cost, "field_bits": f.he.P.BitLen(), "required_bits": width, "fraction": f.Plan.Fraction, "lanes": len(f.he.lanes), "slots": f.he.Profile.Params[0].N(), "truncations": f.Cuts, "truncation_budget": f.Plan.Truncations, "totals_opened": f.Totals, "slot_openings": 0, "upload_cache_hits": f.cacheHits, "upload_cache_bytes": f.cacheBytes, "upload_cache_limit": scaleCacheLimit, "packed_totals": f.he.Profile.Chain.Packing > 0, "sum_terms": f.he.Profile.Chain.Terms, "production_release": false}
 }
 func scaleRat(v int64) *big.Rat { return new(big.Rat).SetInt64(v) }
 func scalePow(f uint) *big.Int  { return new(big.Int).Lsh(big.NewInt(1), f) }
@@ -132,6 +136,7 @@ const scaleCacheLimit = 128 << 20
 func (f *ScaleFixture) upload(t *testing.T, a ScaleValue, owner, start, end int, destinations ...int) GuardUpload {
 	f.check(t, a)
 	key := [3]uint64{a.id, uint64(owner), uint64(start)}
+	vector := [2]uint64{a.id, uint64(owner)}
 	wanted := uint64(0)
 	if len(destinations) == 0 {
 		for peer := 0; peer < f.Plan.Owners; peer++ {
@@ -154,7 +159,7 @@ func (f *ScaleFixture) upload(t *testing.T, a ScaleValue, owner, start, end int,
 		f.he.Cost.Uploads += bits.OnesCount64(fresh) * len(u.ct)
 		f.delivered[key] |= wanted
 		for i, id := range f.cacheOrder {
-			if id == a.id {
+			if id == vector {
 				f.cacheOrder = append(append(f.cacheOrder[:i], f.cacheOrder[i+1:]...), id)
 				break
 			}
@@ -164,32 +169,32 @@ func (f *ScaleFixture) upload(t *testing.T, a ScaleValue, owner, start, end int,
 	u := f.he.Upload(t, owner, a.shares[owner][start:end], bits.OnesCount64(wanted))
 	if f.uploads == nil {
 		f.uploads = make(map[[3]uint64]GuardUpload)
-		f.cacheSizes = make(map[uint64]uint64)
+		f.cacheSizes = make(map[[2]uint64]uint64)
 		f.delivered = make(map[[3]uint64]uint64)
 	}
 	// Admit or evict complete vectors, never flush a vector while walking its
 	// tiles. Wire accounting avoids treating Lattigo's expanded limbs as wire.
 	tiles := (a.Len() + f.he.Profile.Params[0].N() - 1) / f.he.Profile.Params[0].N()
-	reserved := uint64(tiles*f.Plan.Owners) * u.wireBytes
+	reserved := uint64(tiles) * u.wireBytes
 	if reserved > scaleCacheLimit {
 		return u
 	}
-	if _, ok := f.cacheSizes[a.id]; !ok {
+	if _, ok := f.cacheSizes[vector]; !ok {
 		for f.cacheBytes+reserved > scaleCacheLimit {
 			old := f.cacheOrder[0]
 			f.cacheOrder = f.cacheOrder[1:]
 			f.cacheBytes -= f.cacheSizes[old]
 			delete(f.cacheSizes, old)
 			for k := range f.uploads {
-				if k[0] == old {
+				if k[0] == old[0] && k[1] == old[1] {
 					delete(f.uploads, k)
 					delete(f.delivered, k)
 				}
 			}
 		}
-		f.cacheSizes[a.id] = reserved
+		f.cacheSizes[vector] = reserved
 		f.cacheBytes += reserved
-		f.cacheOrder = append(f.cacheOrder, a.id)
+		f.cacheOrder = append(f.cacheOrder, vector)
 	}
 	f.uploads[key] = u
 	f.delivered[key] = wanted
@@ -588,19 +593,26 @@ func (f *ScaleFixture) ProductSums(t *testing.T, a ScaleValue, bs []ScaleValue) 
 		}
 	}
 	slots := f.he.Profile.Params[0].N()
-	for start := 0; start < n; start += slots {
-		end := min(n, start+slots)
-		for o := 0; o < f.Plan.Owners; o++ {
-			u := f.upload(t, a, o, start, end)
-			for peer := 0; peer < f.Plan.Owners; peer++ {
-				if peer == o {
-					continue
+	for o := 0; o < f.Plan.Owners; o++ {
+		uploads := []GuardUpload{}
+		for start := 0; start < n; start += slots {
+			uploads = append(uploads, f.upload(t, a, o, start, min(n, start+slots)))
+		}
+		for peer := 0; peer < f.Plan.Owners; peer++ {
+			if peer == o {
+				continue
+			}
+			factors := make([][][]*big.Int, len(bs))
+			for j, b := range bs {
+				factors[j] = make([][]*big.Int, len(uploads))
+				for tile := range uploads {
+					start := tile * slots
+					factors[j][tile] = b.shares[peer][start:min(n, start+slots)]
 				}
-				for j, b := range bs {
-					v := f.he.reply(t, []GuardUpload{u}, [][]*big.Int{b.shares[peer][start:end]}, peer, true)
-					for h := range out[j] {
-						out[j][h][0].Add(out[j][h][0], v[h][0])
-					}
+			}
+			for j, v := range f.he.totalReplies(t, uploads, factors, peer) {
+				for h := range out[j] {
+					out[j][h][0].Add(out[j][h][0], v[h][0])
 				}
 			}
 		}
@@ -643,6 +655,68 @@ func (f *ScaleFixture) OwnerProducts(t *testing.T, a ScaleValue, columns [][]*bi
 			t.Fatal("owner product batch input")
 		}
 		out[j] = f.he.empty(size)
+	}
+	if condensed {
+		values := make([][]*big.Int, len(columns))
+		for j, col := range columns {
+			values[j] = make([]*big.Int, n)
+			for i, x := range col {
+				if x == nil || x.Cmp(lo) < 0 || x.Cmp(hi) > 0 {
+					t.Fatal("owner input outside declared box")
+				}
+				values[j][i] = scaleRound(x, f.Plan.Fraction)
+				out[j][owners[j]][0].Add(out[j][owners[j]][0], new(big.Int).Mul(a.shares[owners[j]][i], values[j][i]))
+			}
+		}
+		slots := f.he.Profile.Params[0].N()
+		for o := 0; o < f.Plan.Owners; o++ {
+			destinations := []int{}
+			seen := map[int]bool{}
+			for _, owner := range owners {
+				if owner != o && !seen[owner] {
+					destinations = append(destinations, owner)
+					seen[owner] = true
+				}
+			}
+			if len(destinations) == 0 {
+				continue
+			}
+			uploads := []GuardUpload{}
+			for start := 0; start < n; start += slots {
+				uploads = append(uploads, f.upload(t, a, o, start, min(n, start+slots), destinations...))
+			}
+			for _, peer := range destinations {
+				indices := []int{}
+				factors := [][][]*big.Int{}
+				for j, owner := range owners {
+					if owner != peer {
+						continue
+					}
+					indices = append(indices, j)
+					tiles := make([][]*big.Int, len(uploads))
+					for tile := range uploads {
+						start := tile * slots
+						tiles[tile] = values[j][start:min(n, start+slots)]
+					}
+					factors = append(factors, tiles)
+				}
+				for index, v := range f.he.totalReplies(t, uploads, factors, peer) {
+					j := indices[index]
+					for h := range out[j] {
+						out[j][h][0].Add(out[j][h][0], v[h][0])
+					}
+				}
+			}
+		}
+		result := make([]ScaleValue, len(columns))
+		for j := range result {
+			for o := range out[j] {
+				out[j][o][0].Mod(out[j][o][0], f.he.P)
+			}
+			result[j] = f.cut(t, out[j], bound)
+		}
+		f.he.Cost.Rounds += 2
+		return result
 	}
 	slots := f.he.Profile.Params[0].N()
 	for start := 0; start < n; start += slots {

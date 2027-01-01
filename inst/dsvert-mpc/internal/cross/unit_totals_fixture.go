@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"math"
 	"math/big"
+	"math/bits"
 	"sync"
 	"testing"
 
@@ -97,6 +98,29 @@ func (f *GuardFixture) packedTotals(t *testing.T, uploads []GuardUpload, factors
 	return out
 }
 
+// The public packing keys are retained for the whole session. When their
+// original wire values exceed this budget, use the existing scalar-total
+// reply for each output, still accumulating tiles before the aggregate cut.
+const unitPackingCacheLimit = 768 << 20
+
+func unitPackingBytes(profile Profile, owners int) uint64 {
+	if profile.Chain.Packing == 0 {
+		return 0
+	}
+	var total uint64
+	for _, par := range profile.Params {
+		var poly, cells uint64
+		for _, q := range par.Q() {
+			poly += uint64(par.N()) * uint64(bits.Len64(q-1)) / 8
+		}
+		for _, n := range par.BaseTwoDecompositionVectorSize(par.MaxLevel(), -1, 32) {
+			cells += uint64(n)
+		}
+		total += uint64(owners) * uint64(len(rlwe.GaloisElementsForPack(par, par.LogN()))) * (32 + cells*poly)
+	}
+	return total
+}
+
 func (f *GuardFixture) totalReplies(t *testing.T, uploads []GuardUpload, factors [][][]*big.Int, peer int) []GuardShares {
 	// Public layouts may expand a vector beyond the fit's initial row count.
 	// Bound each accumulation by the already selected profile; sum its shares
@@ -120,7 +144,7 @@ func (f *GuardFixture) totalReplies(t *testing.T, uploads []GuardUpload, factors
 		}
 		return out
 	}
-	if f.Profile.Chain.Packing == 0 || len(factors) < 2 {
+	if f.Profile.Chain.Packing == 0 || f.scalarTotals || len(factors) < 2 {
 		out := make([]GuardShares, len(factors))
 		for j := range out {
 			out[j] = f.reply(t, uploads, factors[j], peer, true)

@@ -75,17 +75,22 @@ func TestUnitPriceFile(t *testing.T) {
 }
 
 func TestUnitPackedTotals(t *testing.T) {
-	unitPackedTotals(t, false)
+	unitPackedTotals(t, false, false)
 }
 
 func TestUnitCompactPacking(t *testing.T) {
-	unitPackedTotals(t, true)
+	unitPackedTotals(t, true, false)
 }
 
-func unitPackedTotals(t *testing.T, compact bool) {
+func TestUnitScalarTotalFallback(t *testing.T) {
+	unitPackedTotals(t, false, true)
+}
+
+func unitPackedTotals(t *testing.T, compact, scalar bool) {
 	for _, owners := range []int{2, 3} {
 		f := NewScaleFixture(t, ScalePlan{owners, 48, 30, 1000000}, 2, 1)
 		f.he.compactPacking = compact
+		f.he.scalarTotals = scalar
 		n := f.he.Profile.Params[0].N() + 3
 		x := make([]*big.Rat, n)
 		cols := make([][]*big.Rat, 3)
@@ -112,6 +117,7 @@ func unitPackedTotals(t *testing.T, compact bool) {
 		}
 		if compact {
 			count := 0
+			var retained uint64
 			for _, lane := range f.he.lanes {
 				for _, keys := range lane.packing {
 					for _, key := range keys {
@@ -119,11 +125,20 @@ func unitPackedTotals(t *testing.T, compact bool) {
 							t.Fatal("packing key retained an expanded share")
 						}
 						count++
+						retained += uint64(len(key.seed))
+						for _, row := range key.wire {
+							for _, wire := range row {
+								retained += uint64(len(wire))
+							}
+						}
 					}
 				}
 			}
 			if count == 0 {
 				t.Fatal("no compact packing keys exercised")
+			}
+			if retained != unitPackingBytes(f.he.Profile, owners) {
+				t.Fatal("public packing-key footprint differs from serialized keys")
 			}
 			before := f.he.Cost.Bytes
 			lane := &f.he.lanes[0]
@@ -149,6 +164,26 @@ func unitPackedTotals(t *testing.T, compact bool) {
 			if f.he.Cost.Bytes != before {
 				t.Fatal("cached packing key was regenerated")
 			}
+		}
+		if scalar {
+			for _, lane := range f.he.lanes {
+				for _, keys := range lane.packing {
+					if len(keys) != 0 {
+						t.Fatal("scalar-total fallback generated packing keys")
+					}
+				}
+			}
+		}
+	}
+}
+
+func TestUnitPackingBudget(t *testing.T) {
+	for _, c := range [][3]int{{420, 2, 2}, {434, 13, 2}, {367, 2, 2}, {379, 13, 2}, {412, 2, 3}, {356, 2, 3}, {788, 217, 3}} {
+		p, err := SharingProfile(new(big.Int).Lsh(big.NewInt(1), uint(c[0])), ChainWork{Terms: c[1], Blocks: 1, MinLanes: 4, Packing: 1})
+		fixtureRequire(t, err)
+		bytes := unitPackingBytes(p, c[2])
+		if (bytes > unitPackingCacheLimit) != (c[0] == 788) {
+			t.Fatalf("unexpected public packing budget choice: width=%d owners=%d bytes=%d", c[0], c[2], bytes)
 		}
 	}
 }

@@ -776,6 +776,12 @@ rosters. Packing keys use the chain's existing seeded base-2^32 format; only
 one lane's evaluator is expanded at a time. The outside reviewer also checks
 that these total openings and the packing composition preserve the accepted
 view. No new release or registered endpoint is introduced.
+When the public packing-key wire footprint exceeds 768 MiB, the existing
+single-output scalar-total branch is used for each output. Tiles are still
+summed before one cut per output, with the same profile and flood parameters.
+This memory choice adds no message type; `TestUnitScalarTotalFallback` checks
+both rosters and partial tiles. The packing-composition review includes this
+public batch size of one.
 
 Public fractions in terminal linear combinations are carried in the complete
 S4 opening's rational scale. No component is opened separately. An exact

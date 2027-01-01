@@ -54,6 +54,7 @@ type GuardFixture struct {
 	Observe        func(string, GuardShares)
 	unit           bool
 	compactPacking bool
+	scalarTotals   bool
 	Owners         int
 	P              *big.Int
 	Profile        Profile

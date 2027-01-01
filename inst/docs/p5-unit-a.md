@@ -34,6 +34,17 @@ original public seed; no key is regenerated or charged twice.
 `TestUnitCompactPacking` checks both rosters, signed products, partial tiles
 and byte-identical key reloads after eviction without another key upload.
 Numerical precision is unchanged.
+Before generating packing keys, the fixture counts their original public
+wire bytes for every lane and owner. Above a 768 MiB retained-key budget,
+totals use the existing one-output scalar reply instead of repacking.
+Each output still accumulates tiles before one aggregate cut; the public
+profile, precision and flooding parameters remain unchanged. The wide
+three-owner binomial fixture forecasts 1,114,787,520 key bytes and takes
+this path. Requested p=20 price profiles stay below the budget.
+`TestUnitScalarTotalFallback` checks signed and partial-tile totals for both
+rosters without packing keys; the compact-cache test matches the footprint
+forecast to the actual serialized keys. Allocation-only profiling found the
+retained public key bytes responsible for the wide fixture's memory stop.
 Large Cox fits reserve 64 MiB instead, leaving room for continuous local
 columns and risk-set scans; the R harness collects temporary allocations
 before running the native worker. The actual cache budget is measured.

@@ -88,6 +88,7 @@ func NewScaleFixture(t *testing.T, plan ScalePlan, sumTerms ...int) *ScaleFixtur
 	fixtureRequire(t, e)
 	f := &ScaleFixture{he: newGuardFixture(t, p, plan.Owners), Plan: plan}
 	f.he.unit = true
+	f.he.scalarTotals = unitPackingBytes(p, plan.Owners) > unitPackingCacheLimit
 	if width > 600 {
 		// Wide profiles retain public packing-key c0 values in their existing
 		// wire representation and leave more memory for the active lane.
@@ -101,7 +102,7 @@ func NewScaleFixture(t *testing.T, plan ScalePlan, sumTerms ...int) *ScaleFixtur
 }
 func (f *ScaleFixture) Measurement() map[string]any {
 	width, _ := f.Plan.RequiredBits()
-	return map[string]any{"cost": f.he.Cost, "field_bits": f.he.P.BitLen(), "required_bits": width, "fraction": f.Plan.Fraction, "lanes": len(f.he.lanes), "slots": f.he.Profile.Params[0].N(), "truncations": f.Cuts, "truncation_budget": f.Plan.Truncations, "totals_opened": f.Totals, "slot_openings": 0, "upload_cache_hits": f.cacheHits, "upload_cache_bytes": f.cacheBytes, "upload_cache_limit": f.cacheLimit(), "factor_batch_columns": f.factorColumns, "packing_key_wire_cache": f.he.compactPacking, "packed_totals": f.he.Profile.Chain.Packing > 0, "sum_terms": f.he.Profile.Chain.Terms, "production_release": false}
+	return map[string]any{"cost": f.he.Cost, "field_bits": f.he.P.BitLen(), "required_bits": width, "fraction": f.Plan.Fraction, "lanes": len(f.he.lanes), "slots": f.he.Profile.Params[0].N(), "truncations": f.Cuts, "truncation_budget": f.Plan.Truncations, "totals_opened": f.Totals, "slot_openings": 0, "upload_cache_hits": f.cacheHits, "upload_cache_bytes": f.cacheBytes, "upload_cache_limit": f.cacheLimit(), "factor_batch_columns": f.factorColumns, "packing_key_wire_cache": f.he.compactPacking && !f.he.scalarTotals, "packing_key_wire_bytes": unitPackingBytes(f.he.Profile, f.Plan.Owners), "packing_key_cache_limit": unitPackingCacheLimit, "scalar_total_fallback": f.he.scalarTotals, "packed_totals": f.he.Profile.Chain.Packing > 0 && !f.he.scalarTotals, "sum_terms": f.he.Profile.Chain.Terms, "production_release": false}
 }
 func scaleRat(v int64) *big.Rat { return new(big.Rat).SetInt64(v) }
 func scalePow(f uint) *big.Int  { return new(big.Int).Lsh(big.NewInt(1), f) }

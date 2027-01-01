@@ -3,11 +3,35 @@
 package cross
 
 import (
+	"encoding/json"
 	"math/big"
+	"os"
 	"testing"
 
 	"github.com/isglobal-brge/dsVert/dsvert-mpc/internal/fixed"
 )
+
+// A supplied-parameter memory check at the whole-fit plan. This does not
+// resume a fit, relax continuation identity, or produce a whole-fit price.
+func TestScaleGaussianFinalFile(t *testing.T) {
+	path := os.Getenv("DSVERT_SCALE_GAUSSIAN_FINAL_INPUT")
+	if path == "" {
+		t.Skip("explicit final-matrix component request")
+	}
+	raw, err := os.ReadFile(path)
+	fixtureRequire(t, err)
+	var d scaleData
+	fixtureRequire(t, json.Unmarshal(raw, &d))
+	if scaleGaussianComplete(d) == 0 || !d.Final || d.FinalRowEnd <= d.FinalRowStart {
+		t.Fatal("complete Gaussian final component shape")
+	}
+	f := NewScaleFixture(t, scaleFitPlan(d, 0))
+	r := scaleGEE(t, f, d)
+	r["scope"] = "one final matrix chunk with whole-fit precision; not a whole fit"
+	raw, err = json.Marshal(r)
+	fixtureRequire(t, err)
+	fixtureRequire(t, os.WriteFile(os.Getenv("DSVERT_SCALE_GAUSSIAN_FINAL_OUTPUT"), raw, 0600))
+}
 
 // A complete public Gaussian frame permits exact client differentiation of
 // A3/A5. Equal exchangeable cluster sizes make b common to all clusters.

@@ -5,6 +5,48 @@
   "outside_review": "all five Part 1 section 1.7 items remain pending",
   "cases": [
     {
+      "name": "batch-gaussian-3-100000-20-4-exchangeable",
+      "family": "gaussian",
+      "owners": 3,
+      "n": 100000,
+      "p": 20,
+      "classes": 4,
+      "correlation": "exchangeable",
+      "fingerprint": {
+        "binary": "8a1d421d95181bbf737fa208c72be1aaa52df8d5f33ff0fd73a86dafb0e961dd",
+        "harness": "8238dc97d8b9f30ee0f29b28fb584a3d0bce305f631ad868a9d98e7e4addf1e5",
+        "case": [
+          "gaussian",
+          "3",
+          "100000",
+          "20",
+          "4",
+          "exchangeable"
+        ],
+        "helpers": {
+          "scale-fit-gates.R": "7d4210677d8430ba8610d11f1cfc6e113339bdf191606fcc3ddb6d1b326bffbe",
+          "protected-guard.R": "a2ebc284eccd98eb3812068950a2115fbac2ab1f50b7954f7aaae3e6e5da52f8",
+          "exact-guard-reference.R": "7766d4ee08861ad06fb9cd32151180f56229f83a33bd17de2e48b92c07c9e275",
+          "joint-guard-reference.R": "274c428f52ad56a99265021d1056c95ceb9403b7133bc5f4c345a935ac235830"
+        },
+        "guard_binary": "a8b1c1d2d3cda16fc23ca9a72cbbbc07f4896bea0b16fb308929f5100a105ca0",
+        "iteration_cap": "100"
+      },
+      "status": "incomplete",
+      "resources": {
+        "commands": 0,
+        "wall_scope": "sum of measured command elapsed time; pauses between continuations excluded",
+        "wall_seconds": 0,
+        "core_seconds": 0,
+        "peak_rss_bytes": 0,
+        "statuses": [],
+        "allocations": [],
+        "maximum_command_wall_seconds": 0,
+        "records": [],
+        "includes_reference_R_and_continuation_setup": true
+      }
+    },
+    {
       "name": "binomial-2-120-2-3-ar1",
       "family": "binomial",
       "owners": 2,
@@ -3327,6 +3369,48 @@
       "completed_record_sha256": "90713f82e916c689c2b794953dca2573437ef399df8497aa4bb398631cf745fc"
     },
     {
+      "name": "blocks-multinomial-3-100000-20-4-exchangeable",
+      "family": "multinomial",
+      "owners": 3,
+      "n": 100000,
+      "p": 20,
+      "classes": 4,
+      "correlation": "exchangeable",
+      "fingerprint": {
+        "binary": "9dfdca21b53e34e1d9160539804a06bee59b23a3cce38e36b3ee2408a0b4b1b1",
+        "harness": "8238dc97d8b9f30ee0f29b28fb584a3d0bce305f631ad868a9d98e7e4addf1e5",
+        "case": [
+          "multinomial",
+          "3",
+          "100000",
+          "20",
+          "4",
+          "exchangeable"
+        ],
+        "helpers": {
+          "scale-fit-gates.R": "7d4210677d8430ba8610d11f1cfc6e113339bdf191606fcc3ddb6d1b326bffbe",
+          "protected-guard.R": "a2ebc284eccd98eb3812068950a2115fbac2ab1f50b7954f7aaae3e6e5da52f8",
+          "exact-guard-reference.R": "7766d4ee08861ad06fb9cd32151180f56229f83a33bd17de2e48b92c07c9e275",
+          "joint-guard-reference.R": "274c428f52ad56a99265021d1056c95ceb9403b7133bc5f4c345a935ac235830"
+        },
+        "guard_binary": "a8b1c1d2d3cda16fc23ca9a72cbbbc07f4896bea0b16fb308929f5100a105ca0",
+        "iteration_cap": "100"
+      },
+      "status": "incomplete",
+      "resources": {
+        "commands": 0,
+        "wall_scope": "sum of measured command elapsed time; pauses between continuations excluded",
+        "wall_seconds": 0,
+        "core_seconds": 0,
+        "peak_rss_bytes": 0,
+        "statuses": [],
+        "allocations": [],
+        "maximum_command_wall_seconds": 0,
+        "records": [],
+        "includes_reference_R_and_continuation_setup": true
+      }
+    },
+    {
       "name": "bounded-multinomial-3-100000-20-4-exchangeable",
       "family": "multinomial",
       "owners": 3,
@@ -3354,22 +3438,26 @@
         "guard_binary": "a8b1c1d2d3cda16fc23ca9a72cbbbc07f4896bea0b16fb308929f5100a105ca0",
         "iteration_cap": "100"
       },
-      "status": "incomplete",
+      "status": "superseded incomplete observation",
       "resources": {
-        "commands": 1,
+        "commands": 5,
         "wall_scope": "sum of measured command elapsed time; pauses between continuations excluded",
-        "wall_seconds": 723.4403082206845,
-        "core_seconds": 679.584038,
+        "wall_seconds": 3494.182763699442,
+        "core_seconds": 3279.9793790000003,
         "peak_rss_bytes": 1645477888,
         "statuses": [
-          "completed"
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "censored-time"
         ],
         "allocations": [
           [
             4
           ]
         ],
-        "maximum_command_wall_seconds": 723.4403082206845,
+        "maximum_command_wall_seconds": 850.2740219756961,
         "records": [
           {
             "status": "completed",
@@ -3419,9 +3507,224 @@
             "time_limit_seconds": 850.0,
             "memory_limit_bytes": 2000000000,
             "record_sha256": "c0c8e6e8ff3b3fdb987f6060e3f1f6dc2e994a44f417128459c78eb6361d4870"
+          },
+          {
+            "status": "completed",
+            "exit_code": 0,
+            "affinity": [
+              4
+            ],
+            "workers": 1,
+            "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+            "observer": {
+              "affinity": [
+                4
+              ],
+              "excluded_from_application_cpu_and_rss": true,
+              "core_seconds": 23.322978
+            },
+            "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+            "client_source_revision": "4e056ea014f153c683daaf11b60fb1b743951b86",
+            "client_source_dirty": false,
+            "native_toolchain": null,
+            "machine": "x86_64",
+            "kernel": "6.8.0-90-generic",
+            "available_cpus": 1,
+            "contention": {
+              "load_average_before": [
+                6.6513671875,
+                8.09130859375,
+                8.60498046875
+              ],
+              "load_average_after": [
+                9.26611328125,
+                8.42529296875,
+                8.44921875
+              ],
+              "busy_fraction": {
+                "cpu": 0.7099893150624573,
+                "cpu4": 0.9997363622382845
+              },
+              "note": "shared host; counters include this job and do not isolate competing work"
+            },
+            "nice": 10,
+            "script_sha256": null,
+            "wall_seconds": 455.1644075550139,
+            "core_seconds": 430.181966,
+            "peak_rss_bytes": 1488146432,
+            "rss_sampling_seconds": 0.1,
+            "time_limit_seconds": 850.0,
+            "memory_limit_bytes": 2000000000,
+            "record_sha256": "e7708e7d03a5d3e0aa3a07d5453ccc5acc0c58b5f0fa74462d834387ba584bad"
+          },
+          {
+            "status": "completed",
+            "exit_code": 0,
+            "affinity": [
+              4
+            ],
+            "workers": 1,
+            "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+            "observer": {
+              "affinity": [
+                4
+              ],
+              "excluded_from_application_cpu_and_rss": true,
+              "core_seconds": 33.365500999999995
+            },
+            "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+            "client_source_revision": "a01452480a3201e350461100b42816bbf64d7c93",
+            "client_source_dirty": false,
+            "native_toolchain": null,
+            "machine": "x86_64",
+            "kernel": "6.8.0-90-generic",
+            "available_cpus": 1,
+            "contention": {
+              "load_average_before": [
+                9.00439453125,
+                8.384765625,
+                8.43603515625
+              ],
+              "load_average_after": [
+                9.45068359375,
+                9.1279296875,
+                8.71435546875
+              ],
+              "busy_fraction": {
+                "cpu": 0.6813489946484104,
+                "cpu4": 0.999866587607471
+              },
+              "note": "shared host; counters include this job and do not isolate competing work"
+            },
+            "nice": 10,
+            "script_sha256": null,
+            "wall_seconds": 674.583590015769,
+            "core_seconds": 639.297022,
+            "peak_rss_bytes": 1497702400,
+            "rss_sampling_seconds": 0.1,
+            "time_limit_seconds": 850.0,
+            "memory_limit_bytes": 2000000000,
+            "record_sha256": "7158f4e9a8865274bde4d5369fe6d1d32efc03f3103e4391f4c3c4f2b86ebcf2"
+          },
+          {
+            "status": "completed",
+            "exit_code": 0,
+            "affinity": [
+              4
+            ],
+            "workers": 1,
+            "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+            "observer": {
+              "affinity": [
+                4
+              ],
+              "excluded_from_application_cpu_and_rss": true,
+              "core_seconds": 43.880921
+            },
+            "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+            "client_source_revision": "a01452480a3201e350461100b42816bbf64d7c93",
+            "client_source_dirty": false,
+            "native_toolchain": null,
+            "machine": "x86_64",
+            "kernel": "6.8.0-90-generic",
+            "available_cpus": 1,
+            "contention": {
+              "load_average_before": [
+                9.07373046875,
+                9.05712890625,
+                8.69580078125
+              ],
+              "load_average_after": [
+                11.94921875,
+                11.59033203125,
+                10.2421875
+              ],
+              "busy_fraction": {
+                "cpu": 0.8607039330915082,
+                "cpu4": 0.9999114708486152
+              },
+              "note": "shared host; counters include this job and do not isolate competing work"
+            },
+            "nice": 10,
+            "script_sha256": null,
+            "wall_seconds": 790.7204359322786,
+            "core_seconds": 737.297001,
+            "peak_rss_bytes": 1498255360,
+            "rss_sampling_seconds": 0.1,
+            "time_limit_seconds": 850.0,
+            "memory_limit_bytes": 2000000000,
+            "record_sha256": "07b03cdbe1a39eddc706ae508aac62fbe0fb2dd6f43f6c07a7ed4b02a2593847"
+          },
+          {
+            "status": "censored-time",
+            "exit_code": -9,
+            "affinity": [
+              4
+            ],
+            "workers": 1,
+            "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+            "observer": {
+              "affinity": [
+                4
+              ],
+              "excluded_from_application_cpu_and_rss": true,
+              "core_seconds": 46.986287000000004
+            },
+            "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+            "client_source_revision": "a01452480a3201e350461100b42816bbf64d7c93",
+            "client_source_dirty": false,
+            "native_toolchain": null,
+            "machine": "x86_64",
+            "kernel": "6.8.0-90-generic",
+            "available_cpus": 1,
+            "contention": {
+              "load_average_before": [
+                11.94921875,
+                11.59033203125,
+                10.2421875
+              ],
+              "load_average_after": [
+                9.8095703125,
+                8.9765625,
+                9.27392578125
+              ],
+              "busy_fraction": {
+                "cpu": 0.8696648271719093,
+                "cpu4": 0.9998706293295071
+              },
+              "note": "shared host; counters include this job and do not isolate competing work"
+            },
+            "nice": 10,
+            "script_sha256": null,
+            "wall_seconds": 850.2740219756961,
+            "core_seconds": 793.619352,
+            "peak_rss_bytes": 1498378240,
+            "rss_sampling_seconds": 0.1,
+            "time_limit_seconds": 850.0,
+            "memory_limit_bytes": 2000000000,
+            "record_sha256": "334b0c8e3d82bc0f86d8e15efd54dba3f4eae05bf6574e576e3e6897dc2f2e2d"
           }
         ],
         "includes_reference_R_and_continuation_setup": true
+      },
+      "partial": {
+        "passes": 3,
+        "refinement": 0,
+        "native_model_seconds": 1908.6943641399998,
+        "cost": {
+          "native_payload_bytes": 23478439880,
+          "ciphertext_uploads": 26208,
+          "ciphertext_returns": 55536,
+          "scheduled_rounds": 492,
+          "slot_masks": 454950912
+        },
+        "final_stage": false,
+        "complete_fit_price": false,
+        "payload_scope": "completed checkpoints only; failed-attempt payload may be unavailable"
+      },
+      "superseded": {
+        "reason": "Fourth scoring command was censored at 850.27 elapsed seconds / 793.62 CPU seconds. Failed native payload is unavailable. The replacement preserves every Taylor/codec rounding result using integer arithmetic, with the full bounded watchdog window.",
+        "replacement": "integer-multinomial-3-100000-20-4-exchangeable"
       },
       "lossless_artifact_archives": {
         "fixture/initial-input.json": {
@@ -3429,6 +3732,12 @@
           "original_bytes": 18600951,
           "gzip_sha256": "9422eba627782ee75585e9c3e5dc1e767a35d08aadfe9cf9a72f4e7e057f2173",
           "gzip_bytes": 2440794
+        },
+        "fixture/input.json": {
+          "original_sha256": "3630386f00ecd8d48b16251fba553444d82f3e23c44f9e066504f6984ae47559",
+          "original_bytes": 11730989,
+          "gzip_sha256": "a9ff1c6a35c69d4e902517069725374c52fec948c672af3948ed5cc8b6e06b93",
+          "gzip_bytes": 592174
         }
       }
     },
@@ -20653,13 +20962,13 @@
         "guard_binary": "a8b1c1d2d3cda16fc23ca9a72cbbbc07f4896bea0b16fb308929f5100a105ca0",
         "iteration_cap": "100"
       },
-      "status": "incomplete",
+      "status": "superseded incomplete observation",
       "resources": {
-        "commands": 25,
+        "commands": 30,
         "wall_scope": "sum of measured command elapsed time; pauses between continuations excluded",
-        "wall_seconds": 6116.595496427268,
-        "core_seconds": 5839.353409,
-        "peak_rss_bytes": 1754550272,
+        "wall_seconds": 8193.767148427665,
+        "core_seconds": 7565.656903000001,
+        "peak_rss_bytes": 2003894272,
         "statuses": [
           "completed",
           "completed",
@@ -20683,16 +20992,24 @@
           "completed",
           "completed",
           "completed",
+          "censored-memory",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
           "completed",
           "completed",
           "completed"
         ],
         "allocations": [
           [
+            0
+          ],
+          [
             5
           ]
         ],
-        "maximum_command_wall_seconds": 419.2891100458801,
+        "maximum_command_wall_seconds": 790.2828443832695,
         "records": [
           {
             "status": "completed",
@@ -21589,6 +21906,264 @@
                 5
               ],
               "excluded_from_application_cpu_and_rss": true,
+              "core_seconds": 13.532741
+            },
+            "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+            "client_source_revision": "4e056ea014f153c683daaf11b60fb1b743951b86",
+            "client_source_dirty": false,
+            "native_toolchain": null,
+            "machine": "x86_64",
+            "kernel": "6.8.0-90-generic",
+            "available_cpus": 1,
+            "contention": {
+              "load_average_before": [
+                6.42626953125,
+                7.796875,
+                8.47314453125
+              ],
+              "load_average_after": [
+                8.376953125,
+                7.8916015625,
+                8.30322265625
+              ],
+              "busy_fraction": {
+                "cpu": 0.7140618594269575,
+                "cpu5": 0.9998546194664535
+              },
+              "note": "shared host; counters include this job and do not isolate competing work"
+            },
+            "nice": 10,
+            "script_sha256": null,
+            "wall_seconds": 275.1467214822769,
+            "core_seconds": 260.840188,
+            "peak_rss_bytes": 1469366272,
+            "rss_sampling_seconds": 0.1,
+            "time_limit_seconds": 850.0,
+            "memory_limit_bytes": 2000000000,
+            "record_sha256": "bdf655c7cdc5fac684b401d20c263015393ed69bcf79357852a100906799b0e7"
+          },
+          {
+            "status": "completed",
+            "exit_code": 0,
+            "affinity": [
+              5
+            ],
+            "workers": 1,
+            "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+            "observer": {
+              "affinity": [
+                5
+              ],
+              "excluded_from_application_cpu_and_rss": true,
+              "core_seconds": 19.954812999999998
+            },
+            "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+            "client_source_revision": "a01452480a3201e350461100b42816bbf64d7c93",
+            "client_source_dirty": false,
+            "native_toolchain": null,
+            "machine": "x86_64",
+            "kernel": "6.8.0-90-generic",
+            "available_cpus": 1,
+            "contention": {
+              "load_average_before": [
+                8.376953125,
+                7.8916015625,
+                8.30322265625
+              ],
+              "load_average_after": [
+                8.1962890625,
+                8.15625,
+                8.328125
+              ],
+              "busy_fraction": {
+                "cpu": 0.6923717165546732,
+                "cpu5": 0.9997259856903639
+              },
+              "note": "shared host; counters include this job and do not isolate competing work"
+            },
+            "nice": 10,
+            "script_sha256": null,
+            "wall_seconds": 328.44049998000264,
+            "core_seconds": 306.934925,
+            "peak_rss_bytes": 1481908224,
+            "rss_sampling_seconds": 0.1,
+            "time_limit_seconds": 584.7870440147817,
+            "memory_limit_bytes": 2000000000,
+            "record_sha256": "8ae0175eac35af944c6a20a5832f55a4be515961cf6c02d055757f49a4dd9ad1"
+          },
+          {
+            "status": "completed",
+            "exit_code": 0,
+            "affinity": [
+              5
+            ],
+            "workers": 1,
+            "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+            "observer": {
+              "affinity": [
+                5
+              ],
+              "excluded_from_application_cpu_and_rss": true,
+              "core_seconds": 21.753455000000002
+            },
+            "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+            "client_source_revision": "a01452480a3201e350461100b42816bbf64d7c93",
+            "client_source_dirty": false,
+            "native_toolchain": null,
+            "machine": "x86_64",
+            "kernel": "6.8.0-90-generic",
+            "available_cpus": 1,
+            "contention": {
+              "load_average_before": [
+                8.18017578125,
+                8.1533203125,
+                8.326171875
+              ],
+              "load_average_after": [
+                9.4267578125,
+                8.8515625,
+                8.5654296875
+              ],
+              "busy_fraction": {
+                "cpu": 0.6787977508032845,
+                "cpu5": 0.9998813584457956
+              },
+              "note": "shared host; counters include this job and do not isolate competing work"
+            },
+            "nice": 10,
+            "script_sha256": null,
+            "wall_seconds": 337.1562341041863,
+            "core_seconds": 314.046365,
+            "peak_rss_bytes": 1471184896,
+            "rss_sampling_seconds": 0.1,
+            "time_limit_seconds": 850.0,
+            "memory_limit_bytes": 2000000000,
+            "record_sha256": "edd3a7336506b444e719cd104794fbdab98a9098e06794822c431c90206d0fa5"
+          },
+          {
+            "status": "completed",
+            "exit_code": 0,
+            "affinity": [
+              5
+            ],
+            "workers": 1,
+            "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+            "observer": {
+              "affinity": [
+                5
+              ],
+              "excluded_from_application_cpu_and_rss": true,
+              "core_seconds": 23.296531999999996
+            },
+            "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+            "client_source_revision": "a01452480a3201e350461100b42816bbf64d7c93",
+            "client_source_dirty": false,
+            "native_toolchain": null,
+            "machine": "x86_64",
+            "kernel": "6.8.0-90-generic",
+            "available_cpus": 1,
+            "contention": {
+              "load_average_before": [
+                9.71337890625,
+                8.9208984375,
+                8.58935546875
+              ],
+              "load_average_after": [
+                10.380859375,
+                9.431640625,
+                8.89990234375
+              ],
+              "busy_fraction": {
+                "cpu": 0.7516795538091012,
+                "cpu5": 0.9998266697480934
+              },
+              "note": "shared host; counters include this job and do not isolate competing work"
+            },
+            "nice": 10,
+            "script_sha256": null,
+            "wall_seconds": 346.14535205066204,
+            "core_seconds": 322.01054400000004,
+            "peak_rss_bytes": 1469784064,
+            "rss_sampling_seconds": 0.1,
+            "time_limit_seconds": 850.0,
+            "memory_limit_bytes": 2000000000,
+            "record_sha256": "4887a81aa1c1bfdf83b15f80fd6d7b1439b49c0326d74b8f8fed5a16be91277a"
+          },
+          {
+            "status": "censored-memory",
+            "exit_code": -9,
+            "affinity": [
+              5
+            ],
+            "workers": 1,
+            "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+            "observer": {
+              "affinity": [
+                5
+              ],
+              "excluded_from_application_cpu_and_rss": true,
+              "core_seconds": 53.89546800000001
+            },
+            "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+            "client_source_revision": "a01452480a3201e350461100b42816bbf64d7c93",
+            "client_source_dirty": false,
+            "native_toolchain": null,
+            "machine": "x86_64",
+            "kernel": "6.8.0-90-generic",
+            "available_cpus": 1,
+            "contention": {
+              "load_average_before": [
+                10.18994140625,
+                9.40771484375,
+                8.89501953125
+              ],
+              "load_average_after": [
+                9.7548828125,
+                11.017578125,
+                10.3056640625
+              ],
+              "busy_fraction": {
+                "cpu": 0.8868864095113458,
+                "cpu5": 0.9944701743729911
+              },
+              "note": "shared host; counters include this job and do not isolate competing work"
+            },
+            "nice": 10,
+            "script_sha256": null,
+            "wall_seconds": 790.2828443832695,
+            "core_seconds": 522.4714720000001,
+            "peak_rss_bytes": 2003894272,
+            "rss_sampling_seconds": 0.1,
+            "time_limit_seconds": 850.0,
+            "memory_limit_bytes": 2000000000,
+            "record_sha256": "abf6e0434d4f749d0af56a36ca4d664989db6721043b5bcd4956d7d206abfb2b",
+            "affinity_transition": {
+              "utc": "2027-01-01T02:58:25Z",
+              "initial_affinity": [
+                5
+              ],
+              "continued_affinity": [
+                0
+              ],
+              "processes_moved": 6,
+              "scope": "entire runner process tree and its threads; one CPU before and after",
+              "reason": "Shared-host contention on the initial CPU; native arithmetic and watchdog limits unchanged. Recorded busy fractions cover the initial CPU; elapsed and CPU totals cover the complete command."
+            },
+            "affinity_transition_sha256": "2fd9737d98729c3285b6852112a3aef3ad214997d885e243cdfa5fa0dc2dc6b6"
+          },
+          {
+            "status": "completed",
+            "exit_code": 0,
+            "affinity": [
+              5
+            ],
+            "workers": 1,
+            "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+            "observer": {
+              "affinity": [
+                5
+              ],
+              "excluded_from_application_cpu_and_rss": true,
               "core_seconds": 5.006482
             },
             "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
@@ -21923,19 +22498,23 @@
         "includes_reference_R_and_continuation_setup": true
       },
       "partial": {
-        "passes": 24,
+        "passes": 27,
         "refinement": 0,
-        "native_model_seconds": 5613.020341957001,
+        "native_model_seconds": 6881.890166073002,
         "cost": {
-          "native_payload_bytes": 78837976956,
-          "ciphertext_uploads": 93160,
-          "ciphertext_returns": 213140,
-          "scheduled_rounds": 3681,
-          "slot_masks": 1746042880
+          "native_payload_bytes": 92059082732,
+          "ciphertext_uploads": 108840,
+          "ciphertext_returns": 248740,
+          "scheduled_rounds": 4305,
+          "slot_masks": 2037678080
         },
-        "final_stage": false,
+        "final_stage": true,
         "complete_fit_price": false,
         "payload_scope": "completed checkpoints only; failed-attempt payload may be unavailable"
+      },
+      "superseded": {
+        "reason": "First final-information chunk was censored at 2,003,894,272 sampled process-tree RSS bytes. Successful score checkpoints and the failed resource/migration records are retained; failed native payload is unavailable. The replacement bounds temporary row products by grouping four predictor columns at a time.",
+        "replacement": "batch-gaussian-3-100000-20-4-exchangeable"
       },
       "lossless_artifact_archives": {
         "fixture/initial-input.json": {
@@ -21943,6 +22522,12 @@
           "original_bytes": 19051781,
           "gzip_sha256": "5aab08e40a5accfae51f7563b7b7a60ea5d6009afe591196c97873a7b5a21c67",
           "gzip_bytes": 1703326
+        },
+        "fixture/input.json": {
+          "original_sha256": "337ced7621b855ef732cbf5a93474937d7e1ce8a5c049d6ec9fb5d36b55d6748",
+          "original_bytes": 7732868,
+          "gzip_sha256": "7d9d7b98039ed58d61c0a59743ff6f85c6a2558ef7a01f17aa684a136fc5a27b",
+          "gzip_bytes": 1379891
         }
       }
     },
@@ -33277,12 +33862,21 @@
       },
       "status": "incomplete",
       "resources": {
-        "commands": 8,
+        "commands": 17,
         "wall_scope": "sum of measured command elapsed time; pauses between continuations excluded",
-        "wall_seconds": 3057.060144100338,
-        "core_seconds": 2527.7520759999998,
+        "wall_seconds": 8077.402420219034,
+        "core_seconds": 6650.579927000001,
         "peak_rss_bytes": 1714515968,
         "statuses": [
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
           "completed",
           "completed",
           "completed",
@@ -33295,9 +33889,12 @@
         "allocations": [
           [
             3
+          ],
+          [
+            6
           ]
         ],
-        "maximum_command_wall_seconds": 616.9923405312002,
+        "maximum_command_wall_seconds": 747.7729002423584,
         "records": [
           {
             "status": "completed",
@@ -33396,6 +33993,349 @@
             "time_limit_seconds": 677.0794148929417,
             "memory_limit_bytes": 2000000000,
             "record_sha256": "674df818440d43e03c26ff88f727de3da251d7047f6de79fe3d9d4acc7346cab"
+          },
+          {
+            "status": "completed",
+            "exit_code": 0,
+            "affinity": [
+              6
+            ],
+            "workers": 1,
+            "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+            "observer": {
+              "affinity": [
+                6
+              ],
+              "excluded_from_application_cpu_and_rss": true,
+              "core_seconds": 40.179492
+            },
+            "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+            "client_source_revision": "a01452480a3201e350461100b42816bbf64d7c93",
+            "client_source_dirty": false,
+            "native_toolchain": null,
+            "machine": "x86_64",
+            "kernel": "6.8.0-90-generic",
+            "available_cpus": 1,
+            "contention": {
+              "load_average_before": [
+                10.2587890625,
+                9.63671875,
+                9.02587890625
+              ],
+              "load_average_after": [
+                12.07666015625,
+                11.6875,
+                10.36962890625
+              ],
+              "busy_fraction": {
+                "cpu": 0.8991580630799253,
+                "cpu6": 0.9998230808697345
+              },
+              "note": "shared host; counters include this job and do not isolate competing work"
+            },
+            "nice": 10,
+            "script_sha256": null,
+            "wall_seconds": 565.2299417927861,
+            "core_seconds": 517.522629,
+            "peak_rss_bytes": 1495187456,
+            "rss_sampling_seconds": 0.1,
+            "time_limit_seconds": 850.0,
+            "memory_limit_bytes": 2000000000,
+            "record_sha256": "73cc25e8432d0ec4084c6d77a293ec7989a5de76c8ac463cd6e73509ce76d645"
+          },
+          {
+            "status": "completed",
+            "exit_code": 0,
+            "affinity": [
+              6
+            ],
+            "workers": 1,
+            "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+            "observer": {
+              "affinity": [
+                6
+              ],
+              "excluded_from_application_cpu_and_rss": true,
+              "core_seconds": 32.90318
+            },
+            "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+            "client_source_revision": "a01452480a3201e350461100b42816bbf64d7c93",
+            "client_source_dirty": false,
+            "native_toolchain": null,
+            "machine": "x86_64",
+            "kernel": "6.8.0-90-generic",
+            "available_cpus": 1,
+            "contention": {
+              "load_average_before": [
+                10.89794921875,
+                11.443359375,
+                10.3818359375
+              ],
+              "load_average_after": [
+                8.716796875,
+                8.384765625,
+                9.17919921875
+              ],
+              "busy_fraction": {
+                "cpu": 0.8395098659347234,
+                "cpu6": 0.9997082315182902
+              },
+              "note": "shared host; counters include this job and do not isolate competing work"
+            },
+            "nice": 10,
+            "script_sha256": null,
+            "wall_seconds": 548.3794952407479,
+            "core_seconds": 511.0285420000001,
+            "peak_rss_bytes": 1494855680,
+            "rss_sampling_seconds": 0.1,
+            "time_limit_seconds": 885.0,
+            "memory_limit_bytes": 2000000000,
+            "record_sha256": "cfdb6f8700eb043dfdeda55fba20d9012125d86bf9cae20e8530487b70361c91"
+          },
+          {
+            "status": "completed",
+            "exit_code": 0,
+            "affinity": [
+              6
+            ],
+            "workers": 1,
+            "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+            "observer": {
+              "affinity": [
+                6
+              ],
+              "excluded_from_application_cpu_and_rss": true,
+              "core_seconds": 21.672167
+            },
+            "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+            "client_source_revision": "a01452480a3201e350461100b42816bbf64d7c93",
+            "client_source_dirty": false,
+            "native_toolchain": null,
+            "machine": "x86_64",
+            "kernel": "6.8.0-90-generic",
+            "available_cpus": 1,
+            "contention": {
+              "load_average_before": [
+                8.89501953125,
+                8.43701171875,
+                9.18798828125
+              ],
+              "load_average_after": [
+                6.20751953125,
+                7.533203125,
+                8.61669921875
+              ],
+              "busy_fraction": {
+                "cpu": 0.8280504860103717,
+                "cpu6": 0.999838139061669
+              },
+              "note": "shared host; counters include this job and do not isolate competing work"
+            },
+            "nice": 10,
+            "script_sha256": null,
+            "wall_seconds": 432.4784751050174,
+            "core_seconds": 404.40664499999997,
+            "peak_rss_bytes": 1495367680,
+            "rss_sampling_seconds": 0.1,
+            "time_limit_seconds": 885.0,
+            "memory_limit_bytes": 2000000000,
+            "record_sha256": "871563e495f6b353c2a40a8572628d577b2a1e08faceeb4395637a23ebbbb709"
+          },
+          {
+            "status": "completed",
+            "exit_code": 0,
+            "affinity": [
+              6
+            ],
+            "workers": 1,
+            "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+            "observer": {
+              "affinity": [
+                6
+              ],
+              "excluded_from_application_cpu_and_rss": true,
+              "core_seconds": 27.563469
+            },
+            "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+            "client_source_revision": "a01452480a3201e350461100b42816bbf64d7c93",
+            "client_source_dirty": false,
+            "native_toolchain": null,
+            "machine": "x86_64",
+            "kernel": "6.8.0-90-generic",
+            "available_cpus": 1,
+            "contention": {
+              "load_average_before": [
+                6.03271484375,
+                6.60546875,
+                7.8798828125
+              ],
+              "load_average_after": [
+                6.99267578125,
+                7.505859375,
+                7.900390625
+              ],
+              "busy_fraction": {
+                "cpu": 0.8820556213402896,
+                "cpu6": 0.9997600335952966
+              },
+              "note": "shared host; counters include this job and do not isolate competing work"
+            },
+            "nice": 10,
+            "script_sha256": null,
+            "wall_seconds": 500.07692132145166,
+            "core_seconds": 468.41319200000004,
+            "peak_rss_bytes": 1496260608,
+            "rss_sampling_seconds": 0.1,
+            "time_limit_seconds": 885.0,
+            "memory_limit_bytes": 2000000000,
+            "record_sha256": "3052acdc85c23c189ca863fe2dfe01440da1f8198ec0a1fae671bc7241c76fc8"
+          },
+          {
+            "status": "completed",
+            "exit_code": 0,
+            "affinity": [
+              6
+            ],
+            "workers": 1,
+            "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+            "observer": {
+              "affinity": [
+                6
+              ],
+              "excluded_from_application_cpu_and_rss": true,
+              "core_seconds": 21.987381
+            },
+            "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+            "client_source_revision": "a01452480a3201e350461100b42816bbf64d7c93",
+            "client_source_dirty": false,
+            "native_toolchain": null,
+            "machine": "x86_64",
+            "kernel": "6.8.0-90-generic",
+            "available_cpus": 1,
+            "contention": {
+              "load_average_before": [
+                6.99365234375,
+                7.4970703125,
+                7.8955078125
+              ],
+              "load_average_after": [
+                4.40673828125,
+                5.70263671875,
+                7.0263671875
+              ],
+              "busy_fraction": {
+                "cpu": 0.6720181420747132,
+                "cpu6": 0.9996297425621815
+              },
+              "note": "shared host; counters include this job and do not isolate competing work"
+            },
+            "nice": 10,
+            "script_sha256": null,
+            "wall_seconds": 459.14434031769633,
+            "core_seconds": 435.569458,
+            "peak_rss_bytes": 1496559616,
+            "rss_sampling_seconds": 0.1,
+            "time_limit_seconds": 885.0,
+            "memory_limit_bytes": 2000000000,
+            "record_sha256": "52aa17728f52e086440951626caa36314dac6a85852ef4e49058f63de285f0a1"
+          },
+          {
+            "status": "completed",
+            "exit_code": 0,
+            "affinity": [
+              6
+            ],
+            "workers": 1,
+            "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+            "observer": {
+              "affinity": [
+                6
+              ],
+              "excluded_from_application_cpu_and_rss": true,
+              "core_seconds": 40.932342999999996
+            },
+            "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+            "client_source_revision": "a01452480a3201e350461100b42816bbf64d7c93",
+            "client_source_dirty": false,
+            "native_toolchain": null,
+            "machine": "x86_64",
+            "kernel": "6.8.0-90-generic",
+            "available_cpus": 1,
+            "contention": {
+              "load_average_before": [
+                3.1044921875,
+                4.0048828125,
+                5.68115234375
+              ],
+              "load_average_after": [
+                10.029296875,
+                9.4609375,
+                7.853515625
+              ],
+              "busy_fraction": {
+                "cpu": 0.9776286663799817,
+                "cpu6": 0.9999366055438452
+              },
+              "note": "shared host; counters include this job and do not isolate competing work"
+            },
+            "nice": 10,
+            "script_sha256": null,
+            "wall_seconds": 630.9621276780963,
+            "core_seconds": 541.6592210000001,
+            "peak_rss_bytes": 1493147648,
+            "rss_sampling_seconds": 0.1,
+            "time_limit_seconds": 885.0,
+            "memory_limit_bytes": 2000000000,
+            "record_sha256": "cadaacf0e300d80e9b58d0f3ea644455d75d20308eee06041d1ed099efcc7f99"
+          },
+          {
+            "status": "completed",
+            "exit_code": 0,
+            "affinity": [
+              6
+            ],
+            "workers": 1,
+            "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+            "observer": {
+              "affinity": [
+                6
+              ],
+              "excluded_from_application_cpu_and_rss": true,
+              "core_seconds": 30.535949000000002
+            },
+            "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+            "client_source_revision": "a01452480a3201e350461100b42816bbf64d7c93",
+            "client_source_dirty": false,
+            "native_toolchain": null,
+            "machine": "x86_64",
+            "kernel": "6.8.0-90-generic",
+            "available_cpus": 1,
+            "contention": {
+              "load_average_before": [
+                10.029296875,
+                9.4609375,
+                7.853515625
+              ],
+              "load_average_after": [
+                8.99462890625,
+                8.84765625,
+                8.26513671875
+              ],
+              "busy_fraction": {
+                "cpu": 0.9293069667297706,
+                "cpu6": 0.9998866491602592
+              },
+              "note": "shared host; counters include this job and do not isolate competing work"
+            },
+            "nice": 10,
+            "script_sha256": null,
+            "wall_seconds": 529.3375220969319,
+            "core_seconds": 466.41617299999996,
+            "peak_rss_bytes": 1497776128,
+            "rss_sampling_seconds": 0.1,
+            "time_limit_seconds": 885.0,
+            "memory_limit_bytes": 2000000000,
+            "record_sha256": "de48dbeab681169786a862845b787dec50cb3f71633b407bc7ad4e93e53ada7f"
           },
           {
             "status": "completed",
@@ -33690,22 +34630,133 @@
             "time_limit_seconds": 850.0,
             "memory_limit_bytes": 2000000000,
             "record_sha256": "7bc40cf5ede8660788f93870ecc8bfce2e958e4ef2cd81dee7080c9f67478eeb"
+          },
+          {
+            "status": "completed",
+            "exit_code": 0,
+            "affinity": [
+              3
+            ],
+            "workers": 1,
+            "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+            "observer": {
+              "affinity": [
+                3
+              ],
+              "excluded_from_application_cpu_and_rss": true,
+              "core_seconds": 27.232550999999997
+            },
+            "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+            "client_source_revision": "4e056ea014f153c683daaf11b60fb1b743951b86",
+            "client_source_dirty": false,
+            "native_toolchain": null,
+            "machine": "x86_64",
+            "kernel": "6.8.0-90-generic",
+            "available_cpus": 1,
+            "contention": {
+              "load_average_before": [
+                5.9384765625,
+                7.5712890625,
+                8.3798828125
+              ],
+              "load_average_after": [
+                8.06005859375,
+                8.125,
+                8.3115234375
+              ],
+              "busy_fraction": {
+                "cpu": 0.7019447055056958,
+                "cpu3": 0.9999670483565368
+              },
+              "note": "shared host; counters include this job and do not isolate competing work"
+            },
+            "nice": 10,
+            "script_sha256": null,
+            "wall_seconds": 606.9605523236096,
+            "core_seconds": 344.06087299999996,
+            "peak_rss_bytes": 1496829952,
+            "rss_sampling_seconds": 0.1,
+            "time_limit_seconds": 850.0,
+            "memory_limit_bytes": 2000000000,
+            "record_sha256": "d58227376bd095ae6f1b8760b6c5a576dc3e11ce2bd31352b4a93002ca7e50cf"
+          },
+          {
+            "status": "completed",
+            "exit_code": 0,
+            "affinity": [
+              3
+            ],
+            "workers": 1,
+            "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+            "observer": {
+              "affinity": [
+                3
+              ],
+              "excluded_from_application_cpu_and_rss": true,
+              "core_seconds": 41.19672500000001
+            },
+            "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+            "client_source_revision": "a01452480a3201e350461100b42816bbf64d7c93",
+            "client_source_dirty": false,
+            "native_toolchain": null,
+            "machine": "x86_64",
+            "kernel": "6.8.0-90-generic",
+            "available_cpus": 1,
+            "contention": {
+              "load_average_before": [
+                8.06005859375,
+                8.125,
+                8.3115234375
+              ],
+              "load_average_after": [
+                10.36865234375,
+                9.64794921875,
+                9.0263671875
+              ],
+              "busy_fraction": {
+                "cpu": 0.7268392621826705,
+                "cpu3": 0.9980475279832034
+              },
+              "note": "shared host; counters include this job and do not isolate competing work"
+            },
+            "nice": 10,
+            "script_sha256": null,
+            "wall_seconds": 747.7729002423584,
+            "core_seconds": 433.75111799999996,
+            "peak_rss_bytes": 1493938176,
+            "rss_sampling_seconds": 0.1,
+            "time_limit_seconds": 850.0,
+            "memory_limit_bytes": 2000000000,
+            "record_sha256": "0421d2cac3aa9e400a1943f747b13ba4048f4a4b52cc8e46223975d5495f7e89",
+            "affinity_transition": {
+              "utc": "2027-01-01T02:43:07Z",
+              "initial_affinity": [
+                3
+              ],
+              "continued_affinity": [
+                6
+              ],
+              "processes_moved": 6,
+              "scope": "entire runner process tree and its threads; one CPU before and after",
+              "reason": "Shared-host contention on the initial CPU; native arithmetic and watchdog limits unchanged. Recorded busy fractions cover the initial CPU; elapsed and CPU totals cover the complete command."
+            },
+            "affinity_transition_sha256": "e5e3a3e0da9bb3adeb3c3f051098e8159043f7dc6a7674ac5b9d7c6e3e4a5e22"
           }
         ],
         "includes_reference_R_and_continuation_setup": true
       },
       "partial": {
-        "passes": 7,
+        "passes": 11,
         "refinement": 0,
-        "native_model_seconds": 2844.517649117,
+        "native_model_seconds": 7818.744844772999,
         "cost": {
-          "native_payload_bytes": 23423430318,
-          "ciphertext_uploads": 23166,
-          "ciphertext_returns": 67392,
-          "scheduled_rounds": 643,
-          "slot_masks": 552075264
+          "native_payload_bytes": 58341532896,
+          "ciphertext_uploads": 60021,
+          "ciphertext_returns": 160407,
+          "scheduled_rounds": 1540,
+          "slot_masks": 1314054144
         },
-        "final_stage": false,
+        "final_stage": true,
         "complete_fit_price": false,
         "payload_scope": "completed checkpoints only; failed-attempt payload may be unavailable"
       },
@@ -35865,12 +36916,32 @@
       },
       "status": "incomplete",
       "resources": {
-        "commands": 3,
+        "commands": 23,
         "wall_scope": "sum of measured command elapsed time; pauses between continuations excluded",
-        "wall_seconds": 465.9155118241906,
-        "core_seconds": 244.29970199999997,
+        "wall_seconds": 5023.934743601829,
+        "core_seconds": 3400.8543250000002,
         "peak_rss_bytes": 652357632,
         "statuses": [
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
           "completed",
           "completed",
           "completed"
@@ -35880,7 +36951,7 @@
             2
           ]
         ],
-        "maximum_command_wall_seconds": 279.7763149738312,
+        "maximum_command_wall_seconds": 339.5956354625523,
         "records": [
           {
             "status": "completed",
@@ -35993,6 +37064,496 @@
                 2
               ],
               "excluded_from_application_cpu_and_rss": true,
+              "core_seconds": 19.271124
+            },
+            "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+            "client_source_revision": "a01452480a3201e350461100b42816bbf64d7c93",
+            "client_source_dirty": false,
+            "native_toolchain": null,
+            "machine": "x86_64",
+            "kernel": "6.8.0-90-generic",
+            "available_cpus": 1,
+            "contention": {
+              "load_average_before": [
+                10.48779296875,
+                9.6591796875,
+                9.02685546875
+              ],
+              "load_average_after": [
+                11.607421875,
+                10.69775390625,
+                9.6416015625
+              ],
+              "busy_fraction": {
+                "cpu": 0.8773600253448527,
+                "cpu2": 1.0
+              },
+              "note": "shared host; counters include this job and do not isolate competing work"
+            },
+            "nice": 10,
+            "script_sha256": null,
+            "wall_seconds": 292.4970463514328,
+            "core_seconds": 127.757643,
+            "peak_rss_bytes": 477376512,
+            "rss_sampling_seconds": 0.1,
+            "time_limit_seconds": 850.0,
+            "memory_limit_bytes": 2000000000,
+            "record_sha256": "a96d541be108bb52c639442bc2a2f2b93ecb15d3159b6225f39a11048eaae130"
+          },
+          {
+            "status": "completed",
+            "exit_code": 0,
+            "affinity": [
+              2
+            ],
+            "workers": 1,
+            "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+            "observer": {
+              "affinity": [
+                2
+              ],
+              "excluded_from_application_cpu_and_rss": true,
+              "core_seconds": 19.222309
+            },
+            "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+            "client_source_revision": "a01452480a3201e350461100b42816bbf64d7c93",
+            "client_source_dirty": false,
+            "native_toolchain": null,
+            "machine": "x86_64",
+            "kernel": "6.8.0-90-generic",
+            "available_cpus": 1,
+            "contention": {
+              "load_average_before": [
+                11.63916015625,
+                10.7197265625,
+                9.654296875
+              ],
+              "load_average_after": [
+                11.98486328125,
+                11.68603515625,
+                10.3896484375
+              ],
+              "busy_fraction": {
+                "cpu": 0.9111679498441241,
+                "cpu2": 1.0
+              },
+              "note": "shared host; counters include this job and do not isolate competing work"
+            },
+            "nice": 10,
+            "script_sha256": null,
+            "wall_seconds": 290.7289781756699,
+            "core_seconds": 125.611084,
+            "peak_rss_bytes": 475357184,
+            "rss_sampling_seconds": 0.1,
+            "time_limit_seconds": 850.0,
+            "memory_limit_bytes": 2000000000,
+            "record_sha256": "a733cf0e177760172a091a9fc601b9f0ded9ab349f889c524aad4d26399e82b7"
+          },
+          {
+            "status": "completed",
+            "exit_code": 0,
+            "affinity": [
+              2
+            ],
+            "workers": 1,
+            "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+            "observer": {
+              "affinity": [
+                2
+              ],
+              "excluded_from_application_cpu_and_rss": true,
+              "core_seconds": 16.170779
+            },
+            "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+            "client_source_revision": "a01452480a3201e350461100b42816bbf64d7c93",
+            "client_source_dirty": false,
+            "native_toolchain": null,
+            "machine": "x86_64",
+            "kernel": "6.8.0-90-generic",
+            "available_cpus": 1,
+            "contention": {
+              "load_average_before": [
+                10.89794921875,
+                11.443359375,
+                10.3818359375
+              ],
+              "load_average_after": [
+                7.46484375,
+                9.31982421875,
+                9.76708984375
+              ],
+              "busy_fraction": {
+                "cpu": 0.8374526874495454,
+                "cpu2": 0.9999613974136267
+              },
+              "note": "shared host; counters include this job and do not isolate competing work"
+            },
+            "nice": 10,
+            "script_sha256": null,
+            "wall_seconds": 259.06685633584857,
+            "core_seconds": 128.43104,
+            "peak_rss_bytes": 486776832,
+            "rss_sampling_seconds": 0.1,
+            "time_limit_seconds": 885.0,
+            "memory_limit_bytes": 2000000000,
+            "record_sha256": "a0075aa846d1de9b5ac0bdead2072ad7bfce5cbec04e6cdc39700b770f35264d"
+          },
+          {
+            "status": "completed",
+            "exit_code": 0,
+            "affinity": [
+              2
+            ],
+            "workers": 1,
+            "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+            "observer": {
+              "affinity": [
+                2
+              ],
+              "excluded_from_application_cpu_and_rss": true,
+              "core_seconds": 7.235914999999999
+            },
+            "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+            "client_source_revision": "a01452480a3201e350461100b42816bbf64d7c93",
+            "client_source_dirty": false,
+            "native_toolchain": null,
+            "machine": "x86_64",
+            "kernel": "6.8.0-90-generic",
+            "available_cpus": 1,
+            "contention": {
+              "load_average_before": [
+                7.46484375,
+                9.31982421875,
+                9.76708984375
+              ],
+              "load_average_after": [
+                6.85791015625,
+                8.30322265625,
+                9.31982421875
+              ],
+              "busy_fraction": {
+                "cpu": 0.7484425874691811,
+                "cpu2": 0.999924902373085
+              },
+              "note": "shared host; counters include this job and do not isolate competing work"
+            },
+            "nice": 10,
+            "script_sha256": null,
+            "wall_seconds": 133.14825035631657,
+            "core_seconds": 125.65224500000001,
+            "peak_rss_bytes": 479236096,
+            "rss_sampling_seconds": 0.1,
+            "time_limit_seconds": 630.8370827399194,
+            "memory_limit_bytes": 2000000000,
+            "record_sha256": "6c553d5d1e8c3e03a18f95dc213553fe3b73d21a6ca5dd67c2b244cdad92e695"
+          },
+          {
+            "status": "completed",
+            "exit_code": 0,
+            "affinity": [
+              2
+            ],
+            "workers": 1,
+            "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+            "observer": {
+              "affinity": [
+                2
+              ],
+              "excluded_from_application_cpu_and_rss": true,
+              "core_seconds": 7.947415
+            },
+            "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+            "client_source_revision": "a01452480a3201e350461100b42816bbf64d7c93",
+            "client_source_dirty": false,
+            "native_toolchain": null,
+            "machine": "x86_64",
+            "kernel": "6.8.0-90-generic",
+            "available_cpus": 1,
+            "contention": {
+              "load_average_before": [
+                6.85791015625,
+                8.30322265625,
+                9.31982421875
+              ],
+              "load_average_after": [
+                8.68310546875,
+                8.3583984375,
+                9.18896484375
+              ],
+              "busy_fraction": {
+                "cpu": 0.9090123388683548,
+                "cpu2": 0.9992654620243867
+              },
+              "note": "shared host; counters include this job and do not isolate competing work"
+            },
+            "nice": 10,
+            "script_sha256": null,
+            "wall_seconds": 136.136306732893,
+            "core_seconds": 126.039659,
+            "peak_rss_bytes": 474107904,
+            "rss_sampling_seconds": 0.1,
+            "time_limit_seconds": 497.6213604621589,
+            "memory_limit_bytes": 2000000000,
+            "record_sha256": "7a18ea761aceb774fb78fb64f5d525cb0630a7f04925322be35b16c29af1a2c4"
+          },
+          {
+            "status": "completed",
+            "exit_code": 0,
+            "affinity": [
+              2
+            ],
+            "workers": 1,
+            "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+            "observer": {
+              "affinity": [
+                2
+              ],
+              "excluded_from_application_cpu_and_rss": true,
+              "core_seconds": 8.839119
+            },
+            "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+            "client_source_revision": "a01452480a3201e350461100b42816bbf64d7c93",
+            "client_source_dirty": false,
+            "native_toolchain": null,
+            "machine": "x86_64",
+            "kernel": "6.8.0-90-generic",
+            "available_cpus": 1,
+            "contention": {
+              "load_average_before": [
+                8.68310546875,
+                8.3583984375,
+                9.18896484375
+              ],
+              "load_average_after": [
+                9.5908203125,
+                8.8369140625,
+                9.2470703125
+              ],
+              "busy_fraction": {
+                "cpu": 0.9726458160247993,
+                "cpu2": 0.9998571428571429
+              },
+              "note": "shared host; counters include this job and do not isolate competing work"
+            },
+            "nice": 10,
+            "script_sha256": null,
+            "wall_seconds": 139.99301170930266,
+            "core_seconds": 125.23828300000001,
+            "peak_rss_bytes": 477261824,
+            "rss_sampling_seconds": 0.1,
+            "time_limit_seconds": 361.41751919686794,
+            "memory_limit_bytes": 2000000000,
+            "record_sha256": "a406ba52c1431c05e6c08d557d8e95d1301c378a7e22de1d312299f212daa677"
+          },
+          {
+            "status": "completed",
+            "exit_code": 0,
+            "affinity": [
+              2
+            ],
+            "workers": 1,
+            "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+            "observer": {
+              "affinity": [
+                2
+              ],
+              "excluded_from_application_cpu_and_rss": true,
+              "core_seconds": 8.299946000000002
+            },
+            "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+            "client_source_revision": "a01452480a3201e350461100b42816bbf64d7c93",
+            "client_source_dirty": false,
+            "native_toolchain": null,
+            "machine": "x86_64",
+            "kernel": "6.8.0-90-generic",
+            "available_cpus": 1,
+            "contention": {
+              "load_average_before": [
+                9.38330078125,
+                8.80615234375,
+                9.23486328125
+              ],
+              "load_average_after": [
+                8.45751953125,
+                8.7900390625,
+                9.1767578125
+              ],
+              "busy_fraction": {
+                "cpu": 0.908596057574757,
+                "cpu2": 0.999287089185143
+              },
+              "note": "shared host; counters include this job and do not isolate competing work"
+            },
+            "nice": 10,
+            "script_sha256": null,
+            "wall_seconds": 140.27199273929,
+            "core_seconds": 128.267926,
+            "peak_rss_bytes": 484024320,
+            "rss_sampling_seconds": 0.1,
+            "time_limit_seconds": 885.0,
+            "memory_limit_bytes": 2000000000,
+            "record_sha256": "c57bab8e582af351c88af735a2fb7234fb016b04dca541848549a3b2a9835800"
+          },
+          {
+            "status": "completed",
+            "exit_code": 0,
+            "affinity": [
+              2
+            ],
+            "workers": 1,
+            "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+            "observer": {
+              "affinity": [
+                2
+              ],
+              "excluded_from_application_cpu_and_rss": true,
+              "core_seconds": 20.854212999999998
+            },
+            "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+            "client_source_revision": "a01452480a3201e350461100b42816bbf64d7c93",
+            "client_source_dirty": false,
+            "native_toolchain": null,
+            "machine": "x86_64",
+            "kernel": "6.8.0-90-generic",
+            "available_cpus": 1,
+            "contention": {
+              "load_average_before": [
+                6.03271484375,
+                6.60546875,
+                7.8798828125
+              ],
+              "load_average_after": [
+                8.72705078125,
+                7.93359375,
+                8.0859375
+              ],
+              "busy_fraction": {
+                "cpu": 0.9247452505113416,
+                "cpu2": 0.9996171967020023
+              },
+              "note": "shared host; counters include this job and do not isolate competing work"
+            },
+            "nice": 10,
+            "script_sha256": null,
+            "wall_seconds": 339.5956354625523,
+            "core_seconds": 313.977062,
+            "peak_rss_bytes": 472203264,
+            "rss_sampling_seconds": 0.1,
+            "time_limit_seconds": 885.0,
+            "memory_limit_bytes": 2000000000,
+            "record_sha256": "26b1b195d9d23ace7514eea2f7dd1489888b3bc11fd335019f8869a88404bf86"
+          },
+          {
+            "status": "completed",
+            "exit_code": 0,
+            "affinity": [
+              2
+            ],
+            "workers": 1,
+            "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+            "observer": {
+              "affinity": [
+                2
+              ],
+              "excluded_from_application_cpu_and_rss": true,
+              "core_seconds": 18.199069000000005
+            },
+            "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+            "client_source_revision": "a01452480a3201e350461100b42816bbf64d7c93",
+            "client_source_dirty": false,
+            "native_toolchain": null,
+            "machine": "x86_64",
+            "kernel": "6.8.0-90-generic",
+            "available_cpus": 1,
+            "contention": {
+              "load_average_before": [
+                6.90478515625,
+                7.4970703125,
+                7.8994140625
+              ],
+              "load_average_after": [
+                5.14208984375,
+                6.94140625,
+                7.61474609375
+              ],
+              "busy_fraction": {
+                "cpu": 0.7821728872068534,
+                "cpu2": 0.9999051773184146
+              },
+              "note": "shared host; counters include this job and do not isolate competing work"
+            },
+            "nice": 10,
+            "script_sha256": null,
+            "wall_seconds": 316.38098046928644,
+            "core_seconds": 296.79161600000003,
+            "peak_rss_bytes": 473243648,
+            "rss_sampling_seconds": 0.1,
+            "time_limit_seconds": 885.0,
+            "memory_limit_bytes": 2000000000,
+            "record_sha256": "fe1ff00669ca1e5b12d23a81c2f666d5dd1703f1e51dd9bb654798c7f170396e"
+          },
+          {
+            "status": "completed",
+            "exit_code": 0,
+            "affinity": [
+              2
+            ],
+            "workers": 1,
+            "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+            "observer": {
+              "affinity": [
+                2
+              ],
+              "excluded_from_application_cpu_and_rss": true,
+              "core_seconds": 19.60445
+            },
+            "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+            "client_source_revision": "a01452480a3201e350461100b42816bbf64d7c93",
+            "client_source_dirty": false,
+            "native_toolchain": null,
+            "machine": "x86_64",
+            "kernel": "6.8.0-90-generic",
+            "available_cpus": 1,
+            "contention": {
+              "load_average_before": [
+                3.1044921875,
+                4.0048828125,
+                5.68115234375
+              ],
+              "load_average_after": [
+                10.640625,
+                7.7060546875,
+                6.771484375
+              ],
+              "busy_fraction": {
+                "cpu": 0.9558658425372378,
+                "cpu2": 0.9999675934927733
+              },
+              "note": "shared host; counters include this job and do not isolate competing work"
+            },
+            "nice": 10,
+            "script_sha256": null,
+            "wall_seconds": 308.5785212740302,
+            "core_seconds": 279.13009,
+            "peak_rss_bytes": 470151168,
+            "rss_sampling_seconds": 0.1,
+            "time_limit_seconds": 885.0,
+            "memory_limit_bytes": 2000000000,
+            "record_sha256": "c5789e7c9e3edadd4121ad6d4947dc31616d6b3676857486398bfc5bb1a34774"
+          },
+          {
+            "status": "completed",
+            "exit_code": 0,
+            "affinity": [
+              2
+            ],
+            "workers": 1,
+            "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+            "observer": {
+              "affinity": [
+                2
+              ],
+              "excluded_from_application_cpu_and_rss": true,
               "core_seconds": 3.412137
             },
             "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
@@ -36028,22 +37589,512 @@
             "time_limit_seconds": 766.5951683782041,
             "memory_limit_bytes": 2000000000,
             "record_sha256": "1eecceeeb540340cecc9f87c37f01d240cf0a001c68eaa1e4ace9a6f8d7320ef"
+          },
+          {
+            "status": "completed",
+            "exit_code": 0,
+            "affinity": [
+              2
+            ],
+            "workers": 1,
+            "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+            "observer": {
+              "affinity": [
+                2
+              ],
+              "excluded_from_application_cpu_and_rss": true,
+              "core_seconds": 20.318261
+            },
+            "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+            "client_source_revision": "a01452480a3201e350461100b42816bbf64d7c93",
+            "client_source_dirty": false,
+            "native_toolchain": null,
+            "machine": "x86_64",
+            "kernel": "6.8.0-90-generic",
+            "available_cpus": 1,
+            "contention": {
+              "load_average_before": [
+                10.640625,
+                7.7060546875,
+                6.771484375
+              ],
+              "load_average_after": [
+                10.1650390625,
+                9.4560546875,
+                7.81689453125
+              ],
+              "busy_fraction": {
+                "cpu": 0.9965385918436489,
+                "cpu2": 0.9998040752351097
+              },
+              "note": "shared host; counters include this job and do not isolate competing work"
+            },
+            "nice": 10,
+            "script_sha256": null,
+            "wall_seconds": 306.25021466240287,
+            "core_seconds": 272.947719,
+            "peak_rss_bytes": 476762112,
+            "rss_sampling_seconds": 0.1,
+            "time_limit_seconds": 885.0,
+            "memory_limit_bytes": 2000000000,
+            "record_sha256": "218830c1fadc8c5b795110cf00165307bbf8801ef4249adedcd5b425e4f1d349"
+          },
+          {
+            "status": "completed",
+            "exit_code": 0,
+            "affinity": [
+              2
+            ],
+            "workers": 1,
+            "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+            "observer": {
+              "affinity": [
+                2
+              ],
+              "excluded_from_application_cpu_and_rss": true,
+              "core_seconds": 18.926261
+            },
+            "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+            "client_source_revision": "a01452480a3201e350461100b42816bbf64d7c93",
+            "client_source_dirty": false,
+            "native_toolchain": null,
+            "machine": "x86_64",
+            "kernel": "6.8.0-90-generic",
+            "available_cpus": 1,
+            "contention": {
+              "load_average_before": [
+                9.9111328125,
+                9.4150390625,
+                7.8125
+              ],
+              "load_average_after": [
+                8.779296875,
+                9.24365234375,
+                8.1884765625
+              ],
+              "busy_fraction": {
+                "cpu": 0.9886962879007454,
+                "cpu2": 0.9999307958477509
+              },
+              "note": "shared host; counters include this job and do not isolate competing work"
+            },
+            "nice": 10,
+            "script_sha256": null,
+            "wall_seconds": 288.99541161954403,
+            "core_seconds": 257.434568,
+            "peak_rss_bytes": 469975040,
+            "rss_sampling_seconds": 0.1,
+            "time_limit_seconds": 885.0,
+            "memory_limit_bytes": 2000000000,
+            "record_sha256": "8b36410640720499016435a5abaf08793a61ed4146831eddf0b8b58aa4e0823d"
+          },
+          {
+            "status": "completed",
+            "exit_code": 0,
+            "affinity": [
+              2
+            ],
+            "workers": 1,
+            "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+            "observer": {
+              "affinity": [
+                2
+              ],
+              "excluded_from_application_cpu_and_rss": true,
+              "core_seconds": 15.961153000000001
+            },
+            "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+            "client_source_revision": "a01452480a3201e350461100b42816bbf64d7c93",
+            "client_source_dirty": false,
+            "native_toolchain": null,
+            "machine": "x86_64",
+            "kernel": "6.8.0-90-generic",
+            "available_cpus": 1,
+            "contention": {
+              "load_average_before": [
+                7.9482421875,
+                8.7314453125,
+                8.1806640625
+              ],
+              "load_average_after": [
+                8.5263671875,
+                8.89599609375,
+                8.3994140625
+              ],
+              "busy_fraction": {
+                "cpu": 0.9555995720440679,
+                "cpu2": 0.999730271270037
+              },
+              "note": "shared host; counters include this job and do not isolate competing work"
+            },
+            "nice": 10,
+            "script_sha256": null,
+            "wall_seconds": 259.5165951140225,
+            "core_seconds": 232.118257,
+            "peak_rss_bytes": 462770176,
+            "rss_sampling_seconds": 0.1,
+            "time_limit_seconds": 885.0,
+            "memory_limit_bytes": 2000000000,
+            "record_sha256": "5e088f7aedde7af7b4a71c8089a4632e14f23aff3c1b3ca3d69d117399e6e045"
+          },
+          {
+            "status": "completed",
+            "exit_code": 0,
+            "affinity": [
+              2
+            ],
+            "workers": 1,
+            "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+            "observer": {
+              "affinity": [
+                2
+              ],
+              "excluded_from_application_cpu_and_rss": true,
+              "core_seconds": 6.502282999999999
+            },
+            "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+            "client_source_revision": "4e056ea014f153c683daaf11b60fb1b743951b86",
+            "client_source_dirty": false,
+            "native_toolchain": null,
+            "machine": "x86_64",
+            "kernel": "6.8.0-90-generic",
+            "available_cpus": 1,
+            "contention": {
+              "load_average_before": [
+                6.0205078125,
+                7.61474609375,
+                8.3984375
+              ],
+              "load_average_after": [
+                8.26513671875,
+                7.80419921875,
+                8.3271484375
+              ],
+              "busy_fraction": {
+                "cpu": 0.7245650617783449,
+                "cpu2": 1.0
+              },
+              "note": "shared host; counters include this job and do not isolate competing work"
+            },
+            "nice": 10,
+            "script_sha256": null,
+            "wall_seconds": 161.06830290332437,
+            "core_seconds": 82.482761,
+            "peak_rss_bytes": 479387648,
+            "rss_sampling_seconds": 0.1,
+            "time_limit_seconds": 673.729735199362,
+            "memory_limit_bytes": 2000000000,
+            "record_sha256": "c234aea9d3f424dba37b3eb69f9e386a5f22ce9f66efda824d7b61b2f53925c1"
+          },
+          {
+            "status": "completed",
+            "exit_code": 0,
+            "affinity": [
+              2
+            ],
+            "workers": 1,
+            "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+            "observer": {
+              "affinity": [
+                2
+              ],
+              "excluded_from_application_cpu_and_rss": true,
+              "core_seconds": 7.9610259999999995
+            },
+            "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+            "client_source_revision": "a01452480a3201e350461100b42816bbf64d7c93",
+            "client_source_dirty": false,
+            "native_toolchain": null,
+            "machine": "x86_64",
+            "kernel": "6.8.0-90-generic",
+            "available_cpus": 1,
+            "contention": {
+              "load_average_before": [
+                8.26513671875,
+                7.80419921875,
+                8.3271484375
+              ],
+              "load_average_after": [
+                9.56396484375,
+                8.3564453125,
+                8.42724609375
+              ],
+              "busy_fraction": {
+                "cpu": 0.7065747145480401,
+                "cpu2": 1.0
+              },
+              "note": "shared host; counters include this job and do not isolate competing work"
+            },
+            "nice": 10,
+            "script_sha256": null,
+            "wall_seconds": 181.59111392498016,
+            "core_seconds": 82.842022,
+            "peak_rss_bytes": 472408064,
+            "rss_sampling_seconds": 0.1,
+            "time_limit_seconds": 512.6130217239261,
+            "memory_limit_bytes": 2000000000,
+            "record_sha256": "755b864daabe107fb976197ec2e4aee10155fcdffb0c71ed60ab9af3e71acaf7"
+          },
+          {
+            "status": "completed",
+            "exit_code": 0,
+            "affinity": [
+              2
+            ],
+            "workers": 1,
+            "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+            "observer": {
+              "affinity": [
+                2
+              ],
+              "excluded_from_application_cpu_and_rss": true,
+              "core_seconds": 7.8654269999999995
+            },
+            "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+            "client_source_revision": "a01452480a3201e350461100b42816bbf64d7c93",
+            "client_source_dirty": false,
+            "native_toolchain": null,
+            "machine": "x86_64",
+            "kernel": "6.8.0-90-generic",
+            "available_cpus": 1,
+            "contention": {
+              "load_average_before": [
+                9.56396484375,
+                8.3564453125,
+                8.42724609375
+              ],
+              "load_average_after": [
+                7.76318359375,
+                8.12548828125,
+                8.33154296875
+              ],
+              "busy_fraction": {
+                "cpu": 0.6882655354534217,
+                "cpu2": 1.0
+              },
+              "note": "shared host; counters include this job and do not isolate competing work"
+            },
+            "nice": 10,
+            "script_sha256": null,
+            "wall_seconds": 178.55118162930012,
+            "core_seconds": 81.199191,
+            "peak_rss_bytes": 491786240,
+            "rss_sampling_seconds": 0.1,
+            "time_limit_seconds": 850.0,
+            "memory_limit_bytes": 2000000000,
+            "record_sha256": "7e79f63b53d599ef416089076c6f6c79fb6f77de465135c2f331ed30c9c6ae6c"
+          },
+          {
+            "status": "completed",
+            "exit_code": 0,
+            "affinity": [
+              2
+            ],
+            "workers": 1,
+            "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+            "observer": {
+              "affinity": [
+                2
+              ],
+              "excluded_from_application_cpu_and_rss": true,
+              "core_seconds": 7.617878
+            },
+            "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+            "client_source_revision": "a01452480a3201e350461100b42816bbf64d7c93",
+            "client_source_dirty": false,
+            "native_toolchain": null,
+            "machine": "x86_64",
+            "kernel": "6.8.0-90-generic",
+            "available_cpus": 1,
+            "contention": {
+              "load_average_before": [
+                7.76318359375,
+                8.12548828125,
+                8.33154296875
+              ],
+              "load_average_after": [
+                8.88916015625,
+                8.32470703125,
+                8.36181640625
+              ],
+              "busy_fraction": {
+                "cpu": 0.6776233345336694,
+                "cpu2": 1.0
+              },
+              "note": "shared host; counters include this job and do not isolate competing work"
+            },
+            "nice": 10,
+            "script_sha256": null,
+            "wall_seconds": 174.11281532794237,
+            "core_seconds": 79.970777,
+            "peak_rss_bytes": 478760960,
+            "rss_sampling_seconds": 0.1,
+            "time_limit_seconds": 681.3937612138689,
+            "memory_limit_bytes": 2000000000,
+            "record_sha256": "12b717701206c12055d0a8d7c65c12955278be7c786008412850cd8ef9dc6fba"
+          },
+          {
+            "status": "completed",
+            "exit_code": 0,
+            "affinity": [
+              2
+            ],
+            "workers": 1,
+            "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+            "observer": {
+              "affinity": [
+                2
+              ],
+              "excluded_from_application_cpu_and_rss": true,
+              "core_seconds": 8.060816
+            },
+            "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+            "client_source_revision": "a01452480a3201e350461100b42816bbf64d7c93",
+            "client_source_dirty": false,
+            "native_toolchain": null,
+            "machine": "x86_64",
+            "kernel": "6.8.0-90-generic",
+            "available_cpus": 1,
+            "contention": {
+              "load_average_before": [
+                8.88916015625,
+                8.32470703125,
+                8.36181640625
+              ],
+              "load_average_after": [
+                9.38525390625,
+                8.748046875,
+                8.5166015625
+              ],
+              "busy_fraction": {
+                "cpu": 0.6716253085617773,
+                "cpu2": 1.0
+              },
+              "note": "shared host; counters include this job and do not isolate competing work"
+            },
+            "nice": 10,
+            "script_sha256": null,
+            "wall_seconds": 173.7144092991948,
+            "core_seconds": 79.362304,
+            "peak_rss_bytes": 475512832,
+            "rss_sampling_seconds": 0.1,
+            "time_limit_seconds": 507.21093787252903,
+            "memory_limit_bytes": 2000000000,
+            "record_sha256": "7f7047c0fd5918ad660eb9f892bd93ff6a31050def70f9c7999bc88655da7492"
+          },
+          {
+            "status": "completed",
+            "exit_code": 0,
+            "affinity": [
+              2
+            ],
+            "workers": 1,
+            "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+            "observer": {
+              "affinity": [
+                2
+              ],
+              "excluded_from_application_cpu_and_rss": true,
+              "core_seconds": 8.912281999999998
+            },
+            "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+            "client_source_revision": "a01452480a3201e350461100b42816bbf64d7c93",
+            "client_source_dirty": false,
+            "native_toolchain": null,
+            "machine": "x86_64",
+            "kernel": "6.8.0-90-generic",
+            "available_cpus": 1,
+            "contention": {
+              "load_average_before": [
+                9.4345703125,
+                8.76904296875,
+                8.52490234375
+              ],
+              "load_average_after": [
+                9.45068359375,
+                9.1279296875,
+                8.71435546875
+              ],
+              "busy_fraction": {
+                "cpu": 0.6872408490540133,
+                "cpu2": 1.0
+              },
+              "note": "shared host; counters include this job and do not isolate competing work"
+            },
+            "nice": 10,
+            "script_sha256": null,
+            "wall_seconds": 182.65759946778417,
+            "core_seconds": 82.707825,
+            "peak_rss_bytes": 495177728,
+            "rss_sampling_seconds": 0.1,
+            "time_limit_seconds": 850.0,
+            "memory_limit_bytes": 2000000000,
+            "record_sha256": "4e567c2b38a7c495ee4bd827933aa68e5692f9e109227de135199c5ceb5cbeb5"
+          },
+          {
+            "status": "completed",
+            "exit_code": 0,
+            "affinity": [
+              2
+            ],
+            "workers": 1,
+            "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+            "observer": {
+              "affinity": [
+                2
+              ],
+              "excluded_from_application_cpu_and_rss": true,
+              "core_seconds": 18.986130000000003
+            },
+            "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+            "client_source_revision": "a01452480a3201e350461100b42816bbf64d7c93",
+            "client_source_dirty": false,
+            "native_toolchain": null,
+            "machine": "x86_64",
+            "kernel": "6.8.0-90-generic",
+            "available_cpus": 1,
+            "contention": {
+              "load_average_before": [
+                9.45068359375,
+                9.1279296875,
+                8.71435546875
+              ],
+              "load_average_after": [
+                10.48779296875,
+                9.6591796875,
+                9.02685546875
+              ],
+              "busy_fraction": {
+                "cpu": 0.7936549053246649,
+                "cpu2": 1.0
+              },
+              "note": "shared host; counters include this job and do not isolate competing work"
+            },
+            "nice": 10,
+            "script_sha256": null,
+            "wall_seconds": 295.16400822252035,
+            "core_seconds": 128.592551,
+            "peak_rss_bytes": 475037696,
+            "rss_sampling_seconds": 0.1,
+            "time_limit_seconds": 677.2760319411755,
+            "memory_limit_bytes": 2000000000,
+            "record_sha256": "4b17b82a32957de25192b5d326ddc143f7e474eee4200762a6a340f1da3412d2"
           }
         ],
         "includes_reference_R_and_continuation_setup": true
       },
       "partial": {
-        "passes": 2,
+        "passes": 15,
         "refinement": 0,
-        "native_model_seconds": 180.47641056,
+        "native_model_seconds": 4682.213246743,
         "cost": {
-          "native_payload_bytes": 2279902584,
-          "ciphertext_uploads": 2496,
-          "ciphertext_returns": 5568,
-          "scheduled_rounds": 320,
-          "slot_masks": 45613056
+          "native_payload_bytes": 44045290124,
+          "ciphertext_uploads": 51264,
+          "ciphertext_returns": 102304,
+          "scheduled_rounds": 5963,
+          "slot_masks": 838074368
         },
-        "final_stage": false,
+        "final_stage": true,
         "complete_fit_price": false,
         "payload_scope": "completed checkpoints only; failed-attempt payload may be unavailable"
       }
@@ -41068,6 +43119,237 @@
       "complete_scheduled_rounds": 4276,
       "final_guard_reuses_initial": true,
       "completed_record_sha256": "3852e337e7fd6daa2f7126b219385c952a0c347676ca8ca2b96035d5e2470ab9"
+    },
+    {
+      "name": "integer-multinomial-3-100000-20-4-exchangeable",
+      "family": "multinomial",
+      "owners": 3,
+      "n": 100000,
+      "p": 20,
+      "classes": 4,
+      "correlation": "exchangeable",
+      "fingerprint": {
+        "binary": "a0a57c7991fe78256485e9e0b4d497fce3527c3d5565032183ae7b1acaf20f95",
+        "harness": "8238dc97d8b9f30ee0f29b28fb584a3d0bce305f631ad868a9d98e7e4addf1e5",
+        "case": [
+          "multinomial",
+          "3",
+          "100000",
+          "20",
+          "4",
+          "exchangeable"
+        ],
+        "helpers": {
+          "scale-fit-gates.R": "7d4210677d8430ba8610d11f1cfc6e113339bdf191606fcc3ddb6d1b326bffbe",
+          "protected-guard.R": "a2ebc284eccd98eb3812068950a2115fbac2ab1f50b7954f7aaae3e6e5da52f8",
+          "exact-guard-reference.R": "7766d4ee08861ad06fb9cd32151180f56229f83a33bd17de2e48b92c07c9e275",
+          "joint-guard-reference.R": "274c428f52ad56a99265021d1056c95ceb9403b7133bc5f4c345a935ac235830"
+        },
+        "guard_binary": "a8b1c1d2d3cda16fc23ca9a72cbbbc07f4896bea0b16fb308929f5100a105ca0",
+        "iteration_cap": "100"
+      },
+      "status": "superseded incomplete observation",
+      "resources": {
+        "commands": 3,
+        "wall_scope": "sum of measured command elapsed time; pauses between continuations excluded",
+        "wall_seconds": 1993.2307163365185,
+        "core_seconds": 1825.48776,
+        "peak_rss_bytes": 1651437568,
+        "statuses": [
+          "completed",
+          "completed",
+          "failed"
+        ],
+        "allocations": [
+          [
+            0
+          ]
+        ],
+        "maximum_command_wall_seconds": 873.8246470689774,
+        "records": [
+          {
+            "status": "completed",
+            "exit_code": 0,
+            "affinity": [
+              0
+            ],
+            "workers": 1,
+            "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+            "observer": {
+              "affinity": [
+                0
+              ],
+              "excluded_from_application_cpu_and_rss": true,
+              "core_seconds": 44.893347999999996
+            },
+            "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+            "client_source_revision": "a01452480a3201e350461100b42816bbf64d7c93",
+            "client_source_dirty": false,
+            "native_toolchain": null,
+            "machine": "x86_64",
+            "kernel": "6.8.0-90-generic",
+            "available_cpus": 1,
+            "contention": {
+              "load_average_before": [
+                5.3408203125,
+                6.7568359375,
+                8.15673828125
+              ],
+              "load_average_after": [
+                7.685546875,
+                7.5869140625,
+                7.888671875
+              ],
+              "busy_fraction": {
+                "cpu": 0.8565214984074048,
+                "cpu0": 0.9999479810130698
+              },
+              "note": "shared host; counters include this job and do not isolate competing work"
+            },
+            "nice": 10,
+            "script_sha256": null,
+            "wall_seconds": 768.9457811191678,
+            "core_seconds": 713.35462,
+            "peak_rss_bytes": 1651437568,
+            "rss_sampling_seconds": 0.1,
+            "time_limit_seconds": 885.0,
+            "memory_limit_bytes": 2000000000,
+            "record_sha256": "6f789e89161ae5d2f16c6485e9406becdb914cda4a6a8adf0cbb68d52fe84bf4"
+          },
+          {
+            "status": "completed",
+            "exit_code": 0,
+            "affinity": [
+              0
+            ],
+            "workers": 1,
+            "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+            "observer": {
+              "affinity": [
+                0
+              ],
+              "excluded_from_application_cpu_and_rss": true,
+              "core_seconds": 14.093759
+            },
+            "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+            "client_source_revision": "a01452480a3201e350461100b42816bbf64d7c93",
+            "client_source_dirty": false,
+            "native_toolchain": null,
+            "machine": "x86_64",
+            "kernel": "6.8.0-90-generic",
+            "available_cpus": 1,
+            "contention": {
+              "load_average_before": [
+                7.55029296875,
+                7.560546875,
+                7.87841796875
+              ],
+              "load_average_after": [
+                4.40673828125,
+                5.70263671875,
+                7.0263671875
+              ],
+              "busy_fraction": {
+                "cpu": 0.6011007914397193,
+                "cpu0": 0.9995719788842916
+              },
+              "note": "shared host; counters include this job and do not isolate competing work"
+            },
+            "nice": 10,
+            "script_sha256": null,
+            "wall_seconds": 350.46028814837337,
+            "core_seconds": 333.764273,
+            "peak_rss_bytes": 1487470592,
+            "rss_sampling_seconds": 0.1,
+            "time_limit_seconds": 885.0,
+            "memory_limit_bytes": 2000000000,
+            "record_sha256": "b36580848d64f7c409d205c4552d5984562bbf5e86055bc7177933afd0aaa256"
+          },
+          {
+            "status": "failed",
+            "exit_code": 1,
+            "affinity": [
+              0
+            ],
+            "workers": 1,
+            "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+            "observer": {
+              "affinity": [
+                0
+              ],
+              "excluded_from_application_cpu_and_rss": true,
+              "core_seconds": 57.39426399999999
+            },
+            "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+            "client_source_revision": "a01452480a3201e350461100b42816bbf64d7c93",
+            "client_source_dirty": false,
+            "native_toolchain": null,
+            "machine": "x86_64",
+            "kernel": "6.8.0-90-generic",
+            "available_cpus": 1,
+            "contention": {
+              "load_average_before": [
+                3.1044921875,
+                4.0048828125,
+                5.68115234375
+              ],
+              "load_average_after": [
+                9.30615234375,
+                9.37744140625,
+                8.1962890625
+              ],
+              "busy_fraction": {
+                "cpu": 0.9820444874330013,
+                "cpu0": 0.9998970051382993
+              },
+              "note": "shared host; counters include this job and do not isolate competing work"
+            },
+            "nice": 10,
+            "script_sha256": null,
+            "wall_seconds": 873.8246470689774,
+            "core_seconds": 778.3688670000001,
+            "peak_rss_bytes": 1498247168,
+            "rss_sampling_seconds": 0.1,
+            "time_limit_seconds": 885.0,
+            "memory_limit_bytes": 2000000000,
+            "record_sha256": "5181a10e73692c64e03b1d48563b302698ad4407c207ac58360061158f587a6c"
+          }
+        ],
+        "includes_reference_R_and_continuation_setup": true
+      },
+      "partial": {
+        "passes": 1,
+        "refinement": 0,
+        "native_model_seconds": 345.278235249,
+        "cost": {
+          "native_payload_bytes": 4401438168,
+          "ciphertext_uploads": 3744,
+          "ciphertext_returns": 14352,
+          "scheduled_rounds": 136,
+          "slot_masks": 117571584
+        },
+        "final_stage": false,
+        "complete_fit_price": false,
+        "payload_scope": "completed checkpoints only; failed-attempt payload may be unavailable"
+      },
+      "superseded": {
+        "reason": "Native score evaluation exceeded its 870-second timeout at 100,000 rows with three owners; failed native payload counts unavailable. Retained separately from complete prices.",
+        "replacement": "blocks-multinomial-3-100000-20-4-exchangeable"
+      },
+      "lossless_artifact_archives": {
+        "fixture/initial-input.json": {
+          "original_sha256": "0e1f5e7dc7424c31c11fe2f48f8a59dad2768aecd74889a0dadc5afc3bb4311c",
+          "original_bytes": 18600951,
+          "gzip_sha256": "112c890d4d01e8fa1f244480f0a6af3b8a514b42f5e11b0afbfa675327214d59",
+          "gzip_bytes": 2440794
+        },
+        "fixture/input.json": {
+          "original_sha256": "3630386f00ecd8d48b16251fba553444d82f3e23c44f9e066504f6984ae47559",
+          "original_bytes": 11730989,
+          "gzip_sha256": "57127d0f9ec96d4c1b40ff57d57e200a2fc0151eb4b261483e14832a9cb0423f",
+          "gzip_bytes": 592174
+        }
+      }
     },
     {
       "name": "local-gaussian-2-120-2-3-exchangeable",
@@ -52760,11 +55042,42 @@
       "sha256": "ecda11f6bec5e9d8ae84cc07092409d31046704443b0a81677b21bb04f5378bc",
       "server_commit": "d197549e4ce15a3bebd4e6993c8ef19628daaabf",
       "go": "1.26.4",
-      "tag": "dsvert_p5_test"
+      "tag": "dsvert_p5_test",
+      "retention": "losslessly archived as cross-finish-final.test.gz",
+      "gzip_sha256": "ef66918d98a9a5973cab10c4f90d6d83902ce5e59ccccefd6e4502dc928d2f59",
+      "original_mode": 493
     },
     "cross-reuse-final.test": {
       "sha256": "e5b260bcdf26885b1318ae294b12b0302be533f9a2f5da98d4fff255d544fd5c",
       "server_commit": "14dbf44f0d0760d0fbb3c2a19b1d1bfffade928f",
+      "go": "1.26.4",
+      "tag": "dsvert_p5_test"
+    },
+    "cross-gaussian-batch.test": {
+      "sha256": "099eab0a2dc8a213dd23ecd18e7f1b030160a306ae712b83f58d2a3c5184e6de",
+      "server_commit": "4acd3b3b023a37056362018b247b331497a4f20a",
+      "go": "1.26.4",
+      "tag": "dsvert_p5_test",
+      "retention": "unused intermediate executable removed; its targeted build and numerical tests are retained"
+    },
+    "cross-integer-final.test": {
+      "sha256": "a0a57c7991fe78256485e9e0b4d497fce3527c3d5565032183ae7b1acaf20f95",
+      "server_commit": "4eeed00d2db227cf059ca54b0cb2c92db0cd0f5a",
+      "go": "1.26.4",
+      "tag": "dsvert_p5_test",
+      "retention": "losslessly archived as cross-integer-final.test.gz",
+      "gzip_sha256": "fbcc0a28b4946b187fd957cbece320f31e1347ef4369ada2585a5b5063914f24",
+      "original_mode": 493
+    },
+    "cross-staged-final.test": {
+      "sha256": "8a1d421d95181bbf737fa208c72be1aaa52df8d5f33ff0fd73a86dafb0e961dd",
+      "server_commit": "3a918e35f36bcc426c9519d9c9364303e861b25e",
+      "go": "1.26.4",
+      "tag": "dsvert_p5_test"
+    },
+    "cross-multi-blocks.test": {
+      "sha256": "9dfdca21b53e34e1d9160539804a06bee59b23a3cce38e36b3ee2408a0b4b1b1",
+      "server_commit": "0b11d5b15d0d3a5402d0a46d4c519da7cdd90654",
       "go": "1.26.4",
       "tag": "dsvert_p5_test"
     }
@@ -56484,6 +58797,300 @@
         "memory_limit_bytes": 2000000000,
         "record_sha256": "596624d8d4430ce98d373f63e5728e0dfc539f8f6a9cca98de6b4fbf634f4cec"
       },
+      "build-gaussian-batch": {
+        "status": "completed",
+        "exit_code": 0,
+        "affinity": [
+          0
+        ],
+        "workers": 1,
+        "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+        "observer": {
+          "affinity": [
+            0
+          ],
+          "excluded_from_application_cpu_and_rss": true,
+          "core_seconds": 22.494708
+        },
+        "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+        "client_source_revision": "4acd3b3b023a37056362018b247b331497a4f20a",
+        "client_source_dirty": false,
+        "native_toolchain": null,
+        "machine": "x86_64",
+        "kernel": "6.8.0-90-generic",
+        "available_cpus": 1,
+        "contention": {
+          "load_average_before": [
+            6.68798828125,
+            8.16943359375,
+            9.25341796875
+          ],
+          "load_average_after": [
+            9.03662109375,
+            8.91455078125,
+            9.2255859375
+          ],
+          "busy_fraction": {
+            "cpu": 0.9455483472147782,
+            "cpu0": 0.9990801335120503
+          },
+          "note": "shared host; counters include this job and do not isolate competing work"
+        },
+        "nice": 10,
+        "script_sha256": null,
+        "wall_seconds": 380.50207133963704,
+        "core_seconds": 343.53686200000004,
+        "peak_rss_bytes": 337817600,
+        "rss_sampling_seconds": 0.1,
+        "time_limit_seconds": 885.0,
+        "memory_limit_bytes": 2000000000,
+        "record_sha256": "90dccc851d2318298134aaad4760188b3454ec3e4e66a2b2fd4c51d98edeed4e"
+      },
+      "build-integer-final": {
+        "status": "completed",
+        "exit_code": 0,
+        "affinity": [
+          0
+        ],
+        "workers": 1,
+        "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+        "observer": {
+          "affinity": [
+            0
+          ],
+          "excluded_from_application_cpu_and_rss": true,
+          "core_seconds": 5.724538000000001
+        },
+        "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+        "client_source_revision": "4eeed00d2db227cf059ca54b0cb2c92db0cd0f5a",
+        "client_source_dirty": false,
+        "native_toolchain": null,
+        "machine": "x86_64",
+        "kernel": "6.8.0-90-generic",
+        "available_cpus": 1,
+        "contention": {
+          "load_average_before": [
+            5.81982421875,
+            7.67919921875,
+            8.71533203125
+          ],
+          "load_average_after": [
+            6.0361328125,
+            7.0654296875,
+            8.31396484375
+          ],
+          "busy_fraction": {
+            "cpu": 0.678371637954188,
+            "cpu0": 0.9917375604382153
+          },
+          "note": "shared host; counters include this job and do not isolate competing work"
+        },
+        "nice": 10,
+        "script_sha256": null,
+        "wall_seconds": 163.38948618620634,
+        "core_seconds": 156.05865300000002,
+        "peak_rss_bytes": 345387008,
+        "rss_sampling_seconds": 0.1,
+        "time_limit_seconds": 885.0,
+        "memory_limit_bytes": 2000000000,
+        "record_sha256": "e2b74cf6e325dcf27311f5851d6887ef18896eca6f0fdea04ba2ec5b9c367829"
+      },
+      "build-staged-final": {
+        "status": "completed",
+        "exit_code": 0,
+        "affinity": [
+          4
+        ],
+        "workers": 1,
+        "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+        "observer": {
+          "affinity": [
+            4
+          ],
+          "excluded_from_application_cpu_and_rss": true,
+          "core_seconds": 5.183592
+        },
+        "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+        "client_source_revision": "3a918e35f36bcc426c9519d9c9364303e861b25e",
+        "client_source_dirty": false,
+        "native_toolchain": null,
+        "machine": "x86_64",
+        "kernel": "6.8.0-90-generic",
+        "available_cpus": 1,
+        "contention": {
+          "load_average_before": [
+            3.5732421875,
+            4.9619140625,
+            6.59814453125
+          ],
+          "load_average_after": [
+            4.7568359375,
+            5.0224609375,
+            6.3408203125
+          ],
+          "busy_fraction": {
+            "cpu": 0.5189394215158818,
+            "cpu4": 0.9911771534710936
+          },
+          "note": "shared host; counters include this job and do not isolate competing work"
+        },
+        "nice": 10,
+        "script_sha256": null,
+        "wall_seconds": 172.28355932980776,
+        "core_seconds": 165.508436,
+        "peak_rss_bytes": 345477120,
+        "rss_sampling_seconds": 0.1,
+        "time_limit_seconds": 885.0,
+        "memory_limit_bytes": 2000000000,
+        "record_sha256": "8fbcc8dec56bd643e263379e41e13bfc91f370cc820d4fda57eee4d2f9b632a8"
+      },
+      "build-multi-blocks": {
+        "status": "completed",
+        "exit_code": 0,
+        "affinity": [
+          0
+        ],
+        "workers": 1,
+        "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+        "observer": {
+          "affinity": [
+            0
+          ],
+          "excluded_from_application_cpu_and_rss": true,
+          "core_seconds": 17.605933
+        },
+        "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+        "client_source_revision": "0b11d5b15d0d3a5402d0a46d4c519da7cdd90654",
+        "client_source_dirty": false,
+        "native_toolchain": null,
+        "machine": "x86_64",
+        "kernel": "6.8.0-90-generic",
+        "available_cpus": 1,
+        "contention": {
+          "load_average_before": [
+            7.853515625,
+            8.7529296875,
+            8.17822265625
+          ],
+          "load_average_after": [
+            7.25390625,
+            8.56591796875,
+            8.302734375
+          ],
+          "busy_fraction": {
+            "cpu": 0.927175518578586,
+            "cpu0": 0.9945215734313325
+          },
+          "note": "shared host; counters include this job and do not isolate competing work"
+        },
+        "nice": 10,
+        "script_sha256": null,
+        "wall_seconds": 293.90407593920827,
+        "core_seconds": 265.787124,
+        "peak_rss_bytes": 343445504,
+        "rss_sampling_seconds": 0.1,
+        "time_limit_seconds": 885.0,
+        "memory_limit_bytes": 2000000000,
+        "record_sha256": "6087fc0133e0e6f1c390a158228c97f43dfb1186105c872f222baf1c3bbf9dab"
+      },
+      "gaussian-final-bread-memory-run": {
+        "status": "completed",
+        "exit_code": 0,
+        "affinity": [
+          4
+        ],
+        "workers": 1,
+        "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+        "observer": {
+          "affinity": [
+            4
+          ],
+          "excluded_from_application_cpu_and_rss": true,
+          "core_seconds": 37.258524
+        },
+        "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+        "client_source_revision": "3a918e35f36bcc426c9519d9c9364303e861b25e",
+        "client_source_dirty": false,
+        "native_toolchain": null,
+        "machine": "x86_64",
+        "kernel": "6.8.0-90-generic",
+        "available_cpus": 1,
+        "contention": {
+          "load_average_before": [
+            2.67041015625,
+            4.02490234375,
+            5.74365234375
+          ],
+          "load_average_after": [
+            10.279296875,
+            9.3681640625,
+            7.6982421875
+          ],
+          "busy_fraction": {
+            "cpu": 0.949095115238717,
+            "cpu4": 0.9999160693602807
+          },
+          "note": "shared host; counters include this job and do not isolate competing work"
+        },
+        "nice": 10,
+        "script_sha256": "014caf96434fc39f27d78895955a465f6b33f68d1f171c039c7e6c26b7a47812",
+        "wall_seconds": 595.7301432453096,
+        "core_seconds": 492.004503,
+        "peak_rss_bytes": 1656631296,
+        "rss_sampling_seconds": 0.1,
+        "time_limit_seconds": 885.0,
+        "memory_limit_bytes": 2000000000,
+        "record_sha256": "5848db638c65ddcf217448940f2da452c4114345da7feb49e7796bf6c9ab380a"
+      },
+      "gaussian-final-meat-memory-run": {
+        "status": "completed",
+        "exit_code": 0,
+        "affinity": [
+          4
+        ],
+        "workers": 1,
+        "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+        "observer": {
+          "affinity": [
+            4
+          ],
+          "excluded_from_application_cpu_and_rss": true,
+          "core_seconds": 44.209995
+        },
+        "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+        "client_source_revision": "3a918e35f36bcc426c9519d9c9364303e861b25e",
+        "client_source_dirty": false,
+        "native_toolchain": null,
+        "machine": "x86_64",
+        "kernel": "6.8.0-90-generic",
+        "available_cpus": 1,
+        "contention": {
+          "load_average_before": [
+            10.0166015625,
+            9.32861328125,
+            7.6943359375
+          ],
+          "load_average_after": [
+            8.87109375,
+            9.005859375,
+            8.41552734375
+          ],
+          "busy_fraction": {
+            "cpu": 0.9438729167304533,
+            "cpu4": 0.9998912156649442
+          },
+          "note": "shared host; counters include this job and do not isolate competing work"
+        },
+        "nice": 10,
+        "script_sha256": "014caf96434fc39f27d78895955a465f6b33f68d1f171c039c7e6c26b7a47812",
+        "wall_seconds": 735.3839341178536,
+        "core_seconds": 617.247099,
+        "peak_rss_bytes": 1747283968,
+        "rss_sampling_seconds": 0.1,
+        "time_limit_seconds": 885.0,
+        "memory_limit_bytes": 2000000000,
+        "record_sha256": "aff5baf42260b04bbba1ba20cf887fe834087ece2786672930da87e04eaa5cfe"
+      },
       "ordinary-final-build": {
         "status": "completed",
         "exit_code": 0,
@@ -56879,6 +59486,59 @@
     },
     "prior_and_superseded_observations": [
       {
+        "name": "gaussian-final-memory-run",
+        "reason": "The combined final matrix component stayed below 2 GB but exceeded the native 870-second timeout during meat assembly. Bread and meat now use separate public continuation boundaries with existing kernels.",
+        "resources": {
+          "status": "failed",
+          "exit_code": 1,
+          "affinity": [
+            4
+          ],
+          "workers": 1,
+          "cpu_scope": "whole process tree; shared CPU allocation; each Go process GOMAXPROCS=1",
+          "observer": {
+            "affinity": [
+              4
+            ],
+            "excluded_from_application_cpu_and_rss": true,
+            "core_seconds": 51.023081000000005
+          },
+          "watchdog_sha256": "d047bce35dc665dd731cdffb4127ba5aebaac36cbacc641e5f1553a8dc5bd23e",
+          "client_source_revision": "4eeed00d2db227cf059ca54b0cb2c92db0cd0f5a",
+          "client_source_dirty": false,
+          "native_toolchain": null,
+          "machine": "x86_64",
+          "kernel": "6.8.0-90-generic",
+          "available_cpus": 1,
+          "contention": {
+            "load_average_before": [
+              5.3408203125,
+              6.7568359375,
+              8.15673828125
+            ],
+            "load_average_after": [
+              7.89013671875,
+              7.748046875,
+              7.9150390625
+            ],
+            "busy_fraction": {
+              "cpu": 0.859082185109857,
+              "cpu4": 0.9999885613625705
+            },
+            "note": "shared host; counters include this job and do not isolate competing work"
+          },
+          "nice": 10,
+          "script_sha256": "6e9f195a6ec7dddc53b75c820fead5f83055bf98f7a6b99105efccfa315768dd",
+          "wall_seconds": 874.2348661571741,
+          "core_seconds": 813.9984999999998,
+          "peak_rss_bytes": 1746657280,
+          "rss_sampling_seconds": 0.1,
+          "time_limit_seconds": 885.0,
+          "memory_limit_bytes": 2000000000,
+          "record_sha256": "bbc4b7d4b06b0476ad9a412bca9def086fc244f9342659e97eee015fb3165cbb"
+        }
+      },
+      {
         "name": "gaussian-jacobian-final-run",
         "reason": "Native test timeout under shared-host contention: 870 elapsed seconds but 62.45 CPU seconds. Independent bounded rerun uses another single CPU.",
         "resources": {
@@ -57148,6 +59808,80 @@
         "reason": "The scratch build watcher lost a concurrently deleted temporary file. The child completed the Jacobian test, but complete watchdog resources were not recorded. Superseded by the corrected build and standalone test."
       }
     ],
+    "final_matrix_components": [
+      {
+        "scope": "one final matrix chunk with whole-fit precision; not a whole fit",
+        "complete_fit_price": false,
+        "share_layer": {
+          "cost": {
+            "native_payload_bytes": 5272318984,
+            "ciphertext_uploads": 5800,
+            "ciphertext_returns": 15760,
+            "scheduled_rounds": 283,
+            "slot_masks": 129105920
+          },
+          "field_bits": 430,
+          "fraction": 138,
+          "lanes": 10,
+          "production_release": false,
+          "required_bits": 423,
+          "slot_openings": 0,
+          "slots": 8192,
+          "totals_opened": 44,
+          "truncation_budget": 50000000000,
+          "truncations": 160122,
+          "upload_cache_bytes": 7871320,
+          "upload_cache_hits": 0,
+          "upload_cache_limit": 33554432
+        },
+        "stage": "bread",
+        "input_sha256": "36c7dcbeb35a85c56277cfbfecf8c67e7bea703953b700591d1da16ff4f24d94",
+        "output_sha256": "4fbe405eb80092fe3e74e9dae6980fa783204a316362287eab2438cefb8aaeb0",
+        "check_sha256": "014caf96434fc39f27d78895955a465f6b33f68d1f171c039c7e6c26b7a47812",
+        "binary": {
+          "sha256": "8a1d421d95181bbf737fa208c72be1aaa52df8d5f33ff0fd73a86dafb0e961dd",
+          "server_commit": "3a918e35f36bcc426c9519d9c9364303e861b25e",
+          "go": "1.26.4",
+          "tag": "dsvert_p5_test"
+        }
+      },
+      {
+        "scope": "one final matrix chunk with whole-fit precision; not a whole fit",
+        "complete_fit_price": false,
+        "share_layer": {
+          "cost": {
+            "native_payload_bytes": 8838810084,
+            "ciphertext_uploads": 12960,
+            "ciphertext_returns": 13300,
+            "scheduled_rounds": 252,
+            "slot_masks": 108953600
+          },
+          "field_bits": 430,
+          "fraction": 138,
+          "lanes": 10,
+          "production_release": false,
+          "required_bits": 423,
+          "slot_openings": 0,
+          "slots": 8192,
+          "totals_opened": 44,
+          "truncation_budget": 50000000000,
+          "truncations": 2940022,
+          "upload_cache_bytes": 31485280,
+          "upload_cache_hits": 0,
+          "upload_cache_limit": 33554432
+        },
+        "stage": "meat",
+        "input_sha256": "36c7dcbeb35a85c56277cfbfecf8c67e7bea703953b700591d1da16ff4f24d94",
+        "output_sha256": "28a859de9d4c9d24e365c776065daa635c325c7c270f93194a724ddceb2803ad",
+        "check_sha256": "014caf96434fc39f27d78895955a465f6b33f68d1f171c039c7e6c26b7a47812",
+        "binary": {
+          "sha256": "8a1d421d95181bbf737fa208c72be1aaa52df8d5f33ff0fd73a86dafb0e961dd",
+          "server_commit": "3a918e35f36bcc426c9519d9c9364303e861b25e",
+          "go": "1.26.4",
+          "tag": "dsvert_p5_test"
+        }
+      }
+    ],
     "notes": [
       "Small p=2, three-holder fits retain three shares but place predictor columns at two holders; p=3 and p=20 cases exercise predictors at all three.",
       "Guarded whole-fit fixtures use complete public frames. Private eligibility and public missing-visit patterns have separate arithmetic/admission coverage.",
@@ -57167,6 +59901,145 @@
         4
       ],
       "method": "Each native bit agrees with its named fixture decision; both bands checked separately."
+    },
+    "lossless_archives": {
+      "archived-prior-tests.json": {
+        "p5-n.test": {
+          "sha256": "6730100e7a0bb33c0475adc244606f7439265f65acf526420bacf5535664acf1",
+          "original_bytes": 5977583,
+          "original_mode": 493,
+          "gzip_sha256": "76fc888e0b9af5fdfd79d01da7844bd104f8d7dc991961f1f6b9f58c76151515",
+          "gzip_bytes": 3392835
+        },
+        "p5-l-v54.test": {
+          "sha256": "94bcf0dc18844a68beedd96d731505d3c21ed9d54a81bca3569a873f3dcac251",
+          "original_bytes": 15947901,
+          "original_mode": 493,
+          "gzip_sha256": "cb24a51f7d4bba56159ba1801054f811fe77fa141261c40378c8f36b6de48202",
+          "gzip_bytes": 8311823
+        },
+        "p5-n-final.test": {
+          "sha256": "e356f460c69be38e14b3bb6a3bd912c341eabe5015ef68ced466475dcfe3a7e5",
+          "original_bytes": 5979021,
+          "original_mode": 493,
+          "gzip_sha256": "bc66f2ee8b5a01b65343c9117fcd04cebc07c01f8f5f49233f6c358ab3abb4fe",
+          "gzip_bytes": 3395519
+        },
+        "p5-n-bounded.test": {
+          "sha256": "9ff9afc1dba110900bd9923b5efd73b21de47284f00d33a7aebe3d8f3ce1f00b",
+          "original_bytes": 5983646,
+          "original_mode": 493,
+          "gzip_sha256": "2d8637bea15669d09dc601b38f4efc1b502453c1253b50224aca509e1e9a2f8e",
+          "gzip_bytes": 3396564
+        },
+        "p5-n-allocated.test": {
+          "sha256": "a7e5389e29afee7d84f1193c16b86570d63217cd1803cee256ca11564d9e68d9",
+          "original_bytes": 5979382,
+          "original_mode": 493,
+          "gzip_sha256": "b113e392131452af9dc20e703ca2c0510f85502c129a07fca6c056c095780713",
+          "gzip_bytes": 3396172
+        },
+        "p5-m-v2.test": {
+          "sha256": "5edc30c24af21c3247ab1cd4ef1be2af0abdc812348b6abc407c8f8104a1b251",
+          "original_bytes": 16131139,
+          "original_mode": 493,
+          "gzip_sha256": "4f3b1b03579857d4598b2214c74edae9e05637f1a86fd67cf71b082cfaa067c7",
+          "gzip_bytes": 8407538
+        },
+        "p5-m-v3.test": {
+          "sha256": "73d316dbebfeeddb7943c6627db6531ac7314ac6061c46a1e4ff8f57b18b3109",
+          "original_bytes": 16136242,
+          "original_mode": 493,
+          "gzip_sha256": "cbf21223c82bf82f7cd9b23740a461b0333b70949489d45be6ef9b97d6685a78",
+          "gzip_bytes": 8410364
+        },
+        "p/guard-final.test": {
+          "sha256": "cbb7b29b433ea446a5a71b4fa6f4d16895b4bcfcd2c3d9126309168a2bacd549",
+          "original_bytes": 12738262,
+          "original_mode": 493,
+          "gzip_sha256": "94bf75c360efdf0b94392ed71a0837d6f6b3c27da1060055f7dd89eb338d6245",
+          "gzip_bytes": 6749074
+        },
+        "p/guard-buffered.test": {
+          "sha256": "5153543c21a66052f03c8811d311e1ca0f484681d46eccd903199b69cec22101",
+          "original_bytes": 12741446,
+          "original_mode": 493,
+          "gzip_sha256": "2d112105c1e8d9e5a5e831c108a982c2f5d07f84b5667f69b6de804fefebd538",
+          "gzip_bytes": 6752915
+        },
+        "p/cross.test": {
+          "sha256": "309484d6c125914d06dd7a697d4054ae3f9de5160eac574129ecd8ec7b019b8d",
+          "original_bytes": 14332029,
+          "original_mode": 493,
+          "gzip_sha256": "b8d6cafd104bf502ec401120dc114c52413c17906fe1fb338ba8dcc61b2f1e74",
+          "gzip_bytes": 7081912
+        },
+        "p/guard-counted.test": {
+          "sha256": "f7e7e001546e5da830656e51dfa48b7a07e2cfb1a0a668969c975416aade6b0a",
+          "original_bytes": 12740574,
+          "original_mode": 493,
+          "gzip_sha256": "42014af317d47a13c34c0a0eb1eb0dd57762240fd63da036d04c969709e57ddc",
+          "gzip_bytes": 6752364
+        },
+        "p/guard.test": {
+          "sha256": "ff90b4e6c14c55cc81bf51987b0cbfdd52138ee20c1fff829eea4396597ffa24",
+          "original_bytes": 12733678,
+          "original_mode": 493,
+          "gzip_sha256": "6db32cfb5597b675390c023a42ab54d680a7a3ced458b53439aaa2504ae2a662",
+          "gzip_bytes": 6747893
+        },
+        "p/guard-reduced.test": {
+          "sha256": "a3283cb3adaa9331bccf790abb396e6fbc2f5042d201352d2253f9f764bcd432",
+          "original_bytes": 12740030,
+          "original_mode": 493,
+          "gzip_sha256": "9ac56677d4879e0fc43a88111720397186f33bcde1699daff847de22773fe039",
+          "gzip_bytes": 6751575
+        },
+        "p/guard-fixtures-two.test": {
+          "sha256": "c90e680b8eddbfadbebfeb18afb8103a1c22af89ac3a956a05ee0d9a042d788a",
+          "original_bytes": 12728361,
+          "original_mode": 493,
+          "gzip_sha256": "2546d3552a310ead65368433244bad0ea358873afd8cadbc414b34e8932755a1",
+          "gzip_bytes": 6744608
+        },
+        "o/guard-final.test": {
+          "sha256": "3b3fd1ac2b743668c20b6fcc4f548295f5d370087713aadfe5d0659d73a941ea",
+          "original_bytes": 12533749,
+          "original_mode": 493,
+          "gzip_sha256": "75b966f0d386f70f3690da351885377ab76a338f6d7105b14b4e17cf0704c3bf",
+          "gzip_bytes": 6635184
+        },
+        "o/cross.test": {
+          "sha256": "630746d6480c7af7ba31609c6cc3c39e4b87e22cb1e40028eb85a6ef880161ad",
+          "original_bytes": 14255516,
+          "original_mode": 493,
+          "gzip_sha256": "6f29286cad21b1ba9145a442b61c1e4b80dfbf27bc03f91d1ba8b21b9c068e3e",
+          "gzip_bytes": 7037953
+        },
+        "o/guard3.test": {
+          "sha256": "635b9a0e3814f16a7dd0565c08a5328fc41ff11cb029ad484183ad580996b724",
+          "original_bytes": 12516335,
+          "original_mode": 493,
+          "gzip_sha256": "3b2f32351383ca834ed52fe711c7092afc2a43baaced5e2ac3cc1577d52eba25",
+          "gzip_bytes": 6624870
+        },
+        "o/guard.test": {
+          "sha256": "44a346bd4600c6d6a7afed9b5ff13993dbb56197b1ed90fbc6e6d383fb1e6de1",
+          "original_bytes": 12502549,
+          "original_mode": 493,
+          "gzip_sha256": "2d3c99e8ae63e873c70d1f041ff2e50053af4b46516b552f5c865d813f85f1bd",
+          "gzip_bytes": 6620291
+        }
+      },
+      "archived-unused-compiler-library.json": {
+        "root/usr/lib/llvm-15/lib/libclang-cpp.so.15": {
+          "sha256": "bdbdbb183b25d75bef0c52ad449179e071d7cc5a722917296a81b3da7d835644",
+          "original_bytes": 61592256,
+          "original_mode": 420,
+          "gzip_sha256": "c1f8200845015e9ba9202ee7d880549b3580bbef71ed4ecb40be065545ea9494",
+          "gzip_bytes": 18281694
+        }
+      }
     }
   },
   "complete_fit_prices": [

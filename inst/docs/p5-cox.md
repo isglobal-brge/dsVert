@@ -112,8 +112,8 @@ Set the R library environment to installed dependencies.
 advances the step-B grid for one roster, with pinned inherited identities. Its
 new exact price fixture uses four-way ties at cap four; new split prices use
 the implemented sort. Both use `cox-price.R` in a separate result directory.
-Score batches use the slowest per-pass elapsed observation from the last three
-completed commands for that case, targeting seven minutes under the unchanged
+Score batches use the slowest observed individual pass plus command overhead
+from the last three completed commands for that case, targeting seven minutes under the unchanged
 watchdog. New cases retain small initial batches. This schedules measured
 work only; it does not estimate missing prices.
 New commands also record their requested pass/row budgets and public
@@ -196,6 +196,7 @@ against `survival::coxph` were 1.13e-14 / 1.12e-15 / 1.43e-14.
 | Breslow | 3 | 1,000 / 100 / 20 | 26.296 | 8,244 | — | — |
 | Efron | 3 | 1,000 / 100 / 20 | 21.729 | 8,203 | 993.19 | 400.01 |
 | Strata | 3 | 1,000 / 100 / 20 | 19.181 | 7,066 | 1,053.54 | 407.14 |
+| Start-stop | 3 | 1,000 / 100 / 20 | 25.843 | 8,799 | 1,262.30 | 402.55 |
 | Breslow | 2 | 10,000 / 1,000 / 20 | 27.475 | 11,600 | — | — |
 
 Dashes identify lost historical watchdog records. Their complete native

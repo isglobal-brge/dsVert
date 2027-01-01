@@ -105,7 +105,7 @@ prices. Complete guard costs are explicitly null. Native bytes count the
 component's message payloads, including base/extended OTs, garbler labels,
 half-gate tables, final share folding and the bit. They exclude authenticated
 envelopes, client relay duplication, and all H3-H5 ciphertext work. An H6 price
-cannot validate Fable's approximately 1 GB estimate for the full guard.
+cannot validate the design's approximate 1 GB estimate for the full guard.
 
 The materialized circuit has a conservative allocation preflight, evaluated
 before allocating the large circuit. The execution watchdog independently
@@ -129,7 +129,7 @@ component envelope, not a physical maximum or a complete-guard maximum.
 Gate counts imply about 377.63 MB of native H6 payload at n=100,000 (derived,
 not executed); relay duplication would approximately double that payload.
 The absent arithmetic prevents a comparison of complete guard cost with
-Fable's 1 GB estimate. Two earlier probes were stopped by the 2 GB watchdog;
+the design's 1 GB estimate. Two earlier probes were stopped by the 2 GB watchdog;
 exact gate preallocation and discarding the garbler's interior labels before
 allocating evaluator wires corrected the measured footprint. Those censored
 runs remain diagnostic evidence. The final largest passing run used 1.841 GB,

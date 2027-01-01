@@ -92,7 +92,7 @@ model-release claim. The existing guards and engine routes are unchanged.
 prices from **unmeasured complete fits**. It records unsuccessful diagnostic
 attempts as such. Product samples at n=1,000/10,000/100,000 are not multiplied
 into completed-fit claims. In particular there is no completed n=100,000,
-p=20 GEE or multinomial price, and Fable's 2-8/10-15 GB forecasts have not been
+p=20 GEE or multinomial price, and the design's 2-8/10-15 GB forecasts have not been
 confirmed or refuted by these component measurements. The 2 GB and 885-second
 watchdog applies separately to every recorded command on one CPU.
 

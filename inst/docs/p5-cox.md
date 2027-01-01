@@ -160,7 +160,7 @@ continuation overhead and both guards, excluding alignment and relay
 envelopes. Each invocation has the existing one-core, 885-second, 2-GB
 watchdog. The host is shared, so CPU and elapsed time are recorded separately.
 
-Fable's n=100,000 two-owner forecasts are 20/25/22/35/35/60 GB for
+The design's n=100,000 two-owner forecasts are 20/25/22/35/35/60 GB for
 Breslow/Efron/strata/start-stop/separate status/split entry-stop, and 60–80 GB
 for exact cap four. Three-owner forecasts are 3–4 times those amounts. The
 price collector compares completed matching-scale points only; it performs
@@ -210,7 +210,7 @@ price, so the table is not a controlled comparison of variant overhead alone.
 
 All listed points used one final-information evaluation and no precision
 refinement. The artifact records their score passes, continuation counts,
-elapsed times and independent R errors. Fable's matching n=100,000 forecast
+elapsed times and independent R errors. The design's matching n=100,000 forecast
 is not established by these n=1,000 measurements. Superseded precision trials
 and benchmark continuations are retained separately from these complete prices.
 The earlier 103.799 GB engine calibration has two predictors and 100 distinct

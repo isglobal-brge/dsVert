@@ -3,7 +3,7 @@ set -euo pipefail
 
 # Linux runner. Every executable invocation has a deadline below 30 minutes.
 dsvert_repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
-dsvert_go=${DSVERT_GO:-/workspace/dsvert-perf/astra/toolchain/go/bin/go}
+dsvert_go=${DSVERT_GO:-go}
 dsvert_out=${1:?usage: run.sh OUTPUT_DIRECTORY [kernel|protocol]}
 dsvert_mode=${2:-kernel}
 mkdir -p -- "$dsvert_out"

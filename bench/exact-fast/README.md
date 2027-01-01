@@ -5,8 +5,8 @@ cross products. **It does not benchmark fitted models or three data owners.**
 The requested final-only model protocol is unfinished. See the client companion
 `bench/exact-fast/reference.R` for plaintext reference fixtures.
 
-Use Go 1.26.4 with `GOTOOLCHAIN=local`. In this workspace it is pinned under
-`/workspace/dsvert-perf/astra/toolchain/go`. The official linux-amd64 archive has
+Use Go 1.26.4 with `GOTOOLCHAIN=local`, and set `DSVERT_GO` to its `go` binary if it is not
+on the path. The official linux-amd64 archive has
 SHA256 `1153d3d50e0ac764b447adfe05c2bcf08e889d42a02e0fe0259bd47f6733ad7f`.
 The release Makefile checks the exact version and rebuilds all four artifacts.
 

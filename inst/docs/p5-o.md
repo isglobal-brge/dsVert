@@ -71,7 +71,7 @@ circuit preflight admits n=11,361, not n=11,362. This is an implementation
 allocation boundary under the 2 GB test rule, not a protocol or physical maximum.
 At n=100,000 the exact serialization/gate model gives about 5.968 GB native or
 11.936 GB over two relay legs; the full guard is not run there. This does not
-corroborate Fable's 2-3 GB estimate. G8 currently returns masked row products
+corroborate the design's 2-3 GB estimate. G8 currently returns masked row products
 before local summation; those uncondensed replies and full ciphertext encoding
 are included in the observed cost and remain an efficiency limitation.
 

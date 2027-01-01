@@ -211,8 +211,9 @@ func TestCoxScaleRefusals(t *testing.T) {
 	d := coxCheckData(3)
 	d.Entry = make([]float64, len(d.X))
 	d.EntryOwner = 1
+	d.Ties = "exact" // combined split/exact keeps the existing engine route
 	if d.route() == "share" {
-		t.Fatal("split order bypassed sort gate")
+		t.Fatal("unsupported combined split route bypassed gate")
 	}
 	d = coxCheckData(2)
 	d.Ties = "exact"

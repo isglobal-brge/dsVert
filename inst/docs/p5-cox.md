@@ -3,7 +3,7 @@
 No function or worker endpoint is registered. Production routes, the ordinary
 engine implementation, and accepted cases are unchanged. S3 remains for the
 outside reviewer; this document is implementation and numerical evidence, not
-a security assessment. The split-entry/stop share sort is not implemented.
+a security assessment. The step-B gap routes are implemented in additional opt-in Cox files; their validation and prices are recorded below.
 
 ## Computation
 
@@ -68,8 +68,11 @@ likelihood enclosure below 1e-8 as well as the package's whole-fit certificate.
 | Status at another owner, Breslow | n slots; shared counts; no sort | `TestCoxScaleTotals` |
 | Exact ties through cap | Newton identities; certified final differences | `TestCoxScaleTotals` |
 | Exact ties above cap | Retain engine selector | `TestCoxNamedRefusals` |
-| Split entry/stop owners | Retain engine selector; requested shuffle/compare route pending | `TestCoxScaleRefusals` |
-| Separately owned strata; private-status Efron/exact | Retain engine selector; share implementations pending | `TestCoxScaleRefusals` / route preflight |
+| Split entry/stop owners, Breslow | Independent private endpoint shuffles; opened distinct-key comparisons; shared tie boundaries and segmented scans | `TestCoxGapTotals`, `cox-gaps.R` |
+| Separately owned strata, Breslow | One indicator-masked pass per stratum; all time blocks remain padded | `TestCoxGapTotals`, `cox-gaps.R` |
+| Status elsewhere, Efron/exact through cap | Shared count indicators; all time blocks; exact Newton identities | `TestCoxGapBits`, `TestCoxGapTotals`, `cox-gaps.R` |
+| Status elsewhere, ties above cap | One aggregate cap decision; retain engine selector | `TestCoxGapCapRoutes` |
+| Combined split/non-Breslow or separate-strata/non-Breslow | Retain existing engine selector; these combinations are not new share features | `TestCoxScaleRefusals` |
 | Rare public event count (<5) | Refuse before fit arithmetic | `TestCoxNamedRefusals` |
 | Six events among 600 people | Additional whole-fit fixture | `cox-scale.R`, variant `rare` |
 | Four events tied at one time | Cap-four recurrence and whole-fit fixture | `TestCoxExactCapFour`; `cox-scale.R`, variant `exact4` |
@@ -110,9 +113,9 @@ grid continuation per invocation; `--list` lists its pending points. It skips
 recorded failures/censoring and cases already running. A completed result is
 rechecked against the absolute 1e-8 coefficient, SE and likelihood thresholds
 and the exact rational likelihood enclosure before the runner accepts it.
-Completed and censored synthetic inputs are archived losslessly with SHA-256 manifests;
-unfinished inputs stay available for their next continuation. Archiving is
-post-fit housekeeping and is outside the watchdog's fit CPU/elapsed totals.
+Each ended command archives its synthetic inputs losslessly with SHA-256 manifests;
+the deterministic R harness regenerates them before the next identity check. Archiving is
+post-command housekeeping and is outside the watchdog's fit CPU/elapsed totals.
 `DSVERT_COX_PASSES` bounds score passes; `DSVERT_COX_FINAL_ROWS` bounds final
 matrix rows (exact method: probe columns). Only public iterates, condensed
 totals, numerical enclosures and cumulative measurements are persisted.
@@ -186,3 +189,52 @@ construction has 4,325,377. With two owners these are 1.40 and 2.87 times N2's
 170 MB estimate respectively. These measurements do not establish any full-fit
 forecast. All twelve measurements together used 199.60 CPU seconds, 781.92
 elapsed seconds on the contended CPU, and 512.60 MB peak RSS under the watchdog.
+
+## Step B implementation notes
+
+The new adapters copy the guard's two-owner half-gate and three-holder GMW
+primitives into Cox test files; Q's and the guard's functions are unchanged.
+Count predicates remain XOR shares and use the specified Gilboa conversion
+into arithmetic shares. Count selectors are batched; three-owner predicate
+batches have at most 1,024 lanes. Count predicates open only the aggregate cap decision. Split interval admission opens one all-valid bit; sort comparisons and aggregate decisions have separate public counters.
+
+The split route represents each person's stop and entry as signed endpoints.
+Every owner applies an independent private permutation to shared keys made
+distinct by a shared index. Sort-only keys use the guard-style unsigned word representation, without a model fixed-point fraction. Batched quicksort opens only the permitted order
+comparisons. Adjacent primary-key equality stays shared. Segmented scans copy
+the risk sum from the start of a tie block and the cumulative hazard from its
+end, implementing entry < event <= stop without opening the blocks. Risk
+counts use shared power-of-two normalization; private stratum membership uses
+the same normalization after indicator masking. Public schedules and rational
+error propagation cover these operations.
+
+Sorts, count indicators and normalization shares are reused inside the live
+fixture. The conservative continuation rule remains: no permutations, routing
+plans, keys, masks or slot shares are saved. A fresh continuation therefore
+repeats its setup and sort, and charges that cost. This is once per live
+session, not a claim of one sort across an interrupted fit.
+
+Breslow and Efron gap information uses person weights and event means once,
+with the complete information entry combined before its total exit. Exact
+retains its certified score probes. The initial gap precision adds 32 bits to
+the existing planner; the whole-fit certificate still decides whether another
+precision step is needed. The additional harness is `tests/p5/cox-gaps.R`;
+select it with `DSVERT_COX_HARNESS` in the client continuation runner. Its new
+variants are `split`, `strata-owner`, `efron-status`, and `exact-status`.
+
+The Cox runner serializes admission into two command slots across result
+folders, checks real R process arguments for inherited jobs, and cleans up
+separate process groups on launcher loss. Its lifecycle fixture is
+`p5-cox-supervision-test.py`. The evidence collector accepts additional result
+folders. Complete native payload prices with lost historical watchdog records
+are labelled explicitly; their CPU, elapsed and RSS fields are observed
+partial records, never reconstructed full measurements.
+
+The first completed step-B whole fit is split entry/stop with two owners,
+n=120 and p=3: both guards and the certificate passed, with coefficient / SE /
+likelihood errors of 1.83e-15 / 1.12e-15 / 7.11e-15. It used the initial field-key
+sort implementation. The word-key three-owner equation check also passes;
+its observed CPU time is 302.98 seconds versus 687.92 for the field-key
+version on the same small fixture. These are component checks, not fit prices.
+Further whole-fit and grid rows remain pending until collected evidence says
+otherwise.

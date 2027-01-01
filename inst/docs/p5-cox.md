@@ -250,8 +250,8 @@ folders. Complete native payload prices with lost historical watchdog records
 are labelled explicitly; their CPU, elapsed and RSS fields are observed
 partial records, never reconstructed full measurements.
 
-The four two-owner gap whole fits and the three-owner split and separate-strata
-fits have completed
+The four two-owner gap whole fits and the three-owner split, separate-strata
+and private-status Efron fits have completed
 at n=120, p=3. Each passed both guards, the whole-fit certificate, and absolute
 1e-8 comparisons with coxph. The first two-owner split used the field-key sort;
 the three-owner split used word keys. Binary fingerprints distinguish these
@@ -267,4 +267,7 @@ and 1,989 sort comparisons. The evidence snapshot keeps its binary identity
 separate from the earlier split measurements. Checkpointed payloads are
 labelled completed work only, exclude guards and unsaved work, and are never
 full-fit prices. The inherited n=100,000 two-owner Breslow checkpoint already
-exceeds the 20 GB forecast before final information; the whole fit is pending.
+exceeds the 20 GB forecast. Its thirteen score passes have converged and final
+information is in progress; the whole fit remains pending. The three-owner
+private-status exact small fit has also converged after ten score passes and
+is completing final information. Neither checkpoint is a completed fit.

@@ -125,5 +125,32 @@
     "predicate_openings": 0
   },
   "lifecycle": "Cox descendant cleanup and inherited-process duplicate refusal passed",
-  "superseded_trials": "Earlier timed-out or explicitly stopped prototype checks are not validations or prices."
+  "superseded_trials": "Earlier timed-out or explicitly stopped prototype checks are not validations or prices.",
+  "toolchain": {
+    "old_native": "go1.26.4",
+    "current_native": "go1.26.4",
+    "guard": "go1.26.4",
+    "R": "4.2.2 Patched (2022-11-10 r83330)",
+    "survival": "3.5.3",
+    "jsonlite": "2.1.0"
+  },
+  "final_guard_staging": {
+    "case": "breslow-2-120-3",
+    "collection": "b-stage-test",
+    "native_completed_without_guarded_result": true,
+    "subsequent_guard_and_comparison_passed": true,
+    "errors": {
+      "coefficient": 2.12704203209069e-15,
+      "se": 3.33066907387547e-16,
+      "loglik": 0
+    },
+    "certificate_pass": true,
+    "stage_sha256": "df5aaa333458a9c7ec3a750c09ba51b4a77f45c367a913feee676dd1b1428115",
+    "command_statuses": [
+      "completed",
+      "completed",
+      "completed",
+      "completed"
+    ]
+  }
 }

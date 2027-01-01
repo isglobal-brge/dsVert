@@ -42,20 +42,25 @@ type guardLane struct {
 	enc     *bgv.Encoder
 	eval    *bgv.Evaluator
 	encrypt [3]*rlwe.Encryptor
+	secret  [3]*rlwe.SecretKey
 	decrypt [3]*rlwe.Decryptor
 	radius  *big.Int
+	packing [3][]unitPackingKey
 	masks   *ring.UniformSampler
 }
 
 type GuardFixture struct {
 	// Observe is an optional synthetic test observer, never an owner callback.
-	Observe func(string, GuardShares)
-	Owners  int
-	P       *big.Int
-	Profile Profile
-	Cost    GuardCost
-	lanes   []guardLane
-	crt     []*big.Int
+	Observe        func(string, GuardShares)
+	unit           bool
+	compactPacking bool
+	scalarTotals   bool
+	Owners         int
+	P              *big.Int
+	Profile        Profile
+	Cost           GuardCost
+	lanes          []guardLane
+	crt            []*big.Int
 }
 
 func NewGuardFixture(t *testing.T, terms int, roster ...int) *GuardFixture {
@@ -70,11 +75,20 @@ func NewGuardFixture(t *testing.T, terms int, roster ...int) *GuardFixture {
 	if owners < 2 || owners > 3 {
 		t.Fatal("guard roster")
 	}
-	f := &GuardFixture{P: big.NewInt(1), Profile: p, Owners: owners}
 	for _, par := range p.Params {
 		if par.PlaintextModulus() <= 1<<50 {
 			t.Fatal("draft 3 requires lanes above 2^50")
 		}
+	}
+	return newGuardFixture(t, p, owners)
+}
+
+// Shared by the guard and the scale-addendum fixture. The guard keeps its
+// original profile; other callers must supply their own public field budget.
+func newGuardFixture(t *testing.T, p Profile, owners int) *GuardFixture {
+	t.Helper()
+	f := &GuardFixture{P: big.NewInt(1), Profile: p, Owners: owners}
+	for _, par := range p.Params {
 		f.P.Mul(f.P, new(big.Int).SetUint64(par.PlaintextModulus()))
 		radius, e := chainBudget(par, *p.Chain)
 		fixtureRequire(t, e)
@@ -88,6 +102,7 @@ func NewGuardFixture(t *testing.T, terms int, roster ...int) *GuardFixture {
 		for o := 0; o < f.Owners; o++ {
 			sk, pk := rlwe.NewKeyGenerator(par).GenKeyPairNew()
 			l.encrypt[o] = rlwe.NewEncryptor(par, pk)
+			l.secret[o] = sk
 			l.decrypt[o] = rlwe.NewDecryptor(par, sk)
 			raw, e := pk.MarshalBinary()
 			fixtureRequire(t, e)
@@ -216,9 +231,10 @@ func (f *GuardFixture) Identity(p int, scale uint) GuardShares {
 // fresh mask in EVERY slot, a fresh encryption of zero and the prescribed
 // flood have been added to the evaluated ciphertext.
 type GuardUpload struct {
-	owner int
-	ct    []*rlwe.Ciphertext
-	size  int
+	owner     int
+	ct        []*rlwe.Ciphertext
+	size      int
+	wireBytes uint64
 }
 
 // Repeated pointers are public layout reuse (matrix entries or share scalars),
@@ -239,6 +255,9 @@ func guardResidues(values []*big.Int, modulus uint64, slots int) []uint64 {
 
 func (f *GuardFixture) Upload(t *testing.T, owner int, values []*big.Int, recipients ...int) GuardUpload {
 	t.Helper()
+	if f.unit {
+		return f.seededUpload(t, owner, values, recipients...)
+	}
 	u := GuardUpload{owner: owner, size: len(values)}
 	if len(values) > f.Profile.Params[0].N() {
 		t.Fatal("guard upload tile")
@@ -335,7 +354,12 @@ func (f *GuardFixture) reply(t *testing.T, uploads []GuardUpload, factors [][]*b
 		sampler.Read(noise)
 		l.par.RingQ().NTT(noise, noise)
 		l.par.RingQ().Add(sum.Value[0], noise, sum.Value[0])
-		reply := f.wire(t, l, sum, scalar)
+		var reply *rlwe.Ciphertext
+		if f.unit {
+			reply = f.roundedWire(t, l, sum, scalar)
+		} else {
+			reply = f.wire(t, l, sum, scalar)
+		}
 		f.Cost.Returns++
 		plain := l.decrypt[owner].DecryptNew(reply)
 		if scalar {

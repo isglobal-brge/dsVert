@@ -714,3 +714,108 @@ to the streamed implementation.
 | Fixed protected sample | First original replicate, all seven Step M families, every n=300/1,000/10,000 and raw p=5/10/20 stratum, both rosters. Both bands are compared with Step N; locally refused bands do not evaluate a circuit. `tests/p5/protected-guard-sample.R` |
 | Complete evidence | Client continuation checkpoints preserve source, binary and input hashes. Its importer requires all strata, named fixtures and both complete prices, counts superseded sample work, and rejects mismatches. `tests/p5-p-continue.py`, `tests/p5-p-evidence.py` |
 | Concurrent analysts and production isolation | Client `p5-p-concurrent.py` runs two overlapping complete native guards, one passing and one refusing, on one core for each roster. Circuit-session checks also cover both backends. Ordinary builds omit the harness; the production cross-owner table gate still refuses. `TestGuardProtectedConcurrent`, `TestProtectedGuardConcurrent`, client `p5-m-isolation.R` |
+
+## Phase 5 Q: share-layer total kernels, incomplete
+
+All Q additions are opt-in tests. No production registration or release gate changes.
+
+| Scenario | Behavior and evidence |
+| --- | --- |
+| Two/three-owner signed slot products | Guard masks/floods and S3/J3 reused; `TestScaleProducts` checks exact rational enclosures for slot and condensed exits. |
+| Zero/fractional public factors | Integer scaling is exact; fractional factors use a masked return before the cut; `TestScalePublicFactors`. |
+| Whole declared reciprocal box | Public M2 schedule and propagated error; `TestScaleNewton`, including endpoints. |
+| Unequal exchangeable clusters | Exact degree-T A4 interpolation and shared eligibility; `TestScaleExchangePolynomial` and `test-scale-totals.R`. |
+| Private cluster/visit patterns | Retain engine routing; `TestScaleGEERoutes`. |
+| AR1 fitted correlation | Retain engine: A3 lag-one totals do not replace the existing all-lag geeglm equation. Supplied-correlation totals are checked separately. |
+| Factors without intercept | Model-matrix factor columns in the pooled-equation totals comparison, both rosters. |
+| Any-K multinomial arithmetic | M1-M4 total evaluator; K=2,4,5 fixtures, both rosters. Whole-fit and rare-class admission checks remain pending. |
+| Invalid owner box, cut budget, magnitude or duplicate visit | Named functional refusal subprocesses in `TestScaleRefusals`. |
+| Whole-fit certification and final-weight guard | Incomplete; every Q kernel labels both false. No coefficient or model release claim. See `p5-q.md`. |
+
+## Phase 5 Q2: whole share-layer fixtures
+
+All Q2 work is tests-only and unregistered. Current measurements and completion
+status are in `p5-q2-results.json`; component and superseded observations are
+not complete-fit prices. `p5-q2.md` describes the numerical domains and bounds.
+
+| Scenario | Behaviour and evidence |
+| --- | --- |
+| Score-only whole fits | Public Broyden steps, final information once, whole-model precision planning and a final contraction/sandwich certificate; `TestScaleFitFile` and pooled `test-scale-fit.R`. |
+| Public complete Gaussian frame | Clear owner factors and, for equal exchangeable sizes, an exact Jacobian recovered from permitted score totals; `TestScaleGaussianJacobian`, public-complete pooled totals and whole fits. |
+| Fitted AR1 | One aggregate per lag over all clusters; solve geeglm's all-lag equation. The Step Q lag-one limitation is superseded for the tests-only fit route. |
+| Final H8 coverage | Exact initial guard before totals; final enclosure and every recorded iterate must remain in the declared band/rho. Reuse follows G6; expansion refuses. No per-person weighted leverage substitute. |
+| Rare classes and cohort size | Protected conjunction only, including another owner's eligibility mask reducing a class to four; client `p5-q2-refusals.py` and `TestScaleRareClass`. |
+| Named isolation and conditioning refusals | Existing nine H8 designs run for both rosters; no new attack construction. |
+| Nonconvergence, separation band and conditioning | Iteration cap, out-of-band coefficients, singular information and failed contraction refuse; `TestScaleWholeRefusals`. |
+| Correlation certificate domain | The additional n=300 Gaussian unstructured case exceeds the declared conservative spectral enclosure and refuses after precision retries; it is not promoted to a complete fit. |
+| Final multinomial chunks | Preserve the terminating score; each information entry and likelihood occurs once. `TestScaleWholeFinalChunks` checks analytic covariance and exactly 55 complete-cohort total openings for a balanced nine-parameter fit, both rosters. |
+| Multinomial score continuations | Public coefficient blocks retain complete-cohort totals at one iterate; Broyden waits for the full score. The nine-parameter continuation test also covers class-pair information blocks and a separate likelihood command. |
+| Gaussian final memory | Four-column row-product batches and separate bread/meat commands preserve exact totals. `TestScaleGaussianFinalBatch` and `TestScaleWholeGaussianStages`; supplied-parameter n=100,000 component measurements remain distinct from complete prices. |
+| Restart and changed input | Public continuation state is bound to the executable and frozen input; fresh keys and shares on every command. Changed identity refuses; `TestScaleWholeContinuation` and `TestScaleWholeRefusals`. |
+| Concurrent analysts | Distinct analytic roots from two overlapping native processes, both rosters; client `p5-q2-concurrent.py`. |
+| Bounded measurement | Each command has the existing 885-second/2-GB watchdog; incomplete work is retained without extrapolation by `p5-q2-evidence.py`. |
+
+Cox share-route scenarios, remaining engine cases, and evidence: [p5-cox.md](p5-cox.md) (tests only; outside review pending).
+
+## Unit plan A: tests-only share product
+
+The coordinator accepts the seeded upload, folded pair return and post-flood
+high-bit serialization as implementations of S1/S2. The outside cryptographer
+still checks the rounding and two-term fold, the seeded secret-key upload's
+noise-budget premise, and their composition. This entry records that review
+request, not a security assessment or approval. No accepted case is widened.
+The public profile retains extra return bits when the nominal unit width
+would exceed the existing seven-sigma correctness allowance. It falls back
+to the full modulus if needed; the allowance and flood are unchanged.
+`TestUnitRoundingMargin` covers the three-owner multinomial profile that
+requires this adjustment, for slots and packed totals. The outside rounding
+review includes this public choice of retained width.
+
+`internal/cross/unit_fixture.go` uses Lattigo for seeded encryption and exact
+CRT conversion. The original fresh masks, public-key zero and Gaussian flood
+remain. `TestUnitFoldedSlots` checks every synthetic slot, including a partial
+tile, for two and three owners. The share API and numerical precision planner
+remain unchanged. The cache reserves complete vectors by wire size, at most
+128 MiB; expanded ciphertext storage is larger. It is live-session memory only.
+For large Cox fits the budget is 64 MiB, to leave room for continuous columns
+and risk-set scans within the same process-tree memory limit.
+Its rounded factor workspace uses public batches of at most four columns;
+each output still sums all tiles and receives one aggregate cut and opening.
+`TestUnitOwnerFactorBatches` covers both rosters and a partial tile. The
+general outside packing-composition check includes these public batch sizes.
+
+Condensed totals accumulate tiles within the existing public workload budget,
+then repack complete sums with Lattigo. Larger public layouts use bounded
+accumulations whose shares are added locally before the single aggregate cut.
+`TestUnitPackedTotals` covers signed totals across a partial tile for both
+rosters. Packing keys use the chain's existing seeded base-2^32 format; only
+one lane's evaluator is expanded at a time. The outside reviewer also checks
+that these total openings and the packing composition preserve the accepted
+view. No new release or registered endpoint is introduced.
+When the public packing-key wire footprint exceeds 768 MiB, the existing
+single-output scalar-total branch is used for each output. Tiles are still
+summed before one cut per output, with the same profile and flood parameters.
+This memory choice adds no message type; `TestUnitScalarTotalFallback` checks
+both rosters and partial tiles. The packing-composition review includes this
+public batch size of one.
+
+Public fractions in terminal linear combinations are carried in the complete
+S4 opening's rational scale. No component is opened separately. An exact
+numerator that cannot fit the selected field uses the previous bounded
+rounded path. `TestUnitFractionalTotals` checks both paths for both rosters.
+
+Live whole-fit checkpoints suspend the same native call stack, including
+owner shares and upload caches. Only public progress and process identity are
+written to disk. A changed input, executable or controller, or a lost native
+process, refuses continuation without replaying work. Work and idle timers
+bound each continuation; the controller records native exit. The client
+`tests/test-p5-unit-native.py` checks resume, changed input and process loss.
+
+The final whole-fit certificate remains mandatory at 1e-8. GEE now tries its
+final certificate at a conservative earlier candidate (80 residual bits,
+subject to the existing
+precision limits). This removes the unconditional 96-bit candidate without
+changing the certificate's derivative envelopes. It does not claim to find
+the earliest certifiable iterate. Multinomial's lower precision-dependent
+threshold and Cox's existing stopping seed are retained. Precision planning,
+warm starts and other optimizer changes await their specification.

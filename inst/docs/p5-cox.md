@@ -112,9 +112,12 @@ Set the R library environment to installed dependencies.
 advances the step-B grid for one roster, with pinned inherited identities. Its
 new exact price fixture uses four-way ties at cap four; new split prices use
 the implemented sort. Both use `cox-price.R` in a separate result directory.
-Score batches use the slowest observed individual pass plus command overhead
-from the last three completed commands for that case, targeting seven minutes under the unchanged
-watchdog. New cases retain small initial batches. This schedules measured
+Score batches target seven minutes under the unchanged watchdog. They use the
+last three completed commands, charging the slowest individual pass plus
+command overhead once. Once a multi-pass command is observed, later live
+passes use their slowest measured increment plus 25%; refined stages retain
+the conservative repeated-setup allowance. New cases require two completed
+score commands before enlarging their small initial batches. This schedules measured
 work only; it does not estimate missing prices.
 New commands also record their requested pass/row budgets and public
 checkpoint positions in `cox-budget.json` beside the watchdog resources.

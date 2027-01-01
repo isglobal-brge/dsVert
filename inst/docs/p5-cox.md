@@ -242,7 +242,8 @@ folders. Complete native payload prices with lost historical watchdog records
 are labelled explicitly; their CPU, elapsed and RSS fields are observed
 partial records, never reconstructed full measurements.
 
-The four two-owner gap whole fits and the three-owner split fit have completed
+The four two-owner gap whole fits and the three-owner split and separate-strata
+fits have completed
 at n=120, p=3. Each passed both guards, the whole-fit certificate, and absolute
 1e-8 comparisons with coxph. The first two-owner split used the field-key sort;
 the three-owner split used word keys. Binary fingerprints distinguish these
@@ -251,3 +252,11 @@ its observed CPU time is 302.98 seconds versus 687.92 for the field-key
 version on the same small fixture. These are component checks, not fit prices.
 Further whole-fit and grid rows remain pending until collected evidence says
 otherwise.
+
+The final normalization also passes an additional two-owner split whole fit
+against coxph, with one live native session, one aggregate interval decision
+and 1,989 sort comparisons. The evidence snapshot keeps its binary identity
+separate from the earlier split measurements. Checkpointed payloads are
+labelled completed work only, exclude guards and unsaved work, and are never
+full-fit prices. The inherited n=100,000 two-owner Breslow checkpoint already
+exceeds the 20 GB forecast before final information; the whole fit is pending.

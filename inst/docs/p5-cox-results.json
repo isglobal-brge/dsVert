@@ -3,6 +3,59 @@
   "outside_review": "S3 remains open",
   "completed_and_retained_engine_cases": [
     {
+      "case": "split-2-120-3",
+      "status": "completed whole fit and final exact joint guard",
+      "artifact_sha256": "2c487f89e3b4c5d91975bf828869f7750a8abeb09962adba856b9b9ee6ea0e33",
+      "resources": {
+        "commands": 2,
+        "complete_records": 2,
+        "all_completed": true,
+        "no_recorded_failed_work": true,
+        "resource_gap": false,
+        "resource_note": "complete watchdog records",
+        "statuses": [
+          "completed",
+          "completed"
+        ],
+        "wall_seconds": 435.51855283230543,
+        "core_seconds": 402.01521,
+        "peak_rss_bytes": 369745920,
+        "workers": [
+          1
+        ]
+      },
+      "n": 120,
+      "p": 3,
+      "owners": 2,
+      "events": 12,
+      "ties": "breslow",
+      "price": {
+        "native_payload_bytes": 9351677021,
+        "scheduled_rounds": 2463,
+        "native_seconds": 430.986274071,
+        "includes": "fresh-session continuation overhead and both exact joint guards; excludes federation/alignment and relay envelopes"
+      },
+      "errors": {
+        "coefficient": 1.82557961803109e-15,
+        "se": 1.11022302462516e-15,
+        "loglik": 7.105427357601e-15
+      },
+      "whole_fit_certificate": true,
+      "certificate_pass": true,
+      "information_evaluations": 1,
+      "precision_refinements": 0,
+      "final_chunks": 1,
+      "score_passes": 9,
+      "fractional_bits": 126,
+      "field_bits": 470,
+      "routing_ots": 93236,
+      "routes": 52,
+      "sort_comparison_bits": 1989,
+      "aggregate_decision_bits": 1,
+      "complete_numerical_check": true,
+      "absolute_likelihood_check": true
+    },
+    {
       "case": "efron-status-2-120-3",
       "status": "completed whole fit and final exact joint guard",
       "artifact_sha256": "d14159b2cd1f39cf735b2ff1084274216fcf379f04cd8765eded67e947a5e0b5",
@@ -278,6 +331,63 @@
       "field_bits": 470,
       "routing_ots": 126556,
       "routes": 92,
+      "sort_comparison_bits": 0,
+      "aggregate_decision_bits": 0,
+      "complete_numerical_check": true,
+      "absolute_likelihood_check": true
+    },
+    {
+      "case": "strata-owner-3-120-3",
+      "status": "completed whole fit and final exact joint guard",
+      "artifact_sha256": "eae356778c6986cfe4a6805b6a8f39beb4dde9b25af60307b812af7e22fb15ff",
+      "resources": {
+        "commands": 4,
+        "complete_records": 4,
+        "all_completed": true,
+        "no_recorded_failed_work": true,
+        "resource_gap": false,
+        "resource_note": "complete watchdog records",
+        "statuses": [
+          "completed",
+          "completed",
+          "completed",
+          "completed"
+        ],
+        "wall_seconds": 1326.5999522954226,
+        "core_seconds": 1183.542458,
+        "peak_rss_bytes": 384958464,
+        "workers": [
+          1
+        ]
+      },
+      "native_sha256": "ea8d031b6016c0a56647ee9b796c726219e79bcc9e64f1e11044f0c6ee3a7ca0",
+      "canonical_input_sha256": "1cb0c6513a61413ae6a885b8ead62238ad66fac230eec71c8bc3018734bb0d9d",
+      "n": 120,
+      "p": 3,
+      "owners": 3,
+      "events": 12,
+      "ties": "breslow",
+      "price": {
+        "native_payload_bytes": 27002567366,
+        "scheduled_rounds": 428678,
+        "native_seconds": 1315.745874616,
+        "includes": "fresh-session continuation overhead and both exact joint guards; excludes federation/alignment and relay envelopes"
+      },
+      "errors": {
+        "coefficient": 1.49533163629201e-15,
+        "se": 1.11022302462516e-16,
+        "loglik": 7.105427357601e-15
+      },
+      "whole_fit_certificate": true,
+      "certificate_pass": true,
+      "information_evaluations": 1,
+      "precision_refinements": 0,
+      "final_chunks": 1,
+      "score_passes": 9,
+      "fractional_bits": 126,
+      "field_bits": 460,
+      "routing_ots": 279756,
+      "routes": 102,
       "sort_comparison_bits": 0,
       "aggregate_decision_bits": 0,
       "complete_numerical_check": true,
@@ -1701,7 +1811,9 @@
         "completed",
         "completed",
         "completed"
-      ]
+      ],
+      "checkpointed_share_GB": 1.776218162,
+      "checkpoint_note": "completed share work only; excludes guards and unsaved work; not a full-fit price"
     },
     {
       "case": "split-2-1000-20",
@@ -1906,9 +2018,19 @@
         "completed",
         "completed",
         "completed",
+        "completed",
+        "completed",
+        "completed",
         "completed"
       ],
-      "fable_two_owner_forecast_GB": 20
+      "checkpointed_share_GB": 29.577416377,
+      "checkpoint_note": "completed share work only; excludes guards and unsaved work; not a full-fit price",
+      "fable_two_owner_forecast_GB": 20,
+      "fable_forecast_GB": [
+        20,
+        20
+      ],
+      "checkpointed_work_already_exceeds_forecast": true
     },
     {
       "case": "efron-2-100000-20",
@@ -1917,7 +2039,11 @@
       "owners": 2,
       "events": 10000,
       "status": "not measured as a complete guarded fit",
-      "fable_two_owner_forecast_GB": 25
+      "fable_two_owner_forecast_GB": 25,
+      "fable_forecast_GB": [
+        25,
+        25
+      ]
     },
     {
       "case": "strata-2-100000-20",
@@ -1926,7 +2052,11 @@
       "owners": 2,
       "events": 10000,
       "status": "not measured as a complete guarded fit",
-      "fable_two_owner_forecast_GB": 22
+      "fable_two_owner_forecast_GB": 22,
+      "fable_forecast_GB": [
+        22,
+        22
+      ]
     },
     {
       "case": "start-stop-2-100000-20",
@@ -1935,7 +2065,11 @@
       "owners": 2,
       "events": 10000,
       "status": "not measured as a complete guarded fit",
-      "fable_two_owner_forecast_GB": 35
+      "fable_two_owner_forecast_GB": 35,
+      "fable_forecast_GB": [
+        35,
+        35
+      ]
     },
     {
       "case": "status-2-100000-20",
@@ -1944,7 +2078,11 @@
       "owners": 2,
       "events": 10000,
       "status": "not measured as a complete guarded fit",
-      "fable_two_owner_forecast_GB": 35
+      "fable_two_owner_forecast_GB": 35,
+      "fable_forecast_GB": [
+        35,
+        35
+      ]
     },
     {
       "case": "split-2-100000-20",
@@ -1953,7 +2091,11 @@
       "owners": 2,
       "events": 10000,
       "status": "not measured as a complete guarded fit",
-      "fable_two_owner_forecast_GB": 60
+      "fable_two_owner_forecast_GB": 60,
+      "fable_forecast_GB": [
+        60,
+        60
+      ]
     },
     {
       "case": "exact-2-100000-20",
@@ -1963,6 +2105,10 @@
       "events": 10000,
       "status": "not measured as a complete guarded fit",
       "fable_two_owner_forecast_GB": [
+        60,
+        80
+      ],
+      "fable_forecast_GB": [
         60,
         80
       ]
@@ -1975,6 +2121,10 @@
       "events": 10000,
       "status": "not measured as a complete guarded fit",
       "fable_two_owner_forecast_GB": 20,
+      "fable_forecast_GB": [
+        60,
+        80
+      ],
       "fable_three_owner_multiplier": [
         3,
         4
@@ -1988,6 +2138,10 @@
       "events": 10000,
       "status": "not measured as a complete guarded fit",
       "fable_two_owner_forecast_GB": 25,
+      "fable_forecast_GB": [
+        75,
+        100
+      ],
       "fable_three_owner_multiplier": [
         3,
         4
@@ -2001,6 +2155,10 @@
       "events": 10000,
       "status": "not measured as a complete guarded fit",
       "fable_two_owner_forecast_GB": 22,
+      "fable_forecast_GB": [
+        66,
+        88
+      ],
       "fable_three_owner_multiplier": [
         3,
         4
@@ -2014,6 +2172,10 @@
       "events": 10000,
       "status": "not measured as a complete guarded fit",
       "fable_two_owner_forecast_GB": 35,
+      "fable_forecast_GB": [
+        105,
+        140
+      ],
       "fable_three_owner_multiplier": [
         3,
         4
@@ -2027,6 +2189,10 @@
       "events": 10000,
       "status": "not measured as a complete guarded fit",
       "fable_two_owner_forecast_GB": 35,
+      "fable_forecast_GB": [
+        105,
+        140
+      ],
       "fable_three_owner_multiplier": [
         3,
         4
@@ -2040,6 +2206,10 @@
       "events": 10000,
       "status": "not measured as a complete guarded fit",
       "fable_two_owner_forecast_GB": 60,
+      "fable_forecast_GB": [
+        180,
+        240
+      ],
       "fable_three_owner_multiplier": [
         3,
         4
@@ -2056,6 +2226,10 @@
         60,
         80
       ],
+      "fable_forecast_GB": [
+        180,
+        320
+      ],
       "fable_three_owner_multiplier": [
         3,
         4
@@ -2064,53 +2238,41 @@
   ],
   "unfinished_cases": [
     {
-      "case": "split-2-120-3",
+      "case": "efron-status-3-120-3",
       "status": "unfinished; not a fit price",
       "resources": {
-        "commands": 2,
-        "complete_records": 1,
-        "all_completed": false,
+        "commands": 3,
+        "complete_records": 3,
+        "all_completed": true,
         "no_recorded_failed_work": true,
-        "resource_gap": true,
-        "resource_note": "Observed resource totals only; missing watchdog records are never reconstructed",
+        "resource_gap": false,
+        "resource_note": "complete watchdog records",
         "statuses": [
+          "completed",
+          "completed",
           "completed"
         ],
-        "wall_seconds": 17.544827491044998,
-        "core_seconds": 16.647286000000005,
-        "peak_rss_bytes": 289071104,
+        "wall_seconds": 1030.326755195856,
+        "core_seconds": 896.1375039999999,
+        "peak_rss_bytes": 382201856,
         "workers": [
           1
         ]
-      }
-    },
-    {
-      "case": "strata-owner-3-120-3",
-      "status": "unfinished; not a fit price",
-      "resources": {
-        "commands": 2,
-        "complete_records": 1,
-        "all_completed": false,
-        "no_recorded_failed_work": true,
-        "resource_gap": true,
-        "resource_note": "Observed resource totals only; missing watchdog records are never reconstructed",
-        "statuses": [
-          "completed"
-        ],
-        "wall_seconds": 49.8112579844892,
-        "core_seconds": 47.513144999999994,
-        "peak_rss_bytes": 298319872,
-        "workers": [
-          1
-        ]
-      }
+      },
+      "native_sha256": "ea8d031b6016c0a56647ee9b796c726219e79bcc9e64f1e11044f0c6ee3a7ca0",
+      "canonical_input_sha256": "e0dd3fd796f3c9b738f3fcea1ac9aa1594b0ebb257e9b1734d030f84c870d30e",
+      "completed_score_passes": 7,
+      "final_rows": 0,
+      "completed_share_payload_bytes": 20325309022,
+      "completed_share_rounds": 151605,
+      "completed_native_seconds": 936.6962246339999
     },
     {
       "case": "breslow-2-100000-20",
       "status": "unfinished; not a fit price",
       "resources": {
-        "commands": 7,
-        "complete_records": 6,
+        "commands": 11,
+        "complete_records": 9,
         "all_completed": false,
         "no_recorded_failed_work": true,
         "resource_gap": true,
@@ -2121,10 +2283,13 @@
           "completed",
           "completed",
           "completed",
+          "completed",
+          "completed",
+          "completed",
           "completed"
         ],
-        "wall_seconds": 2023.0675333216786,
-        "core_seconds": 1799.3504409999998,
+        "wall_seconds": 3666.6962360218167,
+        "core_seconds": 3262.2606349999996,
         "peak_rss_bytes": 1847951360,
         "workers": [
           1
@@ -2132,11 +2297,11 @@
       },
       "native_sha256": "f852f1bab657f2031793139194ae1ae75e6c1c27e0782c0db5cc9d392d45986c",
       "canonical_input_sha256": "ecbaebda4223c52f0a2d69ceddc876d024059cf3dc7833f13e03b12d89bfb2ec",
-      "completed_score_passes": 6,
+      "completed_score_passes": 10,
       "final_rows": 0,
-      "completed_share_payload_bytes": 17626590417,
-      "completed_share_rounds": 6578,
-      "completed_native_seconds": 1994.296133705
+      "completed_share_payload_bytes": 29577416377,
+      "completed_share_rounds": 10970,
+      "completed_native_seconds": 3600.581051046
     },
     {
       "case": "status-2-1000-20",

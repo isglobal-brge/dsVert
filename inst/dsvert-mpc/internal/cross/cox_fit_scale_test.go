@@ -115,6 +115,9 @@ func coxFit(t *testing.T, d coxData) map[string]any {
 	binary := fmt.Sprintf("%x", sha256.Sum256(raw))
 	state := coxState{Input: input, Binary: binary}
 	statePath := os.Getenv("DSVERT_COX_STATE")
+	if unitLive() {
+		statePath = ""
+	}
 	if statePath != "" {
 		raw, e = os.ReadFile(statePath)
 		if e == nil {
@@ -127,6 +130,9 @@ func coxFit(t *testing.T, d coxData) map[string]any {
 		}
 	}
 	limit, _ := strconv.Atoi(os.Getenv("DSVERT_COX_PASSES"))
+	if unitLive() {
+		limit = 0
+	}
 	p, n := len(d.ColumnOwners), len(d.X)
 	// The 48-bit seed plus two scan allowances required one refinement in
 	// the measured whole fit. Start one step higher to avoid repeated final
@@ -141,7 +147,7 @@ func coxFit(t *testing.T, d coxData) map[string]any {
 		fraction += 32
 		mag += uint(8 * bits.Len(uint(n)))
 	}
-	f := NewScaleFixture(t, ScalePlan{d.Owners, fraction, mag, uint64(n) * uint64(10000000+10000*p*p)})
+	f := NewScaleFixture(t, ScalePlan{d.Owners, fraction, mag, uint64(n) * uint64(10000000+10000*p*p)}, max(2, (n+8191)/8192), 1)
 	r := &coxRouter{f: f}
 	if coxGap(d) {
 		r.gap = coxNewGapPlan(t, r, d)
@@ -186,7 +192,7 @@ func coxFit(t *testing.T, d coxData) map[string]any {
 			if limit > 0 {
 				rows = 4
 			}
-			if s := os.Getenv("DSVERT_COX_FINAL_ROWS"); s != "" {
+			if s := os.Getenv("DSVERT_COX_FINAL_ROWS"); s != "" && !unitLive() {
 				rows, e = strconv.Atoi(s)
 				fixtureRequire(t, e)
 				if rows < 1 {
@@ -287,6 +293,7 @@ func coxFit(t *testing.T, d coxData) map[string]any {
 		size := srvecnorm(step)
 		state.Trace = append(state.Trace, map[string]any{"pass": state.Pass, "step": srfloat(size), "score_error": srfloat(evalerr)})
 		t.Logf("Cox pass=%d step=%g seconds=%.3f", state.Pass, srfloat(size), time.Since(start).Seconds())
+		unitCheckpoint(t, f, fmt.Sprintf("score-%d", state.Pass))
 		state.Pass++
 		// The whole-ball covariance envelope grows with dimension. A stricter
 		// public candidate threshold avoids repeating the final p-by-p pass

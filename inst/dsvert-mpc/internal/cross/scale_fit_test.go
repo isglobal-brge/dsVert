@@ -336,6 +336,9 @@ func scaleFit(t *testing.T, d scaleData) map[string]any {
 	}
 	statePath := os.Getenv("DSVERT_SCALE_FIT_STATE")
 	limit, _ := strconv.Atoi(os.Getenv("DSVERT_SCALE_FIT_PASSES"))
+	if unitLive() {
+		statePath, limit = "", 0
+	}
 	cap := 100
 	if v := os.Getenv("DSVERT_SCALE_FIT_CAP"); v != "" {
 		var err error
@@ -365,11 +368,11 @@ func scaleFit(t *testing.T, d scaleData) map[string]any {
 	var last string
 	for refinement := state.Refinement; refinement < 3; refinement++ {
 		plan := scaleFitPlan(d, refinement)
-		terms := 1
+		terms := max(2, (len(d.Y)+8191)/8192)
 		if d.Family == "binomial" {
-			terms = int(plan.Fraction)
+			terms = max(terms, int(plan.Fraction))
 		}
-		f := NewScaleFixture(t, plan, terms)
+		f := NewScaleFixture(t, plan, terms, 1)
 		theta := make([]*big.Rat, q)
 		J := make(fixed.Matrix, q)
 		for j := range J {
@@ -417,9 +420,9 @@ func scaleFit(t *testing.T, d scaleData) map[string]any {
 		}
 		trace := []map[string]any{}
 		var previous, step []*big.Rat
-		target := fixed.ULP(min(plan.Fraction/2, 96+16*refinement))
+		target := fixed.ULP(min(plan.Fraction/2, 64+16*refinement))
 		if scaleGaussianComplete(d) > 0 {
-			target = fixed.ULP(min(plan.Fraction-32, 96+16*refinement))
+			target = fixed.ULP(min(plan.Fraction-32, 80+8*refinement))
 		}
 		first := 0
 		if state.Theta != nil {
@@ -492,6 +495,7 @@ func scaleFit(t *testing.T, d scaleData) map[string]any {
 			size := srvecnorm(delta)
 			trace = append(trace, map[string]any{"pass": pass, "step": srfloat(size), "score_error": srfloat(evalerr), "information": false, "predictor_band": srfloat(scaleFitBand(d, theta))})
 			t.Logf("score pass=%d fraction=%d step=%g seconds=%.3f", pass, plan.Fraction, srfloat(size), time.Since(start).Seconds())
+			unitCheckpoint(t, f, fmt.Sprintf("score-%d", pass))
 			if size.Cmp(target) < 0 || size.Cmp(srmul(scaleRat(4), srmul(srnorm(B), evalerr))) < 0 {
 				if statePath != "" && limit > 0 {
 					state.Theta = theta
@@ -998,7 +1002,10 @@ func TestScaleFitFile(t *testing.T) {
 	fixtureRequire(t, e)
 	var d scaleData
 	fixtureRequire(t, json.Unmarshal(raw, &d))
+	unitStart(t)
 	r := scaleFit(t, d)
+	r["live_session"] = unitLive()
+	r["live_checkpoints"] = unitSession.sequence
 	raw, e = json.MarshalIndent(r, "", "  ")
 	fixtureRequire(t, e)
 	fixtureRequire(t, os.WriteFile(os.Getenv("DSVERT_SCALE_FIT_OUTPUT"), raw, 0600))

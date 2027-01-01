@@ -388,25 +388,26 @@ func coxEvaluate(t *testing.T, r *coxRouter, d coxData, beta []*big.Rat, final b
 	if last == 0 {
 		last = p
 	}
-	wx := f.OwnerProducts(t, w, cols[:last], d.ColumnOwners[:last], scaleRat(-1), scaleRat(1), false)
 	means := make([]ScaleValue, last)
 	for j := 0; j < last; j++ {
-		q := l.risk(t, r, wx[j])
+		wx := f.TimesOwner(t, w, cols[j], d.ColumnOwners[j], scaleRat(-1), scaleRat(1))
+		q := l.risk(t, r, wx)
 		if d.Ties == "efron" {
-			q = f.Sub(t, q, coxMask(t, r, l.block(t, r, coxMask(t, r, wx[j], status, d.StatusOwner)), l.fraction, d.TimeOwner))
+			q = f.Sub(t, q, coxMask(t, r, l.block(t, r, coxMask(t, r, wx, status, d.StatusOwner)), l.fraction, d.TimeOwner))
 		}
 		means[j] = f.Mul(t, q, rec)
 		// S1/S0 is a weighted mean of columns in [-1,1], also for Efron's
 		// nonnegative fractional risk weights. Padding gives zero.
 		means[j].bound = scaleBound(t, scaleRat(-1), scaleRat(1), means[j].bound.Error(), f.Plan.Fraction)
-		wx[j] = ScaleValue{}
+		unitCheckpoint(t, f, fmt.Sprintf("final-mean-%d", j))
 	}
-	mx := f.OwnerProducts(t, m, cols[first:last], d.ColumnOwners[first:last], scaleRat(-1), scaleRat(1), false)
 	result.Information = make([][]ScaleTotal, p)
 	for j := first; j < last; j++ {
 		result.Information[j] = make([]ScaleTotal, p)
 		a := f.Mul(t, means[j], counts)
-		copy(result.Information[j], coxInformationRow(t, f, mx[j-first], a, cols[:j+1], d.ColumnOwners[:j+1], means[:j+1]))
+		mx := f.TimesOwner(t, m, cols[j], d.ColumnOwners[j], scaleRat(-1), scaleRat(1))
+		copy(result.Information[j], coxInformationRow(t, f, mx, a, cols[:j+1], d.ColumnOwners[:j+1], means[:j+1]))
+		unitCheckpoint(t, f, fmt.Sprintf("final-information-%d", j))
 	}
 	if first == 0 && last == p {
 		for j := 0; j < p; j++ {
@@ -530,7 +531,10 @@ func TestCoxScaleFile(t *testing.T) {
 	decoder.DisallowUnknownFields()
 	fixtureRequire(t, decoder.Decode(&d))
 	fixtureRequire(t, d.validate())
+	unitStart(t)
 	result := coxFit(t, d)
+	result["live_session"] = unitLive()
+	result["live_checkpoints"] = unitSession.sequence
 	raw, e = json.MarshalIndent(result, "", "  ")
 	fixtureRequire(t, e)
 	fixtureRequire(t, os.WriteFile(os.Getenv("DSVERT_COX_OUTPUT"), raw, 0600))

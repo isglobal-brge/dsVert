@@ -4,6 +4,7 @@ package cross
 
 import (
 	"encoding/json"
+	"fmt"
 	"math"
 	"math/big"
 	"os"
@@ -320,6 +321,7 @@ func scaleMultinomial(t *testing.T, f *ScaleFixture, d scaleData) map[string]any
 						info[c*p+j][e*p+l] = total
 						info[e*p+l][c*p+j] = total
 					}
+					unitCheckpoint(t, f, fmt.Sprintf("information-%d-%d-%d", c, e, j))
 				}
 			}
 		}

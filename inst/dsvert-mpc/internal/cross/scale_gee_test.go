@@ -4,6 +4,7 @@ package cross
 
 import (
 	"encoding/json"
+	"fmt"
 	"math"
 	"math/big"
 	"os"
@@ -468,6 +469,7 @@ func scaleGEE(t *testing.T, f *ScaleFixture, d scaleData) map[string]any {
 					bread[j][k] = f.Total(t, f.Sub(t, f.Scale(t, diagonal[k-j], a), correction[k-j]))
 					bread[k][j] = bread[j][k]
 				}
+				unitCheckpoint(t, f, fmt.Sprintf("bread-%d", j))
 			}
 		}
 	} else {
@@ -596,6 +598,7 @@ func scaleGEE(t *testing.T, f *ScaleFixture, d scaleData) map[string]any {
 					meat[j][k] = f.TotalProduct(t, clusterScores[j], clusterScores[k])
 					meat[k][j] = meat[j][k]
 				}
+				unitCheckpoint(t, f, fmt.Sprintf("meat-%d", j))
 			}
 		}
 		result["bread"] = bread

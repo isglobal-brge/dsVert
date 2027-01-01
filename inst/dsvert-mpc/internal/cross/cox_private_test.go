@@ -13,6 +13,13 @@ import (
 // Only the named sort comparison caller opens a result. Equality/count
 // predicates return one XOR share to each holder, including all three owners.
 func coxPredicate(t *testing.T, r *coxRouter, a, b ScaleValue, skip int, op string, k int) [][]byte {
+	constants := make([]int, a.Len())
+	for i := range constants {
+		constants[i] = k
+	}
+	return coxPredicates(t, r, a, b, skip, op, constants)
+}
+func coxPredicates(t *testing.T, r *coxRouter, a, b ScaleValue, skip int, op string, constants []int) [][]byte {
 	f := r.f
 	n := a.Len()
 	width := f.he.P.BitLen() + 1
@@ -33,8 +40,22 @@ func coxPredicate(t *testing.T, r *coxRouter, a, b ScaleValue, skip int, op stri
 					}
 				}
 			}
-			c := coxCircuit(f.he.P, 2, end-start, skip, op, k)
+			c := coxCircuit(f.he.P, 2, end-start, skip, op, constants[start:end])
 			v := coxYao(t, r, c, input)
+			for o := range out {
+				copy(out[o][start:end], v[o])
+			}
+		}
+		return out
+	}
+	if n > 1024 {
+		for start := 0; start < n; start += 1024 {
+			end := min(n, start+1024)
+			idx := make([]int, end-start)
+			for i := range idx {
+				idx[i] = start + i
+			}
+			v := coxPredicates(t, r, f.Gather(t, a, idx), f.Gather(t, b, idx), skip, op, constants[start:end])
 			for o := range out {
 				copy(out[o][start:end], v[o])
 			}
@@ -46,14 +67,21 @@ func coxPredicate(t *testing.T, r *coxRouter, a, b ScaleValue, skip int, op stri
 	av := g.fieldAdd(g.fieldAdd(input[0], input[1], f.he.P), input[2], f.he.P)
 	var value coxXorBits
 	if op == "lessconst" {
-		value = g.less(av[skip:], coxRepeatedX(n, width-skip, big.NewInt(int64(k))))
+		values := make([]*big.Int, n)
+		for i, k := range constants {
+			values[i] = big.NewInt(int64(k))
+		}
+		value = g.less(av[skip:], coxConstantX(values, width-skip))
 	} else if op == "constant" {
 		value = coxNotX(coxZerosX(n))
 		for bit := skip; bit < width; bit++ {
-			v := coxNotX(av[bit])
-			if bit-skip < 63 && uint64(k)>>uint(bit-skip)&1 != 0 {
-				v = av[bit]
+			expected := coxZerosX(n)
+			for i, k := range constants {
+				if bit-skip < 63 && uint64(k)>>uint(bit-skip)&1 != 0 {
+					expected.share[0][i] = 1
+				}
 			}
+			v := coxNotX(coxXorX(av[bit], expected))
 			value = g.and(value, v)
 		}
 	} else {
@@ -150,8 +178,21 @@ func coxCountMasks(t *testing.T, r *coxRouter, count ScaleValue, cap int) []Scal
 	}
 	rounded := f.Add(t, count, f.Constant(t, big.NewRat(1, 2), count.Len()))
 	masks := make([]ScaleValue, cap+1)
+	n := count.Len()
+	index, constants := make([]int, (cap+1)*n), make([]int, (cap+1)*n)
 	for k := range masks {
-		masks[k] = coxArithmeticBit(t, r, coxPredicate(t, r, rounded, rounded, int(f.Plan.Fraction), "constant", k))
+		for i := 0; i < n; i++ {
+			index[k*n+i] = i
+			constants[k*n+i] = k
+		}
+	}
+	expanded := f.Gather(t, rounded, index)
+	values := coxArithmeticBit(t, r, coxPredicates(t, r, expanded, expanded, int(f.Plan.Fraction), "constant", constants))
+	for k := range masks {
+		for i := 0; i < n; i++ {
+			index[i] = k*n + i
+		}
+		masks[k] = f.Gather(t, values, index[:n])
 	}
 	return masks
 }

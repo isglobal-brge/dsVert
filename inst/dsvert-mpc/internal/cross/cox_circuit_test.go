@@ -184,7 +184,7 @@ func (b *coxBuilder) fieldAdd(a, c []circuit.Wire, P *big.Int) []circuit.Wire {
 // Operations: less compares distinct shuffled keys (opening permitted);
 // equal compares adjacent primary keys (output remains shared); positive
 // count selectors remain shared. Integer inputs are unscaled field shares.
-func coxCircuit(P *big.Int, owners, count, skip int, op string, constant int) *circuit.Circuit {
+func coxCircuit(P *big.Int, owners, count, skip int, op string, constants []int) *circuit.Circuit {
 	width := P.BitLen() + 1
 	per := 2 * width * count
 	b := coxBuilder{c: circuit.Circuit{NumWires: owners * per}}
@@ -198,7 +198,9 @@ func coxCircuit(P *big.Int, owners, count, skip int, op string, constant int) *c
 		a, c := coxWires(2*j*width, width), coxWires((2*j+1)*width, width)
 		for o := 1; o < owners; o++ {
 			a = b.fieldAdd(a, coxWires(o*per+2*j*width, width), P)
-			c = b.fieldAdd(c, coxWires(o*per+(2*j+1)*width, width), P)
+			if op == "less" || op == "equal" {
+				c = b.fieldAdd(c, coxWires(o*per+(2*j+1)*width, width), P)
+			}
 		}
 		switch op {
 		case "less":
@@ -210,12 +212,12 @@ func coxCircuit(P *big.Int, owners, count, skip int, op string, constant int) *c
 			}
 			outputs[j] = eq
 		case "lessconst":
-			outputs[j] = b.less(a[skip:], b.integer(big.NewInt(int64(constant)), width-skip))
+			outputs[j] = b.less(a[skip:], b.integer(big.NewInt(int64(constants[j])), width-skip))
 		case "constant":
 			eq := b.one
 			for k := skip; k < width; k++ {
 				v := b.zero
-				if (k-skip) < 63 && uint64(constant)>>uint(k-skip)&1 != 0 {
+				if (k-skip) < 63 && uint64(constants[j])>>uint(k-skip)&1 != 0 {
 					v = b.one
 				}
 				eq = b.and(eq, b.not(b.xor(a[k], v)))

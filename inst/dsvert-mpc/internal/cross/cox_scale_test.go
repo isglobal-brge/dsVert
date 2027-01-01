@@ -50,7 +50,7 @@ func (d coxData) validate() error {
 				return fmt.Errorf("Cox design outside declared box")
 			}
 		}
-		if len(d.Entry) > 0 && (!isFinite(d.Entry[i]) || d.Entry[i] >= d.Time[i]) {
+		if len(d.Entry) > 0 && (!isFinite(d.Entry[i]) || d.EntryOwner == d.TimeOwner && d.Entry[i] >= d.Time[i]) {
 			return fmt.Errorf("Cox entry must precede stop")
 		}
 	}
@@ -71,14 +71,16 @@ func (d coxData) stratum(i int) int {
 	return d.Strata[i]
 }
 func (d coxData) route() string {
-	if len(d.Entry) > 0 && d.EntryOwner != d.TimeOwner {
-		return "engine: split-order share sort pending"
-	}
-	if len(d.Strata) > 0 && d.StrataOwner != d.TimeOwner {
-		return "engine: separately owned strata"
-	}
-	if d.StatusOwner != d.TimeOwner && d.Ties != "breslow" {
-		return "engine: private-status non-Breslow"
+	if coxGap(d) {
+		if len(d.Entry) > 0 && d.EntryOwner != d.TimeOwner && (len(d.Strata) > 0 || d.Ties != "breslow") {
+			return "engine: combined split variant"
+		}
+		if len(d.Strata) > 0 && d.StrataOwner != d.TimeOwner && d.Ties != "breslow" {
+			return "engine: separate strata non-Breslow"
+		}
+		if d.StatusOwner != d.TimeOwner && d.Ties != "breslow" && (len(d.Strata) > 0 || len(d.Entry) > 0 || d.Cap < 1) {
+			return "engine: private-status combination or missing cap"
+		}
 	}
 	if d.Ties == "exact" && d.Cap < 1 {
 		return "engine: exact cap"
@@ -314,6 +316,9 @@ type coxEvaluation struct {
 }
 
 func coxEvaluate(t *testing.T, r *coxRouter, d coxData, beta []*big.Rat, final bool) coxEvaluation {
+	if coxGap(d) {
+		return coxGapEvaluate(t, r, d, beta, final)
+	}
 	f := r.f
 	l := coxMakeLayout(d)
 	n, p := len(d.X), len(d.ColumnOwners)

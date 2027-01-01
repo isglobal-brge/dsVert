@@ -23,6 +23,10 @@ func coxPredicates(t *testing.T, r *coxRouter, a, b ScaleValue, skip int, op str
 	f := r.f
 	n := a.Len()
 	width := f.he.P.BitLen() + 1
+	word := coxWordWidth(f.he.P)
+	if word > 0 {
+		width = word
+	}
 	out := make([][]byte, f.Plan.Owners)
 	for o := range out {
 		out[o] = make([]byte, n)
@@ -64,7 +68,12 @@ func coxPredicates(t *testing.T, r *coxRouter, a, b ScaleValue, skip int, op str
 	}
 	g := coxNewGMW(t)
 	input := coxInputX(a.shares, width, f.he.P)
-	av := g.fieldAdd(g.fieldAdd(input[0], input[1], f.he.P), input[2], f.he.P)
+	var av coxXorWord
+	if word > 0 {
+		av = g.add(g.add(input[0], input[1]), input[2])
+	} else {
+		av = g.fieldAdd(g.fieldAdd(input[0], input[1], f.he.P), input[2], f.he.P)
+	}
 	var value coxXorBits
 	if op == "lessconst" {
 		values := make([]*big.Int, n)
@@ -86,7 +95,12 @@ func coxPredicates(t *testing.T, r *coxRouter, a, b ScaleValue, skip int, op str
 		}
 	} else {
 		input = coxInputX(b.shares, width, f.he.P)
-		bv := g.fieldAdd(g.fieldAdd(input[0], input[1], f.he.P), input[2], f.he.P)
+		var bv coxXorWord
+		if word > 0 {
+			bv = g.add(g.add(input[0], input[1]), input[2])
+		} else {
+			bv = g.fieldAdd(g.fieldAdd(input[0], input[1], f.he.P), input[2], f.he.P)
+		}
 		if op == "less" {
 			value = g.less(av, bv)
 		} else {
@@ -201,6 +215,7 @@ func coxOpenBit(t *testing.T, r *coxRouter, v [][]byte) bool {
 	if len(v[0]) != 1 {
 		t.Fatal("only an aggregate decision may open here")
 	}
+	r.decisions++
 	bit := byte(0)
 	for _, a := range v {
 		bit ^= a[0]

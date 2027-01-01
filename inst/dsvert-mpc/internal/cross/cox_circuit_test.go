@@ -184,8 +184,18 @@ func (b *coxBuilder) fieldAdd(a, c []circuit.Wire, P *big.Int) []circuit.Wire {
 // Operations: less compares distinct shuffled keys (opening permitted);
 // equal compares adjacent primary keys (output remains shared); positive
 // count selectors remain shared. Integer inputs are unscaled field shares.
+func coxWordWidth(P *big.Int) int {
+	if new(big.Int).And(P, new(big.Int).Sub(P, big.NewInt(1))).Sign() == 0 {
+		return P.BitLen() - 1
+	}
+	return 0
+}
 func coxCircuit(P *big.Int, owners, count, skip int, op string, constants []int) *circuit.Circuit {
 	width := P.BitLen() + 1
+	word := coxWordWidth(P)
+	if word > 0 {
+		width = word
+	}
 	per := 2 * width * count
 	b := coxBuilder{c: circuit.Circuit{NumWires: owners * per}}
 	for o := 0; o < owners; o++ {
@@ -197,9 +207,17 @@ func coxCircuit(P *big.Int, owners, count, skip int, op string, constants []int)
 	for j := 0; j < count; j++ {
 		a, c := coxWires(2*j*width, width), coxWires((2*j+1)*width, width)
 		for o := 1; o < owners; o++ {
-			a = b.fieldAdd(a, coxWires(o*per+2*j*width, width), P)
+			if word > 0 {
+				a = b.add(a, coxWires(o*per+2*j*width, width))
+			} else {
+				a = b.fieldAdd(a, coxWires(o*per+2*j*width, width), P)
+			}
 			if op == "less" || op == "equal" {
-				c = b.fieldAdd(c, coxWires(o*per+(2*j+1)*width, width), P)
+				if word > 0 {
+					c = b.add(c, coxWires(o*per+(2*j+1)*width, width))
+				} else {
+					c = b.fieldAdd(c, coxWires(o*per+(2*j+1)*width, width), P)
+				}
 			}
 		}
 		switch op {

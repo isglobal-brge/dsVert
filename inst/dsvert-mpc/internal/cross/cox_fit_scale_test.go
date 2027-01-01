@@ -18,6 +18,7 @@ import (
 )
 
 type coxState struct {
+	Comparisons, Decisions    uint64
 	Input, Binary             string
 	Beta, Previous, Step      []*big.Rat
 	J                         fixed.Matrix
@@ -97,7 +98,7 @@ func coxFit(t *testing.T, d coxData) map[string]any {
 	if d.Events < 5 {
 		t.Fatal("Cox event count below nfilter.tab")
 	}
-	if d.Ties == "exact" {
+	if d.Ties == "exact" && !coxGap(d) {
 		for _, s := range coxMakeLayout(d).slots {
 			if s.count > d.Cap {
 				return map[string]any{"route": "engine: exact tie above public cap", "completed": false, "production_release": false}
@@ -136,14 +137,26 @@ func coxFit(t *testing.T, d coxData) map[string]any {
 		fraction += uint(64 + 2*d.Cap*bits.Len(uint(n)))
 		mag += uint(4 * d.Cap * bits.Len(uint(n)))
 	}
+	if coxGap(d) {
+		fraction += 32
+		mag += uint(8 * bits.Len(uint(n)))
+	}
 	f := NewScaleFixture(t, ScalePlan{d.Owners, fraction, mag, uint64(n) * uint64(10000000+10000*p*p)})
 	r := &coxRouter{f: f}
+	if coxGap(d) {
+		r.gap = coxNewGapPlan(t, r, d)
+		if !r.gap.capPass {
+			return map[string]any{"route": "engine: tie above public cap", "completed": false, "production_release": false}
+		}
+	}
 	save := func() map[string]any {
 		state.Cost = scaleCostAdd(state.Cost, f.he.Cost)
 		state.Cuts += f.Cuts
 		state.Totals += f.Totals
 		state.Routes += r.routes
 		state.OTs += r.ots
+		state.Comparisons += r.comparisons
+		state.Decisions += r.decisions
 		state.Seconds += time.Since(start).Seconds()
 		raw, e := json.Marshal(state)
 		fixtureRequire(t, e)
@@ -236,6 +249,8 @@ func coxFit(t *testing.T, d coxData) map[string]any {
 			result["seconds"] = state.Seconds + time.Since(start).Seconds()
 			result["routes"] = state.Routes + r.routes
 			result["routing_ots"] = state.OTs + r.ots
+			result["sort_comparison_bits"] = state.Comparisons + r.comparisons
+			result["aggregate_decision_bits"] = state.Decisions + r.decisions
 			result["completed"] = true
 			result["route"] = "share"
 			result["owners"] = d.Owners

@@ -218,13 +218,15 @@ func coxPad(label ot.Label, branch byte, data []byte) {
 }
 
 type coxRouter struct {
-	f                  *ScaleFixture
-	bases              map[[2]int]coxBase
-	serial             uint64
-	routes, ots        uint64
-	first, last        int
-	skipScore, skipLog bool
-	center             []ScaleTotal
+	comparisons, decisions uint64
+	gap                    *coxGapPlan
+	f                      *ScaleFixture
+	bases                  map[[2]int]coxBase
+	serial                 uint64
+	routes, ots            uint64
+	first, last            int
+	skipScore, skipLog     bool
+	center                 []ScaleTotal
 }
 
 func (r *coxRouter) route(t *testing.T, a ScaleValue, index []int, owner int) ScaleValue {

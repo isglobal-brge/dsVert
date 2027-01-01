@@ -38,10 +38,15 @@ func coxPermute(t *testing.T, r *coxRouter, v ScaleValue, p []int, owner int) Sc
 	return coxTrim(t, r.f, r.permutation(t, v, append(append([]int(nil), p...), -1), owner), len(p))
 }
 func coxNewSplit(t *testing.T, r *coxRouter, d coxData) *coxSplit {
-	f := r.f
+	model := r.f
 	n := len(d.X)
 	N := 2 * n
 	ib := bits.Len(uint(N))
+	// Sort keys are unsigned words, as in the guard's word circuits. They
+	// carry no fixed-point fraction. Routing uses the same additive switch
+	// operation modulo the word width; model values retain their own field.
+	f := &ScaleFixture{he: &GuardFixture{Owners: d.Owners, P: new(big.Int).Lsh(big.NewInt(1), uint(64+ib))}, Plan: ScalePlan{Owners: d.Owners}}
+	keyRouter := &coxRouter{f: f}
 	s := f.he.empty(N)
 	for i := 0; i < N; i++ {
 		row := i % n
@@ -63,6 +68,17 @@ func coxNewSplit(t *testing.T, r *coxRouter, d coxData) *coxSplit {
 		s[owner][i].Set(v)
 	}
 	keys := f.value(s, scaleBound(t, scaleRat(0), new(big.Rat).SetInt(new(big.Int).Lsh(big.NewInt(1), uint(64+ib))), scaleRat(0), f.Plan.Fraction))
+	// Joint interval admission opens one all-valid bit, never row outcomes.
+	stopIndex, entryIndex := make([]int, n), make([]int, n)
+	for i := range stopIndex {
+		stopIndex[i] = i
+		entryIndex[i] = i + n
+	}
+	valid := coxPredicate(t, keyRouter, f.Gather(t, keys, entryIndex), f.Gather(t, keys, stopIndex), 0, "less", 0)
+	validSum := coxSum(t, f, coxArithmeticBit(t, keyRouter, valid))
+	if !coxOpenBit(t, keyRouter, coxPredicate(t, keyRouter, validSum, validSum, 0, "constant", n)) {
+		t.Fatal("Cox entry must precede stop")
+	}
 	plan := &coxSplit{n: n}
 	for o := 0; o < d.Owners; o++ {
 		p := make([]int, N)
@@ -76,7 +92,7 @@ func coxNewSplit(t *testing.T, r *coxRouter, d coxData) *coxSplit {
 			p[i], p[j] = p[j], p[i]
 		}
 		plan.permutations = append(plan.permutations, p)
-		keys = coxPermute(t, r, keys, p, o)
+		keys = coxPermute(t, keyRouter, keys, p, o)
 	}
 	// Breadth-first quicksort batches all comparisons at one partition depth.
 	// It uses O(n log n) expected comparisons after the specified random shuffle.
@@ -96,7 +112,7 @@ func coxNewSplit(t *testing.T, r *coxRouter, d coxData) *coxSplit {
 		if len(a) == 0 {
 			break
 		}
-		shares := coxPredicate(t, r, f.Gather(t, keys, a), f.Gather(t, keys, b), 0, "less", 0)
+		shares := coxPredicate(t, keyRouter, f.Gather(t, keys, a), f.Gather(t, keys, b), 0, "less", 0)
 		// These are exactly O2's permitted comparison outcomes, not time keys.
 		result := make([]byte, len(a))
 		for o := range shares {
@@ -104,6 +120,7 @@ func coxNewSplit(t *testing.T, r *coxRouter, d coxData) *coxSplit {
 				result[i] ^= v
 			}
 		}
+		keyRouter.comparisons += uint64(len(result))
 		f.he.Cost.Bytes += uint64(len(result) * d.Owners)
 		f.he.Cost.Rounds++
 		next := [][2]int{}
@@ -139,11 +156,16 @@ func coxNewSplit(t *testing.T, r *coxRouter, d coxData) *coxSplit {
 		left[i] = i
 		right[i] = i + 1
 	}
-	equal := coxPredicate(t, r, f.Gather(t, keys, left), f.Gather(t, keys, right), ib, "equal", 0)
+	equal := coxPredicate(t, keyRouter, f.Gather(t, keys, left), f.Gather(t, keys, right), ib, "equal", 0)
 	for o := range equal {
 		equal[o] = append([]byte{0}, equal[o]...)
 	}
 	plan.same = coxArithmeticBit(t, r, equal)
+	model.he.Cost = scaleCostAdd(model.he.Cost, f.he.Cost)
+	r.routes += keyRouter.routes
+	r.ots += keyRouter.ots
+	r.comparisons += keyRouter.comparisons
+	r.decisions += keyRouter.decisions
 	return plan
 }
 func (s *coxSplit) forward(t *testing.T, r *coxRouter, v ScaleValue) ScaleValue {

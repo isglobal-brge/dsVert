@@ -111,3 +111,22 @@ Breslow/Efron/strata/start-stop/separate status/split entry-stop, and 60–80 GB
 for exact cap four. Three-owner forecasts are 3–4 times those amounts. The
 price collector compares completed matching-scale points only; it performs
 no extrapolation from small fits.
+
+## Measured routing components
+
+`p5-cox-routing.json` records actual checked-OT messages, not a formula applied
+to a smaller run. Decimal MB below are routing payloads only; key setup and
+input entry are separate fields in the artifact. There is one vector per
+measurement, with 48 fractional bits and the section 1.5 field budget.
+
+| Rows | Two owners: permutation / general routing MB | Three owners: permutation / general routing MB |
+| --- | ---: | ---: |
+| 1,000 | 1.031 / 2.131 | 2.213 / 4.578 |
+| 10,000 | 23.433 / 48.241 | 50.339 / 103.625 |
+| 100,000 | 238.441 / 488.422 | 493.922 / 1,011.710 |
+
+At 100,000 rows the padded permutation has 2,097,153 switches; the general
+construction has 4,325,377. With two owners these are 1.40 and 2.87 times N2's
+170 MB estimate respectively. These measurements do not establish any full-fit
+forecast. All twelve measurements together used 199.60 CPU seconds, 781.92
+elapsed seconds on the contended CPU, and 512.60 MB peak RSS under the watchdog.

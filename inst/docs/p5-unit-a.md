@@ -122,3 +122,38 @@ and total opening. Its bytes are about 2.8–3.0 times smaller than the old
 unit. The five-lane forecast is a different precision configuration. The
 retained Gaussian flood and exact CRT path also differ from the faster
 prototype's time forecast.
+
+## Completed p=20 prices
+
+All eight requested prices include admission and exact joint guards. Each
+completed with one information evaluation, no precision refinement, a passing
+whole-fit certificate and R comparison at 1e-8, and observed native exit.
+Every observation uses one core; the two-command concurrency limit remains.
+
+| Model | Owners | n | Native GB | Rounds | Wall / CPU s | Peak RSS GB | Previous GB / byte reduction |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| Gaussian exchangeable GEE | 2 | 10,000 | 3.426 | 2,499 | 1564 / 1532 | 1.491 | 18.591 / 5.43× |
+| Gaussian exchangeable GEE | 2 | 100,000 | 10.043 | 2,407 | 3988 / 3927 | 1.970 | 131.883 / 13.13× |
+| Gaussian exchangeable GEE | 3 | 10,000 | 9.746 | 7,164 | 3454 / 3404 | 1.506 | 50.604 / 5.19× |
+| Multinomial K=4 | 2 | 10,000 | 4.621 | 4,212 | 2520 / 2456 | 1.476 | 24.201 / 5.24× |
+| Multinomial K=4 | 2 | 100,000 | 19.860 | 3,768 | 7718 / 7612 | 1.712 | no complete baseline |
+| Multinomial K=4 | 3 | 10,000 | 14.058 | 10,262 | 4148 / 4069 | 1.469 | 66.865 / 4.76× |
+| Cox Breslow | 2 | 10,000 | 9.026 | 4,861 | 1259 / 1233 | 1.640 | 27.475 / 3.04× |
+| Cox Breslow | 2 | 100,000 | 58.225 | 26,495 | 8602 / 8457 | 1.858 | no complete baseline |
+
+Q2 supplies the GEE and multinomial baselines; Cox step B supplies the
+completed n=10,000 baseline. Cox B at n=100,000 stopped after 71.429 GB of
+partial share work, so it supplies no complete-fit ratio or CPU comparison.
+The unit plan’s roughly 400 GB multinomial and 150 GB Cox figures at
+n=100,000 are projections, not measured baselines.
+
+Large GEE uses 10.043 GB versus 131.883 GB in Q2, a 13.13-fold reduction;
+CPU falls from 11,157 to 3,927 seconds. Small two-owner GEE/multinomial and
+three-owner GEE consume more CPU than Q2; three-owner multinomial uses
+4,069 versus 5,073 seconds. Cox B has no complete CPU resource record.
+
+These observations retain their executable hashes. Later changes outside a
+recorded workload’s path do not relabel an old executable as a new build.
+The large Cox price uses the four-column factor workspace and separate R/native
+phases. Its maximum command was 409 seconds, across 57 bounded commands and
+53 live checkpoints. The 54-case small validation grid is still in progress.

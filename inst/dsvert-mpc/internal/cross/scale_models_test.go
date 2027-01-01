@@ -216,6 +216,11 @@ func scaleMultinomial(t *testing.T, f *ScaleFixture, d scaleData) map[string]any
 	if k < 2 || len(d.Beta) != (k-1)*p || d.Box < 1 {
 		t.Fatal("multinomial public shape")
 	}
+	for _, v := range d.Y {
+		if math.IsNaN(v) || math.IsInf(v, 0) || v < 0 || v >= float64(k) || v != math.Trunc(v) {
+			t.Fatal("class domain")
+		}
+	}
 	eligible := scaleEligible(t, f, d)
 	ex := make([]ScaleValue, k-1)
 	den := f.Constant(t, scaleRat(1), n)
@@ -245,9 +250,6 @@ func scaleMultinomial(t *testing.T, f *ScaleFixture, d scaleData) map[string]any
 		}
 		y := make([]*big.Rat, n)
 		for i, v := range d.Y {
-			if math.IsNaN(v) || math.IsInf(v, 0) || v < 0 || v >= float64(k) || v != math.Trunc(v) {
-				t.Fatal("class domain")
-			}
 			y[i] = scaleRat(0)
 			if int(v) == c+1 {
 				y[i] = scaleRat(1)

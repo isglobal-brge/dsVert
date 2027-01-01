@@ -30,6 +30,9 @@ of every static expression across passes or separate fits.
 Large Cox fits reserve 64 MiB instead, leaving room for continuous local
 columns and risk-set scans; the R harness collects temporary allocations
 before running the native worker. The actual cache budget is measured.
+The client also gives large Cox workers a 900 MiB Go heap budget, because
+R retains its continuous design while waiting. The process-tree watchdog
+remains at 2 GB; a Go heap budget is a runtime target, not a hard RSS cap.
 
 For vectors of at least 32,768 rows, bounded owner-local pools reuse exact,
 immutable rational and quantized representations. Each pool retains at most

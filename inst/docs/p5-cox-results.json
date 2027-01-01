@@ -1,0 +1,2873 @@
+{
+  "production_release": false,
+  "outside_review": "S3 remains open",
+  "completed_and_retained_engine_cases": [
+    {
+      "case": "split-2-120-3",
+      "collection": "b-confirm",
+      "status": "completed whole fit and final exact joint guard",
+      "artifact_sha256": "2c487f89e3b4c5d91975bf828869f7750a8abeb09962adba856b9b9ee6ea0e33",
+      "resources": {
+        "commands": 2,
+        "complete_records": 2,
+        "all_completed": true,
+        "no_recorded_failed_work": true,
+        "resource_gap": false,
+        "resource_note": "complete watchdog records",
+        "statuses": [
+          "completed",
+          "completed"
+        ],
+        "wall_seconds": 435.51855283230543,
+        "core_seconds": 402.01521,
+        "peak_rss_bytes": 369745920,
+        "workers": [
+          1
+        ]
+      },
+      "n": 120,
+      "p": 3,
+      "owners": 2,
+      "events": 12,
+      "ties": "breslow",
+      "price": {
+        "native_payload_bytes": 9351677021,
+        "scheduled_rounds": 2463,
+        "native_seconds": 430.986274071,
+        "includes": "fresh-session continuation overhead and both exact joint guards; excludes federation/alignment and relay envelopes"
+      },
+      "errors": {
+        "coefficient": 1.82557961803109e-15,
+        "se": 1.11022302462516e-15,
+        "loglik": 7.105427357601e-15
+      },
+      "whole_fit_certificate": true,
+      "certificate_pass": true,
+      "information_evaluations": 1,
+      "precision_refinements": 0,
+      "final_chunks": 1,
+      "score_passes": 9,
+      "fractional_bits": 126,
+      "field_bits": 470,
+      "routing_ots": 93236,
+      "routes": 52,
+      "sort_comparison_bits": 1989,
+      "aggregate_decision_bits": 1,
+      "complete_numerical_check": true,
+      "absolute_likelihood_check": true
+    },
+    {
+      "case": "exact-2-1000-20",
+      "collection": "b-grid",
+      "status": "completed whole fit and final exact joint guard",
+      "artifact_sha256": "5f9061ccfce02e0c662a34e94b81d241954c954521cca57bc7257f4b580b1386",
+      "resources": {
+        "commands": 16,
+        "complete_records": 16,
+        "all_completed": true,
+        "no_recorded_failed_work": true,
+        "resource_gap": false,
+        "resource_note": "complete watchdog records",
+        "statuses": [
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed"
+        ],
+        "wall_seconds": 2947.6258940435946,
+        "core_seconds": 2663.982382,
+        "peak_rss_bytes": 804646912,
+        "workers": [
+          1
+        ]
+      },
+      "final_stage_sha256": "df5aaa333458a9c7ec3a750c09ba51b4a77f45c367a913feee676dd1b1428115",
+      "native_sha256": "ea8d031b6016c0a56647ee9b796c726219e79bcc9e64f1e11044f0c6ee3a7ca0",
+      "canonical_input_sha256": "3aaff51e341a5d7b6371263c60b427fe89aafddb0190f7da9ebd202669d92f69",
+      "n": 1000,
+      "p": 20,
+      "owners": 2,
+      "events": 100,
+      "ties": "exact",
+      "price": {
+        "native_payload_bytes": 69258719866,
+        "scheduled_rounds": 10009,
+        "native_seconds": 2911.807969196,
+        "includes": "fresh-session continuation overhead and both exact joint guards; excludes federation/alignment and relay envelopes"
+      },
+      "errors": {
+        "coefficient": 2.30054148474268e-17,
+        "se": 2.22044604925031e-16,
+        "loglik": 1.13686837721616e-13
+      },
+      "whole_fit_certificate": true,
+      "certificate_pass": true,
+      "information_evaluations": 1,
+      "precision_refinements": 0,
+      "final_chunks": 6,
+      "score_passes": 29,
+      "fractional_bits": 244,
+      "field_bits": 810,
+      "routing_ots": 10814100,
+      "routes": 660,
+      "sort_comparison_bits": 0,
+      "aggregate_decision_bits": 0,
+      "complete_numerical_check": true,
+      "absolute_likelihood_check": true
+    },
+    {
+      "case": "efron-status-2-120-3",
+      "collection": "b-small",
+      "status": "completed whole fit and final exact joint guard",
+      "artifact_sha256": "d14159b2cd1f39cf735b2ff1084274216fcf379f04cd8765eded67e947a5e0b5",
+      "resources": {
+        "commands": 3,
+        "complete_records": 3,
+        "all_completed": true,
+        "no_recorded_failed_work": true,
+        "resource_gap": false,
+        "resource_note": "complete watchdog records",
+        "statuses": [
+          "completed",
+          "completed",
+          "completed"
+        ],
+        "wall_seconds": 379.56285067647696,
+        "core_seconds": 359.026736,
+        "peak_rss_bytes": 371847168,
+        "workers": [
+          1
+        ]
+      },
+      "native_sha256": "ea8d031b6016c0a56647ee9b796c726219e79bcc9e64f1e11044f0c6ee3a7ca0",
+      "canonical_input_sha256": "1b322585b8bfe6d91d528be30ac546011d9978b94b7711b7d0d0c6beefaaee93",
+      "n": 120,
+      "p": 3,
+      "owners": 2,
+      "events": 12,
+      "ties": "efron",
+      "price": {
+        "native_payload_bytes": 12628690976,
+        "scheduled_rounds": 3124,
+        "native_seconds": 373.36145963,
+        "includes": "fresh-session continuation overhead and both exact joint guards; excludes federation/alignment and relay envelopes"
+      },
+      "errors": {
+        "coefficient": 2.32859521595574e-15,
+        "se": 1.11022302462516e-16,
+        "loglik": 0
+      },
+      "whole_fit_certificate": true,
+      "certificate_pass": true,
+      "information_evaluations": 1,
+      "precision_refinements": 0,
+      "final_chunks": 1,
+      "score_passes": 9,
+      "fractional_bits": 126,
+      "field_bits": 470,
+      "routing_ots": 354540,
+      "routes": 236,
+      "sort_comparison_bits": 0,
+      "aggregate_decision_bits": 2,
+      "complete_numerical_check": true,
+      "absolute_likelihood_check": true
+    },
+    {
+      "case": "efron-status-3-120-3",
+      "collection": "b-small",
+      "status": "completed whole fit and final exact joint guard",
+      "artifact_sha256": "c597b819df3db1cad6722385839eaf51c7e3f205ee25173a78864829ed18f02f",
+      "resources": {
+        "commands": 5,
+        "complete_records": 5,
+        "all_completed": true,
+        "no_recorded_failed_work": true,
+        "resource_gap": false,
+        "resource_note": "complete watchdog records",
+        "statuses": [
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed"
+        ],
+        "wall_seconds": 1887.757225267589,
+        "core_seconds": 1681.9395829999999,
+        "peak_rss_bytes": 383901696,
+        "workers": [
+          1
+        ]
+      },
+      "native_sha256": "ea8d031b6016c0a56647ee9b796c726219e79bcc9e64f1e11044f0c6ee3a7ca0",
+      "canonical_input_sha256": "e0dd3fd796f3c9b738f3fcea1ac9aa1594b0ebb257e9b1734d030f84c870d30e",
+      "n": 120,
+      "p": 3,
+      "owners": 3,
+      "events": 12,
+      "ties": "efron",
+      "price": {
+        "native_payload_bytes": 39243435900,
+        "scheduled_rounds": 305731,
+        "native_seconds": 1874.662676646,
+        "includes": "fresh-session continuation overhead and both exact joint guards; excludes federation/alignment and relay envelopes"
+      },
+      "errors": {
+        "coefficient": 2.32859521595574e-15,
+        "se": 1.11022302462516e-16,
+        "loglik": 0
+      },
+      "whole_fit_certificate": true,
+      "certificate_pass": true,
+      "information_evaluations": 1,
+      "precision_refinements": 0,
+      "final_chunks": 1,
+      "score_passes": 9,
+      "fractional_bits": 126,
+      "field_bits": 460,
+      "routing_ots": 725476,
+      "routes": 242,
+      "sort_comparison_bits": 0,
+      "aggregate_decision_bits": 4,
+      "complete_numerical_check": true,
+      "absolute_likelihood_check": true
+    },
+    {
+      "case": "exact-status-2-120-3",
+      "collection": "b-small",
+      "status": "completed whole fit and final exact joint guard",
+      "artifact_sha256": "0955338d6aeda61b6ca4f92f781d9c23fc191a0e24877611c1cd7d0acec7aa6d",
+      "resources": {
+        "commands": 3,
+        "complete_records": 3,
+        "all_completed": true,
+        "no_recorded_failed_work": true,
+        "resource_gap": false,
+        "resource_note": "complete watchdog records",
+        "statuses": [
+          "completed",
+          "completed",
+          "completed"
+        ],
+        "wall_seconds": 616.8939110971987,
+        "core_seconds": 585.468138,
+        "peak_rss_bytes": 456589312,
+        "workers": [
+          1
+        ]
+      },
+      "native_sha256": "ea8d031b6016c0a56647ee9b796c726219e79bcc9e64f1e11044f0c6ee3a7ca0",
+      "canonical_input_sha256": "607827d65efd7a1fce6fc8d6f4057df0fb97f90f225bad1eb4920a18a8e216ca",
+      "n": 120,
+      "p": 3,
+      "owners": 2,
+      "events": 12,
+      "ties": "exact",
+      "price": {
+        "native_payload_bytes": 21064239746,
+        "scheduled_rounds": 2772,
+        "native_seconds": 611.029169134,
+        "includes": "fresh-session continuation overhead and both exact joint guards; excludes federation/alignment and relay envelopes"
+      },
+      "errors": {
+        "coefficient": 6.83047368665868e-18,
+        "se": 1.11022302462516e-16,
+        "loglik": 0
+      },
+      "whole_fit_certificate": true,
+      "certificate_pass": true,
+      "information_evaluations": 1,
+      "precision_refinements": 0,
+      "final_chunks": 1,
+      "score_passes": 10,
+      "fractional_bits": 246,
+      "field_bits": 828,
+      "routing_ots": 244910,
+      "routes": 174,
+      "sort_comparison_bits": 0,
+      "aggregate_decision_bits": 2,
+      "complete_numerical_check": true,
+      "absolute_likelihood_check": true
+    },
+    {
+      "case": "exact-status-3-120-3",
+      "collection": "b-small",
+      "status": "completed whole fit and final exact joint guard",
+      "artifact_sha256": "3fa0bf4df646eb5b5cee757895a14a8223e9de4dec043e0e252ff9d7cd2e984f",
+      "resources": {
+        "commands": 9,
+        "complete_records": 9,
+        "all_completed": true,
+        "no_recorded_failed_work": true,
+        "resource_gap": false,
+        "resource_note": "complete watchdog records",
+        "statuses": [
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed"
+        ],
+        "wall_seconds": 3392.638526696712,
+        "core_seconds": 3118.29125,
+        "peak_rss_bytes": 443400192,
+        "workers": [
+          1
+        ]
+      },
+      "final_stage_sha256": "df5aaa333458a9c7ec3a750c09ba51b4a77f45c367a913feee676dd1b1428115",
+      "native_sha256": "ea8d031b6016c0a56647ee9b796c726219e79bcc9e64f1e11044f0c6ee3a7ca0",
+      "canonical_input_sha256": "31a9a6138d684799adbd3f52cd961cb08adffd19e403ca1c8da6b86b0a3340f4",
+      "n": 120,
+      "p": 3,
+      "owners": 3,
+      "events": 12,
+      "ties": "exact",
+      "price": {
+        "native_payload_bytes": 74826476126,
+        "scheduled_rounds": 921977,
+        "native_seconds": 3370.659880644,
+        "includes": "fresh-session continuation overhead and both exact joint guards; excludes federation/alignment and relay envelopes"
+      },
+      "errors": {
+        "coefficient": 6.83047368665868e-18,
+        "se": 1.11022302462516e-16,
+        "loglik": 0
+      },
+      "whole_fit_certificate": true,
+      "certificate_pass": true,
+      "information_evaluations": 1,
+      "precision_refinements": 0,
+      "final_chunks": 3,
+      "score_passes": 10,
+      "fractional_bits": 246,
+      "field_bits": 810,
+      "routing_ots": 598442,
+      "routes": 213,
+      "sort_comparison_bits": 0,
+      "aggregate_decision_bits": 7,
+      "complete_numerical_check": true,
+      "absolute_likelihood_check": true
+    },
+    {
+      "case": "split-2-120-3",
+      "collection": "b-small",
+      "status": "completed whole fit and final exact joint guard",
+      "artifact_sha256": "532ba21efbd0fc029562bda653c4a246ec63a944f8f1806aa8ca1b4e513b0877",
+      "resources": {
+        "commands": 4,
+        "complete_records": 4,
+        "all_completed": true,
+        "no_recorded_failed_work": true,
+        "resource_gap": false,
+        "resource_note": "complete watchdog records",
+        "statuses": [
+          "completed",
+          "completed",
+          "completed",
+          "completed"
+        ],
+        "wall_seconds": 655.0889484472573,
+        "core_seconds": 594.689857,
+        "peak_rss_bytes": 448720896,
+        "workers": [
+          1
+        ]
+      },
+      "native_sha256": "109f122d02e6c27780a9620c85e22b3b6788c733f6c5fdf45d6e8831061a25cb",
+      "canonical_input_sha256": "a3cd338472f5c7c5d39e1e319f80a0beb29a28211a8f080c5424f1e170fe03db",
+      "n": 120,
+      "p": 3,
+      "owners": 2,
+      "events": 12,
+      "ties": "breslow",
+      "price": {
+        "native_payload_bytes": 11856042027,
+        "scheduled_rounds": 4476,
+        "native_seconds": 643.105885251,
+        "includes": "fresh-session continuation overhead and both exact joint guards; excludes federation/alignment and relay envelopes"
+      },
+      "errors": {
+        "coefficient": 1.82557961803109e-15,
+        "se": 1.11022302462516e-15,
+        "loglik": 7.105427357601e-15
+      },
+      "whole_fit_certificate": true,
+      "certificate_pass": true,
+      "information_evaluations": 1,
+      "precision_refinements": 0,
+      "final_chunks": 1,
+      "score_passes": 9,
+      "fractional_bits": 126,
+      "field_bits": 470,
+      "routing_ots": 114752,
+      "routes": 64,
+      "complete_numerical_check": true,
+      "absolute_likelihood_check": true
+    },
+    {
+      "case": "split-3-120-3",
+      "collection": "b-small",
+      "status": "completed whole fit and final exact joint guard",
+      "artifact_sha256": "7a7f4c6b403dcb84c333f858691928f4391111ad74737773e443900050743bcf",
+      "resources": {
+        "commands": 5,
+        "complete_records": 5,
+        "all_completed": true,
+        "no_recorded_failed_work": true,
+        "resource_gap": false,
+        "resource_note": "complete watchdog records",
+        "statuses": [
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed"
+        ],
+        "wall_seconds": 1460.833023633808,
+        "core_seconds": 1379.1281900000001,
+        "peak_rss_bytes": 396996608,
+        "workers": [
+          1
+        ]
+      },
+      "native_sha256": "0ae7f586e262f00c01b33437ca89744322729ecc80b99ce79f4d2b34b4a3cd68",
+      "canonical_input_sha256": "fe555ce0627fa9e5a99d22c932dc6a30d68b90de3377dc43a8a42e435beec5dc",
+      "n": 120,
+      "p": 3,
+      "owners": 3,
+      "events": 12,
+      "ties": "breslow",
+      "price": {
+        "native_payload_bytes": 35983789599,
+        "scheduled_rounds": 633727,
+        "native_seconds": 1448.935214567,
+        "includes": "fresh-session continuation overhead and both exact joint guards; excludes federation/alignment and relay envelopes"
+      },
+      "errors": {
+        "coefficient": 1.82557961803109e-15,
+        "se": 1.11022302462516e-15,
+        "loglik": 7.105427357601e-15
+      },
+      "whole_fit_certificate": true,
+      "certificate_pass": true,
+      "information_evaluations": 1,
+      "precision_refinements": 0,
+      "final_chunks": 1,
+      "score_passes": 9,
+      "fractional_bits": 126,
+      "field_bits": 460,
+      "routing_ots": 376530,
+      "routes": 105,
+      "sort_comparison_bits": 7389,
+      "aggregate_decision_bits": 4,
+      "complete_numerical_check": true,
+      "absolute_likelihood_check": true
+    },
+    {
+      "case": "strata-owner-2-120-3",
+      "collection": "b-small",
+      "status": "completed whole fit and final exact joint guard",
+      "artifact_sha256": "bb0776ebf7fd9df7aa309d33025922ef67f9ab7516f87852c07c1df93e2ce30a",
+      "resources": {
+        "commands": 3,
+        "complete_records": 3,
+        "all_completed": true,
+        "no_recorded_failed_work": true,
+        "resource_gap": false,
+        "resource_note": "complete watchdog records",
+        "statuses": [
+          "completed",
+          "completed",
+          "completed"
+        ],
+        "wall_seconds": 431.5601880848408,
+        "core_seconds": 400.81198399999994,
+        "peak_rss_bytes": 385589248,
+        "workers": [
+          1
+        ]
+      },
+      "native_sha256": "0ae7f586e262f00c01b33437ca89744322729ecc80b99ce79f4d2b34b4a3cd68",
+      "canonical_input_sha256": "6e8ec7989674edfc817d4f016616446c6bd9cd0c3ebff8d1ad93e26b98288ecc",
+      "n": 120,
+      "p": 3,
+      "owners": 2,
+      "events": 12,
+      "ties": "breslow",
+      "price": {
+        "native_payload_bytes": 9029734942,
+        "scheduled_rounds": 2612,
+        "native_seconds": 424.388534791,
+        "includes": "fresh-session continuation overhead and both exact joint guards; excludes federation/alignment and relay envelopes"
+      },
+      "errors": {
+        "coefficient": 1.49533163629201e-15,
+        "se": 1.11022302462516e-16,
+        "loglik": 7.105427357601e-15
+      },
+      "whole_fit_certificate": true,
+      "certificate_pass": true,
+      "information_evaluations": 1,
+      "precision_refinements": 0,
+      "final_chunks": 1,
+      "score_passes": 9,
+      "fractional_bits": 126,
+      "field_bits": 470,
+      "routing_ots": 126556,
+      "routes": 92,
+      "sort_comparison_bits": 0,
+      "aggregate_decision_bits": 0,
+      "complete_numerical_check": true,
+      "absolute_likelihood_check": true
+    },
+    {
+      "case": "strata-owner-3-120-3",
+      "collection": "b-small",
+      "status": "completed whole fit and final exact joint guard",
+      "artifact_sha256": "eae356778c6986cfe4a6805b6a8f39beb4dde9b25af60307b812af7e22fb15ff",
+      "resources": {
+        "commands": 4,
+        "complete_records": 4,
+        "all_completed": true,
+        "no_recorded_failed_work": true,
+        "resource_gap": false,
+        "resource_note": "complete watchdog records",
+        "statuses": [
+          "completed",
+          "completed",
+          "completed",
+          "completed"
+        ],
+        "wall_seconds": 1326.5999522954226,
+        "core_seconds": 1183.542458,
+        "peak_rss_bytes": 384958464,
+        "workers": [
+          1
+        ]
+      },
+      "native_sha256": "ea8d031b6016c0a56647ee9b796c726219e79bcc9e64f1e11044f0c6ee3a7ca0",
+      "canonical_input_sha256": "1cb0c6513a61413ae6a885b8ead62238ad66fac230eec71c8bc3018734bb0d9d",
+      "n": 120,
+      "p": 3,
+      "owners": 3,
+      "events": 12,
+      "ties": "breslow",
+      "price": {
+        "native_payload_bytes": 27002567366,
+        "scheduled_rounds": 428678,
+        "native_seconds": 1315.745874616,
+        "includes": "fresh-session continuation overhead and both exact joint guards; excludes federation/alignment and relay envelopes"
+      },
+      "errors": {
+        "coefficient": 1.49533163629201e-15,
+        "se": 1.11022302462516e-16,
+        "loglik": 7.105427357601e-15
+      },
+      "whole_fit_certificate": true,
+      "certificate_pass": true,
+      "information_evaluations": 1,
+      "precision_refinements": 0,
+      "final_chunks": 1,
+      "score_passes": 9,
+      "fractional_bits": 126,
+      "field_bits": 460,
+      "routing_ots": 279756,
+      "routes": 102,
+      "sort_comparison_bits": 0,
+      "aggregate_decision_bits": 0,
+      "complete_numerical_check": true,
+      "absolute_likelihood_check": true
+    },
+    {
+      "case": "breslow-2-120-3",
+      "collection": "b-stage-test",
+      "status": "completed whole fit and final exact joint guard",
+      "artifact_sha256": "33f873763f9b7d50be045641630637d5483e5bbf4ca6a1deca887419e86d79a9",
+      "resources": {
+        "commands": 4,
+        "complete_records": 4,
+        "all_completed": true,
+        "no_recorded_failed_work": true,
+        "resource_gap": false,
+        "resource_note": "complete watchdog records",
+        "statuses": [
+          "completed",
+          "completed",
+          "completed",
+          "completed"
+        ],
+        "wall_seconds": 85.82560127973557,
+        "core_seconds": 81.429852,
+        "peak_rss_bytes": 349642752,
+        "workers": [
+          1
+        ]
+      },
+      "final_stage_sha256": "df5aaa333458a9c7ec3a750c09ba51b4a77f45c367a913feee676dd1b1428115",
+      "native_sha256": "f852f1bab657f2031793139194ae1ae75e6c1c27e0782c0db5cc9d392d45986c",
+      "canonical_input_sha256": "0553240a7f79ba990387f3325c746748f64d501222ad096f5e97085e20895d89",
+      "n": 120,
+      "p": 3,
+      "owners": 2,
+      "events": 12,
+      "ties": "breslow",
+      "price": {
+        "native_payload_bytes": 2689238340,
+        "scheduled_rounds": 838,
+        "native_seconds": 76.987781496,
+        "includes": "fresh-session continuation overhead and both exact joint guards; excludes federation/alignment and relay envelopes"
+      },
+      "errors": {
+        "coefficient": 2.12704203209069e-15,
+        "se": 3.33066907387547e-16,
+        "loglik": 0
+      },
+      "whole_fit_certificate": true,
+      "certificate_pass": true,
+      "information_evaluations": 1,
+      "precision_refinements": 0,
+      "final_chunks": 1,
+      "score_passes": 9,
+      "fractional_bits": 94,
+      "field_bits": 344,
+      "routing_ots": 49956,
+      "routes": 36,
+      "complete_numerical_check": true,
+      "absolute_likelihood_check": true
+    },
+    {
+      "case": "breslow-2-1000-20",
+      "collection": "optimized",
+      "status": "completed whole fit and final exact joint guard",
+      "artifact_sha256": "e2656c9688d2aa787be21f6914a27eaeb76840de39725a19dff2c348d0183b46",
+      "resources": {
+        "commands": 30,
+        "complete_records": 30,
+        "all_completed": true,
+        "no_recorded_failed_work": true,
+        "resource_gap": false,
+        "resource_note": "complete watchdog records",
+        "statuses": [
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed"
+        ],
+        "wall_seconds": 644.1967249363661,
+        "core_seconds": 597.2814539999998,
+        "peak_rss_bytes": 813707264,
+        "workers": [
+          1
+        ]
+      },
+      "native_sha256": "f852f1bab657f2031793139194ae1ae75e6c1c27e0782c0db5cc9d392d45986c",
+      "canonical_input_sha256": "3bcfb7068c600f35bec36431ed6fd2afcb16374fe281df3471bc273530f3de65",
+      "n": 1000,
+      "p": 20,
+      "owners": 2,
+      "events": 100,
+      "ties": "breslow",
+      "price": {
+        "native_payload_bytes": 9315534051,
+        "scheduled_rounds": 3088,
+        "native_seconds": 578.402071555,
+        "includes": "fresh-session continuation overhead and both exact joint guards; excludes federation/alignment and relay envelopes"
+      },
+      "errors": {
+        "coefficient": 3.10081821330854e-17,
+        "se": 3.05311331771918e-16,
+        "loglik": 0
+      },
+      "whole_fit_certificate": true,
+      "certificate_pass": true,
+      "information_evaluations": 1,
+      "precision_refinements": 0,
+      "final_chunks": 4,
+      "score_passes": 25,
+      "fractional_bits": 100,
+      "field_bits": 368,
+      "routing_ots": 2910395,
+      "routes": 187,
+      "complete_numerical_check": true,
+      "absolute_likelihood_check": true
+    },
+    {
+      "case": "breslow-2-10000-20",
+      "collection": "optimized",
+      "status": "completed whole fit and final exact joint guard",
+      "artifact_sha256": "4f1e306bdb200af5a3019e82082ca95c40cdcbc2796a3c3630545f97292e4df1",
+      "resources": {
+        "commands": 28,
+        "complete_records": 27,
+        "all_completed": false,
+        "no_recorded_failed_work": true,
+        "resource_gap": true,
+        "resource_note": "Observed resource totals only; missing watchdog records are never reconstructed",
+        "statuses": [
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed"
+        ],
+        "wall_seconds": 2597.176005758345,
+        "core_seconds": 2042.8494059999998,
+        "peak_rss_bytes": 942534656,
+        "workers": [
+          1
+        ]
+      },
+      "native_sha256": "f852f1bab657f2031793139194ae1ae75e6c1c27e0782c0db5cc9d392d45986c",
+      "canonical_input_sha256": "6abf13f3e0e76dd096b65ccc1c59cf80c891fea90ae165cd101c7239d3d92013",
+      "n": 10000,
+      "p": 20,
+      "owners": 2,
+      "events": 1000,
+      "ties": "breslow",
+      "price": {
+        "native_payload_bytes": 27474638324,
+        "scheduled_rounds": 11600,
+        "native_seconds": 2590.418800985,
+        "includes": "fresh-session continuation overhead and both exact joint guards; excludes federation/alignment and relay envelopes"
+      },
+      "errors": {
+        "coefficient": 6.77329896271901e-18,
+        "se": 1.80411241501588e-16,
+        "loglik": 1.09139364212751e-11
+      },
+      "whole_fit_certificate": true,
+      "certificate_pass": true,
+      "information_evaluations": 1,
+      "precision_refinements": 0,
+      "final_chunks": 10,
+      "score_passes": 17,
+      "fractional_bits": 108,
+      "field_bits": 396,
+      "routing_ots": 70304045,
+      "routes": 301,
+      "complete_numerical_check": true,
+      "absolute_likelihood_check": true
+    },
+    {
+      "case": "breslow-2-120-3",
+      "collection": "optimized",
+      "status": "completed whole fit and final exact joint guard",
+      "artifact_sha256": "f1ee3aacde0025c6ca832067906119e477b4a728a47cd08e2c18cab8d44b2630",
+      "resources": {
+        "commands": 11,
+        "complete_records": 11,
+        "all_completed": true,
+        "no_recorded_failed_work": true,
+        "resource_gap": false,
+        "resource_note": "complete watchdog records",
+        "statuses": [
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed"
+        ],
+        "wall_seconds": 185.74994738027453,
+        "core_seconds": 134.986209,
+        "peak_rss_bytes": 347516928,
+        "workers": [
+          1
+        ]
+      },
+      "native_sha256": "f852f1bab657f2031793139194ae1ae75e6c1c27e0782c0db5cc9d392d45986c",
+      "canonical_input_sha256": "0553240a7f79ba990387f3325c746748f64d501222ad096f5e97085e20895d89",
+      "n": 120,
+      "p": 3,
+      "owners": 2,
+      "events": 12,
+      "ties": "breslow",
+      "price": {
+        "native_payload_bytes": 2779131772,
+        "scheduled_rounds": 870,
+        "native_seconds": 153.635694358,
+        "includes": "fresh-session continuation overhead and both exact joint guards; excludes federation/alignment and relay envelopes"
+      },
+      "errors": {
+        "coefficient": 2.12704203209069e-15,
+        "se": 3.33066907387547e-16,
+        "loglik": 0
+      },
+      "whole_fit_certificate": true,
+      "certificate_pass": true,
+      "information_evaluations": 1,
+      "precision_refinements": 0,
+      "final_chunks": 1,
+      "score_passes": 9,
+      "fractional_bits": 94,
+      "field_bits": 344,
+      "routing_ots": 49956,
+      "routes": 36,
+      "complete_numerical_check": true,
+      "absolute_likelihood_check": true
+    },
+    {
+      "case": "breslow-3-1000-20",
+      "collection": "optimized",
+      "status": "completed whole fit and final exact joint guard",
+      "artifact_sha256": "d2fdc5f3e20e2af4b1b2acdf33d5fd2d6dd7f1e691355e4fcd26e19fe2c5a8d1",
+      "resources": {
+        "commands": 30,
+        "complete_records": 29,
+        "all_completed": false,
+        "no_recorded_failed_work": true,
+        "resource_gap": true,
+        "resource_note": "Observed resource totals only; missing watchdog records are never reconstructed",
+        "statuses": [
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed"
+        ],
+        "wall_seconds": 1326.8555297367275,
+        "core_seconds": 1198.1218509999997,
+        "peak_rss_bytes": 410456064,
+        "workers": [
+          1
+        ]
+      },
+      "native_sha256": "f852f1bab657f2031793139194ae1ae75e6c1c27e0782c0db5cc9d392d45986c",
+      "canonical_input_sha256": "328c738a5e344faa22aeca307a0572fe24679b4661c6792adbb6fbb4ee012487",
+      "n": 1000,
+      "p": 20,
+      "owners": 3,
+      "events": 100,
+      "ties": "breslow",
+      "price": {
+        "native_payload_bytes": 26296191821,
+        "scheduled_rounds": 8244,
+        "native_seconds": 1433.378837439,
+        "includes": "fresh-session continuation overhead and both exact joint guards; excludes federation/alignment and relay envelopes"
+      },
+      "errors": {
+        "coefficient": 3.10081821330854e-17,
+        "se": 3.05311331771918e-16,
+        "loglik": 0
+      },
+      "whole_fit_certificate": true,
+      "certificate_pass": true,
+      "information_evaluations": 1,
+      "precision_refinements": 0,
+      "final_chunks": 4,
+      "score_passes": 25,
+      "fractional_bits": 100,
+      "field_bits": 360,
+      "routing_ots": 5820790,
+      "routes": 187,
+      "complete_numerical_check": true,
+      "absolute_likelihood_check": true
+    },
+    {
+      "case": "breslow-3-120-3",
+      "collection": "optimized",
+      "status": "completed whole fit and final exact joint guard",
+      "artifact_sha256": "a72a8d7ac93797726d1550017343ffb2ad59ceffb2f5db7bd44ab3f3b989c3cf",
+      "resources": {
+        "commands": 11,
+        "complete_records": 11,
+        "all_completed": true,
+        "no_recorded_failed_work": true,
+        "resource_gap": false,
+        "resource_note": "complete watchdog records",
+        "statuses": [
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed"
+        ],
+        "wall_seconds": 255.10056972131133,
+        "core_seconds": 241.699281,
+        "peak_rss_bytes": 360513536,
+        "workers": [
+          1
+        ]
+      },
+      "native_sha256": "f852f1bab657f2031793139194ae1ae75e6c1c27e0782c0db5cc9d392d45986c",
+      "canonical_input_sha256": "458fe1d48d6ca4e7a727897bd0e7f7f9d4ab07435e5177165554e267bec49ed5",
+      "n": 120,
+      "p": 3,
+      "owners": 3,
+      "events": 12,
+      "ties": "breslow",
+      "price": {
+        "native_payload_bytes": 8539252836,
+        "scheduled_rounds": 3900,
+        "native_seconds": 235.510365241,
+        "includes": "fresh-session continuation overhead and both exact joint guards; excludes federation/alignment and relay envelopes"
+      },
+      "errors": {
+        "coefficient": 2.12704203209069e-15,
+        "se": 3.33066907387547e-16,
+        "loglik": 0
+      },
+      "whole_fit_certificate": true,
+      "certificate_pass": true,
+      "information_evaluations": 1,
+      "precision_refinements": 0,
+      "final_chunks": 1,
+      "score_passes": 9,
+      "fractional_bits": 94,
+      "field_bits": 336,
+      "routing_ots": 99912,
+      "routes": 36,
+      "complete_numerical_check": true,
+      "absolute_likelihood_check": true
+    },
+    {
+      "case": "efron-2-1000-20",
+      "collection": "optimized",
+      "status": "completed whole fit and final exact joint guard",
+      "artifact_sha256": "d88c9501eee7c4a4d14221478fc0cc24e4fa17aac972f51aacc6bb0bb15a8eb6",
+      "resources": {
+        "commands": 30,
+        "complete_records": 30,
+        "all_completed": true,
+        "no_recorded_failed_work": true,
+        "resource_gap": false,
+        "resource_note": "complete watchdog records",
+        "statuses": [
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed"
+        ],
+        "wall_seconds": 901.1310379467905,
+        "core_seconds": 778.373507,
+        "peak_rss_bytes": 842809344,
+        "workers": [
+          1
+        ]
+      },
+      "native_sha256": "f852f1bab657f2031793139194ae1ae75e6c1c27e0782c0db5cc9d392d45986c",
+      "canonical_input_sha256": "26815c3b6a3b325bb581e543260002cd6342aad47d8d9e0b5b527bc0bd77056c",
+      "n": 1000,
+      "p": 20,
+      "owners": 2,
+      "events": 100,
+      "ties": "efron",
+      "price": {
+        "native_payload_bytes": 11517303407,
+        "scheduled_rounds": 4771,
+        "native_seconds": 822.848492147,
+        "includes": "fresh-session continuation overhead and both exact joint guards; excludes federation/alignment and relay envelopes"
+      },
+      "errors": {
+        "coefficient": 4.09709836586905e-17,
+        "se": 2.4980018054066e-16,
+        "loglik": 2.27373675443232e-13
+      },
+      "whole_fit_certificate": true,
+      "certificate_pass": true,
+      "information_evaluations": 1,
+      "precision_refinements": 0,
+      "final_chunks": 4,
+      "score_passes": 25,
+      "fractional_bits": 100,
+      "field_bits": 368,
+      "routing_ots": 7760354,
+      "routes": 482,
+      "complete_numerical_check": true,
+      "absolute_likelihood_check": true
+    },
+    {
+      "case": "efron-2-120-3",
+      "collection": "optimized",
+      "status": "completed whole fit and final exact joint guard",
+      "artifact_sha256": "e6ae3cc3b7133fe6437048437fb821ab0f0ebf3483ce1a501be745cd65b574e9",
+      "resources": {
+        "commands": 11,
+        "complete_records": 11,
+        "all_completed": true,
+        "no_recorded_failed_work": true,
+        "resource_gap": false,
+        "resource_note": "complete watchdog records",
+        "statuses": [
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed"
+        ],
+        "wall_seconds": 143.8507309667766,
+        "core_seconds": 134.39566900000003,
+        "peak_rss_bytes": 350507008,
+        "workers": [
+          1
+        ]
+      },
+      "native_sha256": "f852f1bab657f2031793139194ae1ae75e6c1c27e0782c0db5cc9d392d45986c",
+      "canonical_input_sha256": "0592837f4103f91758996ef933fec0b752481afb261d5c1534c57f9ab88881ef",
+      "n": 120,
+      "p": 3,
+      "owners": 2,
+      "events": 12,
+      "ties": "efron",
+      "price": {
+        "native_payload_bytes": 3057827372,
+        "scheduled_rounds": 1119,
+        "native_seconds": 120.819443216,
+        "includes": "fresh-session continuation overhead and both exact joint guards; excludes federation/alignment and relay envelopes"
+      },
+      "errors": {
+        "coefficient": 2.21600082034312e-15,
+        "se": 2.22044604925031e-16,
+        "loglik": 7.105427357601e-15
+      },
+      "whole_fit_certificate": true,
+      "certificate_pass": true,
+      "information_evaluations": 1,
+      "precision_refinements": 0,
+      "final_chunks": 1,
+      "score_passes": 9,
+      "fractional_bits": 94,
+      "field_bits": 344,
+      "routing_ots": 134879,
+      "routes": 95,
+      "complete_numerical_check": true,
+      "absolute_likelihood_check": true
+    },
+    {
+      "case": "efron-3-1000-20",
+      "collection": "optimized",
+      "status": "completed whole fit and final exact joint guard",
+      "artifact_sha256": "2eeb15dd9318c4c90b695de293ff46db3687069c2aa2c308213eea72abef0d9c",
+      "resources": {
+        "commands": 5,
+        "complete_records": 5,
+        "all_completed": true,
+        "no_recorded_failed_work": true,
+        "resource_gap": false,
+        "resource_note": "complete watchdog records",
+        "statuses": [
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed"
+        ],
+        "wall_seconds": 1058.1642409823835,
+        "core_seconds": 993.185899,
+        "peak_rss_bytes": 400007168,
+        "workers": [
+          1
+        ]
+      },
+      "final_stage_sha256": "df5aaa333458a9c7ec3a750c09ba51b4a77f45c367a913feee676dd1b1428115",
+      "native_sha256": "f852f1bab657f2031793139194ae1ae75e6c1c27e0782c0db5cc9d392d45986c",
+      "canonical_input_sha256": "0e682c8cb468414e6c914a0bcca04dbe0602a06672031f1e935f3179b4f0d873",
+      "n": 1000,
+      "p": 20,
+      "owners": 3,
+      "events": 100,
+      "ties": "efron",
+      "price": {
+        "native_payload_bytes": 21728564985,
+        "scheduled_rounds": 8203,
+        "native_seconds": 1047.475101412,
+        "includes": "fresh-session continuation overhead and both exact joint guards; excludes federation/alignment and relay envelopes"
+      },
+      "errors": {
+        "coefficient": 3.60911489225273e-14,
+        "se": 2.4980018054066e-16,
+        "loglik": 2.27373675443232e-13
+      },
+      "whole_fit_certificate": true,
+      "certificate_pass": true,
+      "information_evaluations": 1,
+      "precision_refinements": 0,
+      "final_chunks": 1,
+      "score_passes": 19,
+      "fractional_bits": 100,
+      "field_bits": 360,
+      "routing_ots": 8479240,
+      "routes": 260,
+      "complete_numerical_check": true,
+      "absolute_likelihood_check": true
+    },
+    {
+      "case": "efron-3-120-3",
+      "collection": "optimized",
+      "status": "completed whole fit and final exact joint guard",
+      "artifact_sha256": "7e67c569980a0161630e0e9703a2c6d765ca24b89c0c585dcbe1ab7a2fca6487",
+      "resources": {
+        "commands": 11,
+        "complete_records": 11,
+        "all_completed": true,
+        "no_recorded_failed_work": true,
+        "resource_gap": false,
+        "resource_note": "complete watchdog records",
+        "statuses": [
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed"
+        ],
+        "wall_seconds": 410.02065554633737,
+        "core_seconds": 373.0486979999999,
+        "peak_rss_bytes": 358252544,
+        "workers": [
+          1
+        ]
+      },
+      "native_sha256": "f852f1bab657f2031793139194ae1ae75e6c1c27e0782c0db5cc9d392d45986c",
+      "canonical_input_sha256": "1385abf3a88f987022ecc288a98c4f2328c43cf647b1d9aa234a1d73bda457fb",
+      "n": 120,
+      "p": 3,
+      "owners": 3,
+      "events": 12,
+      "ties": "efron",
+      "price": {
+        "native_payload_bytes": 9145752092,
+        "scheduled_rounds": 4359,
+        "native_seconds": 383.455820249,
+        "includes": "fresh-session continuation overhead and both exact joint guards; excludes federation/alignment and relay envelopes"
+      },
+      "errors": {
+        "coefficient": 2.21600082034312e-15,
+        "se": 2.22044604925031e-16,
+        "loglik": 7.105427357601e-15
+      },
+      "whole_fit_certificate": true,
+      "certificate_pass": true,
+      "information_evaluations": 1,
+      "precision_refinements": 0,
+      "final_chunks": 1,
+      "score_passes": 9,
+      "fractional_bits": 94,
+      "field_bits": 336,
+      "routing_ots": 269758,
+      "routes": 95,
+      "complete_numerical_check": true,
+      "absolute_likelihood_check": true
+    },
+    {
+      "case": "exact4-2-120-3",
+      "collection": "optimized",
+      "status": "completed whole fit and final exact joint guard",
+      "artifact_sha256": "3c3d60b7e5cab297ebf4b76d4a77497c81be07f7fdb0814258c2eacdf40434bb",
+      "resources": {
+        "commands": 12,
+        "complete_records": 12,
+        "all_completed": true,
+        "no_recorded_failed_work": true,
+        "resource_gap": false,
+        "resource_note": "complete watchdog records",
+        "statuses": [
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed"
+        ],
+        "wall_seconds": 615.4482176415622,
+        "core_seconds": 578.2808650000001,
+        "peak_rss_bytes": 390778880,
+        "workers": [
+          1
+        ]
+      },
+      "native_sha256": "f852f1bab657f2031793139194ae1ae75e6c1c27e0782c0db5cc9d392d45986c",
+      "canonical_input_sha256": "5e7997fd840884a31f583d36a0ebf5ea8e7b255838e400279c9c76e5e18c34f2",
+      "n": 120,
+      "p": 3,
+      "owners": 2,
+      "events": 12,
+      "ties": "exact",
+      "price": {
+        "native_payload_bytes": 14892525718,
+        "scheduled_rounds": 2472,
+        "native_seconds": 589.462966674,
+        "includes": "fresh-session continuation overhead and both exact joint guards; excludes federation/alignment and relay envelopes"
+      },
+      "errors": {
+        "coefficient": 6.83047368665868e-18,
+        "se": 1.11022302462516e-16,
+        "loglik": 0
+      },
+      "whole_fit_certificate": true,
+      "certificate_pass": true,
+      "information_evaluations": 1,
+      "precision_refinements": 0,
+      "final_chunks": 1,
+      "score_passes": 10,
+      "fractional_bits": 214,
+      "field_bits": 705,
+      "routing_ots": 236712,
+      "routes": 168,
+      "complete_numerical_check": true,
+      "absolute_likelihood_check": true
+    },
+    {
+      "case": "exact4-3-120-3",
+      "collection": "optimized",
+      "status": "completed whole fit and final exact joint guard",
+      "artifact_sha256": "c23538b994c0ad8a6a9558c811dc5eddcca17eaf03766ba83c0bf78cae53f8e0",
+      "resources": {
+        "commands": 12,
+        "complete_records": 12,
+        "all_completed": true,
+        "no_recorded_failed_work": true,
+        "resource_gap": false,
+        "resource_note": "complete watchdog records",
+        "statuses": [
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed"
+        ],
+        "wall_seconds": 1131.8212408460677,
+        "core_seconds": 1073.872756,
+        "peak_rss_bytes": 418463744,
+        "workers": [
+          1
+        ]
+      },
+      "native_sha256": "f852f1bab657f2031793139194ae1ae75e6c1c27e0782c0db5cc9d392d45986c",
+      "canonical_input_sha256": "2ea7d92e9e8607d247be32eab892b1698be76f9df97e4baa69ba38cddd1f52b3",
+      "n": 120,
+      "p": 3,
+      "owners": 3,
+      "events": 12,
+      "ties": "exact",
+      "price": {
+        "native_payload_bytes": 45574484076,
+        "scheduled_rounds": 6512,
+        "native_seconds": 1111.89325695,
+        "includes": "fresh-session continuation overhead and both exact joint guards; excludes federation/alignment and relay envelopes"
+      },
+      "errors": {
+        "coefficient": 6.83047368665868e-18,
+        "se": 1.11022302462516e-16,
+        "loglik": 0
+      },
+      "whole_fit_certificate": true,
+      "certificate_pass": true,
+      "information_evaluations": 1,
+      "precision_refinements": 0,
+      "final_chunks": 1,
+      "score_passes": 10,
+      "fractional_bits": 214,
+      "field_bits": 690,
+      "routing_ots": 473424,
+      "routes": 168,
+      "complete_numerical_check": true,
+      "absolute_likelihood_check": true
+    },
+    {
+      "case": "rare-2-600-3",
+      "collection": "optimized",
+      "status": "completed whole fit and final exact joint guard",
+      "artifact_sha256": "a20dac2b5e8e4cdf581b4558dc21146973496ad7f76fe490ed70ce686c1e5fc7",
+      "resources": {
+        "commands": 10,
+        "complete_records": 10,
+        "all_completed": true,
+        "no_recorded_failed_work": true,
+        "resource_gap": false,
+        "resource_note": "complete watchdog records",
+        "statuses": [
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed"
+        ],
+        "wall_seconds": 132.60896108299494,
+        "core_seconds": 124.164066,
+        "peak_rss_bytes": 352837632,
+        "workers": [
+          1
+        ]
+      },
+      "native_sha256": "f852f1bab657f2031793139194ae1ae75e6c1c27e0782c0db5cc9d392d45986c",
+      "canonical_input_sha256": "824c2f82da24351b571d05bfb3029e541bf1f7741bfdaf0527e497adeae4b145",
+      "n": 600,
+      "p": 3,
+      "owners": 2,
+      "events": 6,
+      "ties": "breslow",
+      "price": {
+        "native_payload_bytes": 2766773563,
+        "scheduled_rounds": 842,
+        "native_seconds": 114.110484029,
+        "includes": "fresh-session continuation overhead and both exact joint guards; excludes federation/alignment and relay envelopes"
+      },
+      "errors": {
+        "coefficient": 1.12020310562289e-14,
+        "se": 1.11022302462516e-15,
+        "loglik": 1.4210854715202e-14
+      },
+      "whole_fit_certificate": true,
+      "certificate_pass": true,
+      "information_evaluations": 1,
+      "precision_refinements": 0,
+      "final_chunks": 1,
+      "score_passes": 8,
+      "fractional_bits": 100,
+      "field_bits": 368,
+      "routing_ots": 396321,
+      "routes": 33,
+      "complete_numerical_check": true,
+      "absolute_likelihood_check": true
+    },
+    {
+      "case": "rare-3-600-3",
+      "collection": "optimized",
+      "status": "completed whole fit and final exact joint guard",
+      "artifact_sha256": "56e06a9123af8c3d6bf6fa0f95777b8a93a608420421598faf60c3f24166af08",
+      "resources": {
+        "commands": 10,
+        "complete_records": 10,
+        "all_completed": true,
+        "no_recorded_failed_work": true,
+        "resource_gap": false,
+        "resource_note": "complete watchdog records",
+        "statuses": [
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed"
+        ],
+        "wall_seconds": 410.63988821953535,
+        "core_seconds": 367.61630899999994,
+        "peak_rss_bytes": 360124416,
+        "workers": [
+          1
+        ]
+      },
+      "native_sha256": "f852f1bab657f2031793139194ae1ae75e6c1c27e0782c0db5cc9d392d45986c",
+      "canonical_input_sha256": "09325c0f8b39e3a72b4f948ee85af79bea3d611e9c31ebadc8f559eb9357f542",
+      "n": 600,
+      "p": 3,
+      "owners": 3,
+      "events": 6,
+      "ties": "breslow",
+      "price": {
+        "native_payload_bytes": 8420193613,
+        "scheduled_rounds": 3861,
+        "native_seconds": 385.410482859,
+        "includes": "fresh-session continuation overhead and both exact joint guards; excludes federation/alignment and relay envelopes"
+      },
+      "errors": {
+        "coefficient": 1.12020310562289e-14,
+        "se": 1.11022302462516e-15,
+        "loglik": 1.4210854715202e-14
+      },
+      "whole_fit_certificate": true,
+      "certificate_pass": true,
+      "information_evaluations": 1,
+      "precision_refinements": 0,
+      "final_chunks": 1,
+      "score_passes": 8,
+      "fractional_bits": 100,
+      "field_bits": 360,
+      "routing_ots": 792642,
+      "routes": 33,
+      "complete_numerical_check": true,
+      "absolute_likelihood_check": true
+    },
+    {
+      "case": "start-stop-2-1000-20",
+      "collection": "optimized",
+      "status": "completed whole fit and final exact joint guard",
+      "artifact_sha256": "d4798a249b84625381084d1761fcf334552dc8d1c5c8be0641753f798dc95c1e",
+      "resources": {
+        "commands": 34,
+        "complete_records": 34,
+        "all_completed": true,
+        "no_recorded_failed_work": true,
+        "resource_gap": false,
+        "resource_note": "complete watchdog records",
+        "statuses": [
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed"
+        ],
+        "wall_seconds": 883.0599673725665,
+        "core_seconds": 785.0366989999999,
+        "peak_rss_bytes": 803569664,
+        "workers": [
+          1
+        ]
+      },
+      "native_sha256": "f852f1bab657f2031793139194ae1ae75e6c1c27e0782c0db5cc9d392d45986c",
+      "canonical_input_sha256": "3122dac2aa998b247e24c5dabde2ade1c732c62d34b8826ccc70881c84d58502",
+      "n": 1000,
+      "p": 20,
+      "owners": 2,
+      "events": 100,
+      "ties": "breslow",
+      "price": {
+        "native_payload_bytes": 10626195139,
+        "scheduled_rounds": 4181,
+        "native_seconds": 797.017501071,
+        "includes": "fresh-session continuation overhead and both exact joint guards; excludes federation/alignment and relay envelopes"
+      },
+      "errors": {
+        "coefficient": 3.63343566456395e-14,
+        "se": 4.91273688396632e-15,
+        "loglik": 2.27373675443232e-13
+      },
+      "whole_fit_certificate": true,
+      "certificate_pass": true,
+      "information_evaluations": 1,
+      "precision_refinements": 0,
+      "final_chunks": 4,
+      "score_passes": 29,
+      "fractional_bits": 100,
+      "field_bits": 368,
+      "routing_ots": 6129038,
+      "routes": 398,
+      "complete_numerical_check": true,
+      "absolute_likelihood_check": true
+    },
+    {
+      "case": "start-stop-2-120-3",
+      "collection": "optimized",
+      "status": "completed whole fit and final exact joint guard",
+      "artifact_sha256": "c5bebe919bba2a6cc6152252e340a89f665fc127f5e8a42b0ee5ec7c3731c2f9",
+      "resources": {
+        "commands": 11,
+        "complete_records": 11,
+        "all_completed": true,
+        "no_recorded_failed_work": true,
+        "resource_gap": false,
+        "resource_note": "complete watchdog records",
+        "statuses": [
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed"
+        ],
+        "wall_seconds": 147.57165160775185,
+        "core_seconds": 135.608892,
+        "peak_rss_bytes": 407781376,
+        "workers": [
+          1
+        ]
+      },
+      "native_sha256": "f852f1bab657f2031793139194ae1ae75e6c1c27e0782c0db5cc9d392d45986c",
+      "canonical_input_sha256": "623f883d4637be1a39946d8c916c9e83cf0b663b0e57237f56862d2f9bbd7268",
+      "n": 120,
+      "p": 3,
+      "owners": 2,
+      "events": 12,
+      "ties": "breslow",
+      "price": {
+        "native_payload_bytes": 2788526172,
+        "scheduled_rounds": 978,
+        "native_seconds": 124.666772904,
+        "includes": "fresh-session continuation overhead and both exact joint guards; excludes federation/alignment and relay envelopes"
+      },
+      "errors": {
+        "coefficient": 1.82557961803109e-15,
+        "se": 1.11022302462516e-15,
+        "loglik": 7.105427357601e-15
+      },
+      "whole_fit_certificate": true,
+      "certificate_pass": true,
+      "information_evaluations": 1,
+      "precision_refinements": 0,
+      "final_chunks": 1,
+      "score_passes": 9,
+      "fractional_bits": 94,
+      "field_bits": 344,
+      "routing_ots": 98248,
+      "routes": 72,
+      "complete_numerical_check": true,
+      "absolute_likelihood_check": true
+    },
+    {
+      "case": "start-stop-3-1000-20",
+      "collection": "optimized",
+      "status": "completed whole fit and final exact joint guard",
+      "artifact_sha256": "4e2bbe50d880818f5d6b25aa2747f8167036ba16cc484c4bb3f274ff15752c66",
+      "resources": {
+        "commands": 6,
+        "complete_records": 6,
+        "all_completed": true,
+        "no_recorded_failed_work": true,
+        "resource_gap": false,
+        "resource_note": "complete watchdog records",
+        "statuses": [
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed"
+        ],
+        "wall_seconds": 1345.3922619223595,
+        "core_seconds": 1262.3002239999998,
+        "peak_rss_bytes": 402550784,
+        "workers": [
+          1
+        ]
+      },
+      "final_stage_sha256": "df5aaa333458a9c7ec3a750c09ba51b4a77f45c367a913feee676dd1b1428115",
+      "native_sha256": "f852f1bab657f2031793139194ae1ae75e6c1c27e0782c0db5cc9d392d45986c",
+      "canonical_input_sha256": "a8b5284c2c08ce78918f4a8e15f17438aa41cedcc8bfbdf47acc1f857c916568",
+      "n": 1000,
+      "p": 20,
+      "owners": 3,
+      "events": 100,
+      "ties": "breslow",
+      "price": {
+        "native_payload_bytes": 25842904563,
+        "scheduled_rounds": 8799,
+        "native_seconds": 1331.193931785,
+        "includes": "fresh-session continuation overhead and both exact joint guards; excludes federation/alignment and relay envelopes"
+      },
+      "errors": {
+        "coefficient": 3.63343566456395e-14,
+        "se": 4.91273688396632e-15,
+        "loglik": 2.27373675443232e-13
+      },
+      "whole_fit_certificate": true,
+      "certificate_pass": true,
+      "information_evaluations": 1,
+      "precision_refinements": 0,
+      "final_chunks": 1,
+      "score_passes": 29,
+      "fractional_bits": 100,
+      "field_bits": 360,
+      "routing_ots": 8172040,
+      "routes": 260,
+      "complete_numerical_check": true,
+      "absolute_likelihood_check": true
+    },
+    {
+      "case": "start-stop-3-120-3",
+      "collection": "optimized",
+      "status": "completed whole fit and final exact joint guard",
+      "artifact_sha256": "e01bfd71bf41f45c6020012e65e8f2a0ac79eb1d6fbf59703495ac1fabf623ba",
+      "resources": {
+        "commands": 11,
+        "complete_records": 11,
+        "all_completed": true,
+        "no_recorded_failed_work": true,
+        "resource_gap": false,
+        "resource_note": "complete watchdog records",
+        "statuses": [
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed"
+        ],
+        "wall_seconds": 330.8982771448791,
+        "core_seconds": 310.210393,
+        "peak_rss_bytes": 359780352,
+        "workers": [
+          1
+        ]
+      },
+      "native_sha256": "f852f1bab657f2031793139194ae1ae75e6c1c27e0782c0db5cc9d392d45986c",
+      "canonical_input_sha256": "6057940757b702eb124468690b71e6fa9595f82122bebfeb6704e7fb0fdb8348",
+      "n": 120,
+      "p": 3,
+      "owners": 3,
+      "events": 12,
+      "ties": "breslow",
+      "price": {
+        "native_payload_bytes": 8524186052,
+        "scheduled_rounds": 4113,
+        "native_seconds": 307.502876091,
+        "includes": "fresh-session continuation overhead and both exact joint guards; excludes federation/alignment and relay envelopes"
+      },
+      "errors": {
+        "coefficient": 1.82557961803109e-15,
+        "se": 1.11022302462516e-15,
+        "loglik": 7.105427357601e-15
+      },
+      "whole_fit_certificate": true,
+      "certificate_pass": true,
+      "information_evaluations": 1,
+      "precision_refinements": 0,
+      "final_chunks": 1,
+      "score_passes": 9,
+      "fractional_bits": 94,
+      "field_bits": 336,
+      "routing_ots": 196496,
+      "routes": 72,
+      "complete_numerical_check": true,
+      "absolute_likelihood_check": true
+    },
+    {
+      "case": "status-2-1000-20",
+      "collection": "optimized",
+      "status": "completed whole fit and final exact joint guard",
+      "artifact_sha256": "3b5bd933c515b3d88866c9a113203c0146a649644f894f08a651094058184e4f",
+      "resources": {
+        "commands": 14,
+        "complete_records": 13,
+        "all_completed": false,
+        "no_recorded_failed_work": true,
+        "resource_gap": true,
+        "resource_note": "Observed resource totals only; missing watchdog records are never reconstructed",
+        "statuses": [
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed"
+        ],
+        "wall_seconds": 639.074254065752,
+        "core_seconds": 585.756109,
+        "peak_rss_bytes": 838426624,
+        "workers": [
+          1
+        ]
+      },
+      "final_stage_sha256": "df5aaa333458a9c7ec3a750c09ba51b4a77f45c367a913feee676dd1b1428115",
+      "native_sha256": "f852f1bab657f2031793139194ae1ae75e6c1c27e0782c0db5cc9d392d45986c",
+      "canonical_input_sha256": "8053fe2c5a03e9ecb36a2e36f9e3c178cc44f8ebddf0a12c6d47ff94713d7752",
+      "n": 1000,
+      "p": 20,
+      "owners": 2,
+      "events": 100,
+      "ties": "breslow",
+      "price": {
+        "native_payload_bytes": 8342288126,
+        "scheduled_rounds": 2923,
+        "native_seconds": 621.058374409,
+        "includes": "fresh-session continuation overhead and both exact joint guards; excludes federation/alignment and relay envelopes"
+      },
+      "errors": {
+        "coefficient": 3.10081821330854e-17,
+        "se": 3.05311331771918e-16,
+        "loglik": 0
+      },
+      "whole_fit_certificate": true,
+      "certificate_pass": true,
+      "information_evaluations": 1,
+      "precision_refinements": 0,
+      "final_chunks": 1,
+      "score_passes": 25,
+      "fractional_bits": 100,
+      "field_bits": 368,
+      "routing_ots": 3123396,
+      "routes": 196,
+      "complete_numerical_check": true,
+      "absolute_likelihood_check": true
+    },
+    {
+      "case": "status-2-120-3",
+      "collection": "optimized",
+      "status": "completed whole fit and final exact joint guard",
+      "artifact_sha256": "92e3571abc369b84c1add43c308b5d0ecdb63d8735ae50b5c63f4a8f82a4dd7f",
+      "resources": {
+        "commands": 11,
+        "complete_records": 11,
+        "all_completed": true,
+        "no_recorded_failed_work": true,
+        "resource_gap": false,
+        "resource_note": "complete watchdog records",
+        "statuses": [
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed"
+        ],
+        "wall_seconds": 146.57193394377828,
+        "core_seconds": 133.69535499999998,
+        "peak_rss_bytes": 351780864,
+        "workers": [
+          1
+        ]
+      },
+      "native_sha256": "f852f1bab657f2031793139194ae1ae75e6c1c27e0782c0db5cc9d392d45986c",
+      "canonical_input_sha256": "1437ee1d690962540f7724849323037c590c7513354d2ec1f4d696e58851be05",
+      "n": 120,
+      "p": 3,
+      "owners": 2,
+      "events": 12,
+      "ties": "breslow",
+      "price": {
+        "native_payload_bytes": 2787100812,
+        "scheduled_rounds": 960,
+        "native_seconds": 119.999612901,
+        "includes": "fresh-session continuation overhead and both exact joint guards; excludes federation/alignment and relay envelopes"
+      },
+      "errors": {
+        "coefficient": 2.12704203209069e-15,
+        "se": 3.33066907387547e-16,
+        "loglik": 0
+      },
+      "whole_fit_certificate": true,
+      "certificate_pass": true,
+      "information_evaluations": 1,
+      "precision_refinements": 0,
+      "final_chunks": 1,
+      "score_passes": 9,
+      "fractional_bits": 94,
+      "field_bits": 344,
+      "routing_ots": 90946,
+      "routes": 66,
+      "complete_numerical_check": true,
+      "absolute_likelihood_check": true
+    },
+    {
+      "case": "status-3-120-3",
+      "collection": "optimized",
+      "status": "completed whole fit and final exact joint guard",
+      "artifact_sha256": "60fe350a0356c594a574cc7bb72399f710892bd753852b24911e35b121b98c36",
+      "resources": {
+        "commands": 11,
+        "complete_records": 11,
+        "all_completed": true,
+        "no_recorded_failed_work": true,
+        "resource_gap": false,
+        "resource_note": "complete watchdog records",
+        "statuses": [
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed"
+        ],
+        "wall_seconds": 290.97865633293986,
+        "core_seconds": 278.800585,
+        "peak_rss_bytes": 363393024,
+        "workers": [
+          1
+        ]
+      },
+      "native_sha256": "f852f1bab657f2031793139194ae1ae75e6c1c27e0782c0db5cc9d392d45986c",
+      "canonical_input_sha256": "844c556c009c628b0d514f671c695ff3a64d2eced8e243e06a4f9ab2df288e3c",
+      "n": 120,
+      "p": 3,
+      "owners": 3,
+      "events": 12,
+      "ties": "breslow",
+      "price": {
+        "native_payload_bytes": 8522492996,
+        "scheduled_rounds": 4077,
+        "native_seconds": 273.243537864,
+        "includes": "fresh-session continuation overhead and both exact joint guards; excludes federation/alignment and relay envelopes"
+      },
+      "errors": {
+        "coefficient": 2.12704203209069e-15,
+        "se": 3.33066907387547e-16,
+        "loglik": 0
+      },
+      "whole_fit_certificate": true,
+      "certificate_pass": true,
+      "information_evaluations": 1,
+      "precision_refinements": 0,
+      "final_chunks": 1,
+      "score_passes": 9,
+      "fractional_bits": 94,
+      "field_bits": 336,
+      "routing_ots": 181892,
+      "routes": 66,
+      "complete_numerical_check": true,
+      "absolute_likelihood_check": true
+    },
+    {
+      "case": "strata-2-1000-20",
+      "collection": "optimized",
+      "status": "completed whole fit and final exact joint guard",
+      "artifact_sha256": "49e74bf6052241f0188d784ef1f2c3e8e48d54c59c465fa89d5eb28f8eaac85d",
+      "resources": {
+        "commands": 30,
+        "complete_records": 30,
+        "all_completed": true,
+        "no_recorded_failed_work": true,
+        "resource_gap": false,
+        "resource_note": "complete watchdog records",
+        "statuses": [
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed"
+        ],
+        "wall_seconds": 485.36032048612833,
+        "core_seconds": 446.97668100000004,
+        "peak_rss_bytes": 827703296,
+        "workers": [
+          1
+        ]
+      },
+      "native_sha256": "f852f1bab657f2031793139194ae1ae75e6c1c27e0782c0db5cc9d392d45986c",
+      "canonical_input_sha256": "3b3606feeba34dcfccd6d8a5e41651d37b6ae56d796e4e96a7eb76953ce54dfa",
+      "n": 1000,
+      "p": 20,
+      "owners": 2,
+      "events": 100,
+      "ties": "breslow",
+      "price": {
+        "native_payload_bytes": 9718236003,
+        "scheduled_rounds": 3624,
+        "native_seconds": 443.105677549,
+        "includes": "fresh-session continuation overhead and both exact joint guards; excludes federation/alignment and relay envelopes"
+      },
+      "errors": {
+        "coefficient": 4.33816394265762e-17,
+        "se": 1.11022302462516e-16,
+        "loglik": 0
+      },
+      "whole_fit_certificate": true,
+      "certificate_pass": true,
+      "information_evaluations": 1,
+      "precision_refinements": 0,
+      "final_chunks": 4,
+      "score_passes": 25,
+      "fractional_bits": 100,
+      "field_bits": 368,
+      "routing_ots": 5011751,
+      "routes": 295,
+      "complete_numerical_check": true,
+      "absolute_likelihood_check": true
+    },
+    {
+      "case": "strata-2-120-3",
+      "collection": "optimized",
+      "status": "completed whole fit and final exact joint guard",
+      "artifact_sha256": "a1eeb85011fb993ee1e1575a129e41be319e6e58721d50399ed95311005657f0",
+      "resources": {
+        "commands": 11,
+        "complete_records": 11,
+        "all_completed": true,
+        "no_recorded_failed_work": true,
+        "resource_gap": false,
+        "resource_note": "complete watchdog records",
+        "statuses": [
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed"
+        ],
+        "wall_seconds": 153.38885640352964,
+        "core_seconds": 144.88365,
+        "peak_rss_bytes": 347963392,
+        "workers": [
+          1
+        ]
+      },
+      "native_sha256": "f852f1bab657f2031793139194ae1ae75e6c1c27e0782c0db5cc9d392d45986c",
+      "canonical_input_sha256": "90456369dd1bc45996ae4bf22403f9593e66f91a943a7000671996ce825863d0",
+      "n": 120,
+      "p": 3,
+      "owners": 2,
+      "events": 12,
+      "ties": "breslow",
+      "price": {
+        "native_payload_bytes": 2786532804,
+        "scheduled_rounds": 939,
+        "native_seconds": 128.396067274,
+        "includes": "fresh-session continuation overhead and both exact joint guards; excludes federation/alignment and relay envelopes"
+      },
+      "errors": {
+        "coefficient": 1.49533163629201e-15,
+        "se": 1.11022302462516e-16,
+        "loglik": 7.105427357601e-15
+      },
+      "whole_fit_certificate": true,
+      "certificate_pass": true,
+      "information_evaluations": 1,
+      "precision_refinements": 0,
+      "final_chunks": 1,
+      "score_passes": 9,
+      "fractional_bits": 94,
+      "field_bits": 344,
+      "routing_ots": 88251,
+      "routes": 59,
+      "complete_numerical_check": true,
+      "absolute_likelihood_check": true
+    },
+    {
+      "case": "strata-3-1000-20",
+      "collection": "optimized",
+      "status": "completed whole fit and final exact joint guard",
+      "artifact_sha256": "8d9734144c65c66bd78255ba30de38fe1df87a447b07378a9c41e69f071c861b",
+      "resources": {
+        "commands": 5,
+        "complete_records": 5,
+        "all_completed": true,
+        "no_recorded_failed_work": true,
+        "resource_gap": false,
+        "resource_note": "complete watchdog records",
+        "statuses": [
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed"
+        ],
+        "wall_seconds": 1277.5658679306507,
+        "core_seconds": 1053.5380089999999,
+        "peak_rss_bytes": 407142400,
+        "workers": [
+          1
+        ]
+      },
+      "final_stage_sha256": "df5aaa333458a9c7ec3a750c09ba51b4a77f45c367a913feee676dd1b1428115",
+      "native_sha256": "f852f1bab657f2031793139194ae1ae75e6c1c27e0782c0db5cc9d392d45986c",
+      "canonical_input_sha256": "d77b997af044b3980a93691bb0442e151df1546625c2f88d93ecdf2a52e8fc91",
+      "n": 1000,
+      "p": 20,
+      "owners": 3,
+      "events": 100,
+      "ties": "breslow",
+      "price": {
+        "native_payload_bytes": 19181059945,
+        "scheduled_rounds": 7066,
+        "native_seconds": 1265.441945324,
+        "includes": "fresh-session continuation overhead and both exact joint guards; excludes federation/alignment and relay envelopes"
+      },
+      "errors": {
+        "coefficient": 3.56814890608843e-14,
+        "se": 1.11022302462516e-16,
+        "loglik": 0
+      },
+      "whole_fit_certificate": true,
+      "certificate_pass": true,
+      "information_evaluations": 1,
+      "precision_refinements": 0,
+      "final_chunks": 1,
+      "score_passes": 19,
+      "fractional_bits": 100,
+      "field_bits": 360,
+      "routing_ots": 5488960,
+      "routes": 160,
+      "complete_numerical_check": true,
+      "absolute_likelihood_check": true
+    },
+    {
+      "case": "strata-3-120-3",
+      "collection": "optimized",
+      "status": "completed whole fit and final exact joint guard",
+      "artifact_sha256": "a36ce23dfba0b784a8e3d84ae078bc579b0048b17983a74819b2a9b1f58d5825",
+      "resources": {
+        "commands": 11,
+        "complete_records": 11,
+        "all_completed": true,
+        "no_recorded_failed_work": true,
+        "resource_gap": false,
+        "resource_note": "complete watchdog records",
+        "statuses": [
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed"
+        ],
+        "wall_seconds": 321.2032109759748,
+        "core_seconds": 303.374009,
+        "peak_rss_bytes": 359964672,
+        "workers": [
+          1
+        ]
+      },
+      "native_sha256": "f852f1bab657f2031793139194ae1ae75e6c1c27e0782c0db5cc9d392d45986c",
+      "canonical_input_sha256": "a8463d08498cfbd7790feb01dfe8360829deb4eb04509302d768ad4e72913c2e",
+      "n": 120,
+      "p": 3,
+      "owners": 3,
+      "events": 12,
+      "ties": "breslow",
+      "price": {
+        "native_payload_bytes": 8553742652,
+        "scheduled_rounds": 4038,
+        "native_seconds": 297.990322244,
+        "includes": "fresh-session continuation overhead and both exact joint guards; excludes federation/alignment and relay envelopes"
+      },
+      "errors": {
+        "coefficient": 1.49533163629201e-15,
+        "se": 1.11022302462516e-16,
+        "loglik": 7.105427357601e-15
+      },
+      "whole_fit_certificate": true,
+      "certificate_pass": true,
+      "information_evaluations": 1,
+      "precision_refinements": 0,
+      "final_chunks": 1,
+      "score_passes": 9,
+      "fractional_bits": 94,
+      "field_bits": 336,
+      "routing_ots": 176502,
+      "routes": 59,
+      "complete_numerical_check": true,
+      "absolute_likelihood_check": true
+    }
+  ],
+  "price_grid": [
+    {
+      "case": "breslow-2-1000-20",
+      "n": 1000,
+      "p": 20,
+      "owners": 2,
+      "events": 100,
+      "status": "completed",
+      "resource_record_complete": true,
+      "native_GB": 9.315534051,
+      "scheduled_rounds": 3088
+    },
+    {
+      "case": "efron-2-1000-20",
+      "n": 1000,
+      "p": 20,
+      "owners": 2,
+      "events": 100,
+      "status": "completed",
+      "resource_record_complete": true,
+      "native_GB": 11.517303407,
+      "scheduled_rounds": 4771
+    },
+    {
+      "case": "strata-2-1000-20",
+      "n": 1000,
+      "p": 20,
+      "owners": 2,
+      "events": 100,
+      "status": "completed",
+      "resource_record_complete": true,
+      "native_GB": 9.718236003,
+      "scheduled_rounds": 3624
+    },
+    {
+      "case": "start-stop-2-1000-20",
+      "n": 1000,
+      "p": 20,
+      "owners": 2,
+      "events": 100,
+      "status": "completed",
+      "resource_record_complete": true,
+      "native_GB": 10.626195139,
+      "scheduled_rounds": 4181
+    },
+    {
+      "case": "status-2-1000-20",
+      "n": 1000,
+      "p": 20,
+      "owners": 2,
+      "events": 100,
+      "status": "completed native price; resource record gap",
+      "resource_record_complete": false,
+      "native_GB": 8.342288126,
+      "scheduled_rounds": 2923
+    },
+    {
+      "case": "split-2-1000-20",
+      "n": 1000,
+      "p": 20,
+      "owners": 2,
+      "events": 100,
+      "status": "not measured as a complete guarded fit",
+      "attempt_statuses": [
+        "completed",
+        "completed",
+        "completed"
+      ],
+      "checkpointed_share_GB": 4.000521373,
+      "checkpoint_note": "completed share work only; excludes guards and unsaved work; not a full-fit price"
+    },
+    {
+      "case": "exact-2-1000-20",
+      "n": 1000,
+      "p": 20,
+      "owners": 2,
+      "events": 100,
+      "status": "completed",
+      "resource_record_complete": true,
+      "native_GB": 69.258719866,
+      "scheduled_rounds": 10009
+    },
+    {
+      "case": "breslow-3-1000-20",
+      "n": 1000,
+      "p": 20,
+      "owners": 3,
+      "events": 100,
+      "status": "completed native price; resource record gap",
+      "resource_record_complete": false,
+      "native_GB": 26.296191821,
+      "scheduled_rounds": 8244
+    },
+    {
+      "case": "efron-3-1000-20",
+      "n": 1000,
+      "p": 20,
+      "owners": 3,
+      "events": 100,
+      "status": "completed",
+      "resource_record_complete": true,
+      "native_GB": 21.728564985,
+      "scheduled_rounds": 8203
+    },
+    {
+      "case": "strata-3-1000-20",
+      "n": 1000,
+      "p": 20,
+      "owners": 3,
+      "events": 100,
+      "status": "completed",
+      "resource_record_complete": true,
+      "native_GB": 19.181059945,
+      "scheduled_rounds": 7066
+    },
+    {
+      "case": "start-stop-3-1000-20",
+      "n": 1000,
+      "p": 20,
+      "owners": 3,
+      "events": 100,
+      "status": "completed",
+      "resource_record_complete": true,
+      "native_GB": 25.842904563,
+      "scheduled_rounds": 8799
+    },
+    {
+      "case": "status-3-1000-20",
+      "n": 1000,
+      "p": 20,
+      "owners": 3,
+      "events": 100,
+      "status": "not measured as a complete guarded fit",
+      "attempt_statuses": []
+    },
+    {
+      "case": "split-3-1000-20",
+      "n": 1000,
+      "p": 20,
+      "owners": 3,
+      "events": 100,
+      "status": "not measured as a complete guarded fit"
+    },
+    {
+      "case": "exact-3-1000-20",
+      "n": 1000,
+      "p": 20,
+      "owners": 3,
+      "events": 100,
+      "status": "not measured as a complete guarded fit"
+    },
+    {
+      "case": "breslow-2-10000-20",
+      "n": 10000,
+      "p": 20,
+      "owners": 2,
+      "events": 1000,
+      "status": "completed native price; resource record gap",
+      "resource_record_complete": false,
+      "native_GB": 27.474638324,
+      "scheduled_rounds": 11600
+    },
+    {
+      "case": "efron-2-10000-20",
+      "n": 10000,
+      "p": 20,
+      "owners": 2,
+      "events": 1000,
+      "status": "not measured as a complete guarded fit"
+    },
+    {
+      "case": "strata-2-10000-20",
+      "n": 10000,
+      "p": 20,
+      "owners": 2,
+      "events": 1000,
+      "status": "not measured as a complete guarded fit"
+    },
+    {
+      "case": "start-stop-2-10000-20",
+      "n": 10000,
+      "p": 20,
+      "owners": 2,
+      "events": 1000,
+      "status": "not measured as a complete guarded fit"
+    },
+    {
+      "case": "status-2-10000-20",
+      "n": 10000,
+      "p": 20,
+      "owners": 2,
+      "events": 1000,
+      "status": "not measured as a complete guarded fit"
+    },
+    {
+      "case": "split-2-10000-20",
+      "n": 10000,
+      "p": 20,
+      "owners": 2,
+      "events": 1000,
+      "status": "not measured as a complete guarded fit"
+    },
+    {
+      "case": "exact-2-10000-20",
+      "n": 10000,
+      "p": 20,
+      "owners": 2,
+      "events": 1000,
+      "status": "not measured as a complete guarded fit"
+    },
+    {
+      "case": "breslow-3-10000-20",
+      "n": 10000,
+      "p": 20,
+      "owners": 3,
+      "events": 1000,
+      "status": "not measured as a complete guarded fit"
+    },
+    {
+      "case": "efron-3-10000-20",
+      "n": 10000,
+      "p": 20,
+      "owners": 3,
+      "events": 1000,
+      "status": "not measured as a complete guarded fit"
+    },
+    {
+      "case": "strata-3-10000-20",
+      "n": 10000,
+      "p": 20,
+      "owners": 3,
+      "events": 1000,
+      "status": "not measured as a complete guarded fit"
+    },
+    {
+      "case": "start-stop-3-10000-20",
+      "n": 10000,
+      "p": 20,
+      "owners": 3,
+      "events": 1000,
+      "status": "not measured as a complete guarded fit"
+    },
+    {
+      "case": "status-3-10000-20",
+      "n": 10000,
+      "p": 20,
+      "owners": 3,
+      "events": 1000,
+      "status": "not measured as a complete guarded fit"
+    },
+    {
+      "case": "split-3-10000-20",
+      "n": 10000,
+      "p": 20,
+      "owners": 3,
+      "events": 1000,
+      "status": "not measured as a complete guarded fit"
+    },
+    {
+      "case": "exact-3-10000-20",
+      "n": 10000,
+      "p": 20,
+      "owners": 3,
+      "events": 1000,
+      "status": "not measured as a complete guarded fit"
+    },
+    {
+      "case": "breslow-2-100000-20",
+      "n": 100000,
+      "p": 20,
+      "owners": 2,
+      "events": 10000,
+      "status": "not measured as a complete guarded fit",
+      "attempt_statuses": [
+        "completed",
+        "completed",
+        "completed",
+        "completed",
+        "completed",
+        "completed",
+        "completed",
+        "completed",
+        "completed",
+        "completed",
+        "completed",
+        "completed",
+        "completed",
+        "completed",
+        "completed",
+        "completed",
+        "completed"
+      ],
+      "checkpointed_share_GB": 71.428560419,
+      "checkpoint_note": "completed share work only; excludes guards and unsaved work; not a full-fit price",
+      "fable_two_owner_forecast_GB": 20,
+      "fable_forecast_GB": [
+        20,
+        20
+      ],
+      "checkpointed_work_already_exceeds_forecast": true
+    },
+    {
+      "case": "efron-2-100000-20",
+      "n": 100000,
+      "p": 20,
+      "owners": 2,
+      "events": 10000,
+      "status": "not measured as a complete guarded fit",
+      "fable_two_owner_forecast_GB": 25,
+      "fable_forecast_GB": [
+        25,
+        25
+      ]
+    },
+    {
+      "case": "strata-2-100000-20",
+      "n": 100000,
+      "p": 20,
+      "owners": 2,
+      "events": 10000,
+      "status": "not measured as a complete guarded fit",
+      "fable_two_owner_forecast_GB": 22,
+      "fable_forecast_GB": [
+        22,
+        22
+      ]
+    },
+    {
+      "case": "start-stop-2-100000-20",
+      "n": 100000,
+      "p": 20,
+      "owners": 2,
+      "events": 10000,
+      "status": "not measured as a complete guarded fit",
+      "fable_two_owner_forecast_GB": 35,
+      "fable_forecast_GB": [
+        35,
+        35
+      ]
+    },
+    {
+      "case": "status-2-100000-20",
+      "n": 100000,
+      "p": 20,
+      "owners": 2,
+      "events": 10000,
+      "status": "not measured as a complete guarded fit",
+      "fable_two_owner_forecast_GB": 35,
+      "fable_forecast_GB": [
+        35,
+        35
+      ]
+    },
+    {
+      "case": "split-2-100000-20",
+      "n": 100000,
+      "p": 20,
+      "owners": 2,
+      "events": 10000,
+      "status": "not measured as a complete guarded fit",
+      "fable_two_owner_forecast_GB": 60,
+      "fable_forecast_GB": [
+        60,
+        60
+      ]
+    },
+    {
+      "case": "exact-2-100000-20",
+      "n": 100000,
+      "p": 20,
+      "owners": 2,
+      "events": 10000,
+      "status": "not measured as a complete guarded fit",
+      "fable_two_owner_forecast_GB": [
+        60,
+        80
+      ],
+      "fable_forecast_GB": [
+        60,
+        80
+      ]
+    },
+    {
+      "case": "breslow-3-100000-20",
+      "n": 100000,
+      "p": 20,
+      "owners": 3,
+      "events": 10000,
+      "status": "not measured as a complete guarded fit",
+      "fable_two_owner_forecast_GB": 20,
+      "fable_forecast_GB": [
+        60,
+        80
+      ],
+      "fable_three_owner_multiplier": [
+        3,
+        4
+      ]
+    },
+    {
+      "case": "efron-3-100000-20",
+      "n": 100000,
+      "p": 20,
+      "owners": 3,
+      "events": 10000,
+      "status": "not measured as a complete guarded fit",
+      "fable_two_owner_forecast_GB": 25,
+      "fable_forecast_GB": [
+        75,
+        100
+      ],
+      "fable_three_owner_multiplier": [
+        3,
+        4
+      ]
+    },
+    {
+      "case": "strata-3-100000-20",
+      "n": 100000,
+      "p": 20,
+      "owners": 3,
+      "events": 10000,
+      "status": "not measured as a complete guarded fit",
+      "fable_two_owner_forecast_GB": 22,
+      "fable_forecast_GB": [
+        66,
+        88
+      ],
+      "fable_three_owner_multiplier": [
+        3,
+        4
+      ]
+    },
+    {
+      "case": "start-stop-3-100000-20",
+      "n": 100000,
+      "p": 20,
+      "owners": 3,
+      "events": 10000,
+      "status": "not measured as a complete guarded fit",
+      "fable_two_owner_forecast_GB": 35,
+      "fable_forecast_GB": [
+        105,
+        140
+      ],
+      "fable_three_owner_multiplier": [
+        3,
+        4
+      ]
+    },
+    {
+      "case": "status-3-100000-20",
+      "n": 100000,
+      "p": 20,
+      "owners": 3,
+      "events": 10000,
+      "status": "not measured as a complete guarded fit",
+      "fable_two_owner_forecast_GB": 35,
+      "fable_forecast_GB": [
+        105,
+        140
+      ],
+      "fable_three_owner_multiplier": [
+        3,
+        4
+      ]
+    },
+    {
+      "case": "split-3-100000-20",
+      "n": 100000,
+      "p": 20,
+      "owners": 3,
+      "events": 10000,
+      "status": "not measured as a complete guarded fit",
+      "fable_two_owner_forecast_GB": 60,
+      "fable_forecast_GB": [
+        180,
+        240
+      ],
+      "fable_three_owner_multiplier": [
+        3,
+        4
+      ]
+    },
+    {
+      "case": "exact-3-100000-20",
+      "n": 100000,
+      "p": 20,
+      "owners": 3,
+      "events": 10000,
+      "status": "not measured as a complete guarded fit",
+      "fable_two_owner_forecast_GB": [
+        60,
+        80
+      ],
+      "fable_forecast_GB": [
+        180,
+        320
+      ],
+      "fable_three_owner_multiplier": [
+        3,
+        4
+      ]
+    }
+  ],
+  "unfinished_cases": [
+    {
+      "case": "split-2-1000-20",
+      "collection": "b-grid",
+      "status": "unfinished; not a fit price",
+      "resources": {
+        "commands": 4,
+        "complete_records": 3,
+        "all_completed": false,
+        "no_recorded_failed_work": true,
+        "resource_gap": true,
+        "resource_note": "Observed resource totals only; missing watchdog records are never reconstructed",
+        "statuses": [
+          "completed",
+          "completed",
+          "completed"
+        ],
+        "wall_seconds": 311.76859651878476,
+        "core_seconds": 297.85867199999996,
+        "peak_rss_bytes": 771915776,
+        "workers": [
+          1
+        ]
+      },
+      "native_sha256": "ea8d031b6016c0a56647ee9b796c726219e79bcc9e64f1e11044f0c6ee3a7ca0",
+      "canonical_input_sha256": "7ec7391d908b7e0452e1a1cdab524cc8f154bc906ca031a32321be619070550d",
+      "completed_score_passes": 2,
+      "final_rows": 0,
+      "completed_share_payload_bytes": 4000521373,
+      "completed_share_rounds": 11555,
+      "completed_native_seconds": 275.284572525
+    },
+    {
+      "case": "breslow-2-100000-20",
+      "collection": "optimized",
+      "status": "unfinished; not a fit price",
+      "resources": {
+        "commands": 18,
+        "complete_records": 17,
+        "all_completed": false,
+        "no_recorded_failed_work": true,
+        "resource_gap": true,
+        "resource_note": "Observed resource totals only; missing watchdog records are never reconstructed",
+        "statuses": [
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed",
+          "completed"
+        ],
+        "wall_seconds": 7803.176230721176,
+        "core_seconds": 7128.527152,
+        "peak_rss_bytes": 1847951360,
+        "workers": [
+          1
+        ]
+      },
+      "final_stage_sha256": "df5aaa333458a9c7ec3a750c09ba51b4a77f45c367a913feee676dd1b1428115",
+      "native_sha256": "f852f1bab657f2031793139194ae1ae75e6c1c27e0782c0db5cc9d392d45986c",
+      "canonical_input_sha256": "ecbaebda4223c52f0a2d69ceddc876d024059cf3dc7833f13e03b12d89bfb2ec",
+      "completed_score_passes": 13,
+      "final_rows": 6,
+      "completed_share_payload_bytes": 71428560419,
+      "completed_share_rounds": 28634,
+      "completed_native_seconds": 7654.1235708760005
+    },
+    {
+      "case": "status-3-1000-20",
+      "collection": "optimized",
+      "status": "unfinished; not a fit price",
+      "resources": {
+        "commands": 1,
+        "complete_records": 0,
+        "all_completed": false,
+        "no_recorded_failed_work": false,
+        "resource_gap": true,
+        "resource_note": "Observed resource totals only; missing watchdog records are never reconstructed",
+        "statuses": [],
+        "wall_seconds": 0,
+        "core_seconds": 0,
+        "peak_rss_bytes": 0,
+        "workers": []
+      }
+    }
+  ],
+  "measurement_scope": "native payloads and scheduled rounds, both exact joint guards; no fit extrapolations"
+}

@@ -25,9 +25,20 @@ func TestScaleGaussianFinalFile(t *testing.T) {
 	if scaleGaussianComplete(d) == 0 || !d.Final || d.FinalRowEnd <= d.FinalRowStart {
 		t.Fatal("complete Gaussian final component shape")
 	}
+	stage := os.Getenv("DSVERT_SCALE_GAUSSIAN_FINAL_STAGE")
+	switch stage {
+	case "bread":
+		d.SkipFinalMeat = true
+	case "meat":
+		d.SkipFinalBread = true
+	case "":
+	default:
+		t.Fatal("unknown final matrix component")
+	}
 	f := NewScaleFixture(t, scaleFitPlan(d, 0))
 	r := scaleGEE(t, f, d)
 	r["scope"] = "one final matrix chunk with whole-fit precision; not a whole fit"
+	r["matrix_stage"] = stage
 	raw, err = json.Marshal(r)
 	fixtureRequire(t, err)
 	fixtureRequire(t, os.WriteFile(os.Getenv("DSVERT_SCALE_GAUSSIAN_FINAL_OUTPUT"), raw, 0600))

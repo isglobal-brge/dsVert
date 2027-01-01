@@ -275,14 +275,14 @@ func scaleMultiFinish(t *testing.T, d scaleData, r map[string]any) (map[string]a
 // Continuations retain only public solver state and accumulated measurements.
 // A new process always creates fresh keys, masks and shares from the inputs.
 type scaleFinalState struct {
-	Row, Probe, Chunks       int
-	Score                    []ScaleTotal
-	Information, Bread, Meat [][]ScaleTotal
-	Loglik                   ScaleTotal
-	F                        []*big.Rat
-	Error                    *big.Rat
-	J                        fixed.Matrix
-	JE                       *big.Rat
+	Row, BreadRow, Probe, Chunks int
+	Score                        []ScaleTotal
+	Information, Bread, Meat     [][]ScaleTotal
+	Loglik                       ScaleTotal
+	F                            []*big.Rat
+	Error                        *big.Rat
+	J                            fixed.Matrix
+	JE                           *big.Rat
 }
 type scaleFitState struct {
 	Final                  *scaleFinalState
@@ -818,17 +818,30 @@ func scaleFinalContinue(t *testing.T, f *ScaleFixture, d scaleData, state *scale
 	if d.Family == "multinomial" {
 		rows = q
 	}
+	// Public dimensions select bounded work; no private schedule or tuning knob.
+	batch := rows
+	if rows > 8 {
+		batch = 4
+	}
+	if len(d.Y) > 10000 {
+		batch = 1
+	}
+	splitGaussian := scaleGaussianComplete(d) > 0
+	if splitGaussian && a.BreadRow < rows {
+		d.FinalRowStart = a.BreadRow
+		d.FinalRowEnd = min(rows, a.BreadRow+batch)
+		d.SkipFinalMeat = true
+		r, F, e := scaleFitAt(t, f, d, theta, true)
+		a.Score, a.F, a.Error = r["score"].([]ScaleTotal), F, e
+		a.Bread = scaleMergeTotals(a.Bread, r["bread"].([][]ScaleTotal))
+		a.BreadRow = d.FinalRowEnd
+		a.Chunks++
+		return scaleSaveFit(t, f, state, path, start)
+	}
 	if a.Row < rows {
-		// Public dimensions select bounded work; no private schedule or tuning knob.
-		batch := rows
-		if rows > 8 {
-			batch = 4
-		}
-		if len(d.Y) > 10000 {
-			batch = 1
-		}
 		d.FinalRowStart = a.Row
 		d.FinalRowEnd = min(rows, a.Row+batch)
+		d.SkipFinalBread = splitGaussian
 		d.SkipFinalScore = d.Family == "multinomial" && a.Score != nil
 		r, F, e := scaleFitAt(t, f, d, theta, true)
 		if len(F) > 0 {

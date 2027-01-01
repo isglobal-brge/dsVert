@@ -118,6 +118,43 @@ func TestScaleWholeFinalChunks(t *testing.T) {
 		})
 	}
 }
+
+func TestScaleWholeGaussianStages(t *testing.T) {
+	for _, owners := range []int{2, 3} {
+		t.Run(big.NewInt(int64(owners)).String(), func(t *testing.T) {
+			t.Setenv("DSVERT_SCALE_FIT_STATE", filepath.Join(t.TempDir(), "public-state.json"))
+			t.Setenv("DSVERT_SCALE_FIT_PASSES", "1")
+			d := scaleData{Owners: owners, Family: "gaussian", Correlation: "independence", Box: 1,
+				ColumnOwners: []int{0, owners - 1}, PublicPattern: true}
+			for i := 0; i < 16; i++ {
+				d.X = append(d.X, []float64{1, float64(2*(i%2)-1) / 2})
+				d.Y = append(d.Y, float64(2*((i/2)%2)-1))
+				d.Cluster = append(d.Cluster, i)
+				d.Wave = append(d.Wave, 0)
+			}
+			var r map[string]any
+			for stage := 0; stage < 4; stage++ {
+				r = scaleFit(t, d)
+			}
+			if r["whole_fit_certificate"] != true || r["information_evaluations"] != 1 || r["information_chunks"] != 2 {
+				t.Fatal("separate bread and meat did not certify")
+			}
+			if math.Abs(r["scale"].(float64)-1) > 1e-8 || len(r["alpha"].([]float64)) != 0 {
+				t.Fatal("independence scale or correlation")
+			}
+			for j, b := range r["coefficients"].([]float64) {
+				if math.Abs(b) > 1e-8 || math.Abs(r["se"].([]float64)[j]-.25*float64(j+1)) > 1e-8 {
+					t.Fatal("independent singleton-cluster sandwich")
+				}
+			}
+			// Four score/moment totals per evaluation, three bread entries,
+			// and three meat entries; each information entry is opened once.
+			if r["share_layer"].(map[string]any)["totals_opened"] != uint64(18) {
+				t.Fatal("unexpected staged Gaussian total openings")
+			}
+		})
+	}
+}
 func TestScaleWholeRefusalChild(t *testing.T) {
 	name := os.Getenv("DSVERT_SCALE_WHOLE_REFUSAL")
 	if name == "" {

@@ -101,6 +101,8 @@ type scaleData struct {
 	Final                      bool
 	FinalRowStart, FinalRowEnd int
 	SkipFinalScore             bool `json:"-"`
+	SkipFinalBread             bool `json:"-"`
+	SkipFinalMeat              bool `json:"-"`
 	Fraction                   uint
 }
 

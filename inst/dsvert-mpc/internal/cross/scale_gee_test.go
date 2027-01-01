@@ -361,6 +361,9 @@ func scaleGEE(t *testing.T, f *ScaleFixture, d scaleData) map[string]any {
 	// A2/A5: with Gaussian variance one and a public complete frame, design
 	// factors are clear at their owners. No shared row product is needed.
 	localGaussian := d.Family == "gaussian" && d.Eligibility == nil && (d.Correlation == "independence" || d.Correlation == "exchangeable")
+	if (d.SkipFinalBread || d.SkipFinalMeat) && scaleGaussianComplete(d) == 0 {
+		t.Fatal("split final matrices require the complete Gaussian frame")
+	}
 	var derivative []ScaleValue
 	if !localGaussian {
 		derivative = f.OwnerProducts(t, root, cols, d.ColumnOwners, scaleRat(-1), scaleRat(1), false)
@@ -410,7 +413,7 @@ func scaleGEE(t *testing.T, f *ScaleFixture, d scaleData) map[string]any {
 				P[j] = f.Group(t, derivative[j], group, len(ids))
 			}
 		}
-		if !d.Final {
+		if !d.Final || d.SkipFinalMeat {
 			var base, correction []ScaleValue
 			if localGaussian {
 				base = f.OwnerProducts(t, residual, cols, d.ColumnOwners, scaleRat(-1), scaleRat(1), true)
@@ -444,6 +447,8 @@ func scaleGEE(t *testing.T, f *ScaleFixture, d scaleData) map[string]any {
 					score[j] = f.Total(t, clusterScores[j])
 				}
 			}
+		}
+		if d.Final && !d.SkipFinalBread {
 			for j := range P {
 				if d.FinalRowEnd > 0 && (j < d.FinalRowStart || j >= d.FinalRowEnd) {
 					continue
@@ -582,13 +587,15 @@ func scaleGEE(t *testing.T, f *ScaleFixture, d scaleData) map[string]any {
 
 	}
 	if d.Final {
-		for j := range clusterScores {
-			if d.FinalRowEnd > 0 && (j < d.FinalRowStart || j >= d.FinalRowEnd) {
-				continue
-			}
-			for k := j; k < p; k++ {
-				meat[j][k] = f.TotalProduct(t, clusterScores[j], clusterScores[k])
-				meat[k][j] = meat[j][k]
+		if !d.SkipFinalMeat {
+			for j := range clusterScores {
+				if d.FinalRowEnd > 0 && (j < d.FinalRowStart || j >= d.FinalRowEnd) {
+					continue
+				}
+				for k := j; k < p; k++ {
+					meat[j][k] = f.TotalProduct(t, clusterScores[j], clusterScores[k])
+					meat[k][j] = meat[j][k]
+				}
 			}
 		}
 		result["bread"] = bread

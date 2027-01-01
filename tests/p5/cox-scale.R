@@ -70,7 +70,8 @@ guardRounds <- function(g)g$measurement$arithmetic$scheduled_rounds+sum(vapply(g
 actual$price <- list(native_payload_bytes=actual$share_layer$cost$native_payload_bytes+guardBytes(gates$initial)+guardBytes(gates$final),
  scheduled_rounds=actual$share_layer$cost$scheduled_rounds+guardRounds(gates$initial)+guardRounds(gates$final),
  native_seconds=actual$seconds+gates$initial$measurement$elapsed_seconds+gates$final$measurement$elapsed_seconds,
- includes="fresh-session continuation overhead and both exact joint guards; excludes federation/alignment and relay envelopes")
+ includes=if(isTRUE(actual$live_session))"one resident native session and both exact joint guards; excludes federation/alignment and relay envelopes" else "fresh-session continuation overhead and both exact joint guards; excludes federation/alignment and relay envelopes",
+ native_time_scope=if(isTRUE(actual$live_session))"elapsed session time includes checkpoint waits; command wall and CPU time are recorded separately" else "sum of native command elapsed times")
 D <- data.frame(time=time,status=status,X);names(D)[-(1:2)] <- paste0("x",seq_len(p))
 response <- "Surv(time,status)"; terms <- paste0("x",seq_len(p))
 if(!is.null(request[["Entry"]])){D$entry<-request[["Entry"]];response<-"Surv(entry,time,status)"}

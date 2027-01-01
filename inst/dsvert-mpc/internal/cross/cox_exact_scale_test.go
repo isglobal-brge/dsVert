@@ -91,14 +91,15 @@ func coxExactEvaluate(t *testing.T, r *coxRouter, l coxLayout, cols [][]*big.Rat
 		}
 		msum = f.Add(t, msum, v)
 	}
+	// A person's derivative contribution is its subset-inclusion probability
+	// in each event block. Each lies in [0,1]; there are at most Events blocks.
+	msum.bound = scaleBound(t, scaleRat(0), scaleRat(int64(d.Events)), msum.bound.Error(), f.Plan.Fraction)
 	residual := f.Sub(t, f.local(t, status, d.StatusOwner, scaleRat(0), scaleRat(1)), msum)
 	result := coxEvaluation{Score: make([]ScaleTotal, p)}
 	if final && r.skipScore {
 		result.Score = r.center
 	} else {
-		for j := 0; j < p; j++ {
-			result.Score[j] = f.TotalTimesOwner(t, residual, cols[j], d.ColumnOwners[j], scaleRat(-1), scaleRat(1))
-		}
+		result.Score = coxScoreExit(t, f, residual, cols, d.ColumnOwners)
 	}
 	if !final {
 		return result
@@ -144,13 +145,7 @@ func coxExactEvaluate(t *testing.T, r *coxRouter, l coxLayout, cols [][]*big.Rat
 	local := f.local(t, logs, d.TimeOwner, scaleRat(-int64(2*n*cap)), scaleRat(0))
 	local.bound = scaleBound(t, scaleRat(-int64(2*n*cap)), scaleRat(0), sradd(local.bound.Error(), le), f.Plan.Fraction)
 	ld = f.Sub(t, ld, local)
-	ll := f.Total(t, coxMask(t, r, ld, l.active, d.TimeOwner))
-	ll.Value.Neg(ll.Value)
-	for j := 0; j < p; j++ {
-		v := f.TotalTimesOwner(t, f.local(t, status, d.StatusOwner, scaleRat(0), scaleRat(1)), cols[j], d.ColumnOwners[j], scaleRat(-1), scaleRat(1))
-		ll.Value.Add(ll.Value, srmul(beta[j], v.Value))
-		ll.Error.Add(ll.Error, srmul(srabs(beta[j]), v.Error))
-	}
-	result.Loglik = ll
+	ds := f.local(t, status, d.StatusOwner, scaleRat(0), scaleRat(1))
+	result.Loglik = coxLikelihoodExit(t, f, coxMask(t, r, ld, l.active, d.TimeOwner), ds, cols, d.ColumnOwners, beta)
 	return result
 }

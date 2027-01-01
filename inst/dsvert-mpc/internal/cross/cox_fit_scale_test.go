@@ -273,7 +273,14 @@ func coxFit(t *testing.T, d coxData) map[string]any {
 		state.Trace = append(state.Trace, map[string]any{"pass": state.Pass, "step": srfloat(size), "score_error": srfloat(evalerr)})
 		t.Logf("Cox pass=%d step=%g seconds=%.3f", state.Pass, srfloat(size), time.Since(start).Seconds())
 		state.Pass++
-		if size.Cmp(fixed.ULP(40+16*state.Refinement)) < 0 || size.Cmp(srmul(scaleRat(8), srmul(srnorm(B), evalerr))) < 0 {
+		// The whole-ball covariance envelope grows with dimension. A stricter
+		// public candidate threshold avoids repeating the final p-by-p pass
+		// merely to reduce optimizer residual; the certificate remains decisive.
+		stopBits := uint(40+3*bits.Len(uint(p))) + 16*state.Refinement
+		if d.Ties == "exact" {
+			stopBits += uint(3 * bits.Len(uint(d.Cap)))
+		}
+		if size.Cmp(fixed.ULP(stopBits)) < 0 || size.Cmp(srmul(scaleRat(8), srmul(srnorm(B), evalerr))) < 0 {
 			state.Final = true
 			state.FinalValue = &coxEvaluation{Score: v.Score}
 			if limit > 0 {

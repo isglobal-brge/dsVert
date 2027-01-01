@@ -161,6 +161,14 @@ func TestCoxScaleTotals(t *testing.T) {
 				r := coxRouter{f: f}
 				beta := []*big.Rat{big.NewRat(1, 32), big.NewRat(-1, 64)}
 				v := coxEvaluate(t, &r, d, beta, true)
+				p := len(beta)
+				opened := p + p*(p+1)/2 + 1
+				if d.Ties == "exact" {
+					opened = p + p*p + 1 // centre score, derivative probes, likelihood
+				}
+				if f.Totals != uint64(opened) {
+					t.Fatalf("aggregate exits: got %d, want %d", f.Totals, opened)
+				}
 				u, I, ll := coxClear(d, []float64{1.0 / 32, -1.0 / 64})
 				for j := range u {
 					if math.Abs(srfloat(v.Score[j].Value)-u[j]) > 1e-10 {

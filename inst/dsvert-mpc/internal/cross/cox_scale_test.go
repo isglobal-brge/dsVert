@@ -368,40 +368,40 @@ func coxEvaluate(t *testing.T, r *coxRouter, d coxData, beta []*big.Rat, final b
 		q := coxMask(t, r, rec, l.fraction, d.TimeOwner)
 		m = f.Sub(t, m, f.Mul(t, dw, l.correction(t, r, q)))
 	}
+	// Each event term allocates nonnegative risk probabilities summing to one.
+	// Retain the propagated error, but use the analytic range of their sum.
+	m.bound = scaleBound(t, scaleRat(0), scaleRat(int64(d.Events)), m.bound.Error(), f.Plan.Fraction)
 	residual := f.Sub(t, f.local(t, status, d.StatusOwner, scaleRat(0), scaleRat(1)), m)
 	result := coxEvaluation{}
 	if !final || !r.skipScore {
-		result.Score = make([]ScaleTotal, p)
-		for j := 0; j < p; j++ {
-			result.Score[j] = f.TotalTimesOwner(t, residual, cols[j], d.ColumnOwners[j], scaleRat(-1), scaleRat(1))
-		}
+		result.Score = coxScoreExit(t, f, residual, cols, d.ColumnOwners)
 	}
 	if !final {
 		return result
 	}
-	wx := f.OwnerProducts(t, w, cols, d.ColumnOwners, scaleRat(-1), scaleRat(1), false)
-	means := make([]ScaleValue, p)
-	for j := 0; j < p; j++ {
+	first, last := r.first, r.last
+	if last == 0 {
+		last = p
+	}
+	wx := f.OwnerProducts(t, w, cols[:last], d.ColumnOwners[:last], scaleRat(-1), scaleRat(1), false)
+	means := make([]ScaleValue, last)
+	for j := 0; j < last; j++ {
 		q := l.risk(t, r, wx[j])
 		if d.Ties == "efron" {
 			q = f.Sub(t, q, coxMask(t, r, l.block(t, r, coxMask(t, r, wx[j], status, d.StatusOwner)), l.fraction, d.TimeOwner))
 		}
 		means[j] = f.Mul(t, q, rec)
+		// S1/S0 is a weighted mean of columns in [-1,1], also for Efron's
+		// nonnegative fractional risk weights. Padding gives zero.
+		means[j].bound = scaleBound(t, scaleRat(-1), scaleRat(1), means[j].bound.Error(), f.Plan.Fraction)
+		wx[j] = ScaleValue{}
 	}
-	mx := f.OwnerProducts(t, m, cols, d.ColumnOwners, scaleRat(-1), scaleRat(1), false)
+	mx := f.OwnerProducts(t, m, cols[first:last], d.ColumnOwners[first:last], scaleRat(-1), scaleRat(1), false)
 	result.Information = make([][]ScaleTotal, p)
-	first, last := r.first, r.last
-	if last == 0 {
-		last = p
-	}
 	for j := first; j < last; j++ {
 		result.Information[j] = make([]ScaleTotal, p)
 		a := f.Mul(t, means[j], counts)
-		for k := 0; k <= j; k++ {
-			v := f.TotalTimesOwner(t, mx[j], cols[k], d.ColumnOwners[k], scaleRat(-1), scaleRat(1))
-			u := f.TotalProduct(t, a, means[k])
-			result.Information[j][k] = ScaleTotal{srsub(v.Value, u.Value), sradd(v.Error, u.Error)}
-		}
+		copy(result.Information[j], coxInformationRow(t, f, mx[j-first], a, cols[:j+1], d.ColumnOwners[:j+1], means[:j+1]))
 	}
 	if first == 0 && last == p {
 		for j := 0; j < p; j++ {
@@ -419,15 +419,8 @@ func coxEvaluate(t *testing.T, r *coxRouter, d coxData, beta []*big.Rat, final b
 	logs, logError := coxLocalLogs(t, f, invSize, n)
 	logden = f.Sub(t, logden, f.local(t, logs, d.TimeOwner, scaleRat(-int64(2*n)), scaleRat(0)))
 	logden.bound = scaleBound(t, scaleRat(-int64(2*n)), scaleRat(int64(2*n)), sradd(logden.bound.Error(), logError), f.Plan.Fraction)
-	ll := f.TotalProduct(t, counts, logden)
-	ll.Value.Neg(ll.Value)
 	ds := f.local(t, status, d.StatusOwner, scaleRat(0), scaleRat(1))
-	for j := 0; j < p; j++ {
-		v := f.TotalTimesOwner(t, ds, cols[j], d.ColumnOwners[j], scaleRat(-1), scaleRat(1))
-		ll.Value.Add(ll.Value, srmul(beta[j], v.Value))
-		ll.Error.Add(ll.Error, srmul(srabs(beta[j]), v.Error))
-	}
-	result.Loglik = ll
+	result.Loglik = coxLikelihoodExit(t, f, f.ProductSums(t, counts, []ScaleValue{logden})[0], ds, cols, d.ColumnOwners, beta)
 	return result
 }
 

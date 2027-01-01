@@ -105,6 +105,11 @@ Repeat until `comparison.json` exists. Supported fixture variants are
 `breslow`, `efron`, `strata`, `start-stop`, `status`, `exact`, and the retained
 `split` selector. `rare` and `exact4` are additional numerical fixtures.
 Set the R library environment to installed dependencies.
+`p5-cox-grid.py SERVER CROSS_BINARY GUARD_BINARY RESULTS` chooses one runnable
+grid continuation per invocation; `--list` lists its pending points. It skips
+recorded failures/censoring and cases already running. A completed result is
+rechecked against the absolute 1e-8 coefficient, SE and likelihood thresholds
+and the exact rational likelihood enclosure before the runner accepts it.
 `DSVERT_COX_PASSES` bounds score passes; `DSVERT_COX_FINAL_ROWS` bounds final
 matrix rows (exact method: probe columns). Only public iterates, condensed
 totals, numerical enclosures and cumulative measurements are persisted.
@@ -134,18 +139,25 @@ no extrapolation from small fits.
 requires the numerical certificate, both guards, the independent R comparison,
 an absolute likelihood enclosure below 1e-8, and completed resource records.
 Missing grid points remain explicitly unmeasured.
+`p5-cox-validation.json` records the current kernel's three-owner independent
+aggregate-oracle checks, including the permitted total-exit counts.
 
 | Variant | Owners | n / E / p | Native GB | Rounds | CPU seconds | Peak RSS MB |
 | --- | ---: | --- | ---: | ---: | ---: | ---: |
+| Breslow | 2 | 1,000 / 100 / 20 | 9.316 | 3,088 | 597.28 | 813.71 |
 | Efron | 2 | 1,000 / 100 / 20 | 11.517 | 4,771 | 778.37 | 842.81 |
 
-This Efron point used 25 score passes, four final-information continuations,
+Both points used 25 score passes, four final-information continuations,
 and no precision refinement. Maximum coefficient / SE / likelihood errors
-were 4.10e-17 / 2.50e-16 / 2.28e-13. Its total elapsed time was 901.13 seconds;
+across them were 4.10e-17 / 3.06e-16 / 2.28e-13. Their total elapsed times were
+644.20 and 901.13 seconds respectively;
 every individual command remained below the 885-second watchdog limit.
 Fable's matching n=100,000 fit forecast is not established by this n=1,000
 measurement. Superseded precision trials and benchmark continuations are
 retained separately and are not mixed into this snapshot's complete-fit prices.
+The earlier 103.799 GB engine calibration has two predictors and 100 distinct
+event times (`test-cox-engine.R`, `scale-E100`). These share prices have twenty
+predictors and 100 events in tied pairs, so they are not a paired speedup test.
 
 ## Measured routing components
 

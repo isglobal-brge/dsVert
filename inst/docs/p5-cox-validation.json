@@ -1,0 +1,73 @@
+{
+  "production_release": false,
+  "native_source_revision": "097cecf",
+  "scope": "Current-kernel three-owner supplied-parameter oracle/aggregate-exit checks and named refusal/certificate-boundary checks; whole fits are recorded separately in p5-cox-results.json.",
+  "checks": [
+    {
+      "test_group": "opt-three-a",
+      "test_filter": "-test.run=^TestCoxScaleTotals/(breslow3|efron3)$",
+      "native_sha256": "f852f1bab657f2031793139194ae1ae75e6c1c27e0782c0db5cc9d392d45986c",
+      "status": "completed",
+      "passed_tests": [
+        "--- PASS: TestCoxScaleTotals (224.82s)",
+        "--- PASS: TestCoxScaleTotals/breslow3 (99.19s)",
+        "--- PASS: TestCoxScaleTotals/efron3 (125.63s)"
+      ],
+      "log_sha256": "c0235f660d216da109f566a33033f24ad603e8def8536aa0b7c33a54082857a0",
+      "wall_seconds": 224.95504248142242,
+      "core_seconds": 208.83624899999998,
+      "peak_rss_bytes": 208277504,
+      "workers": 1
+    },
+    {
+      "test_group": "opt-three-b",
+      "test_filter": "-test.run=^TestCoxScaleTotals/(strata3|start-stop3)$",
+      "native_sha256": "f852f1bab657f2031793139194ae1ae75e6c1c27e0782c0db5cc9d392d45986c",
+      "status": "completed",
+      "passed_tests": [
+        "--- PASS: TestCoxScaleTotals (284.84s)",
+        "--- PASS: TestCoxScaleTotals/strata3 (149.44s)",
+        "--- PASS: TestCoxScaleTotals/start-stop3 (135.39s)"
+      ],
+      "log_sha256": "2a9ed5c1f8ef75e641a0f2d55db9066e274db931a4a62d2d7f6c6ec5de175ff7",
+      "wall_seconds": 284.9264851137996,
+      "core_seconds": 231.82647599999999,
+      "peak_rss_bytes": 206704640,
+      "workers": 1
+    },
+    {
+      "test_group": "opt-three-c",
+      "test_filter": "-test.run=^TestCoxScaleTotals/(status3|exact3)$",
+      "native_sha256": "f852f1bab657f2031793139194ae1ae75e6c1c27e0782c0db5cc9d392d45986c",
+      "status": "completed",
+      "passed_tests": [
+        "--- PASS: TestCoxScaleTotals (428.02s)",
+        "--- PASS: TestCoxScaleTotals/status3 (124.27s)",
+        "--- PASS: TestCoxScaleTotals/exact3 (303.75s)"
+      ],
+      "log_sha256": "514ea01f1ee4605fb690fdfc40211336b8f825b1cc4ba5efa86929365bfc22fd",
+      "wall_seconds": 428.0566932745278,
+      "core_seconds": 393.734647,
+      "peak_rss_bytes": 208457728,
+      "workers": 1
+    },
+    {
+      "test_group": "opt-refusals",
+      "test_filter": "-test.run=^TestCox(NamedRefusals|ScaleRefusals|AbsoluteObjectiveCertificate)$",
+      "native_sha256": "f852f1bab657f2031793139194ae1ae75e6c1c27e0782c0db5cc9d392d45986c",
+      "status": "completed",
+      "passed_tests": [
+        "--- PASS: TestCoxAbsoluteObjectiveCertificate (0.00s)",
+        "--- PASS: TestCoxScaleRefusals (0.00s)",
+        "--- PASS: TestCoxNamedRefusals (0.17s)",
+        "--- PASS: TestCoxNamedRefusals/2 (0.08s)",
+        "--- PASS: TestCoxNamedRefusals/3 (0.08s)"
+      ],
+      "log_sha256": "219ead99cd5d597d0ef4a0b0825de8019356cd42e772ec8150c803f802f1e279",
+      "wall_seconds": 0.21278318390250206,
+      "core_seconds": 0.16836899999999996,
+      "peak_rss_bytes": 36306944,
+      "workers": 1
+    }
+  ]
+}

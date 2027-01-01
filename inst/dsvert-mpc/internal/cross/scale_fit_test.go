@@ -445,7 +445,7 @@ func scaleFit(t *testing.T, d scaleData) map[string]any {
 					}
 				}
 			}
-			B, err := srinverse(J)
+			B, err := scaleSolverInverse(J, plan.Fraction+64)
 			if err != nil {
 				last = err.Error()
 				break

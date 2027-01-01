@@ -68,9 +68,9 @@ actual$price <- list(native_payload_bytes=actual$share_layer$cost$native_payload
  includes="fresh-session continuation overhead and both exact joint guards; excludes federation/alignment and relay envelopes")
 D <- data.frame(time=time,status=status,X);names(D)[-(1:2)] <- paste0("x",seq_len(p))
 response <- "Surv(time,status)"; terms <- paste0("x",seq_len(p))
-if(!is.null(request$Entry)){D$entry<-request$Entry;response<-"Surv(entry,time,status)"}
-if(!is.null(request$Strata)){D$stratum<-request$Strata;terms<-c(terms,"strata(stratum)")}
-ref <- coxph(reformulate(terms,response),data=D,ties=ties,
+if(!is.null(request[["Entry"]])){D$entry<-request[["Entry"]];response<-"Surv(entry,time,status)"}
+if(!is.null(request[["Strata"]])){D$stratum<-request[["Strata"]];terms<-c(terms,"strata(stratum)")}
+ref <- survival::coxph(reformulate(terms,response),data=D,ties=ties,
  control=coxph.control(eps=1e-13,iter.max=100,toler.chol=1e-14))
 errors <- c(coefficient=max(abs(actual$coefficients-coef(ref))),se=max(abs(actual$se-sqrt(diag(vcov(ref))))),loglik=abs(actual$loglik-tail(ref$loglik,1)))
 stopifnot(all(errors[1:2]<1e-8),errors[3]<1e-8*max(1,abs(tail(ref$loglik,1))),!actual$production_release,actual$share_layer$slot_openings==0)

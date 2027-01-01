@@ -464,6 +464,12 @@ func scaleFit(t *testing.T, d scaleData) map[string]any {
 					state.Refinement = refinement
 					state.Pass = pass
 					state.Final = &scaleFinalState{}
+					if d.Family == "multinomial" {
+						// These enclosures are already at the returned theta. Final
+						// information does not require another score evaluation.
+						state.Final.Score = r["score"].([]ScaleTotal)
+						state.Final.F, state.Final.Error = F, evalerr
+					}
 					return scaleSaveFit(t, f, &state, statePath, start)
 				}
 				state.InformationEvaluations++
@@ -823,6 +829,7 @@ func scaleFinalContinue(t *testing.T, f *ScaleFixture, d scaleData, state *scale
 		}
 		d.FinalRowStart = a.Row
 		d.FinalRowEnd = min(rows, a.Row+batch)
+		d.SkipFinalScore = d.Family == "multinomial" && a.Score != nil
 		r, F, e := scaleFitAt(t, f, d, theta, true)
 		if len(F) > 0 {
 			a.Score = r["score"].([]ScaleTotal)

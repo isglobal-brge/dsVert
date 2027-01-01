@@ -98,6 +98,7 @@ type scaleData struct {
 	Alpha                      []float64
 	Final                      bool
 	FinalRowStart, FinalRowEnd int
+	SkipFinalScore             bool `json:"-"`
 	Fraction                   uint
 }
 
@@ -237,8 +238,8 @@ func scaleMultinomial(t *testing.T, f *ScaleFixture, d scaleData) map[string]any
 	prob := make([]ScaleValue, k-1)
 	w, steps := f.Reciprocal(t, den, lo, hi, new(big.Rat).Mul(scaleRat(4096), fixed.ULP(f.Plan.Fraction)))
 	score := make([]ScaleTotal, (k-1)*p)
-	if d.Final && d.FinalRowStart > 0 {
-		// The first final chunk already released the complete-cohort score.
+	if d.Final && (d.FinalRowStart > 0 || d.SkipFinalScore) {
+		// A prior evaluation already supplied the complete-cohort score.
 		score = nil
 	}
 	for c := range prob {

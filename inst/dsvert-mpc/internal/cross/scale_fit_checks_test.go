@@ -107,9 +107,9 @@ func TestScaleWholeFinalChunks(t *testing.T) {
 					t.Fatal("balanced categorical covariance")
 				}
 			}
-			// Nine optimizer scores, nine final scores, 45 upper-triangle
-			// information entries and one likelihood; no repeated final scores.
-			if r["share_layer"].(map[string]any)["totals_opened"] != uint64(64) {
+			// Nine optimizer scores, 45 upper-triangle information entries
+			// and one likelihood; reuse the terminating score enclosure.
+			if r["share_layer"].(map[string]any)["totals_opened"] != uint64(55) {
 				t.Fatal("unexpected final total openings", r["share_layer"].(map[string]any)["totals_opened"])
 			}
 			if math.Abs(r["loglik"].(float64)+32*math.Log(4)) > 1e-8 {

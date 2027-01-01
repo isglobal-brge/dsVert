@@ -732,7 +732,7 @@ not complete-fit prices. `p5-q2.md` describes the numerical domains and bounds.
 | Named isolation and conditioning refusals | Existing nine H8 designs run for both rosters; no new attack construction. |
 | Nonconvergence, separation band and conditioning | Iteration cap, out-of-band coefficients, singular information and failed contraction refuse; `TestScaleWholeRefusals`. |
 | Correlation certificate domain | The additional n=300 Gaussian unstructured case exceeds the declared conservative spectral enclosure and refuses after precision retries; it is not promoted to a complete fit. |
-| Final multinomial chunks | Preserve the first final score; each information entry and likelihood occurs once. `TestScaleWholeFinalChunks` checks analytic covariance and exactly 64 complete-cohort total openings for a balanced nine-parameter fit, both rosters. |
+| Final multinomial chunks | Preserve the terminating score; each information entry and likelihood occurs once. `TestScaleWholeFinalChunks` checks analytic covariance and exactly 55 complete-cohort total openings for a balanced nine-parameter fit, both rosters. |
 | Restart and changed input | Public continuation state is bound to the executable and frozen input; fresh keys and shares on every command. Changed identity refuses; `TestScaleWholeContinuation` and `TestScaleWholeRefusals`. |
 | Concurrent analysts | Distinct analytic roots from two overlapping native processes, both rosters; client `p5-q2-concurrent.py`. |
 | Bounded measurement | Each command has the existing 885-second/2-GB watchdog; incomplete work is retained without extrapolation by `p5-q2-evidence.py`. |

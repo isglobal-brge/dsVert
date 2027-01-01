@@ -59,7 +59,9 @@ func (f *GuardFixture) seededUpload(t *testing.T, owner int, values []*big.Int, 
 	return u
 }
 
-// The unit plan retains ceil(log2(t*(N+1)))+3 bits. Round only AFTER the
+// Start with the unit plan's ceil(log2(t*(N+1)))+3 retained bits. Keep more
+// when the public profile needs them for the unchanged correctness bound.
+// Round only AFTER the
 // unchanged fresh mask, rerandomization and flood. This uses Lattigo's exact
 // CRT conversion; it is deliberately not the plan's faster RNS prototype.
 func (f *GuardFixture) roundedWire(t *testing.T, l guardLane, ct *rlwe.Ciphertext, scalar bool) *rlwe.Ciphertext {
@@ -69,16 +71,21 @@ func (f *GuardFixture) roundedWire(t *testing.T, l guardLane, ct *rlwe.Ciphertex
 	width := new(big.Int).Mul(new(big.Int).SetUint64(l.par.PlaintextModulus()), big.NewInt(int64(l.par.N()+1)))
 	keep := width.Sub(width, big.NewInt(1)).BitLen() + 3
 	drop := q.BitLen() - keep
+	// Correctness preflight only: retain the prototype's conservative 7-sigma
+	// allowance. A narrower rounding interval can only reduce the added error.
+	base := new(big.Int).Mul(l.radius, big.NewInt(7))
+	factor := new(big.Int).Lsh(new(big.Int).SetUint64(l.par.PlaintextModulus()), 1)
+	if new(big.Int).Mul(base, factor).Cmp(q) >= 0 {
+		t.Fatal("return exceeds correctness budget before rounding")
+	}
+	for ; drop > 0; drop-- {
+		errorBound := new(big.Int).Add(base, new(big.Int).Lsh(big.NewInt(int64(l.par.N()+1)), uint(drop-1)))
+		if errorBound.Mul(errorBound, factor).Cmp(q) < 0 {
+			break
+		}
+	}
 	if drop < 1 {
 		return f.wire(t, l, ct, scalar)
-	}
-	// Correctness preflight only: retain the prototype's conservative 7-sigma
-	// allowance plus the specified coefficient-rounding allowance.
-	errorBound := new(big.Int).Mul(l.radius, big.NewInt(7))
-	errorBound.Add(errorBound, new(big.Int).Lsh(big.NewInt(int64(l.par.N()+1)), uint(drop-1)))
-	errorBound.Mul(errorBound, new(big.Int).SetUint64(2*l.par.PlaintextModulus()))
-	if errorBound.Cmp(q) >= 0 {
-		t.Fatal("rounded return exceeds correctness budget")
 	}
 	metadata, err := ct.MetaData.MarshalBinary()
 	fixtureRequire(t, err)

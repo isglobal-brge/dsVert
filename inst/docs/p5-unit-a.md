@@ -11,6 +11,9 @@ two cross terms of each unordered owner pair into one return. Return
 serialization rounds after the existing masks, fresh public-key zero and
 Gaussian flood. Exact CRT conversion uses Lattigo. Uniform flooding and the
 scratch prototype's faster RNS rounding have not been adopted.
+Return widths start at the plan's nominal high-bit width and retain more
+bits when required by the unchanged seven-sigma correctness bound. This
+uses only the public profile and can fall back to the full-modulus codec.
 
 Condensed products sum tiles before replying, repack complete sums with
 Lattigo, and carry terminal public fractions in the complete opening's

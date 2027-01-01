@@ -103,6 +103,38 @@ func TestUnitPackedTotals(t *testing.T) {
 	}
 }
 
+// The three-owner multinomial profile has less remaining coefficient error
+// budget than the nominal wire width. Exercise slots and packed totals with
+// extra retained bits, without relaxing the original correctness allowance.
+func TestUnitRoundingMargin(t *testing.T) {
+	f := NewScaleFixture(t, ScalePlan{3, 106, 78, 37000000000}, 2, 1)
+	needsMore := false
+	for _, l := range f.he.lanes {
+		q := l.par.RingQ().ModulusAtLevel[l.par.MaxLevel()]
+		width := new(big.Int).Mul(new(big.Int).SetUint64(l.par.PlaintextModulus()), big.NewInt(int64(l.par.N()+1)))
+		drop := q.BitLen() - (width.Sub(width, big.NewInt(1)).BitLen() + 3)
+		if drop > 0 {
+			bound := new(big.Int).Mul(l.radius, big.NewInt(7))
+			bound.Add(bound, new(big.Int).Lsh(big.NewInt(int64(l.par.N()+1)), uint(drop-1)))
+			bound.Mul(bound, new(big.Int).Lsh(new(big.Int).SetUint64(l.par.PlaintextModulus()), 1))
+			needsMore = needsMore || bound.Cmp(q) >= 0
+		}
+	}
+	if !needsMore {
+		t.Fatal("fixture no longer exercises extra retained bits")
+	}
+	x := []*big.Rat{big.NewRat(-3, 8), big.NewRat(5, 16), scaleRat(1)}
+	y := []*big.Rat{big.NewRat(7, 8), big.NewRat(-1, 4), scaleRat(-1)}
+	a := f.Input(t, x, 0, scaleRat(-1), scaleRat(1))
+	b := f.Input(t, y, 2, scaleRat(-1), scaleRat(1))
+	want := scaleRat(0)
+	for i := range x {
+		want.Add(want, srmul(x[i], y[i]))
+	}
+	scaleAssert(t, f.Total(t, f.Mul(t, a, b)), want)
+	scaleAssert(t, f.Total(t, f.ProductSums(t, a, []ScaleValue{b})[0]), want)
+}
+
 func TestUnitFractionalTotals(t *testing.T) {
 	for _, owners := range []int{2, 3} {
 		f := NewScaleFixture(t, ScalePlan{owners, 48, 30, 10000})

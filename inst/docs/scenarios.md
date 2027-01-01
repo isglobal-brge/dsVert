@@ -748,6 +748,12 @@ high-bit serialization as implementations of S1/S2. The outside cryptographer
 still checks the rounding and two-term fold, the seeded secret-key upload's
 noise-budget premise, and their composition. This entry records that review
 request, not a security assessment or approval. No accepted case is widened.
+The public profile retains extra return bits when the nominal unit width
+would exceed the existing seven-sigma correctness allowance. It falls back
+to the full modulus if needed; the allowance and flood are unchanged.
+`TestUnitRoundingMargin` covers the three-owner multinomial profile that
+requires this adjustment, for slots and packed totals. The outside rounding
+review includes this public choice of retained width.
 
 `internal/cross/unit_fixture.go` uses Lattigo for seeded encryption and exact
 CRT conversion. The original fresh masks, public-key zero and Gaussian flood

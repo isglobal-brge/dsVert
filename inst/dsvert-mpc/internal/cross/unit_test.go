@@ -74,8 +74,17 @@ func TestUnitPriceFile(t *testing.T) {
 }
 
 func TestUnitPackedTotals(t *testing.T) {
+	unitPackedTotals(t, false)
+}
+
+func TestUnitCompactPacking(t *testing.T) {
+	unitPackedTotals(t, true)
+}
+
+func unitPackedTotals(t *testing.T, compact bool) {
 	for _, owners := range []int{2, 3} {
 		f := NewScaleFixture(t, ScalePlan{owners, 48, 30, 1000000}, 2, 1)
+		f.he.compactPacking = compact
 		n := f.he.Profile.Params[0].N() + 3
 		x := make([]*big.Rat, n)
 		cols := make([][]*big.Rat, 3)
@@ -99,6 +108,27 @@ func TestUnitPackedTotals(t *testing.T) {
 		}
 		for j, v := range f.OwnerProducts(t, a, cols, []int{owners - 1, owners - 1, owners - 1}, scaleRat(-1), scaleRat(1), true) {
 			scaleAssert(t, f.Total(t, v), want[j])
+		}
+		if compact {
+			count := 0
+			for _, lane := range f.he.lanes {
+				for _, keys := range lane.packing {
+					for _, key := range keys {
+						if key.wire == nil || key.share.Value != nil {
+							t.Fatal("packing key retained an expanded share")
+						}
+						count++
+					}
+				}
+			}
+			if count == 0 {
+				t.Fatal("no compact packing keys exercised")
+			}
+			before := f.he.Cost.Bytes
+			f.he.packingEvaluator(t, &f.he.lanes[0], 0)
+			if f.he.Cost.Bytes != before {
+				t.Fatal("cached packing key was regenerated")
+			}
 		}
 	}
 }

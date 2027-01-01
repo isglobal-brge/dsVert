@@ -142,6 +142,7 @@ func (f *GuardFixture) totalReplies(t *testing.T, uploads []GuardUpload, factors
 type unitPackingKey struct {
 	seed  []byte
 	share multiparty.GaloisKeyGenShare
+	wire  [][][]byte
 }
 
 func (f *GuardFixture) packingEvaluator(t *testing.T, l *guardLane, owner int) *rlwe.RingPackingEvaluator {
@@ -160,14 +161,27 @@ func (f *GuardFixture) packingEvaluator(t *testing.T, l *guardLane, owner int) *
 			a := g.SampleCRP(prng, option)
 			key.share = g.AllocateShare(option)
 			fixtureRequire(t, g.GenShare(l.secret[owner], element, a, &key.share))
+			if f.compactPacking {
+				key.wire = make([][][]byte, len(key.share.Value))
+			}
 			bytes := len(key.seed)
 			for i, row := range key.share.Value {
+				if f.compactPacking {
+					key.wire[i] = make([][]byte, len(row))
+				}
 				for j, cell := range row {
 					wire := pack(l.par, cell[0].Q)
 					bytes += len(wire)
-					key.share.Value[i][j][0].Q, err = unpack(l.par, wire)
-					fixtureRequire(t, err)
+					if f.compactPacking {
+						key.wire[i][j] = wire
+					} else {
+						key.share.Value[i][j][0].Q, err = unpack(l.par, wire)
+						fixtureRequire(t, err)
+					}
 				}
+			}
+			if f.compactPacking {
+				key.share = multiparty.GaloisKeyGenShare{}
 			}
 			f.Cost.Bytes += uint64((f.Owners - 1) * bytes)
 			l.packing[owner] = append(l.packing[owner], key)
@@ -180,8 +194,19 @@ func (f *GuardFixture) packingEvaluator(t *testing.T, l *guardLane, owner int) *
 		prng, err := sampling.NewKeyedPRNG(key.seed)
 		fixtureRequire(t, err)
 		a := g.SampleCRP(prng, option)
+		share := key.share
+		if key.wire != nil {
+			share = g.AllocateShare(option)
+			share.GaloisElement = elements[k]
+			for i, row := range key.wire {
+				for j, wire := range row {
+					share.Value[i][j][0].Q, err = unpack(l.par, wire)
+					fixtureRequire(t, err)
+				}
+			}
+		}
 		keys[k] = rlwe.NewGaloisKey(l.par, option)
-		fixtureRequire(t, g.GenGaloisKey(key.share, a, keys[k]))
+		fixtureRequire(t, g.GenGaloisKey(share, a, keys[k]))
 	}
 	return rlwe.NewRingPackingEvaluator(&rlwe.RingPackingEvaluationKey{
 		Parameters: map[int]rlwe.ParameterProvider{l.par.LogN(): l.par},

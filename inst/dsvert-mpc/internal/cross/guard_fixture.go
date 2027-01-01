@@ -51,14 +51,15 @@ type guardLane struct {
 
 type GuardFixture struct {
 	// Observe is an optional synthetic test observer, never an owner callback.
-	Observe func(string, GuardShares)
-	unit    bool
-	Owners  int
-	P       *big.Int
-	Profile Profile
-	Cost    GuardCost
-	lanes   []guardLane
-	crt     []*big.Int
+	Observe        func(string, GuardShares)
+	unit           bool
+	compactPacking bool
+	Owners         int
+	P              *big.Int
+	Profile        Profile
+	Cost           GuardCost
+	lanes          []guardLane
+	crt            []*big.Int
 }
 
 func NewGuardFixture(t *testing.T, terms int, roster ...int) *GuardFixture {

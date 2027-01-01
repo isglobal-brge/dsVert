@@ -1,0 +1,129 @@
+{
+  "production_release": false,
+  "scope": "supplied-parameter aggregate oracles and named refusals; not full-fit prices",
+  "checks": [
+    {
+      "case": "b-analytic-efron2",
+      "status": "completed",
+      "exit_code": 0,
+      "wall_seconds": 155.2542902827263,
+      "core_seconds": 145.922755,
+      "peak_rss_bytes": 280567808,
+      "workers": 1,
+      "test": "-test.run=^TestCoxGapTotals/efron-status-2$",
+      "binary": "cox-b-analytic.test",
+      "native_sha256": "af6bdf5c893cb2d82e4a0ef033ba55620d8d12d30690e9195d6a682bd6fa244c"
+    },
+    {
+      "case": "b-analytic-split2",
+      "status": "completed",
+      "exit_code": 0,
+      "wall_seconds": 150.10671833530068,
+      "core_seconds": 128.789947,
+      "peak_rss_bytes": 342315008,
+      "workers": 1,
+      "test": "-test.run=^TestCoxGapTotals/split-2$",
+      "binary": "cox-b-analytic.test",
+      "native_sha256": "af6bdf5c893cb2d82e4a0ef033ba55620d8d12d30690e9195d6a682bd6fa244c"
+    },
+    {
+      "case": "b-batch-strata2",
+      "status": "completed",
+      "exit_code": 0,
+      "wall_seconds": 303.70799262449145,
+      "core_seconds": 134.40843900000002,
+      "peak_rss_bytes": 257097728,
+      "workers": 1,
+      "test": "-test.run=^TestCoxGapTotals/strata-owner-2$",
+      "binary": "cox-b-batch.test",
+      "native_sha256": "109f122d02e6c27780a9620c85e22b3b6788c733f6c5fdf45d6e8831061a25cb"
+    },
+    {
+      "case": "b-batch-split3",
+      "status": "completed",
+      "exit_code": 0,
+      "wall_seconds": 735.0558132641017,
+      "core_seconds": 687.9177950000001,
+      "peak_rss_bytes": 224862208,
+      "workers": 1,
+      "test": "-test.run=^TestCoxGapTotals/split-3$",
+      "binary": "cox-b-batch.test",
+      "native_sha256": "109f122d02e6c27780a9620c85e22b3b6788c733f6c5fdf45d6e8831061a25cb"
+    },
+    {
+      "case": "b-words-split3",
+      "status": "completed",
+      "exit_code": 0,
+      "wall_seconds": 478.27979588136077,
+      "core_seconds": 302.983494,
+      "peak_rss_bytes": 225316864,
+      "workers": 1,
+      "test": "-test.run=^TestCoxGapTotals/split-3$",
+      "binary": "cox-b-words.test",
+      "native_sha256": "fe5993ab347b0dc48f8120675ca96b95acb1cf2704d52ff00cfaabbeeb093d43"
+    },
+    {
+      "case": "b-final-exact2",
+      "status": "completed",
+      "exit_code": 0,
+      "wall_seconds": 200.76569828391075,
+      "core_seconds": 181.48890600000001,
+      "peak_rss_bytes": 200417280,
+      "workers": 1,
+      "test": "-test.run=^TestCoxGapTotals/exact-status-2$",
+      "binary": "cox-b-final.test",
+      "native_sha256": "7a86215b33c87b689ad88b5b697a698ceb50788ef599b4a5fd1605652668c754"
+    },
+    {
+      "case": "b-measured-efron3",
+      "status": "completed",
+      "exit_code": 0,
+      "wall_seconds": 431.3611455783248,
+      "core_seconds": 404.04705800000005,
+      "peak_rss_bytes": 227082240,
+      "workers": 1,
+      "test": "-test.run=^TestCoxGapTotals/efron-status-3$",
+      "binary": "cox-b-measured.test",
+      "native_sha256": "0ae7f586e262f00c01b33437ca89744322729ecc80b99ce79f4d2b34b4a3cd68"
+    },
+    {
+      "case": "b-measured-exact3",
+      "status": "completed",
+      "exit_code": 0,
+      "wall_seconds": 468.48250905424356,
+      "core_seconds": 438.8535,
+      "peak_rss_bytes": 224272384,
+      "workers": 1,
+      "test": "-test.run=^TestCoxGapTotals/exact-status-3$",
+      "binary": "cox-b-measured.test",
+      "native_sha256": "0ae7f586e262f00c01b33437ca89744322729ecc80b99ce79f4d2b34b4a3cd68"
+    },
+    {
+      "case": "b-measured-controls",
+      "status": "completed",
+      "exit_code": 0,
+      "wall_seconds": 90.91476514935493,
+      "core_seconds": 85.836896,
+      "peak_rss_bytes": 202170368,
+      "workers": 1,
+      "test": "-test.run=^Test(CoxScaleRefusals|CoxNamedRefusals|CoxGapBits|CoxSplitIntervalRefusal|CoxGapCapRoutes|CoxRoutingTopology)$",
+      "binary": "cox-b-measured.test",
+      "native_sha256": "0ae7f586e262f00c01b33437ca89744322729ecc80b99ce79f4d2b34b4a3cd68"
+    }
+  ],
+  "current_normalization": {
+    "native_sha256": "ea8d031b6016c0a56647ee9b796c726219e79bcc9e64f1e11044f0c6ee3a7ca0",
+    "tests": [
+      "TestCoxRiskBuckets/2",
+      "TestCoxRiskBuckets/3",
+      "TestCoxRiskScale/2",
+      "TestCoxRiskScale/3"
+    ],
+    "status": "PASS",
+    "go_reported_seconds": 12.347,
+    "source_commit": "b9af2bc",
+    "predicate_openings": 0
+  },
+  "lifecycle": "Cox descendant cleanup and inherited-process duplicate refusal passed",
+  "superseded_trials": "Earlier timed-out or explicitly stopped prototype checks are not validations or prices."
+}

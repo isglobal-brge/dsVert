@@ -108,6 +108,11 @@ Repeat until `comparison.json` exists. Supported fixture variants are
 `breslow`, `efron`, `strata`, `start-stop`, `status`, `exact`, and `split`
 (the step-A binary retains the engine selector for split). `rare` and `exact4` are additional numerical fixtures.
 Set the R library environment to installed dependencies.
+`p5-cox-grid-b.py SERVER OLD_NATIVE NEW_NATIVE GUARD OLD_RESULTS NEW_RESULTS OWNERS`
+advances the step-B grid for one roster, with pinned inherited identities. Its
+new exact price fixture uses four-way ties at cap four; new split prices use
+the implemented sort. Both use `cox-price.R` in a separate result directory.
+`--list` lists pending points. The step-A
 `p5-cox-grid.py SERVER CROSS_BINARY GUARD_BINARY RESULTS` chooses one runnable
 grid continuation per invocation; `--list` lists its pending points. It skips
 recorded failures/censoring and cases already running. A completed result is
@@ -145,7 +150,8 @@ no extrapolation from small fits.
 requires the numerical certificate, both guards, the independent R comparison,
 an absolute likelihood enclosure below 1e-8, and resource accounting that explicitly flags any lost historical records.
 Missing grid points remain explicitly unmeasured.
-`p5-cox-validation.json` records the current kernel's three-owner independent
+`p5-cox-b-validation.json` records the gap equation, normalization and named
+refusal checks; `p5-cox-validation.json` records the step-A kernel's three-owner independent
 aggregate-oracle checks, including the permitted total-exit counts.
 
 Fourteen small whole fits completed: Breslow, Efron, strata, start-stop,

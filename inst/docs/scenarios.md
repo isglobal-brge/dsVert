@@ -769,3 +769,19 @@ Public fractions in terminal linear combinations are carried in the complete
 S4 opening's rational scale. No component is opened separately. An exact
 numerator that cannot fit the selected field uses the previous bounded
 rounded path. `TestUnitFractionalTotals` checks both paths for both rosters.
+
+Live whole-fit checkpoints suspend the same native call stack, including
+owner shares and upload caches. Only public progress and process identity are
+written to disk. A changed input, executable or controller, or a lost native
+process, refuses continuation without replaying work. Work and idle timers
+bound each continuation; the controller records native exit. The client
+`tests/test-p5-unit-native.py` checks resume, changed input and process loss.
+
+The final whole-fit certificate remains mandatory at 1e-8. GEE now tries its
+final certificate at a conservative earlier candidate (80 residual bits for
+the complete Gaussian route, 64 for other routes, subject to the existing
+precision limits). This removes the unconditional 96-bit candidate without
+changing the certificate's derivative envelopes. It does not claim to find
+the earliest certifiable iterate. Multinomial's lower precision-dependent
+threshold and Cox's existing stopping seed are retained. Precision planning,
+warm starts and other optimizer changes await their specification.

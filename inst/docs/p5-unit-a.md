@@ -1,0 +1,81 @@
+# Unit A: test-only share product and live fits
+
+This changes the S1/S2 fixture used by GEE, multinomial and Cox, behind
+`dsvert_p5_test`. It adds no registered endpoint. The coordinator's acceptance
+and the outside cryptographer's outstanding checks are recorded in
+`scenarios.md`; these measurements are functional checks, not a security
+assessment.
+
+Seeded secret-key uploads serialize c0 plus a fresh seed. S2 combines the
+two cross terms of each unordered owner pair into one return. Return
+serialization rounds after the existing masks, fresh public-key zero and
+Gaussian flood. Exact CRT conversion uses Lattigo. Uniform flooding and the
+scratch prototype's faster RNS rounding have not been adopted.
+
+Condensed products sum tiles before replying, repack complete sums with
+Lattigo, and carry terminal public fractions in the complete opening's
+rational scale. Oversized public layouts use bounded accumulations before
+one aggregate cut; an out-of-field public numerator takes the original
+bounded rounding path. Packed-key public c0 shares are retained, while only
+one lane's c1/evaluator is expanded at a time.
+
+The upload LRU reserves complete owner vectors by serialized size, with a
+128 MiB budget, and charges each recipient's first delivery. Expanded
+in-memory ciphertexts occupy more than their wire size. Cache hits reuse
+immutable uploads; replies still draw fresh randomness. It is not a cache
+of every static expression across passes or separate fits.
+
+The client test controller keeps one native process per fit. Checkpoints
+suspend that process; resuming does not recreate keys or repeat a completed
+score or information row. Public progress, input/binary/controller hashes
+and process identity are the only checkpoint files. A lost process or changed
+identity refuses continuation. Each active or idle interval has an 850-second
+native deadline, with a whole-command watchdog below 15 minutes. Thus a fit
+may outlive one command, but no continuation runs unbounded. Owner state is
+never serialized. Final process exit is recorded explicitly.
+
+The numerical precision planner, Broyden updates, damping and reciprocal
+starts are unchanged. GEE tries the final certificate earlier, with a
+conservative 80-bit Gaussian / 64-bit other candidate, subject to the old
+precision limits. The existing whole-fit 1e-8 certificate still decides
+acceptance. This is not a claim of the earliest certifiable iterate;
+multinomial's lower precision-dependent candidate and Cox's existing seed
+remain. Five-lane planning and the remaining optimizer specification are
+deferred.
+
+## Reproduction
+
+Build the cross and guard test executables from `inst/dsvert-mpc`, using
+`go test -c -tags dsvert_p5_test ./internal/cross` and the corresponding
+`./internal/guard` command. Run normal and tagged `go vet ./...`.
+The client supplies `tests/p5-unit-native.py` (controller),
+`tests/p5-unit-run.py` (one bounded R command),
+`tests/test-p5-unit-native.py` (lifecycle regression) and
+`tests/p5-unit-evidence.py` (completed-fit collector). Their module
+docstrings describe positional arguments. Use one CPU per observation and
+at most two concurrent price commands. R needs geepack, VGAM, survival,
+jsonlite and digest. The runner archives deterministic synthetic inputs
+losslessly after each command and retains their hashes.
+
+Only completed commands, complete passing certificates, admitted final
+guards, passing R comparisons and observed native exits qualify for a fit
+price. Native payload counts include model, admission and exact joint guards;
+two relay legs double those bytes before envelopes. Federation and alignment
+are excluded. Wall time sums bounded commands; CPU adds the resident worker
+once to R/guard/controller CPU; sampled RSS covers the process tree and
+resident worker. Partial checkpoints never become full-fit estimates.
+
+## Unit observation
+
+At n=100,000, the cold product plus share cut used ten lanes:
+
+| Owners | Bytes/person | Product seconds | Baseline bytes/person | Five-lane plan |
+| --- | ---: | ---: | ---: | ---: |
+| 2 | 629.49 | 7.21 | 1,740 | 331 |
+| 3 | 1,972.51 | 25.34 | about 5,900 | about 1,050 |
+
+The measured unit includes tile padding, but excludes keys, input sharing
+and total opening. Its bytes are about 2.8–3.0 times smaller than the old
+unit. The five-lane forecast is a different precision configuration. The
+retained Gaussian flood and exact CRT path also differ from the faster
+prototype's time forecast.

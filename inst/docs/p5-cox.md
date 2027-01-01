@@ -118,6 +118,14 @@ grid continuation per invocation; `--list` lists its pending points. It skips
 recorded failures/censoring and cases already running. A completed result is
 rechecked against the absolute 1e-8 coefficient, SE and likelihood thresholds
 and the exact rational likelihood enclosure before the runner accepts it.
+Final native evaluations and the final exact guard now use separate commands.
+`cox-native-stage.R` evaluates the unchanged original harness preflight, including
+its deterministic inputs and all identity checks, requires the initial guard,
+and pins its own source hash separately. Native completion remains unguarded.
+The ordinary original harness must subsequently run the final guard and R
+comparison before any completed-fit record is accepted. This preserves the
+inherited harness and binary identities while keeping each stage bounded.
+The small `b-stage-test` collection checks this boundary end to end.
 Each ended command archives its synthetic inputs losslessly with SHA-256 manifests;
 the deterministic R harness regenerates them before the next identity check. Archiving is
 post-command housekeeping and is outside the watchdog's fit CPU/elapsed totals.

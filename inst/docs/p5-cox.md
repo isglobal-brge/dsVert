@@ -33,6 +33,13 @@ subtracts the entry-order suffix and the entry prefix. Strata subtract closing
 suffixes and opening prefixes. Separately owned status uses all n slots and
 shared block event counts; status never compacts that layout.
 
+Score columns and final matrix rows use Q's batched condensed products, so
+each uploaded tile serves all factors in that batch. The two information
+contributions and the likelihood's numerator/denominator are combined as
+shares before their total exit. A continuation forms only the moment columns
+needed by its requested matrix rows. Exact information retains its public
+score probes; their openings are counted explicitly by the aggregate-exit test.
+
 Exact ties use power sums, Newton identities and the person-form derivative
 through the public cap. Final exact information uses score differences with
 an analytic third-derivative remainder, not a sampled discrepancy. Above-cap
@@ -45,6 +52,10 @@ whole-fit bound uses `fixed.BreslowCertificate`, including subset covariate
 bounds for exact ties, covariance transport, and binary64 conversion. A failed
 certificate increases fractional precision and tightens the optimizer's
 stopping tolerance. Neither R estimates nor R information seed the optimizer.
+The initial candidate is 80 + 2*bitlength(n) fractional bits, with the exact
+method's additional cancellation/differencing allowance. A measured 48-bit
+seed required another 32-bit step. The final gate requires an absolute
+likelihood enclosure below 1e-8 as well as the package's whole-fit certificate.
 
 ## Scenarios and limits
 
@@ -60,6 +71,8 @@ stopping tolerance. Neither R estimates nor R information seed the optimizer.
 | Split entry/stop owners | Retain engine selector; requested shuffle/compare route pending | `TestCoxScaleRefusals` |
 | Separately owned strata; private-status Efron/exact | Retain engine selector; share implementations pending | `TestCoxScaleRefusals` / route preflight |
 | Rare public event count (<5) | Refuse before fit arithmetic | `TestCoxNamedRefusals` |
+| Six events among 600 people | Additional whole-fit fixture | `cox-scale.R`, variant `rare` |
+| Four events tied at one time | Cap-four recurrence and whole-fit fixture | `TestCoxExactCapFour`; `cox-scale.R`, variant `exact4` |
 | Invalid status/owner/interval, nonfinite or out-of-box design, inconsistent E | Refuse | `TestCoxScaleRefusals` |
 | Singular final information | Refuse certificate | `TestCoxNamedRefusals` |
 | Changed continuation input or binary | Refuse; no cryptographic state resumes | `TestCoxNamedRefusals` |
@@ -90,13 +103,16 @@ python3 tests/p5-cox-run.py SERVER CROSS_BINARY GUARD_BINARY RESULTS OWNERS N P 
 
 Repeat until `comparison.json` exists. Supported fixture variants are
 `breslow`, `efron`, `strata`, `start-stop`, `status`, `exact`, and the retained
-`split` selector. Set the R library environment to installed dependencies.
+`split` selector. `rare` and `exact4` are additional numerical fixtures.
+Set the R library environment to installed dependencies.
 `DSVERT_COX_PASSES` bounds score passes; `DSVERT_COX_FINAL_ROWS` bounds final
 matrix rows (exact method: probe columns). Only public iterates, condensed
 totals, numerical enclosures and cumulative measurements are persisted.
 Input, executable, R harness and guard fingerprints must match. Every native
-continuation creates fresh keys, masks and shares. Final likelihood is
-evaluated once, and each requested matrix entry/probe is completed once.
+continuation creates fresh keys, masks and shares. Each final candidate
+evaluates its likelihood and each requested matrix entry/probe once. A failed
+certificate repeats the final evaluation at higher precision; both attempts
+remain in its cost and information-evaluation count.
 
 `p5-cox-evidence.py RESULTS OUTPUT_JSON` produces the 1,000/10,000/100,000,
 p=20, E=n/10, two/three-owner grid. Missing or retained-engine cases are

@@ -1,3 +1,7 @@
+# dsVert 2 dependencies (development)
+
+- Lattigo 6.3.0 (was 6.2.0), with golang.org/x/crypto 0.57.0, x/sys 0.48.0 and x/text 0.42.0.
+
 # dsVert 2 exact joint guard components (tests only)
 
 - Draft 2 supersedes the engine bound in the scenario register. The full protected guard remains incomplete: H6 half-gates/checked-OT fixtures and the 12,600-design numerical study per roster are available; H3-H5 and their complete cost are pending. Nothing is registered or enabled in production. See `inst/docs/p5-n.md` and `p5-n-results.json` for scope, specification gaps and retained superseded evidence.

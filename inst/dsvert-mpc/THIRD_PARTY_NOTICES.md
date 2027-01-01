@@ -9,8 +9,8 @@ The garbled-circuit runtime links these MIT-licensed modules by Markku Rossi:
 Their license texts are included in third_party/markkurossi-mpc.LICENSE,
 third_party/markkurossi-crypto.LICENSE, and third_party/markkurossi-tabulate.LICENSE.
 
-The runtime also links golang.org/x/crypto v0.54.0 and indirectly
- golang.org/x/text v0.40.0, golang.org/x/sys v0.47.0 and golang.org/x/exp
+The runtime also links golang.org/x/crypto v0.57.0 and indirectly
+ golang.org/x/text v0.42.0, golang.org/x/sys v0.48.0 and golang.org/x/exp
 v0.0.0-20250506013437-ce4c2cf36ca6, Copyright 2009 The Go Authors, BSD-3-Clause.
 The common license text is included in third_party/golang-x.LICENSE.
 
@@ -24,7 +24,7 @@ filippo.io/edwards25519 v1.2.0 (BSD-3-Clause) and github.com/gtank/ristretto255
 v0.2.0 (BSD-3-Clause), with licenses in third_party/filippo-edwards25519.LICENSE
 and third_party/gtank-ristretto255.LICENSE. Only the P-256 suite is used here.
 
-The cross sums and keyed chains use github.com/tuneinsight/lattigo/v6 v6.2.0,
+The cross sums and keyed chains use github.com/tuneinsight/lattigo/v6 v6.3.0,
 Copyright 2022 EPFL, Tune Insight SA, Apache-2.0; its license and notice are in
 third_party/tuneinsight-lattigo.LICENSE and third_party/tuneinsight-lattigo.NOTICE.
 Lattigo links github.com/ALTree/bigfloat v0.2.0 (MIT, Copyright 2015 Alberto

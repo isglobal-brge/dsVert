@@ -78,6 +78,46 @@ func TestScaleWholeRefusals(t *testing.T) {
 		t.Fatal("failed whole-root contraction accepted")
 	}
 }
+
+func TestScaleWholeFinalChunks(t *testing.T) {
+	for _, owners := range []int{2, 3} {
+		t.Run(big.NewInt(int64(owners)).String(), func(t *testing.T) {
+			t.Setenv("DSVERT_SCALE_FIT_STATE", filepath.Join(t.TempDir(), "public-state.json"))
+			t.Setenv("DSVERT_SCALE_FIT_PASSES", "1")
+			d := scaleData{Owners: owners, Classes: 4, Family: "multinomial", Box: 1,
+				ColumnOwners: []int{0, 1, 2 % owners}, Y: make([]float64, 32), X: make([][]float64, 32)}
+			for i := range d.Y {
+				pattern := i / 4
+				d.Y[i] = float64(i % 4)
+				d.X[i] = []float64{1, float64(2*(pattern%2)-1) / 2, float64(2*((pattern/2)%2)-1) / 2}
+			}
+			var r map[string]any
+			for stage := 0; stage < 4; stage++ {
+				r = scaleFit(t, d)
+			}
+			if r["whole_fit_certificate"] != true || r["information_evaluations"] != 1 || r["information_chunks"] != 3 {
+				t.Fatal("three final matrix chunks did not certify")
+			}
+			for j, b := range r["coefficients"].([]float64) {
+				want := 1.0
+				if j%3 == 0 {
+					want = .5
+				}
+				if math.Abs(b) > 1e-8 || math.Abs(r["se"].([]float64)[j]-want) > 1e-8 {
+					t.Fatal("balanced categorical covariance")
+				}
+			}
+			// Nine optimizer scores, nine final scores, 45 upper-triangle
+			// information entries and one likelihood; no repeated final scores.
+			if r["share_layer"].(map[string]any)["totals_opened"] != uint64(64) {
+				t.Fatal("unexpected final total openings", r["share_layer"].(map[string]any)["totals_opened"])
+			}
+			if math.Abs(r["loglik"].(float64)+32*math.Log(4)) > 1e-8 {
+				t.Fatal("balanced categorical likelihood")
+			}
+		})
+	}
+}
 func TestScaleWholeRefusalChild(t *testing.T) {
 	name := os.Getenv("DSVERT_SCALE_WHOLE_REFUSAL")
 	if name == "" {

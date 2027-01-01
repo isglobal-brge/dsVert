@@ -824,9 +824,11 @@ func scaleFinalContinue(t *testing.T, f *ScaleFixture, d scaleData, state *scale
 		d.FinalRowStart = a.Row
 		d.FinalRowEnd = min(rows, a.Row+batch)
 		r, F, e := scaleFitAt(t, f, d, theta, true)
-		a.Score = r["score"].([]ScaleTotal)
-		a.F = F
-		a.Error = e
+		if len(F) > 0 {
+			a.Score = r["score"].([]ScaleTotal)
+			a.F = F
+			a.Error = e
+		}
 		if d.Family == "multinomial" {
 			a.Information = scaleMergeTotals(a.Information, r["information"].([][]ScaleTotal))
 			if v, ok := r["loglik"]; ok {

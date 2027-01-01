@@ -232,10 +232,17 @@ func scaleMultinomial(t *testing.T, f *ScaleFixture, d scaleData) map[string]any
 	prob := make([]ScaleValue, k-1)
 	w, steps := f.Reciprocal(t, den, lo, hi, new(big.Rat).Mul(scaleRat(4096), fixed.ULP(f.Plan.Fraction)))
 	score := make([]ScaleTotal, (k-1)*p)
+	if d.Final && d.FinalRowStart > 0 {
+		// The first final chunk already released the complete-cohort score.
+		score = nil
+	}
 	for c := range prob {
 		prob[c] = f.Mul(t, ex[c], w)
 		// Softmax is in [0,1] on the full declared box.
 		prob[c].bound = scaleBound(t, scaleRat(0), scaleRat(1), prob[c].bound.Error(), f.Plan.Fraction)
+		if score == nil {
+			continue
+		}
 		y := make([]*big.Rat, n)
 		for i, v := range d.Y {
 			if math.IsNaN(v) || math.IsInf(v, 0) || v < 0 || v >= float64(k) || v != math.Trunc(v) {

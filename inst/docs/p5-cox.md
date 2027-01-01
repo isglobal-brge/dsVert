@@ -110,6 +110,9 @@ grid continuation per invocation; `--list` lists its pending points. It skips
 recorded failures/censoring and cases already running. A completed result is
 rechecked against the absolute 1e-8 coefficient, SE and likelihood thresholds
 and the exact rational likelihood enclosure before the runner accepts it.
+Completed synthetic inputs are archived losslessly with SHA-256 manifests;
+unfinished inputs stay available for their next continuation. Archiving is
+post-fit housekeeping and is outside the watchdog's fit CPU/elapsed totals.
 `DSVERT_COX_PASSES` bounds score passes; `DSVERT_COX_FINAL_ROWS` bounds final
 matrix rows (exact method: probe columns). Only public iterates, condensed
 totals, numerical enclosures and cumulative measurements are persisted.
@@ -141,6 +144,13 @@ an absolute likelihood enclosure below 1e-8, and completed resource records.
 Missing grid points remain explicitly unmeasured.
 `p5-cox-validation.json` records the current kernel's three-owner independent
 aggregate-oracle checks, including the permitted total-exit counts.
+
+Fourteen small whole fits completed: Breslow, Efron, strata, start-stop,
+separate status and exact cap-four ties at n=120, p=3, plus six events among
+600 people at p=3, each with two and three owners. Every owner holds design
+columns. All passed the whole-fit certificate and both exact guards without
+precision refinement. Maximum coefficient / SE / likelihood discrepancies
+against `survival::coxph` were 1.13e-14 / 1.12e-15 / 1.43e-14.
 
 | Variant | Owners | n / E / p | Native GB | Rounds | CPU seconds | Peak RSS MB |
 | --- | ---: | --- | ---: | ---: | ---: | ---: |

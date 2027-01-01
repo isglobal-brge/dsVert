@@ -1,0 +1,113 @@
+# Phase 5 Cox share route — tests only, incomplete
+
+No function or worker endpoint is registered. Production routes, the ordinary
+engine implementation, and accepted cases are unchanged. S3 remains for the
+outside reviewer; this document is implementation and numerical evidence, not
+a security assessment. The split-entry/stop share sort is not implemented.
+
+## Computation
+
+The new `internal/cross/cox_*_test.go` files reuse Q's `ScaleFixture`, encrypted
+products, masked/flooded returns, checked truncations, total exits, local
+exponentials, and exact rational certificates. Existing Q functions are not
+modified. All native code requires `dsvert_p5_test`.
+
+Routing follows Mohassel–Sadeghian, [How to Hide Circuits in MPC, EUROCRYPT
+2013](https://eprint.iacr.org/2013/137): Waksman permutations, adjacent
+duplication switches, and an output permutation. There is one padded, checked
+extension OT per binary switch, using the existing base-OT library. General
+selection/replication uses the two-permutation construction; declared
+permutations use one. Distinct block starts can use a permutation with public
+zero inputs. Wire corrections are two field elements per branch. Every
+invocation refreshes wire masks and the extension domain. Three-owner routing
+runs separately against each other holder; it never folds three shares into
+two. Neither routing plans nor share vectors are checkpointed or released.
+
+The time owner sorts locally. Share suffix sums form risk sums; private
+selection produces public event slots, with zero padding for unused slots.
+Shared prefix sums and private replication return cumulative hazards to
+people. The score is a condensed sum against the person residual. Final
+information uses the same person weights and event means. Efron subtracts the
+tied-event contribution in each slot and its person correction. Start-stop
+subtracts the entry-order suffix and the entry prefix. Strata subtract closing
+suffixes and opening prefixes. Separately owned status uses all n slots and
+shared block event counts; status never compacts that layout.
+
+Exact ties use power sums, Newton identities and the person-form derivative
+through the public cap. Final exact information uses score differences with
+an analytic third-derivative remainder, not a sampled discrepancy. Above-cap
+ties return the retained-engine selector without identifying a block. This
+test selector does not itself execute a complete arbitrary engine fit.
+
+Reciprocal and logarithm schedules carry the propagated Cox input-error
+enclosure. Local log-size calculations charge a public error envelope. The
+whole-fit bound uses `fixed.BreslowCertificate`, including subset covariate
+bounds for exact ties, covariance transport, and binary64 conversion. A failed
+certificate increases fractional precision and tightens the optimizer's
+stopping tolerance. Neither R estimates nor R information seed the optimizer.
+
+## Scenarios and limits
+
+| Scenario | Implemented behavior | Check |
+| --- | --- | --- |
+| Breslow, ties, padding | Share suffix/prefix person form | `TestCoxScaleTotals`, `cox-scale.R` |
+| Efron | Replicated event slots and person correction | `TestCoxScaleTotals` |
+| Strata at time owner | Closing/opening share differences | `TestCoxScaleTotals` |
+| Entry and stop at time owner | Both private orders; strict entry < event <= stop | `TestCoxScaleTotals` |
+| Status at another owner, Breslow | n slots; shared counts; no sort | `TestCoxScaleTotals` |
+| Exact ties through cap | Newton identities; certified final differences | `TestCoxScaleTotals` |
+| Exact ties above cap | Retain engine selector | `TestCoxNamedRefusals` |
+| Split entry/stop owners | Retain engine selector; requested shuffle/compare route pending | `TestCoxScaleRefusals` |
+| Separately owned strata; private-status Efron/exact | Retain engine selector; share implementations pending | `TestCoxScaleRefusals` / route preflight |
+| Rare public event count (<5) | Refuse before fit arithmetic | `TestCoxNamedRefusals` |
+| Invalid status/owner/interval, nonfinite or out-of-box design, inconsistent E | Refuse | `TestCoxScaleRefusals` |
+| Singular final information | Refuse certificate | `TestCoxNamedRefusals` |
+| Changed continuation input or binary | Refuse; no cryptographic state resumes | `TestCoxNamedRefusals` |
+
+The synthetic frame has unit weights, no offsets, complete eligibility,
+bounded numeric design columns, and public coefficient band sum(abs(beta))
+< 1/2. Unknown request fields are rejected. Formula expansion, weights,
+offsets, private eligibility, robust/cluster errors, arbitrary ranges and
+production binding retain existing routes; they are not new share features.
+The routing layout and owner columns are held in memory; ciphertext tiles
+and upload caching reuse Q's bounds. Automatic whole-model memory planning
+is unfinished. The measurement watchdog stops above 2 GB.
+
+The R harness uses the same frozen design for the initial and final exact
+joint guards. Both run with rho=4; the final coefficient enclosure must stay
+inside the declared predictor band. This is H8/G15 fixed-design coverage.
+Risk-set influence and exact per-person weighted leverage are not claimed.
+Refused guards never produce a completed guarded-fit record.
+
+## Reproduction and prices
+
+Build the `internal/cross` and `internal/guard` test binaries with
+`go test -tags dsvert_p5_test -c`. From the client checkout run:
+
+```
+python3 tests/p5-cox-run.py SERVER CROSS_BINARY GUARD_BINARY RESULTS OWNERS N P VARIANT
+```
+
+Repeat until `comparison.json` exists. Supported fixture variants are
+`breslow`, `efron`, `strata`, `start-stop`, `status`, `exact`, and the retained
+`split` selector. Set the R library environment to installed dependencies.
+`DSVERT_COX_PASSES` bounds score passes; `DSVERT_COX_FINAL_ROWS` bounds final
+matrix rows (exact method: probe columns). Only public iterates, condensed
+totals, numerical enclosures and cumulative measurements are persisted.
+Input, executable, R harness and guard fingerprints must match. Every native
+continuation creates fresh keys, masks and shares. Final likelihood is
+evaluated once, and each requested matrix entry/probe is completed once.
+
+`p5-cox-evidence.py RESULTS OUTPUT_JSON` produces the 1,000/10,000/100,000,
+p=20, E=n/10, two/three-owner grid. Missing or retained-engine cases are
+explicitly unmeasured; components and unfinished continuations never become
+complete-fit prices. Native payload bytes and scheduled rounds include
+continuation overhead and both guards, excluding alignment and relay
+envelopes. Each invocation has the existing one-core, 885-second, 2-GB
+watchdog. The host is shared, so CPU and elapsed time are recorded separately.
+
+Fable's n=100,000 two-owner forecasts are 20/25/22/35/35/60 GB for
+Breslow/Efron/strata/start-stop/separate status/split entry-stop, and 60–80 GB
+for exact cap four. Three-owner forecasts are 3–4 times those amounts. The
+price collector compares completed matching-scale points only; it performs
+no extrapolation from small fits.

@@ -736,3 +736,5 @@ not complete-fit prices. `p5-q2.md` describes the numerical domains and bounds.
 | Restart and changed input | Public continuation state is bound to the executable and frozen input; fresh keys and shares on every command. Changed identity refuses; `TestScaleWholeContinuation` and `TestScaleWholeRefusals`. |
 | Concurrent analysts | Distinct analytic roots from two overlapping native processes, both rosters; client `p5-q2-concurrent.py`. |
 | Bounded measurement | Each command has the existing 885-second/2-GB watchdog; incomplete work is retained without extrapolation by `p5-q2-evidence.py`. |
+
+Cox share-route scenarios, remaining engine cases, and evidence: [p5-cox.md](p5-cox.md) (tests only; outside review pending).

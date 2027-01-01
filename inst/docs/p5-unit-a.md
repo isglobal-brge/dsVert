@@ -43,7 +43,7 @@ never serialized. Final process exit is recorded explicitly.
 
 The numerical precision planner, Broyden updates, damping and reciprocal
 starts are unchanged. GEE tries the final certificate earlier, with a
-conservative 80-bit Gaussian / 64-bit other candidate, subject to the old
+conservative 80-bit candidate, subject to the old
 precision limits. The existing whole-fit 1e-8 certificate still decides
 acceptance. This is not a claim of the earliest certifiable iterate;
 multinomial's lower precision-dependent candidate and Cox's existing seed

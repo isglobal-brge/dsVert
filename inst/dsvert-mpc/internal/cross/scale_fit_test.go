@@ -420,7 +420,7 @@ func scaleFit(t *testing.T, d scaleData) map[string]any {
 		}
 		trace := []map[string]any{}
 		var previous, step []*big.Rat
-		target := fixed.ULP(min(plan.Fraction/2, 64+16*refinement))
+		target := fixed.ULP(min(plan.Fraction/2, 80+16*refinement))
 		if scaleGaussianComplete(d) > 0 {
 			target = fixed.ULP(min(plan.Fraction-32, 80+8*refinement))
 		}
@@ -748,6 +748,7 @@ func scaleGEEFinish(t *testing.T, f *ScaleFixture, d scaleData, theta []*big.Rat
 				J[i][j] = srdiv(srsub(v[i], F[i]), h)
 			}
 			je.Add(je, sradd(srdiv(sradd(fe, e), h), srmul(LJ, h)))
+			unitCheckpoint(t, f, fmt.Sprintf("certificate-probe-%d", j))
 		}
 	}
 

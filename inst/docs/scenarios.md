@@ -778,8 +778,8 @@ bound each continuation; the controller records native exit. The client
 `tests/test-p5-unit-native.py` checks resume, changed input and process loss.
 
 The final whole-fit certificate remains mandatory at 1e-8. GEE now tries its
-final certificate at a conservative earlier candidate (80 residual bits for
-the complete Gaussian route, 64 for other routes, subject to the existing
+final certificate at a conservative earlier candidate (80 residual bits,
+subject to the existing
 precision limits). This removes the unconditional 96-bit candidate without
 changing the certificate's derivative envelopes. It does not claim to find
 the earliest certifiable iterate. Multinomial's lower precision-dependent

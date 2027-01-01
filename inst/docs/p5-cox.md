@@ -128,6 +128,25 @@ for exact cap four. Three-owner forecasts are 3–4 times those amounts. The
 price collector compares completed matching-scale points only; it performs
 no extrapolation from small fits.
 
+## Whole-fit measurements
+
+`p5-cox-results.json` is the current collected snapshot. Each completed row
+requires the numerical certificate, both guards, the independent R comparison,
+an absolute likelihood enclosure below 1e-8, and completed resource records.
+Missing grid points remain explicitly unmeasured.
+
+| Variant | Owners | n / E / p | Native GB | Rounds | CPU seconds | Peak RSS MB |
+| --- | ---: | --- | ---: | ---: | ---: | ---: |
+| Efron | 2 | 1,000 / 100 / 20 | 11.517 | 4,771 | 778.37 | 842.81 |
+
+This Efron point used 25 score passes, four final-information continuations,
+and no precision refinement. Maximum coefficient / SE / likelihood errors
+were 4.10e-17 / 2.50e-16 / 2.28e-13. Its total elapsed time was 901.13 seconds;
+every individual command remained below the 885-second watchdog limit.
+Fable's matching n=100,000 fit forecast is not established by this n=1,000
+measurement. Superseded precision trials and benchmark continuations are
+retained separately and are not mixed into this snapshot's complete-fit prices.
+
 ## Measured routing components
 
 `p5-cox-routing.json` records actual checked-OT messages, not a formula applied

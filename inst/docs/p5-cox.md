@@ -110,7 +110,7 @@ grid continuation per invocation; `--list` lists its pending points. It skips
 recorded failures/censoring and cases already running. A completed result is
 rechecked against the absolute 1e-8 coefficient, SE and likelihood thresholds
 and the exact rational likelihood enclosure before the runner accepts it.
-Completed synthetic inputs are archived losslessly with SHA-256 manifests;
+Completed and censored synthetic inputs are archived losslessly with SHA-256 manifests;
 unfinished inputs stay available for their next continuation. Archiving is
 post-fit housekeeping and is outside the watchdog's fit CPU/elapsed totals.
 `DSVERT_COX_PASSES` bounds score passes; `DSVERT_COX_FINAL_ROWS` bounds final
@@ -156,15 +156,14 @@ against `survival::coxph` were 1.13e-14 / 1.12e-15 / 1.43e-14.
 | --- | ---: | --- | ---: | ---: | ---: | ---: |
 | Breslow | 2 | 1,000 / 100 / 20 | 9.316 | 3,088 | 597.28 | 813.71 |
 | Efron | 2 | 1,000 / 100 / 20 | 11.517 | 4,771 | 778.37 | 842.81 |
+| Start-stop | 2 | 1,000 / 100 / 20 | 10.626 | 4,181 | 785.04 | 803.57 |
+| Strata | 2 | 1,000 / 100 / 20 | 9.718 | 3,624 | 446.98 | 827.70 |
 
-Both points used 25 score passes, four final-information continuations,
-and no precision refinement. Maximum coefficient / SE / likelihood errors
-across them were 4.10e-17 / 3.06e-16 / 2.28e-13. Their total elapsed times were
-644.20 and 901.13 seconds respectively;
-every individual command remained below the 885-second watchdog limit.
-Fable's matching n=100,000 fit forecast is not established by this n=1,000
-measurement. Superseded precision trials and benchmark continuations are
-retained separately and are not mixed into this snapshot's complete-fit prices.
+All listed points used one final-information evaluation and no precision
+refinement. The artifact records their score passes, continuation counts,
+elapsed times and independent R errors. Fable's matching n=100,000 forecast
+is not established by these n=1,000 measurements. Superseded precision trials
+and benchmark continuations are retained separately from these complete prices.
 The earlier 103.799 GB engine calibration has two predictors and 100 distinct
 event times (`test-cox-engine.R`, `scale-E100`). These share prices have twenty
 predictors and 100 events in tied pairs, so they are not a paired speedup test.

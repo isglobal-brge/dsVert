@@ -90,13 +90,16 @@ func (f *ScaleFixture) Measurement() map[string]any {
 func scaleRat(v int64) *big.Rat { return new(big.Rat).SetInt64(v) }
 func scalePow(f uint) *big.Int  { return new(big.Int).Lsh(big.NewInt(1), f) }
 func scaleRound(v *big.Rat, f uint) *big.Int {
-	a := new(big.Rat).Mul(v, new(big.Rat).SetInt(scalePow(f)))
 	// Nearest, with ties away from zero. The enclosure charges a full ulp.
-	sign := a.Sign()
-	a.Abs(a)
-	a.Add(a, big.NewRat(1, 2))
-	q := new(big.Int).Quo(a.Num(), a.Denom())
-	if sign < 0 {
+	return scaleRoundQuotient(new(big.Int).Lsh(v.Num(), f), v.Denom())
+}
+func scaleRoundQuotient(n, d *big.Int) *big.Int {
+	q, remainder := new(big.Int), new(big.Int)
+	q.QuoRem(new(big.Int).Abs(n), d, remainder)
+	if new(big.Int).Lsh(remainder, 1).Cmp(d) >= 0 {
+		q.Add(q, big.NewInt(1))
+	}
+	if n.Sign() < 0 {
 		q.Neg(q)
 	}
 	return q

@@ -33,14 +33,16 @@ func scaleExpLocal(t *testing.T, x *big.Rat, box int, fraction uint) *big.Rat {
 	if new(big.Rat).Mul(new(big.Rat).SetInt(upper), new(big.Rat).Mul(scaleRat(int64(terms)), fixed.ULP(work))).Cmp(fixed.ULP(fraction+4)) > 0 {
 		t.Fatal("local exponential working precision")
 	}
-	term, sum := scaleRat(1), scaleRat(1)
+	// Each rounded term is an integer times 2^-work. Preserve the exact
+	// recurrence without repeatedly reducing intermediate rational numbers.
+	term, sum := scalePow(work), scalePow(work)
 	for i := 1; i < terms; i++ {
-		term.Mul(term, x)
-		term.Quo(term, scaleRat(int64(i)))
-		term.SetFrac(scaleRound(term, work), scalePow(work))
+		numerator := new(big.Int).Mul(term, x.Num())
+		denominator := new(big.Int).Mul(x.Denom(), big.NewInt(int64(i)))
+		term = scaleRoundQuotient(numerator, denominator)
 		sum.Add(sum, term)
 	}
-	return new(big.Rat).SetFrac(scaleRound(sum, fraction), scalePow(fraction))
+	return new(big.Rat).SetFrac(scaleRoundQuotient(sum, scalePow(work-fraction)), scalePow(fraction))
 }
 func (f *ScaleFixture) exp(t *testing.T, eta [][]*big.Rat, box int, localBoxes ...[]int) ScaleValue {
 	a := f.Constant(t, scaleRat(1), len(eta[0]))

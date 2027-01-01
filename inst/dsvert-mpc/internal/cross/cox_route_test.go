@@ -218,20 +218,58 @@ func coxPad(label ot.Label, branch byte, data []byte) {
 }
 
 type coxRouter struct {
-	f           *ScaleFixture
-	bases       map[[2]int]coxBase
-	serial      uint64
-	routes, ots uint64
+	f                  *ScaleFixture
+	bases              map[[2]int]coxBase
+	serial             uint64
+	routes, ots        uint64
+	first, last        int
+	skipScore, skipLog bool
+	center             []ScaleTotal
 }
 
 func (r *coxRouter) route(t *testing.T, a ScaleValue, index []int, owner int) ScaleValue {
+	net, e := coxRouting(a.Len(), index)
+	fixtureRequire(t, e)
+	return r.apply(t, a, index, owner, net)
+}
+
+// A declared permutation (including one public zero sentinel) needs only
+// one Waksman network. This choice depends on the operation, never tie sizes.
+func (r *coxRouter) permutation(t *testing.T, a ScaleValue, index []int, owner int) ScaleValue {
+	if len(index) != a.Len()+1 {
+		t.Fatal("permutation shape")
+	}
+	width := 1
+	for width < len(index) {
+		width *= 2
+	}
+	p, w := make([]int, width), make([]int, width)
+	seen := make([]bool, len(index))
+	for i := range p {
+		p[i] = i
+		w[i] = i
+	}
+	for i, j := range index {
+		if j == -1 {
+			j = a.Len()
+		}
+		if j < 0 || j >= len(index) || seen[j] {
+			t.Fatal("permutation index")
+		}
+		p[i] = j
+		seen[j] = true
+	}
+	net := coxNetwork{width: width}
+	net.output = coxWaksman(w, p, &net.switches)[:len(index)]
+	return r.apply(t, a, index, owner, net)
+}
+func (r *coxRouter) apply(t *testing.T, a ScaleValue, index []int, owner int, net coxNetwork) ScaleValue {
 	f := r.f
 	f.check(t, a)
 	if owner < 0 || owner >= f.Plan.Owners {
 		t.Fatal("routing owner")
 	}
-	net, e := coxRouting(a.Len(), index)
-	fixtureRequire(t, e)
+	var e error
 	r.routes++
 	r.serial++
 	out := f.he.empty(len(index))
@@ -414,6 +452,21 @@ func TestCoxRoutingShares(t *testing.T) {
 		for owner := 0; owner < owners; owner++ {
 			b := r.route(t, a, []int{2, 0, 2, -1, 1}, owner)
 			scaleAssert(t, f.Total(t, b), scaleRat(13))
+			for i, want := range []int64{7, -3, 7, 0, 2} {
+				// Observer assertion only, not a ScaleValue opening API.
+				q := new(big.Int)
+				for h := range b.shares {
+					q.Add(q, b.shares[h][i])
+				}
+				q.Mod(q, f.he.P)
+				expected := scaleRound(scaleRat(want), f.Plan.Fraction)
+				expected.Mod(expected, f.he.P)
+				if q.Cmp(expected) != 0 {
+					t.Fatal("routed slot differs")
+				}
+			}
+			c := r.permutation(t, a, []int{3, 1, -1, 2, 0}, owner)
+			scaleAssert(t, f.Total(t, c), scaleRat(7))
 		}
 		if r.ots == 0 {
 			t.Fatal("routing bypassed OT")

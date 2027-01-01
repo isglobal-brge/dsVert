@@ -242,10 +242,11 @@ folders. Complete native payload prices with lost historical watchdog records
 are labelled explicitly; their CPU, elapsed and RSS fields are observed
 partial records, never reconstructed full measurements.
 
-The first completed step-B whole fit is split entry/stop with two owners,
-n=120 and p=3: both guards and the certificate passed, with coefficient / SE /
-likelihood errors of 1.83e-15 / 1.12e-15 / 7.11e-15. It used the initial field-key
-sort implementation. The word-key three-owner equation check also passes;
+The four two-owner gap whole fits and the three-owner split fit have completed
+at n=120, p=3. Each passed both guards, the whole-fit certificate, and absolute
+1e-8 comparisons with coxph. The first two-owner split used the field-key sort;
+the three-owner split used word keys. Binary fingerprints distinguish these
+measurements from later normalization checks. The word-key three-owner equation check also passes;
 its observed CPU time is 302.98 seconds versus 687.92 for the field-key
 version on the same small fixture. These are component checks, not fit prices.
 Further whole-fit and grid rows remain pending until collected evidence says
